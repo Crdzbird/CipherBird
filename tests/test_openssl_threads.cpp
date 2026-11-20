@@ -17,6 +17,10 @@
 ///   thread-exit  a warm process starts waves of short-lived threads that
 ///                make one call each and exit while being signalled, so
 ///                libcrypto's thread-local cleanup runs under signals.
+///   unload       a library loaded with dlopen makes one libcrypto call on a
+///                worker thread, is unloaded with dlclose, and only then the
+///                worker exits, so the thread exit key must not outlive the
+///                code of its destructor.
 #include "test_framework.hpp"
 #include "cipherbird_c.h"
 #include <cipherbird/cipherbird.hpp>
@@ -30,6 +34,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <signal.h>
 #include <sodium.h>
@@ -48,6 +53,7 @@ namespace {
 
 constexpr std::string_view kColdFlag = "--openssl-cold-start";
 constexpr std::string_view kExitFlag = "--openssl-thread-exit";
+constexpr std::string_view kUnloadFlag = "--openssl-unload";
 constexpr int kChildThreads = 8;
 constexpr int kExitWaves = 40;
 constexpr int kExitThreads = 32;
@@ -309,6 +315,55 @@ int exit_child(const Family& family) {
     return bad.load() == 0 ? 0 : 1;
 }
 
+/// One libcrypto-backed call through the library behind handle: the unload
+/// probe's SHA-256, or the engine's P-256 key generation. 0 on success.
+int unload_call(void* handle, std::string_view kind) {
+    if (kind == "probe") {
+        const auto digest = reinterpret_cast<int (*)()>(dlsym(handle, "cipherbird_unload_probe_digest"));
+        return digest != nullptr ? digest() : 1;
+    }
+    const auto init = reinterpret_cast<decltype(&cipherbird_init)>(dlsym(handle, "cipherbird_init"));
+    const auto available =
+        reinterpret_cast<decltype(&cipherbird_p256_available)>(dlsym(handle, "cipherbird_p256_available"));
+    const auto keygen = reinterpret_cast<decltype(&cipherbird_p256_keygen)>(dlsym(handle, "cipherbird_p256_keygen"));
+    const auto release = reinterpret_cast<decltype(&cipherbird_keypair_free)>(dlsym(handle, "cipherbird_keypair_free"));
+    if (init == nullptr || available == nullptr || keygen == nullptr || release == nullptr) return 1;
+    if (init() != 0 || available() == 0) return 1;
+    CryptoKeyPair pair = keygen();
+    const bool made = pair.public_key.data != nullptr && pair.secret_key.data != nullptr;
+    release(&pair);
+    return made ? 0 : 1;
+}
+
+/// Loads the library at path with dlopen, makes one libcrypto-backed call
+/// of it on a worker thread that stays alive, unloads the library with
+/// dlclose, and only then lets the worker exit. Exit status 0 when the image
+/// was unloaded and the worker exited, 3 when dyld kept the image loaded and
+/// the worker exited, 1 when the library or its call failed. A crash as the
+/// worker exits ends the child with a signal.
+int unload_child(const char* path, std::string_view kind) {
+    void* handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (handle == nullptr) {
+        std::printf("      dlopen %s: %s\n", path, dlerror());
+        std::fflush(stdout);
+        return 1;
+    }
+    std::atomic<int> stage{0};
+    std::thread worker([&] {
+        stage.store(unload_call(handle, kind) == 0 ? 1 : 2);
+        while (stage.load() != 3) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    });
+    while (stage.load() == 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    const bool called = stage.load() == 1;
+    dlclose(handle);
+    void* still = dlopen(path, RTLD_NOW | RTLD_NOLOAD);
+    if (still != nullptr) dlclose(still);
+    stage.store(3);
+    worker.join();
+    if (!called) return 1;
+    return still == nullptr ? 0 : 3;
+}
+
 /// Runs this binary with flag, family and mode and returns its exit status,
 /// or -1 when it could not start or did not end within kChildDeadline.
 int run_child(std::string_view flag, std::string_view family, const char* mode) {
@@ -339,6 +394,7 @@ int repeat_from_env() { return env_count("CIPHERBIRD_OPENSSL_THREADS_REPEAT", 1)
 /// when argv asks for one, otherwise records this binary's path and returns
 /// -1 so the suite runs.
 int openssl_threads_child(int argc, char** argv) {
+    if (argc >= 4 && std::string_view(argv[1]) == kUnloadFlag) return unload_child(argv[2], argv[3]);
     if (argc >= 4 && (std::string_view(argv[1]) == kColdFlag || std::string_view(argv[1]) == kExitFlag)) {
         const Family* family = find_family(argv[2]);
         if (family == nullptr) return 1;
@@ -378,7 +434,31 @@ TEST("openssl-threads/thread-exit-under-signals") {
     }
 }
 
+TEST("openssl-threads/thread-exit-after-unload") {
+    REQUIRE(g_self != nullptr);
+#ifdef CIPHERBIRD_UNLOAD_PROBE
+    const int probe = run_child(kUnloadFlag, CIPHERBIRD_UNLOAD_PROBE, "probe");
+    if (probe != 0) std::printf("      unload child (probe) ended with %d\n", probe);
+#if defined(__APPLE__)
+    CHECK_EQ(probe, 0);
+#else
+    CHECK(probe == 0 || probe == 3);
+#endif
+#else
+    std::printf("      no unload probe in this build\n");
+#endif
+#ifdef CIPHERBIRD_C_LIBRARY
+    const int engine = run_child(kUnloadFlag, CIPHERBIRD_C_LIBRARY, "engine");
+    if (engine == 3) std::printf("      libcipherbird_c stayed loaded after dlclose (it has thread-local variables)\n");
+    if (engine != 0 && engine != 3) std::printf("      unload child (engine) ended with %d\n", engine);
+    CHECK(engine == 0 || engine == 3);
+#else
+    std::printf("      libcipherbird_c is not built here; only the probe was unloaded\n");
+#endif
+}
+
 void run_tests_openssl_threads() {
     RUN("openssl-threads/cold-start-under-signals");
     RUN("openssl-threads/thread-exit-under-signals");
+    RUN("openssl-threads/thread-exit-after-unload");
 }

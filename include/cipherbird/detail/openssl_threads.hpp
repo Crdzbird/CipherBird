@@ -41,6 +41,7 @@
 #include <openssl/rand.h>
 
 #if defined(__APPLE__)
+#include <initializer_list>
 #include <pthread.h>
 #include <signal.h>
 #endif
@@ -72,17 +73,29 @@ inline void openssl_thread_exit(void*) noexcept {
 /// thread's key destructors in key order, so this one runs before
 /// libcrypto's as long as it was created first; openssl_ready() creates it
 /// before it initialises libcrypto. Whether creation succeeded is in ok.
+///
+/// The key is deleted when the static that holds it is destroyed: at process
+/// exit, or when dlclose unloads the image that contains this code. Without
+/// that, a thread that held a SignalShield and exits after the unload would
+/// run a destructor whose code is gone. A deleted key runs no destructor, so
+/// such a thread leaves its libcrypto cleanup to libcrypto's own destructor.
+/// Nothing deletes the key earlier, so the shielded exit order above is
+/// unchanged for every thread that exits while the image is loaded.
 struct ThreadExitKey {
     pthread_key_t key{};
     bool ok = false;
+
+    ThreadExitKey() noexcept : ok(pthread_key_create(&key, openssl_thread_exit) == 0) {}
+    ~ThreadExitKey() {
+        if (ok) pthread_key_delete(key);
+        ok = false;
+    }
+    ThreadExitKey(const ThreadExitKey&) = delete;
+    ThreadExitKey& operator=(const ThreadExitKey&) = delete;
 };
 
 inline const ThreadExitKey& thread_exit_key() noexcept {
-    static const ThreadExitKey k = [] {
-        ThreadExitKey made;
-        made.ok = pthread_key_create(&made.key, openssl_thread_exit) == 0;
-        return made;
-    }();
+    static const ThreadExitKey k;
     return k;
 }
 

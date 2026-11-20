@@ -469,5 +469,27 @@ if(CIPHERBIRD_BUILD_BRIDGE)
     endif()
 endif()
 
+# The unload test in tests/test_openssl_threads.cpp loads these libraries
+# with dlopen, unloads them with dlclose and lets a thread that used
+# libcrypto exit afterwards. The probe has no thread-local variables, so dyld
+# really unloads it; the shared C bridge is checked too when it is built.
+if(TARGET cipherbird_tests AND (CIPHERBIRD_PQ OR CIPHERBIRD_PROFILE STREQUAL "fips"))
+    add_library(cipherbird_unload_probe SHARED tests/unload_probe.cpp)
+    target_compile_options(cipherbird_unload_probe PRIVATE -Wall -Wextra -O2)
+    target_link_libraries(cipherbird_unload_probe PRIVATE crypto::cipherbird)
+    set_target_properties(cipherbird_unload_probe PROPERTIES
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+    add_dependencies(cipherbird_tests cipherbird_unload_probe)
+    target_compile_definitions(cipherbird_tests PRIVATE
+        CIPHERBIRD_UNLOAD_PROBE="$<TARGET_FILE:cipherbird_unload_probe>")
+    if(TARGET cipherbird_c AND NOT CIPHERBIRD_STATIC)
+        add_dependencies(cipherbird_tests cipherbird_c)
+        target_compile_definitions(cipherbird_tests PRIVATE
+            CIPHERBIRD_C_LIBRARY="$<TARGET_FILE:cipherbird_c>")
+    endif()
+endif()
+
 include(GNUInstallDirs)
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
