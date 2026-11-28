@@ -1,6 +1,64 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry56 = {
+  'cipherbird_fips_p256_ecdh':
+      (
+        Pointer<NativeType> privateKey,
+        int skLen,
+        Pointer<NativeType> peerPublic,
+        int pkLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_p256_ecdh',
+        [
+          privateKey.address.toJS,
+          skLen.toJS,
+          peerPublic.address.toJS,
+          pkLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fips_p256_sign':
+      (
+        Pointer<NativeType> privateKey,
+        int skLen,
+        Pointer<NativeType> message,
+        int msgLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_p256_sign',
+        [
+          privateKey.address.toJS,
+          skLen.toJS,
+          message.address.toJS,
+          msgLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fips_p256_verify':
+      (
+        Pointer<NativeType> publicKey,
+        int pkLen,
+        Pointer<NativeType> message,
+        int msgLen,
+        Pointer<NativeType> signature,
+        int sigLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_fips_p256_verify', [
+        publicKey.address.toJS,
+        pkLen.toJS,
+        message.address.toJS,
+        msgLen.toJS,
+        signature.address.toJS,
+        sigLen.toJS,
+      ]),
+  'cipherbird_fips_p256_public_key':
+      (Pointer<NativeType> privateKey, int skLen) =>
+          WebEngine.current.callStruct(
+            '_cbw_cipherbird_fips_p256_public_key',
+            [privateKey.address.toJS, skLen.toJS],
+            CipherBirdBufferResult.size,
+            CipherBirdBufferResult._new,
+          ),
   'cipherbird_fips_envelope_create': (Pointer<NativeType> outError) =>
       Pointer<Void>._(
         WebEngine.current.callInt('_cbw_cipherbird_fips_envelope_create', [
@@ -27,47 +85,4 @@ final Map<String, Function> _registry56 = {
         CipherBirdResult.size,
         CipherBirdResult._new,
       ),
-  'cipherbird_fips_envelope_add_key_slot':
-      (Pointer<NativeType> h, Pointer<NativeType> factor, int len) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_fips_envelope_add_key_slot',
-            [h.address.toJS, factor.address.toJS, len.toJS],
-            CipherBirdResult.size,
-            CipherBirdResult._new,
-          ),
-  'cipherbird_fips_envelope_unlock_with_passphrase':
-      (Pointer<NativeType> h, Pointer<NativeType> passphrase, int len) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_fips_envelope_unlock_with_passphrase',
-            [h.address.toJS, passphrase.address.toJS, len.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_fips_envelope_unlock_with_key':
-      (Pointer<NativeType> h, Pointer<NativeType> factor, int len) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_fips_envelope_unlock_with_key',
-            [h.address.toJS, factor.address.toJS, len.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_fips_envelope_remove_slot': (Pointer<NativeType> h, int index) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_envelope_remove_slot',
-        [h.address.toJS, index.toJS],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
-      ),
-  'cipherbird_fips_envelope_slot_count': (Pointer<NativeType> h) => WebEngine
-      .current
-      .callInt('_cbw_cipherbird_fips_envelope_slot_count', [h.address.toJS]),
-  'cipherbird_fips_envelope_serialise': (Pointer<NativeType> h) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_envelope_serialise',
-        [h.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_fips_envelope_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_fips_envelope_free', [h.address.toJS]),
 };

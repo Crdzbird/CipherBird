@@ -82,14 +82,4 @@ final Map<String, Function> _registry48 = {
             CipherBirdBufferResult.size,
             CipherBirdBufferResult._new,
           ),
-  'cipherbird_keyring_set_hardware_blob':
-      (
-        Pointer<NativeType> kr,
-        int index,
-        Pointer<NativeType> blob,
-        int blobLen,
-      ) => WebEngine.current.callInt(
-        '_cbw_cipherbird_keyring_set_hardware_blob',
-        [kr.address.toJS, index.toJS, blob.address.toJS, blobLen.toJS],
-      ),
 };

@@ -1,6 +1,16 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry49 = {
+  'cipherbird_keyring_set_hardware_blob':
+      (
+        Pointer<NativeType> kr,
+        int index,
+        Pointer<NativeType> blob,
+        int blobLen,
+      ) => WebEngine.current.callInt(
+        '_cbw_cipherbird_keyring_set_hardware_blob',
+        [kr.address.toJS, index.toJS, blob.address.toJS, blobLen.toJS],
+      ),
   'cipherbird_keyring_slot_type': (Pointer<NativeType> kr, int index) =>
       WebEngine.current.callInt('_cbw_cipherbird_keyring_slot_type', [
         kr.address.toJS,
@@ -81,14 +91,4 @@ final Map<String, Function> _registry49 = {
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_hpke_kem_available': (int kem) => WebEngine.current.callInt(
-    '_cbw_cipherbird_hpke_kem_available',
-    [kem.toJS],
-  ),
-  'cipherbird_hpke_keygen_kem': (int kem) => WebEngine.current.callStruct(
-    '_cbw_cipherbird_hpke_keygen_kem',
-    [kem.toJS],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
 };

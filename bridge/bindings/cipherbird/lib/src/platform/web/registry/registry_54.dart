@@ -1,6 +1,52 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry54 = {
+  'cipherbird_fips_status': () => WebEngine.current.callStruct(
+    '_cbw_cipherbird_fips_status',
+    [],
+    CipherBirdFipsStatus.size,
+    CipherBirdFipsStatus._new,
+  ),
+  'cipherbird_fips_status_free': (Pointer<NativeType> s) => WebEngine.current
+      .callVoid('_cbw_cipherbird_fips_status_free', [s.address.toJS]),
+  'cipherbird_fips_digest': (int hash, Pointer<NativeType> data, int len) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_digest',
+        [hash.toJS, data.address.toJS, len.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fips_hmac':
+      (
+        int hash,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> data,
+        int len,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_hmac',
+        [hash.toJS, key.address.toJS, keyLen.toJS, data.address.toJS, len.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fips_hmac_verify':
+      (
+        int hash,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> data,
+        int len,
+        Pointer<NativeType> tag,
+        int tagLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_fips_hmac_verify', [
+        hash.toJS,
+        key.address.toJS,
+        keyLen.toJS,
+        data.address.toJS,
+        len.toJS,
+        tag.address.toJS,
+        tagLen.toJS,
+      ]),
   'cipherbird_fips_hkdf':
       (
         int hash,
@@ -22,56 +68,6 @@ final Map<String, Function> _registry54 = {
           info.address.toJS,
           infoLen.toJS,
           outLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_fips_pbkdf2':
-      (
-        int hash,
-        Pointer<NativeType> password,
-        int passwordLen,
-        Pointer<NativeType> salt,
-        int saltLen,
-        int iterations,
-        int outLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_pbkdf2',
-        [
-          hash.toJS,
-          password.address.toJS,
-          passwordLen.toJS,
-          salt.address.toJS,
-          saltLen.toJS,
-          iterations.toJS,
-          outLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_fips_random': (int n) => WebEngine.current.callStruct(
-    '_cbw_cipherbird_fips_random',
-    [n.toJS],
-    CipherBirdBufferResult.size,
-    CipherBirdBufferResult._new,
-  ),
-  'cipherbird_fips_aes_gcm_encrypt':
-      (
-        Pointer<NativeType> key,
-        int keyLen,
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_aes_gcm_encrypt',
-        [
-          key.address.toJS,
-          keyLen.toJS,
-          pt.address.toJS,
-          ptLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,

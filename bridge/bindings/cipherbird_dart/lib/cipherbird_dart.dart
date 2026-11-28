@@ -228,6 +228,7 @@ export 'src/cipher_bird.dart'
         CipherBirdVaultManagement,
         CipherBirdXWing,
         CipherBirdXWingEncapsulate,
+        CipherBirdZstd,
         CommittingLayer,
         ComposedApi,
         ComposedApiHpkeStego,
@@ -348,4 +349,6 @@ export 'src/cipher_bird.dart'
         VaultApiMolecularOpenWithKey,
         VerifyKey,
         XChaCha20Layer,
+        ZstdException,
+        ZstdRefusal,
         fromHex;
