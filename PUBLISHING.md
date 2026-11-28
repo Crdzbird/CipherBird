@@ -91,6 +91,27 @@ x86_64) needs either a universal sim slice (arm64+x86_64 lipo) or a consumer
 `post_install` `EXCLUDED_ARCHS[sdk=iphonesimulator*] = x86_64` (see the plugin
 README).
 
+### 4. watchOS slices (opt-in)
+`scripts/ios/build_all.sh iphoneos iphonesimulator macosx watchos watchsimulator`
+adds two slices to `CipherBird.xcframework`: `watchos-arm64_arm64_32` (device,
+one fat binary) and `watchos-arm64-simulator`, both with a watchOS 10 minimum
+(the arm64 device code itself is marked watchOS 26, the first release that runs
+arm64 on a watch; arm64_32 covers watchOS 10 and later). The default slice set
+is unchanged, so the Engines workflow does not build or attest them yet, and
+the Flutter plugin's xcframework does not carry them.
+
+On arm64_32 (64-bit registers, 32-bit pointers) the assembly of OpenSSL, liboqs
+and blst is not used, because it assumes 64-bit pointers: OpenSSL is built
+`no-asm` with its constant-time C AES (`OPENSSL_AES_CONST_TIME`), liboqs takes
+its portable C code, and blst its 32-bit portable C path. Those choices live in
+`scripts/ios/deps/` (`openssl_watchos.conf`, `build_liboqs.sh`,
+`build_blst.sh`). One cost of `no-asm`: OpenSSL's C GHASH and POLYVAL (the
+AES-GCM and AES-GCM-SIV authenticators) use 4-bit lookup tables, which are not
+constant-time against cache-timing attacks the way the ARMv8 PMULL assembly is;
+on arm64_32 that reaches MolecularVault's AES-256-GCM-SIV layer. libsodium,
+which covers the rest of the AEADs, is unaffected. The simulator runs arm64 only, so the arm64_32 code is built
+and linked here but runs only on a real watch.
+
 ---
 
 ## Per-registry publish steps (require YOUR accounts)

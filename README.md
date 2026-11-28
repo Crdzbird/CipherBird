@@ -476,7 +476,10 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
    ]
    ```
 2. **Build.** SPM embeds the `binaryTarget` xcframework automatically, no
-   `pod install`, no manual Xcode steps.
+   `pod install`, no manual Xcode steps. For a watchOS 10+ target, build the
+   xcframework with the watchOS slices first:
+   `./scripts/ios/build_all.sh iphoneos iphonesimulator macosx watchos watchsimulator`
+   (see PUBLISHING.md, "watchOS slices").
 3. **Use.**
    ```swift
    import CipherBirdC
