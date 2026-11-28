@@ -3,8 +3,7 @@
 - `zstdDecompress`: bounded zstd decompression by the engine's vendored zstd
   1.6.0 decoder, with `oneFrame` and `requireContentSize` policies and a
   `ZstdException` whose `ZstdRefusal` names each refusal. The bundled engines
-  gain the call when they are next rebuilt by the Engines workflow; until
-  then it reports a missing symbol.
+  are the attested build of Engines run 46172659876, which exports it.
 
 ## 1.6.0
 
