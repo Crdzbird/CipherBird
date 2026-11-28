@@ -11,6 +11,7 @@
 #   make showcases       # full per-language showcases (every capability family)
 #   make <lang>-showcase # one language's full showcase (e.g. go-showcase)
 #   make android         # cross-compile the native .so (arm64-v8a + x86_64)
+#   make android-aar     # the Kotlin/JNI AAR (arm64-v8a, armeabi-v7a, x86_64)
 #   make ios             # (re)assemble CipherBird.xcframework
 #   make test            # build + run the C++ test suite
 #   make asan            # build + run tests under AddressSanitizer/UBSan
@@ -570,6 +571,11 @@ android:
 			ls -la build/android-$$abi/libcipherbird_c.so; \
 		done; \
 	else echo "Android NDK not found (set ANDROID_NDK_HOME) — skipping"; fi
+
+.PHONY: android-aar
+android-aar:
+	$(call hdr,Android AAR (Kotlin over JNI))
+	@bash scripts/android/build_aar.sh
 
 # ── iOS XCFramework (reuses prebuilt third_party/ios deps) ───────────────────
 .PHONY: ios

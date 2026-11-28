@@ -173,6 +173,7 @@ flowchart TB
   ffi --> dart["Dart /<br/>Flutter"]
   ffi --> node["Node, Next.js<br/>, React (koffi)"]
   ffi --> jvm["Java /<br/>Kotlin (FFM)"]
+  ffi --> android["Android /<br/>Wear OS (JNI)"]
   ffi --> swift["Swift<br/>(SPM)"]
   ffi --> net[".NET<br/>(P/Invoke)"]
 ```
@@ -437,6 +438,27 @@ library and extracts it at startup.
    }
    ```
 3. **Run.** `java --enable-native-access=ALL-UNNAMED -jar cipherbird-jvm.jar`.
+
+### Android and Wear OS (Kotlin, JNI)
+
+For plain Kotlin apps (Compose or Views) on Android 8.0 (API 26) and later,
+Wear OS included. An AAR carries the engine and a small JNI glue library for
+arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
+
+1. **Build the AAR** (engines, AAR and a local Maven repository):
+   ```bash
+   scripts/android/build_aar.sh
+   ```
+2. **Depend on it** from `bridge/bindings/cipherbird-android/build/maven` as
+   `io.github.crdzbird:cipherbird-android:1.6.0`, or as a file dependency on
+   the AAR, and call:
+   ```kotlin
+   val cb = cipherbird.CipherBird()
+   val kp = cb.hybridKemKeygen()
+   val enc = cb.hybridKemEncapsulate(kp.publicKey)
+   check(cb.hybridKemDecapsulate(enc.ciphertext, kp.secretKey).contentEquals(enc.sharedSecret))
+   ```
+   See [bridge/bindings/cipherbird-android/README.md](bridge/bindings/cipherbird-android/README.md).
 
 ### Swift (Swift Package Manager)
 

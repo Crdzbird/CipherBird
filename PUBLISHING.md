@@ -17,6 +17,7 @@ run with your own accounts/credentials.
 | **Flutter** | `bridge/bindings/cipherbird` | xcframework via podspec (iOS/macOS), `.so` in `jniLibs` (Android); loader picks `process()`/soname | ✅ Pixel 7 + iOS sim |
 | **Node** | `bridge/bindings/cipherbird-node` | `libcipherbird` in `prebuilds/<plat>-<arch>/` (committed), resolved relative to package | `npm test` |
 | **JVM** (Java/Kotlin) | `bridge/bindings/cipherbird-jvm` | binary in JAR under `/native/<os>-<arch>/`, extracted to temp + `SymbolLookup` | ✅ `java -jar` |
+| **Android** (Kotlin, JNI) | `bridge/bindings/cipherbird-android` | AAR with `jni/<abi>/libcipherbird_c.so` + `libcipherbird_jni.so`; the app packages them, `CipherBird()` loads them | connected tests on Wear OS 5 and Android 16 emulators |
 | **Swift** (SPM) | `bridge/bindings/swift` | `binaryTarget` xcframework (SPM embeds automatically) | ✅ macOS slice links + runs |
 | **.NET** | `bridge/bindings/cipherbird-dotnet` | binary under `runtimes/<rid>/native/` (NuGet auto-probes) + `DllImportResolver` | ✅ `dotnet run` |
 | **Go** | `bridge/bindings/go` | cgo links at consumer build time — see Go note below | dev build ✅; portable module pending |
@@ -114,6 +115,11 @@ README).
 - **Maven Central (JVM):** wrap `cipherbird-jvm` in a Gradle/Maven build, then
   publish to Sonatype Central with GPG-signed artifacts (`./gradlew publish`).
   Requires a Sonatype namespace + signing key.
+- **Maven (Android AAR):** `scripts/android/build_aar.sh` builds the engines,
+  the AAR and a local Maven repository (`bridge/bindings/cipherbird-android/build/maven`,
+  coordinates `io.github.crdzbird:cipherbird-android`). For Maven Central, add
+  signing and a Sonatype repository to that module's `publishing` block, as for
+  the JVM binding.
 - **Swift Package Manager:** SPM consumes from git — tag a release
   (`git tag 3.0.0 && git push --tags`). For a standalone distribution, host the
   xcframework as a release asset and switch the manifest to
