@@ -1,0 +1,131 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
+    }
+}
+
+plugins {
+    id("com.android.library") version "9.5.1"
+    `maven-publish`
+}
+
+group = providers.gradleProperty("cipherbird.group").get()
+version = providers.gradleProperty("cipherbird.version").get()
+
+val engineDir = layout.projectDirectory.dir("engines").asFile
+val repoVectors = layout.projectDirectory.dir("../../../tests/vectors").asFile
+val blake3Tarball = layout.projectDirectory.file("../../../third_party/android/src/blake3-1.5.4.tar.gz").asFile
+val blake3VectorDir = layout.buildDirectory.dir("generated/blake3-vectors")
+
+val blake3TestVectors = tasks.register<Copy>("blake3TestVectors") {
+    description = "Extracts the official BLAKE3 test vectors from the pinned BLAKE3 source tarball."
+    from(tarTree(resources.gzip(blake3Tarball))) {
+        include("*/test_vectors/test_vectors.json")
+        eachFile { path = "blake3/$name" }
+        includeEmptyDirs = false
+    }
+    into(blake3VectorDir)
+}
+
+tasks.matching { it.name.endsWith("AndroidTestAssets") }.configureEach {
+    dependsOn(blake3TestVectors)
+}
+
+android {
+    namespace = "cipherbird.android"
+    compileSdk = 36
+    ndkVersion = "30.0.16248370"
+
+    defaultConfig {
+        minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf(
+                    "-DCIPHERBIRD_ENGINE_DIR=${engineDir.absolutePath}",
+                    "-DANDROID_STL=c++_static",
+                )
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        getByName("androidTest").assets.directories.add(repoVectors.absolutePath)
+        getByName("androidTest").assets.directories.add(blake3VectorDir.get().asFile.absolutePath)
+    }
+
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+        targetSdk = 36
+    }
+
+    testOptions {
+        targetSdk = 36
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+}
+
+kotlin {
+    explicitApi()
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        allWarningsAsErrors.set(true)
+    }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            artifactId = "cipherbird-android"
+            afterEvaluate {
+                from(components["release"])
+            }
+            pom {
+                name.set("CipherBird for Android")
+                description.set("JNI binding of the CipherBird cryptography engine for Android and Wear OS.")
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = "local"
+            url = uri(layout.buildDirectory.dir("maven"))
+        }
+    }
+}

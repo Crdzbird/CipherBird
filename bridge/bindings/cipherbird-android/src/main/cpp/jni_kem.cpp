@@ -1,0 +1,70 @@
+#include "jni_support.hpp"
+
+namespace cbjni {
+namespace {
+
+bool valid_level(JNIEnv* env, jint level) {
+    if (level >= 0 && level <= 2) return true;
+    throw_argument(env, "cipherbird: parameter set level is 0 to 2");
+    return false;
+}
+
+jobjectArray hybrid_kem_keygen(JNIEnv* env, jobject) {
+    return take_pair(env, cipherbird_hybrid_kem_keygen(), "cipherbird: hybrid KEM key generation failed");
+}
+
+jobjectArray hybrid_kem_encapsulate(JNIEnv* env, jobject, jbyteArray public_key) {
+    Bytes k(env, public_key);
+    if (!k.ok()) return nullptr;
+    char* error = nullptr;
+    CryptoKemEncapsResult r = cipherbird_hybrid_kem_encapsulate(k.data(), k.size(), &error);
+    return take_encaps(env, r, error, "cipherbird: hybrid KEM encapsulation failed");
+}
+
+jbyteArray hybrid_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, jbyteArray secret_key) {
+    Bytes c(env, ciphertext);
+    if (!c.ok()) return nullptr;
+    Bytes k(env, secret_key);
+    if (!k.ok()) return nullptr;
+    return take(env, cipherbird_hybrid_kem_decapsulate(c.data(), c.size(), k.data(), k.size()));
+}
+
+jobjectArray ml_kem_keygen(JNIEnv* env, jobject, jint level) {
+    if (!valid_level(env, level)) return nullptr;
+    return take_pair(env, cipherbird_ml_kem_keygen(level), "cipherbird: ML-KEM key generation failed");
+}
+
+jobjectArray ml_kem_encapsulate(JNIEnv* env, jobject, jbyteArray public_key, jint level) {
+    if (!valid_level(env, level)) return nullptr;
+    Bytes k(env, public_key);
+    if (!k.ok()) return nullptr;
+    char* error = nullptr;
+    CryptoKemEncapsResult r = cipherbird_ml_kem_encapsulate(k.data(), k.size(), level, &error);
+    return take_encaps(env, r, error, "cipherbird: ML-KEM encapsulation failed");
+}
+
+jbyteArray ml_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, jbyteArray secret_key, jint level) {
+    if (!valid_level(env, level)) return nullptr;
+    Bytes c(env, ciphertext);
+    if (!c.ok()) return nullptr;
+    Bytes k(env, secret_key);
+    if (!k.ok()) return nullptr;
+    return take(env, cipherbird_ml_kem_decapsulate(c.data(), c.size(), k.data(), k.size(), level));
+}
+
+const JNINativeMethod kMethods[] = {
+    {"hybridKemKeygen", "()[[B", reinterpret_cast<void*>(hybrid_kem_keygen)},
+    {"hybridKemEncapsulate", "([B)[[B", reinterpret_cast<void*>(hybrid_kem_encapsulate)},
+    {"hybridKemDecapsulate", "([B[B)[B", reinterpret_cast<void*>(hybrid_kem_decapsulate)},
+    {"mlKemKeygen", "(I)[[B", reinterpret_cast<void*>(ml_kem_keygen)},
+    {"mlKemEncapsulate", "([BI)[[B", reinterpret_cast<void*>(ml_kem_encapsulate)},
+    {"mlKemDecapsulate", "([B[BI)[B", reinterpret_cast<void*>(ml_kem_decapsulate)},
+};
+
+}
+
+bool register_kem(JNIEnv* env, jclass cls) {
+    return register_methods(env, cls, kMethods, static_cast<int>(sizeof(kMethods) / sizeof(kMethods[0])));
+}
+
+}
