@@ -2497,6 +2497,69 @@ CRYPTO_API CryptoBufferResult cipherbird_fips_hpke_p256_open(
 /** Returns version string. Do NOT free. */
 CRYPTO_API const char* cipherbird_version(void);
 
+/* Section: zstd decompression
+ *
+ * zstd decompression (RFC 8878) with an explicit output bound, by the decoder
+ * of the official zstd library (vendored, third_party/zstd). Not cryptography:
+ * it is here so that a platform without a zstd decoder (watchOS, Android) can
+ * read data that was compressed before it was encrypted, such as cipherpack
+ * chunks. Present in every build profile. Return codes of the call below. */
+#define CIPHERBIRD_ZSTD_OK                    0
+#define CIPHERBIRD_ZSTD_ERR_ARGUMENT        (-1)
+#define CIPHERBIRD_ZSTD_ERR_MALFORMED       (-2)
+#define CIPHERBIRD_ZSTD_ERR_TOO_LARGE       (-3)
+#define CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE (-4)
+#define CIPHERBIRD_ZSTD_ERR_TRAILING_DATA   (-5)
+#define CIPHERBIRD_ZSTD_ERR_FRAME_COUNT     (-6)
+#define CIPHERBIRD_ZSTD_ERR_DICTIONARY      (-7)
+#define CIPHERBIRD_ZSTD_ERR_INTERNAL        (-8)
+
+/* Flags of cipherbird_zstd_decompress. */
+#define CIPHERBIRD_ZSTD_ONE_FRAME            1u
+#define CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE 2u
+
+/** Decompresses src, a sequence of zstd frames, into at most max_output bytes.
+ *  Every frame header is checked before anything is decoded or allocated, and
+ *  each check that fails returns its own code:
+ *    CIPHERBIRD_ZSTD_ERR_ARGUMENT        out is NULL, src is NULL with a
+ *                                        non-zero src_len, or flags has an
+ *                                        unknown bit.
+ *    CIPHERBIRD_ZSTD_ERR_MALFORMED       src is empty, does not start with a
+ *                                        frame, or holds a frame that is
+ *                                        truncated, corrupt, uses a reserved
+ *                                        value, or fails its content checksum
+ *                                        or declared content size.
+ *    CIPHERBIRD_ZSTD_ERR_TOO_LARGE       the output would exceed max_output,
+ *                                        by the sizes the frames declare (then
+ *                                        nothing is decoded) or while decoding
+ *                                        a frame that declares none.
+ *    CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE with CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE,
+ *                                        a frame does not declare its size.
+ *    CIPHERBIRD_ZSTD_ERR_TRAILING_DATA   bytes after the last frame that do not
+ *                                        start another frame.
+ *    CIPHERBIRD_ZSTD_ERR_FRAME_COUNT     with CIPHERBIRD_ZSTD_ONE_FRAME, src is
+ *                                        not exactly one zstd frame: a second
+ *                                        frame follows, or a skippable frame
+ *                                        comes anywhere.
+ *    CIPHERBIRD_ZSTD_ERR_DICTIONARY      a frame needs a dictionary; none is
+ *                                        supported.
+ *    CIPHERBIRD_ZSTD_ERR_INTERNAL        out of memory.
+ *  Without CIPHERBIRD_ZSTD_ONE_FRAME, zstd frames and skippable frames may
+ *  follow one another (skippable frames are passed over) and the output is
+ *  the frames' outputs joined. A cipherpack chunk is read with
+ *  CIPHERBIRD_ZSTD_ONE_FRAME and max_output set to the file's chunk_size.
+ *  When every frame declares its size, the output buffer is exactly their sum
+ *  and the decoder needs no other memory than its context (about 96 KB).
+ *  A frame that declares no size is decoded into a buffer of max_output bytes,
+ *  so pass a max_output the device can hold, or require the content size.
+ *  On CIPHERBIRD_ZSTD_OK, *out holds the output, malloc'd by the library
+ *  (data is never NULL, len may be 0); release it with cipherbird_buffer_free(),
+ *  which wipes it. On any other code *out is {NULL, 0}; partial output and the
+ *  decoder context are wiped before the call returns. */
+CRYPTO_API int cipherbird_zstd_decompress(const uint8_t* src, size_t src_len,
+                                          size_t max_output, uint32_t flags,
+                                          CryptoBuffer* out);
+
 #ifdef __cplusplus
 }
 #endif

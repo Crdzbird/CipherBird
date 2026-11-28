@@ -18,6 +18,8 @@ own license, reproduced in the referenced files or upstream repositories:
 - stb_image 2.30, MIT License or public domain, https://github.com/nothings/stb
 - dr_flac 0.13.3, MIT No Attribution or public domain,
   https://github.com/mackron/dr_libs
+- zstd 1.6.0 (the decoder only), BSD License, https://github.com/facebook/zstd
+  (license in third_party/zstd/LICENSE)
 
 For the Apache License 2.0 components, this NOTICE file is the attribution
 required by section 4(d) of that license.

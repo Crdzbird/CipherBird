@@ -4616,3 +4616,5 @@ CRYPTO_API const char* cipherbird_version(void) {
 }
 
 } // extern "C"
+
+#include "cipherbird_zstd.hpp"
