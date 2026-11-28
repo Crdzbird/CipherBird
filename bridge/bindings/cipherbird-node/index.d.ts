@@ -842,6 +842,25 @@ export function cb1PublicVerify(token: string, publicKey: Bytes, expectedFooter?
 export function blake2bKeyed(msg: Bytes, key?: Bytes | null, outLen?: number): Buffer;
 /** blake2bKeyed written into out, whose length selects the digest length; returns out. */
 export function blake2bKeyedInto(out: Buffer, msg: Bytes, key?: Bytes | null): Buffer;
+/** Engine return codes of the zstd refusals. */
+export const ZstdRefusal: Readonly<{
+  malformed: -2; tooLarge: -3; noContentSize: -4; trailingData: -5; frameCount: -6; dictionary: -7;
+}>;
+/** The flag bits of cipherbird_zstd_decompress. */
+export const ZstdFlags: Readonly<{ oneFrame: 1; requireContentSize: 2 }>;
+/** A zstd input the engine refused. */
+export class ZstdError extends Error {
+  readonly code: number;
+  readonly refusal: keyof typeof ZstdRefusal | null;
+}
+/**
+ * Decompresses src, zstd frames (RFC 8878), into at most maxOutput bytes. With oneFrame it must be exactly
+ * one zstd frame (a cipherpack chunk: oneFrame and maxOutput = chunk_size); with requireContentSize every
+ * frame must declare its size. Throws ZstdError naming the refusal.
+ */
+export function zstdDecompress(
+  src: Bytes, maxOutput: number, o?: { oneFrame?: boolean; requireContentSize?: boolean },
+): Buffer;
 export const tokens: {
   formats: typeof tokenFormats; keygen: typeof tokenKeygen; issue: typeof tokenIssue; accept: typeof tokenAccept;
   peekFormat: typeof tokenPeekFormat; peekFooter: typeof tokenPeekFooter;

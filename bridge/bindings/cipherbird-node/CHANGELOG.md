@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `zstdDecompress(src, maxOutput, { oneFrame, requireContentSize })`, bounded
+  zstd decompression by the engine's vendored zstd 1.6.0 decoder, throwing a
+  `ZstdError` whose `refusal` names each refusal. Resolved on first use, so the
+  package still loads an engine built before it; the bundled prebuild gains it
+  with the next Engines import.
+
 ## 1.6.0
 
 - Hardening, with the bundled darwin-arm64 engine from Engines run

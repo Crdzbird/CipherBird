@@ -42,9 +42,11 @@ function resolveLibPath() {
  * triggers the (memoized) load. No `await` is ever required to call crypto.
  */
 let _native = null;
+let _lib = null;
 function ensureLoaded() {
   if (_native) return _native;
   const lib = koffi.load(resolveLibPath());
+  _lib = lib;
 
   /* Structs (registered once, on first load). */
   const CryptoBuffer = koffi.struct('CryptoBuffer', { data: 'void *', len: 'size_t' });
@@ -2389,8 +2391,46 @@ function blake2bKeyedInto(out, msg, key = null) {
   return out;
 }
 
+/*
+ * zstd decompression. Resolved on first use rather than with the table above,
+ * so an engine built before cipherbird_zstd_decompress existed still loads.
+ */
+const ZstdRefusal = Object.freeze({
+  malformed: -2, tooLarge: -3, noContentSize: -4, trailingData: -5, frameCount: -6, dictionary: -7,
+});
+const ZstdFlags = Object.freeze({ oneFrame: 1, requireContentSize: 2 });
+let _zstd = null;
+function zstdNative() {
+  ensureLoaded();
+  if (!_zstd) _zstd = _lib.func('int cipherbird_zstd_decompress(uint8_t*, size_t, size_t, uint32_t, _Out_ CryptoBuffer*)');
+  return _zstd;
+}
+/** A zstd input the engine refused; `refusal` is a key of ZstdRefusal and `code` its engine return code. */
+class ZstdError extends Error {
+  constructor(code) {
+    const refusal = Object.keys(ZstdRefusal).find((k) => ZstdRefusal[k] === code);
+    super(refusal ? `cipherbird: zstd input refused: ${refusal}` : `cipherbird: zstd decompression failed with code ${code}`);
+    this.name = 'ZstdError';
+    this.code = code;
+    this.refusal = refusal || null;
+  }
+}
+/**
+ * Decompresses `src`, zstd frames (RFC 8878), into at most `maxOutput` bytes. With `oneFrame` it must be
+ * exactly one zstd frame; with `requireContentSize` every frame must declare its size. Throws ZstdError.
+ */
+function zstdDecompress(src, maxOutput, { oneFrame = false, requireContentSize = false } = {}) {
+  if (!Number.isSafeInteger(maxOutput) || maxOutput < 0) throw new RangeError('cipherbird: zstd maxOutput must be a non-negative integer');
+  const flags = (oneFrame ? ZstdFlags.oneFrame : 0) | (requireContentSize ? ZstdFlags.requireContentSize : 0);
+  const box = {};
+  const rc = zstdNative()(optr(src), olen(src), maxOutput, flags, box);
+  if (rc !== 0) throw new ZstdError(rc);
+  return takeOutBuf(box);
+}
+
 module.exports = {
   wipe, Secret,
+  zstdDecompress, ZstdError, ZstdRefusal, ZstdFlags,
   SealedTier, Identity, sealedInspect, sealedAddressedTo, Session, Frost, Hpke, Ecvrf, Bbs, Oprf, Opaque,
   Rng, Drbg, Fortuna, StegoAdvanced, Composed, FecScheme, MediaFormat, assessFileHealth,
   Blake3Hasher, blake3Hasher, Noise, noise,
