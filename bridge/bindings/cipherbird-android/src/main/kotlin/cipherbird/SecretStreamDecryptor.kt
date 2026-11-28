@@ -8,7 +8,7 @@ import java.io.Closeable
  * truncated chunk. Always [close] it.
  */
 public class SecretStreamDecryptor internal constructor(private val native: NativeApi, handle: Long) : Closeable {
-    private val handle = NativeHandle(handle, "SecretStream decryptor", native::streamDecFree)
+    private val handle = NativeHandle(handle, "SecretStream decryptor", native::streamDecFree).also { HandleReaper.watch(this, it) }
 
     /** Opens the next chunk. */
     public fun pull(chunk: ByteArray): PulledChunk =

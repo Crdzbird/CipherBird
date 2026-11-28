@@ -71,6 +71,21 @@ class HandleLifecycleTest {
     }
 
     @Test
+    fun aHandleDroppedWithoutCloseIsFreedOnce() {
+        dropWithoutClose()
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (native.freed.isEmpty() && System.nanoTime() < deadline) {
+            System.gc()
+            Thread.sleep(20)
+        }
+        assertEquals(listOf(21L), native.freed)
+    }
+
+    private fun dropWithoutClose() {
+        cb.secretStreamEncryptor(key).push(byteArrayOf(1))
+    }
+
+    @Test
     fun aClosedDecryptorRefusesToPull() {
         val dec = cb.secretStreamDecryptor(key, ByteArray(24))
         dec.close()

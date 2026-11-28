@@ -7,7 +7,7 @@ package cipherbird
 internal class FakeNative : NativeApi {
     val calls = mutableListOf<String>()
     var lastArguments: List<Any?> = emptyList()
-    val freed = mutableListOf<Long>()
+    val freed: MutableList<Long> = java.util.Collections.synchronizedList(mutableListOf())
     var initResult = 0
     var hasherUpdateResult = true
     var pulledTag = 0

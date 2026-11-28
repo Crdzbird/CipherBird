@@ -68,7 +68,7 @@ class ArgumentChecksTest {
         refused { cb.argon2idVerifyStr("pass\u0000", "\$argon2id\$") }
         refused { cb.argon2idVerifyStr("pass", "\$argon2id\u0000") }
         refused { cb.argon2idDerive("a\u0000", ByteArray(16), 32, 2, 8L shl 20) }
-        refused { cb.molecularSeal(byteArrayOf(), "pass\u0000phrase") }
+        refused { cb.molecularSeal(byteArrayOf(), "pass\u0000phrase", 2, 8L shl 20) }
         refused { cb.molecularOpen(byteArrayOf(), byteArrayOf(0)) }
     }
 
@@ -77,7 +77,14 @@ class ArgumentChecksTest {
         refused { cb.argon2idHashStr("password", -1, 8L shl 20) }
         refused { cb.argon2idHashStr("password", 2, -1) }
         refused { cb.argon2idDerive("password", ByteArray(16), 32, 2, -1) }
-        refused { cb.molecularSeal(byteArrayOf(), "passphrase", ops = -1) }
+        refused { cb.molecularSeal(byteArrayOf(), "passphrase", -1, 8L shl 20) }
+    }
+
+    @Test
+    fun molecularSealRefusesTheEngineDefaultCosts() {
+        refused { cb.molecularSeal(byteArrayOf(), "passphrase", 0, 8L shl 20) }
+        refused { cb.molecularSeal(byteArrayOf(), "passphrase", 2, 0) }
+        refused { cb.molecularSeal(byteArrayOf(), byteArrayOf(1), 0, 0) }
     }
 
     @Test

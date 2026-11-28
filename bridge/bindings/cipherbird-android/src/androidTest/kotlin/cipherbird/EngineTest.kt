@@ -141,7 +141,7 @@ class EngineTest {
 
         val ops = 2L
         val mem = 8L shl 20
-        val env = cb.molecularSeal("note".toByteArray(), "correct horse", byteArrayOf(), ops, mem)
+        val env = cb.molecularSeal("note".toByteArray(), "correct horse", ops, mem)
         assertArrayEquals("note".toByteArray(), cb.molecularOpen(env, "correct horse"))
         assertThrows(CipherBirdException::class.java) { cb.molecularOpen(env, "wrong horse") }
     }

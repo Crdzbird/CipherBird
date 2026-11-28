@@ -25,10 +25,12 @@ for abi in "${ABIS[@]}"; do
     ok "staged engine for $abi"
 done
 
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
-if [[ ! -f "$MODULE/local.properties" ]]; then
-    echo "sdk.dir=$SDK" > "$MODULE/local.properties"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [[ -z "$SDK" && "$(uname -s)" == "Darwin" ]]; then
+    SDK="$HOME/Library/Android/sdk"
 fi
+[[ -n "$SDK" && -d "$SDK" ]] || die "no Android SDK at '${SDK}': set ANDROID_HOME"
+echo "sdk.dir=$SDK" > "$MODULE/local.properties"
 
 log "Building the AAR and publishing it to the module's local Maven repository"
 (cd "$MODULE" && ./gradlew --no-daemon assembleRelease publishReleasePublicationToLocalRepository)

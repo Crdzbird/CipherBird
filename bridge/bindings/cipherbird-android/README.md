@@ -91,7 +91,14 @@ Behaviour:
   because the engine takes them as C strings.
 - All methods are thread safe. `Blake3Hasher`, `SecretStreamEncryptor` and
   `SecretStreamDecryptor` are `Closeable` and synchronize their own use, so a
-  handle is never used after it is freed. Close them, or use `use {}`.
+  handle is never used after it is freed. Close them, or use `use {}`. A
+  handle dropped without `close()` is still freed, and its state wiped, after
+  the garbage collector finds it unreachable, but that can be much later.
+- `molecularSeal` takes its Argon2id costs (`ops` passes, `mem` bytes) as
+  required arguments and refuses 0. The engine's own default is libsodium's
+  SENSITIVE preset, 1 GiB per call, which a watch or a 32-bit phone cannot
+  spare. `ops = 3, mem = 64L shl 20` (64 MiB) suits most phones; a watch may
+  need less. `mem` must be a multiple of 1024.
 
 ## Build
 

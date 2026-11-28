@@ -144,14 +144,19 @@ public class CipherBird internal constructor(private val native: NativeApi) {
         return native.molecularOpenWithKey(ct, key, aad)
     }
 
-    /** MolecularVault seal under an Argon2id stretched [passphrase]; 0 and 0 select the SENSITIVE preset. */
-    public fun molecularSeal(pt: ByteArray, passphrase: String, aad: ByteArray = EMPTY, ops: Long = 0, mem: Long = 0): ByteArray =
-        wiped(Checks.utf8(passphrase, "passphrase")) { molecularSeal(pt, it, aad, ops, mem) }
+    /**
+     * MolecularVault seal under [passphrase], stretched by Argon2id at [ops]
+     * passes and [mem] bytes. Both costs are required and must be positive:
+     * the engine's own default is libsodium's SENSITIVE preset (1 GiB), more
+     * memory than a watch or a 32-bit phone can give one call.
+     */
+    public fun molecularSeal(pt: ByteArray, passphrase: String, ops: Long, mem: Long, aad: ByteArray = EMPTY): ByteArray =
+        wiped(Checks.utf8(passphrase, "passphrase")) { molecularSeal(pt, it, ops, mem, aad) }
 
     /** [molecularSeal] for a passphrase held as UTF-8 bytes. */
-    public fun molecularSeal(pt: ByteArray, passphrase: ByteArray, aad: ByteArray = EMPTY, ops: Long = 0, mem: Long = 0): ByteArray {
+    public fun molecularSeal(pt: ByteArray, passphrase: ByteArray, ops: Long, mem: Long, aad: ByteArray = EMPTY): ByteArray {
         Checks.text(passphrase, "passphrase")
-        Checks.costs(ops, mem)
+        Checks.explicitCosts(ops, mem)
         return native.molecularSeal(pt, passphrase, aad, ops, mem)
     }
 

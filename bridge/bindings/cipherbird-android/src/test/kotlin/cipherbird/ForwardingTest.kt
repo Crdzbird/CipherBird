@@ -55,7 +55,7 @@ class ForwardingTest {
         assertEquals(6, sent.size)
         assertTrue(sent.all { it == 0.toByte() })
 
-        cb.molecularSeal(byteArrayOf(1), "passphrase")
+        cb.molecularSeal(byteArrayOf(1), "passphrase", 2, 8L shl 20)
         assertTrue((native.lastArguments[1] as ByteArray).all { it == 0.toByte() })
     }
 

@@ -8,7 +8,7 @@ import java.io.Closeable
  * (or use it inside `use {}`) to free the native state.
  */
 public class Blake3Hasher internal constructor(private val native: NativeApi, handle: Long) : Closeable {
-    private val handle = NativeHandle(handle, "BLAKE3 hasher", native::blake3HasherFree)
+    private val handle = NativeHandle(handle, "BLAKE3 hasher", native::blake3HasherFree).also { HandleReaper.watch(this, it) }
 
     /** Adds [data] to the digest. Fails after [finalize]. */
     public fun update(data: ByteArray): Blake3Hasher {

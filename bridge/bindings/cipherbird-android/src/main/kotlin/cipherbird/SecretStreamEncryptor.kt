@@ -7,7 +7,7 @@ import java.io.Closeable
  * [header] first, then every [push] and the one [finish]. Always [close] it.
  */
 public class SecretStreamEncryptor internal constructor(private val native: NativeApi, handle: Long) : Closeable {
-    private val handle = NativeHandle(handle, "SecretStream encryptor", native::streamEncFree)
+    private val handle = NativeHandle(handle, "SecretStream encryptor", native::streamEncFree).also { HandleReaper.watch(this, it) }
 
     /** The 24 byte header the decryptor needs. */
     public val header: ByteArray =

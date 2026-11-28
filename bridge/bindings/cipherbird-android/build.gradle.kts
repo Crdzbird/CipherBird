@@ -20,11 +20,20 @@ version = providers.gradleProperty("cipherbird.version").get()
 
 val engineDir = layout.projectDirectory.dir("engines").asFile
 val repoVectors = layout.projectDirectory.dir("../../../tests/vectors").asFile
-val blake3Tarball = layout.projectDirectory.file("../../../third_party/android/src/blake3-1.5.4.tar.gz").asFile
+val blake3Version = Regex("""(?m)^BLAKE3_VERSION="([^"]+)"""")
+    .find(layout.projectDirectory.file("../../../scripts/android/lib/common.sh").asFile.readText())
+    ?.groupValues?.get(1)
+    ?: error("BLAKE3_VERSION is not set in scripts/android/lib/common.sh")
+val blake3Tarball = layout.projectDirectory.file("../../../third_party/android/src/blake3-$blake3Version.tar.gz").asFile
 val blake3VectorDir = layout.buildDirectory.dir("generated/blake3-vectors")
 
 val blake3TestVectors = tasks.register<Copy>("blake3TestVectors") {
     description = "Extracts the official BLAKE3 test vectors from the pinned BLAKE3 source tarball."
+    doFirst {
+        check(blake3Tarball.isFile) {
+            "missing $blake3Tarball: run scripts/android/build_all.sh once to fetch the pinned BLAKE3 source"
+        }
+    }
     from(tarTree(resources.gzip(blake3Tarball))) {
         include("*/test_vectors/test_vectors.json")
         eachFile { path = "blake3/$name" }

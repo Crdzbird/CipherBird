@@ -32,6 +32,12 @@ internal object Checks {
         require(ops >= 0 && mem >= 0) { "cipherbird: Argon2id costs must not be negative" }
     }
 
+    fun explicitCosts(ops: Long, mem: Long) {
+        require(ops > 0 && mem > 0) {
+            "cipherbird: Argon2id costs must be positive; 0 would select the 1 GiB SENSITIVE preset"
+        }
+    }
+
     /** The UTF-8 bytes of [value], refused when it holds U+0000, which a C string would cut short. */
     fun utf8(value: String, what: String): ByteArray {
         require(value.indexOf('\u0000') < 0) { "cipherbird: $what must not contain U+0000" }
