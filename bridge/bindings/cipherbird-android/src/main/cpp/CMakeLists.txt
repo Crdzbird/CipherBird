@@ -28,6 +28,7 @@ add_library(cipherbird_jni SHARED
     jni_aead.cpp
     jni_sign.cpp
     jni_kem.cpp
+    jni_zstd.cpp
 )
 target_include_directories(cipherbird_jni PRIVATE "${CIPHERBIRD_BRIDGE_DIR}")
 target_link_libraries(cipherbird_jni PRIVATE cipherbird_c)

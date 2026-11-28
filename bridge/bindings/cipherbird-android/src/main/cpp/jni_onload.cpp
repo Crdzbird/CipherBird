@@ -11,7 +11,8 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     jclass cls = env->FindClass("cipherbird/Jni");
     if (cls == nullptr) return JNI_ERR;
     const bool ok = cbjni::register_hash(env, cls) && cbjni::register_aead(env, cls) &&
-                    cbjni::register_sign(env, cls) && cbjni::register_kem(env, cls);
+                    cbjni::register_sign(env, cls) && cbjni::register_kem(env, cls) &&
+                    cbjni::register_zstd(env, cls);
     env->DeleteLocalRef(cls);
     return ok ? JNI_VERSION_1_6 : JNI_ERR;
 }

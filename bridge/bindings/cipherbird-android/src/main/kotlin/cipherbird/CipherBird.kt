@@ -251,6 +251,32 @@ public class CipherBird internal constructor(private val native: NativeApi) {
         level: MlKemLevel = MlKemLevel.ML_KEM_768,
     ): ByteArray = native.mlKemDecapsulate(ciphertext, secretKey, level.value)
 
+    /**
+     * Decompresses [src], zstd frames (RFC 8878), into at most [maxOutput]
+     * bytes with the engine's bounded zstd decoder. With [oneFrame], [src]
+     * must be exactly one zstd frame (no second frame, no skippable frame);
+     * with [requireContentSize], every frame must declare its size. Every
+     * header is checked before anything is decoded, so a frame that declares
+     * more than [maxOutput] costs nothing. A frame that declares no size is
+     * decoded into a buffer of [maxOutput] bytes. A cipherpack chunk body is
+     * read with `oneFrame = true` and [maxOutput] set to the file's
+     * `chunk_size`. A refused input raises [ZstdException] naming the reason.
+     */
+    public fun zstdDecompress(
+        src: ByteArray,
+        maxOutput: Int,
+        oneFrame: Boolean = false,
+        requireContentSize: Boolean = false,
+    ): ByteArray {
+        Checks.nonNegative(maxOutput, "zstd maximum output")
+        val flags = (if (oneFrame) ZSTD_ONE_FRAME else 0) or (if (requireContentSize) ZSTD_REQUIRE_CONTENT_SIZE else 0)
+        val code = IntArray(1)
+        val out = native.zstdDecompress(src, maxOutput, flags, code)
+        if (out != null && code[0] == 0) return out
+        throw ZstdRefusal.of(code[0])?.let(::ZstdException)
+            ?: CipherBirdException("cipherbird: zstd decompression failed with code ${code[0]}")
+    }
+
     private fun pair(parts: Array<ByteArray>): KeyPair = KeyPair(parts[0], parts[1])
 
     private fun encaps(parts: Array<ByteArray>): Encaps = Encaps(parts[0], parts[1])
@@ -274,6 +300,9 @@ public class CipherBird internal constructor(private val native: NativeApi) {
 
         /** Bytes a SecretStream chunk adds to its plaintext (tag byte and MAC). */
         public const val SECRET_STREAM_CHUNK_OVERHEAD: Int = 17
+
+        private const val ZSTD_ONE_FRAME: Int = 1
+        private const val ZSTD_REQUIRE_CONTENT_SIZE: Int = 2
 
         private val EMPTY = ByteArray(0)
     }

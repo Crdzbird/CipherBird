@@ -71,6 +71,8 @@ internal class Jni private constructor() : NativeApi {
     external override fun mlKemEncapsulate(publicKey: ByteArray, level: Int): Array<ByteArray>
     external override fun mlKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray, level: Int): ByteArray
 
+    external override fun zstdDecompress(src: ByteArray, maxOutput: Int, flags: Int, codeOut: IntArray): ByteArray?
+
     internal companion object {
         /** The process wide instance; loading the libraries the first time it is read. */
         val instance: Jni by lazy {

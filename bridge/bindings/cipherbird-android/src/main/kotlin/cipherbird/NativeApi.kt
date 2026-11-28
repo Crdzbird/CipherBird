@@ -63,4 +63,7 @@ internal interface NativeApi {
     fun mlKemKeygen(level: Int): Array<ByteArray>
     fun mlKemEncapsulate(publicKey: ByteArray, level: Int): Array<ByteArray>
     fun mlKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray, level: Int): ByteArray
+
+    /** Writes the engine's return code to codeOut[0]; returns the output only when that code is 0. */
+    fun zstdDecompress(src: ByteArray, maxOutput: Int, flags: Int, codeOut: IntArray): ByteArray?
 }

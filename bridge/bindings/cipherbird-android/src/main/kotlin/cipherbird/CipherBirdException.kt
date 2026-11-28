@@ -7,4 +7,4 @@ package cipherbird
  * [IllegalArgumentException] instead, and a closed handle raises
  * [IllegalStateException].
  */
-public class CipherBirdException(message: String) : RuntimeException(message)
+public open class CipherBirdException(message: String) : RuntimeException(message)

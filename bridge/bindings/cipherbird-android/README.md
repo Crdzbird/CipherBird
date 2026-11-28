@@ -12,12 +12,12 @@ Flutter apps keep using the `cipherbird` plugin; this AAR is for native code.
 
 | ABI | `libcipherbird_c.so` (engine) | `libcipherbird_jni.so` (glue) | LOAD alignment |
 |---|---|---|---|
-| arm64-v8a | 4.8 MB | 33 KB | 16 KB |
+| arm64-v8a | 4.9 MB | 33 KB | 16 KB |
 | armeabi-v7a | 3.6 MB | 22 KB | engine 4 KB, glue 16 KB |
-| x86_64 | 6.2 MB | 32 KB | 16 KB |
+| x86_64 | 6.3 MB | 32 KB | 16 KB |
 
 - `libcipherbird_c.so` is the unchanged engine that `scripts/android/build_all.sh`
-  builds for the Flutter plugin (all 356 `cipherbird_*` functions, its
+  builds for the Flutter plugin (all 357 `cipherbird_*` functions, its
   dependencies linked in statically). It ships under its SONAME,
   `libcipherbird_c.so`. The Flutter plugin ships the same file renamed to
   `libcipherbird.so`.
@@ -67,6 +67,7 @@ cb.secretStreamEncryptor(streamKey).use { enc ->
 | Streams | `secretStreamEncryptor` (`header`, `push`, `finish`), `secretStreamDecryptor` (`pull` returning `PulledChunk`) |
 | Signatures | `ed25519Keygen`, `ed25519KeygenFromSeed`, `ed25519Sign`, `ed25519Verify`, `hybridSigKeygen`, `hybridSigSign`, `hybridSigVerify`, `mlDsaKeygen`, `mlDsaSign`, `mlDsaVerify` |
 | KEM | `hybridKemKeygen`, `hybridKemEncapsulate`, `hybridKemDecapsulate`, `mlKemKeygen`, `mlKemEncapsulate`, `mlKemDecapsulate` |
+| Compression | `zstdDecompress` |
 
 This covers every CipherBird call that ojo's Dart facade
 (`ojo_crypto`: `CipherbirdEngine`, `CipherbirdHashSink`,
@@ -94,6 +95,15 @@ Behaviour:
   handle is never used after it is freed. Close them, or use `use {}`. A
   handle dropped without `close()` is still freed, and its state wiped, after
   the garbage collector finds it unreachable, but that can be much later.
+- `zstdDecompress(src, maxOutput, oneFrame, requireContentSize)` decodes zstd
+  frames with the engine's vendored zstd 1.6.0 decoder and never returns more
+  than `maxOutput` bytes. A refused input is a `ZstdException`, a
+  `CipherBirdException` whose `refusal` is one `ZstdRefusal` (`MALFORMED`,
+  `TOO_LARGE`, `NO_CONTENT_SIZE`, `TRAILING_DATA`, `FRAME_COUNT`,
+  `DICTIONARY`). Every frame header is checked before decoding, so a frame
+  that declares more than `maxOutput` costs nothing; a frame that declares no
+  size is decoded into a `maxOutput` byte buffer. A cipherpack chunk body is
+  read with `oneFrame = true` and `maxOutput` set to the file's `chunk_size`.
 - `molecularSeal` takes its Argon2id costs (`ops` passes, `mem` bytes) as
   required arguments and refuses 0. The engine's own default is libsodium's
   SENSITIVE preset, 1 GiB per call, which a watch or a 32-bit phone cannot

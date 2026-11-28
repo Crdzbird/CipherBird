@@ -74,5 +74,6 @@ bool register_hash(JNIEnv* env, jclass cls);
 bool register_aead(JNIEnv* env, jclass cls);
 bool register_sign(JNIEnv* env, jclass cls);
 bool register_kem(JNIEnv* env, jclass cls);
+bool register_zstd(JNIEnv* env, jclass cls);
 
 }
