@@ -60,13 +60,16 @@ openssl_target() {
 # Extra Configure arguments for the watchOS builds: the deployment target
 # (the iOS cross targets carry none), and for arm64_32 the target defined in
 # openssl_watchos.conf with no-asm and constant-time C AES (see that file).
+# They go into the ARCH_OPTIONS array so a repository path with spaces stays
+# one argument.
 openssl_arch_options() {
     local slice="$1" arch="$2"
+    ARCH_OPTIONS=()
     case "$slice" in
         watchos|watchsimulator)
-            printf '%s' "$(slice_version_flag "$slice")"
+            ARCH_OPTIONS+=("$(slice_version_flag "$slice")")
             if [[ "$arch" == "arm64_32" ]]; then
-                printf ' %s' "--config=$REPO_ROOT/scripts/ios/deps/openssl_watchos.conf" no-asm -DOPENSSL_AES_CONST_TIME
+                ARCH_OPTIONS+=("--config=$REPO_ROOT/scripts/ios/deps/openssl_watchos.conf" no-asm -DOPENSSL_AES_CONST_TIME)
             fi
             ;;
     esac
@@ -79,6 +82,7 @@ for arch in "${ARCHES[@]}"; do
     extract_to "$ARCHIVE" "$work/src"
 
     target="$(openssl_target "$SLICE" "$arch")"
+    openssl_arch_options "$SLICE" "$arch"
     log "openssl: Configure $target for $SLICE/$arch"
     (
         cd "$work/src"
@@ -90,7 +94,7 @@ for arch in "${ARCHES[@]}"; do
             no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
             no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib \
         $TRIM_OPTIONS \
-            $(openssl_arch_options "$SLICE" "$arch") \
+            ${ARCH_OPTIONS[@]+"${ARCH_OPTIONS[@]}"} \
             --prefix="$work/install" \
             > "$work/configure.log" 2>&1 || { tail -40 "$work/configure.log"; die "openssl configure failed"; }
 

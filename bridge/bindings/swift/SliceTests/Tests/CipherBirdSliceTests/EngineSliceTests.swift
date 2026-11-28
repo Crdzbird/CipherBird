@@ -4,8 +4,8 @@ import XCTest
 /// Runs every statically linked dependency of the CipherBird XCFramework once,
 /// through the C ABI, on whatever slice the test host loads: libsodium,
 /// BLAKE3, OpenSSL libcrypto (through MolecularVault's AES-256-GCM-SIV
-/// layer), liboqs, blst and secp256k1. Used to prove a new slice links and
-/// runs, for example a watchOS simulator.
+/// layer), liboqs, blst, secp256k1 and the dr_flac decoder. Used to prove a
+/// new slice links and runs, for example a watchOS simulator or watch.
 final class EngineSliceTests: XCTestCase {
     override func setUp() {
         super.setUp()
@@ -23,7 +23,7 @@ final class EngineSliceTests: XCTestCase {
     }
 
     func testEd25519KnownAnswer() throws {
-        let seed = bytes("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+        let seed = try bytes("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
         var pair = seed.withUnsafeBufferPointer { cipherbird_ed25519_keygen_from_seed($0.baseAddress, $0.count) }
         defer { cipherbird_keypair_free(&pair) }
         XCTAssertEqual(hex(contents(pair.public_key)), "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
@@ -63,7 +63,11 @@ final class EngineSliceTests: XCTestCase {
         var encaps = publicKey.withUnsafeBufferPointer {
             cipherbird_ml_kem_encapsulate($0.baseAddress, $0.count, 1, &error)
         }
-        XCTAssertNil(error)
+        if let error {
+            let message = String(cString: error)
+            cipherbird_str_free(error)
+            throw EngineError(description: message)
+        }
         let ciphertext = contents(encaps.ciphertext)
         let shared = contents(encaps.shared_secret)
         cipherbird_buffer_free(&encaps.ciphertext)
@@ -91,6 +95,26 @@ final class EngineSliceTests: XCTestCase {
         XCTAssertEqual(verify(message, signature, contents(pair.public_key)) { cipherbird_bls_verify($0, $1, $2, $3, $4, $5) }, 1)
         let other = Array("not bls".utf8)
         XCTAssertNotEqual(verify(other, signature, contents(pair.public_key)) { cipherbird_bls_verify($0, $1, $2, $3, $4, $5) }, 1)
+    }
+
+    func testFlacSteganographyDecodesTheCarrier() throws {
+        let cover = try fixture("carrier", "flac")
+        let reference = try Data(contentsOf: fixture("carrier", "pcm"))
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cipherbird-slice-\(UUID().uuidString).flac")
+        defer { try? FileManager.default.removeItem(at: output) }
+        let payload = Array("hidden on a watch".utf8)
+        var embedded = payload.withUnsafeBufferPointer {
+            cipherbird_stego_embed(cover.path, $0.baseAddress, $0.count, output.path)
+        }
+        try check(&embedded)
+        var extracted = cipherbird_stego_extract(output.path)
+        XCTAssertEqual(try take(&extracted), payload)
+        let written = try samples(ofWav: Data(contentsOf: output))
+        let expected = samples(ofPcm: reference)
+        XCTAssertEqual(written.count, expected.count)
+        let drift = zip(written, expected).map { abs(Int($0) - Int($1)) }.reduce(0, +) / max(expected.count, 1)
+        XCTAssertLessThan(drift, 64, "the carrier decoded to different audio")
     }
 
     func testSecp256k1SignVerify() throws {

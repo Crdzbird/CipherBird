@@ -578,12 +578,16 @@ android-aar:
 	@bash scripts/android/build_aar.sh
 
 # ── iOS XCFramework (reuses prebuilt third_party/ios deps) ───────────────────
+# The watchOS slices are opt-in: they are rebuilt whenever their dependencies
+# have been built (scripts/ios/build_all.sh ... watchos watchsimulator), so
+# reassembling the framework never drops them. IOS_SLICES overrides the set.
+IOS_SLICES ?= iphoneos iphonesimulator macosx $(notdir $(wildcard third_party/ios/watchos third_party/ios/watchsimulator))
 .PHONY: ios
 ios:
 	$(call hdr,iOS XCFramework)
 	@if command -v xcodebuild >/dev/null 2>&1; then \
-		for s in iphoneos iphonesimulator macosx; do bash scripts/ios/build_cipherbird_slice.sh $$s; done && \
-		bash scripts/ios/assemble_xcframework.sh iphoneos iphonesimulator macosx; \
+		for s in $(IOS_SLICES); do bash scripts/ios/build_cipherbird_slice.sh $$s; done && \
+		bash scripts/ios/assemble_xcframework.sh $(IOS_SLICES); \
 	else echo "Xcode not found — skipping"; fi
 
 # ── Tests ────────────────────────────────────────────────────────────────────

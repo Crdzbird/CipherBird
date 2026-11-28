@@ -107,10 +107,27 @@ its portable C code, and blst its 32-bit portable C path. Those choices live in
 `scripts/ios/deps/` (`openssl_watchos.conf`, `build_liboqs.sh`,
 `build_blst.sh`). One cost of `no-asm`: OpenSSL's C GHASH and POLYVAL (the
 AES-GCM and AES-GCM-SIV authenticators) use 4-bit lookup tables, which are not
-constant-time against cache-timing attacks the way the ARMv8 PMULL assembly is;
-on arm64_32 that reaches MolecularVault's AES-256-GCM-SIV layer. libsodium,
-which covers the rest of the AEADs, is unaffected. The simulator runs arm64 only, so the arm64_32 code is built
-and linked here but runs only on a real watch.
+constant-time against cache-timing attacks the way the ARMv8 PMULL assembly is.
+On arm64_32 that reaches every AES-GCM and AES-GCM-SIV call that goes through
+OpenSSL:
+
+- MolecularVault's AES-256-GCM-SIV layer, and the Suite and Flagship tiers
+  built on it;
+- HPKE with an AES-128-GCM or AES-256-GCM suite;
+- the fips profile's AES-256-GCM and its P-256 HPKE;
+- `Aes256Gcm` whenever libsodium reports no hardware AES-GCM and the OpenSSL
+  fallback runs.
+
+XChaCha20-Poly1305, ChaCha20-Poly1305 and SecretStream use no lookup tables
+and are unaffected, so on a watch prefer them wherever there is a choice, for
+example the ChaCha20-Poly1305 AEAD for HPKE.
+
+The simulator runs arm64 only, so the arm64_32 code is built and linked here
+but runs only on a real watch. The slice build treats an inline assembly
+operand width mismatch as an error, which is how 32-bit ARM assembly compiled
+for arm64_32 shows itself, and `SliceTests` includes a FLAC steganography
+round trip; run it on a watch (`xcodebuild test` with a paired arm64_32 watch
+as the destination) before shipping a change to the engine.
 
 ---
 
