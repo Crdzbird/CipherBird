@@ -3,7 +3,8 @@
 A companion test package for the CipherBird Swift package one directory up.
 It runs every dependency bundled in `CipherBird.xcframework` once, through the
 C ABI, on the slice the test host loads: libsodium, BLAKE3, OpenSSL libcrypto,
-liboqs, blst, secp256k1 and the dr_flac decoder behind FLAC steganography. It
+liboqs, blst, secp256k1, the dr_flac decoder behind FLAC steganography and
+the zstd decoder behind `cipherbird_zstd_decompress`. It
 lives apart from that package because its scheme would otherwise also build
 the macOS-only SwiftUI demo, which cannot compile for iOS or watchOS.
 
@@ -32,3 +33,8 @@ xcodebuild test -scheme CipherBirdSliceTests-Package -destination 'platform=watc
 tone mixed with pink noise, 16-bit mono at 44.1 kHz, made with ffmpeg;
 `carrier.pcm` is the same audio decoded to raw 16-bit little-endian samples,
 the reference the FLAC test compares the decoded carrier against.
+
+`Tests/CipherBirdSliceTests/Fixtures/zstd_vectors.json` is a copy of
+`tests/vectors/zstd/vectors.json`, written by the same generator
+(`tests/vectors/zstd/generate.py`) because a test bundle that runs on a watch
+needs the file itself; the C++ suite fails if the two ever differ.
