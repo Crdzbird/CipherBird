@@ -9,10 +9,10 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 source "$SCRIPT_DIR/../lib/common.sh"
 
 SLICE="${1:-}"
-[[ -z "$SLICE" ]] && die "Usage: $0 <iphoneos|iphonesimulator|macosx>"
+[[ -z "$SLICE" ]] && die "Usage: $0 <iphoneos|iphonesimulator|macosx|watchos|watchsimulator>"
 
 # The macOS slice is a desktop engine and keeps EC and ECDSA for P-256; the
-# device slices configure them out (scripts/lib/openssl_trim.sh).
+# device slices (iOS and watchOS) configure them out (scripts/lib/openssl_trim.sh).
 TRIM_CLASS=device
 [[ "$SLICE" == "macosx" ]] && TRIM_CLASS=desktop
 TRIM_OPTIONS="$(bash "$REPO_ROOT/scripts/lib/openssl_trim.sh" "$TRIM_CLASS")"
@@ -35,8 +35,6 @@ PREFIX="$(slice_prefix "$SLICE")"
 WORK_BASE="$BUILD_ROOT/deps/openssl/$SLICE"
 ARCHES=($(slice_arches "$SLICE"))
 
-mkdir -p "$PREFIX/lib" "$PREFIX/include"
-
 # Configure targets: OpenSSL has built-in target names for each SDK
 openssl_target() {
     local slice="$1" arch="$2"
@@ -50,10 +48,30 @@ openssl_target() {
         macosx)
             [[ "$arch" == "arm64" ]] && echo "darwin64-arm64-cc" || echo "darwin64-x86_64-cc"
             ;;
+        watchos)
+            [[ "$arch" == "arm64_32" ]] && echo "watchos-arm64_32-cross" || echo "ios64-cross"
+            ;;
+        watchsimulator)
+            echo "ios64-cross"
+            ;;
     esac
 }
 
-PER_ARCH_CRYPTO=()
+# Extra Configure arguments for the watchOS builds: the deployment target
+# (the iOS cross targets carry none), and for arm64_32 the target defined in
+# openssl_watchos.conf with no-asm and constant-time C AES (see that file).
+openssl_arch_options() {
+    local slice="$1" arch="$2"
+    case "$slice" in
+        watchos|watchsimulator)
+            printf '%s' "$(slice_version_flag "$slice")"
+            if [[ "$arch" == "arm64_32" ]]; then
+                printf ' %s' "--config=$REPO_ROOT/scripts/ios/deps/openssl_watchos.conf" no-asm -DOPENSSL_AES_CONST_TIME
+            fi
+            ;;
+    esac
+}
+
 for arch in "${ARCHES[@]}"; do
     work="$WORK_BASE/$arch"
     rm -rf "$work"
@@ -67,10 +85,12 @@ for arch in "${ARCHES[@]}"; do
         export CROSS_TOP="$(xcrun --sdk "$(slice_sdk "$SLICE")" --show-sdk-platform-path)/Developer"
         export CROSS_SDK="$(basename "$(xcrun --sdk "$(slice_sdk "$SLICE")" --show-sdk-path)")"
 
+        # shellcheck disable=SC2046
         ./Configure "$target" \
             no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
             no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib \
         $TRIM_OPTIONS \
+            $(openssl_arch_options "$SLICE" "$arch") \
             --prefix="$work/install" \
             > "$work/configure.log" 2>&1 || { tail -40 "$work/configure.log"; die "openssl configure failed"; }
 
@@ -85,16 +105,8 @@ for arch in "${ARCHES[@]}"; do
             || { tail -80 "$work/make.log"; die "openssl build failed"; }
         make install_dev > "$work/install.log" 2>&1
     )
-    PER_ARCH_CRYPTO+=("$work/install/lib/libcrypto.a")
-
-    # Headers from first arch only (identical across arches)
-    if [[ "$arch" == "${ARCHES[0]}" ]]; then
-        cp -R "$work/install/include/"* "$PREFIX/include/"
-    fi
+    install_arch_build "$SLICE" "$arch" "$work/install/lib/libcrypto.a" "$work/install/include"
 done
-
-log "Lipo-merging libcrypto arches: ${ARCHES[*]}"
-lipo -create "${PER_ARCH_CRYPTO[@]}" -output "$PREFIX/lib/libcrypto.a"
 
 printf '%s\n' "$TRIM_OPTIONS" > "$TRIM_RECORD"
 mark_built "$SLICE" "openssl"

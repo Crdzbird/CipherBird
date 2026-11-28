@@ -2,7 +2,8 @@
 # Shared environment for cipherbird iOS build scripts.
 #
 # Provides: REPO_ROOT, SRC_DIR, DEPS_ROOT, log, die, slice-aware helpers.
-# Expects callers to set SLICE (iphoneos | iphonesimulator | macosx).
+# Expects callers to set SLICE (iphoneos | iphonesimulator | macosx |
+# watchos | watchsimulator).
 
 set -euo pipefail
 
@@ -50,11 +51,16 @@ slice_sdk() { echo "$1"; }
 # Note: simulator is arm64-only — Apple Silicon Macs run the arm64 simulator
 # natively and Rosetta handles anything else. Keeping simulator single-arch
 # avoids per-arch cross-compile + lipo complexity in liboqs.
+# The watchOS device slice is one fat archive with both arm64_32 (Series 4 to
+# Series 8, SE, Ultra 1: 64-bit registers, 32-bit pointers) and arm64 (newer
+# watches on watchOS 26), which is how Apple expects watchOS device binaries.
 slice_arches() {
     case "$1" in
         iphoneos)         echo "arm64" ;;
         iphonesimulator)  echo "arm64" ;;
         macosx)           echo "arm64" ;;
+        watchos)          echo "arm64_32 arm64" ;;
+        watchsimulator)   echo "arm64" ;;
         *)                die "Unknown slice: $1" ;;
     esac
 }
@@ -64,6 +70,7 @@ slice_min_version() {
     case "$1" in
         iphoneos|iphonesimulator)  echo "15.0" ;;
         macosx)                    echo "12.0" ;;
+        watchos|watchsimulator)    echo "10.0" ;;
         *)                         die "Unknown slice: $1" ;;
     esac
 }
@@ -76,6 +83,8 @@ slice_version_flag() {
         iphoneos)         echo "-miphoneos-version-min=$v" ;;
         iphonesimulator)  echo "-mios-simulator-version-min=$v" ;;
         macosx)           echo "-mmacosx-version-min=$v" ;;
+        watchos)          echo "-mwatchos-version-min=$v" ;;
+        watchsimulator)   echo "-mwatchos-simulator-version-min=$v" ;;
     esac
 }
 
@@ -86,7 +95,27 @@ arch_triple() {
         iphoneos)         echo "${arch}-apple-darwin" ;;
         iphonesimulator)  echo "${arch}-apple-darwin" ;;
         macosx)           echo "${arch}-apple-darwin" ;;
+        watchos|watchsimulator)
+            [[ "$arch" == "arm64_32" ]] && echo "aarch64-apple-darwin" || echo "${arch}-apple-darwin" ;;
     esac
+}
+
+# IOS_PLATFORM value for cmake/ios.toolchain.cmake
+slice_cmake_platform() {
+    case "$1" in
+        iphoneos)         echo "OS" ;;
+        iphonesimulator)  echo "SIMULATOR" ;;
+        macosx)           echo "MAC" ;;
+        watchos)          echo "WATCHOS" ;;
+        watchsimulator)   echo "WATCHSIMULATOR" ;;
+        *)                die "Unknown slice: $1" ;;
+    esac
+}
+
+# True when a slice is built per architecture and lipo-merged (watchos).
+slice_is_fat() {
+    local arches; arches=($(slice_arches "$1"))
+    [[ ${#arches[@]} -gt 1 ]]
 }
 
 # ─── Tool discovery ─────────────────────────────────────────────────────────
@@ -110,6 +139,14 @@ sdk_path() {
 arch_clang() {
     local slice="$1" arch="$2"
     echo "$XCRUN --sdk $(slice_sdk "$slice") clang -arch $arch -isysroot $(sdk_path "$slice") $(slice_version_flag "$slice")"
+}
+
+# clang for every architecture of a slice at once (one -arch per arch), used
+# to link the slice's dynamic framework. Same as arch_clang for a one-arch slice.
+slice_clang() {
+    local slice="$1" arch_flags="" arch
+    for arch in $(slice_arches "$slice"); do arch_flags+="-arch $arch "; done
+    echo "$XCRUN --sdk $(slice_sdk "$slice") clang ${arch_flags}-isysroot $(sdk_path "$slice") $(slice_version_flag "$slice")"
 }
 
 arch_clangxx() {
@@ -161,4 +198,29 @@ mark_built() {
 slice_prefix() {
     local slice="$1"
     echo "$DEPS_ROOT/$slice"
+}
+
+# Install prefix for one architecture of a slice. A one-arch slice installs
+# straight into its slice prefix. A fat slice (watchos) keeps one prefix per
+# arch (<slice prefix>/<arch>), because OpenSSL's and liboqs's generated
+# headers differ between arm64_32 and arm64; only the final merged
+# cipherbird_c archive is lipo-merged.
+arch_prefix() {
+    local slice="$1" arch="$2"
+    if slice_is_fat "$slice"; then
+        echo "$DEPS_ROOT/$slice/$arch"
+    else
+        echo "$DEPS_ROOT/$slice"
+    fi
+}
+
+# install_arch_build <slice> <arch> <thin .a> <headers dir>
+# Put one architecture's archive and headers into its install prefix.
+install_arch_build() {
+    local slice="$1" arch="$2" lib="$3" headers="$4"
+    local dest; dest="$(arch_prefix "$slice" "$arch")"
+    mkdir -p "$dest/lib" "$dest/include"
+    cp -R "$headers/"* "$dest/include/"
+    log "Installing $(basename "$lib") for $slice/$arch into $dest"
+    lipo -create "$lib" -output "$dest/lib/$(basename "$lib")"
 }

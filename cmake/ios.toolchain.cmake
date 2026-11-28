@@ -9,6 +9,13 @@
 #   OS         — iOS device      (iphoneos SDK, arm64)
 #   SIMULATOR  — iOS simulator   (iphonesimulator SDK, arm64+x86_64 fat)
 #   MAC        — macOS           (macosx SDK, arm64+x86_64 fat)
+#   WATCHOS        watchOS device    (watchos SDK, one arch per configure)
+#   WATCHSIMULATOR watchOS simulator (watchsimulator SDK, arm64)
+#
+# The watchOS platforms build one architecture per configure, chosen with
+# -DIOS_ARCH=arm64_32 or -DIOS_ARCH=arm64 (default arm64); the build scripts
+# lipo the results into one fat archive. -DIOS_SYSTEM_PROCESSOR overrides the
+# CMAKE_SYSTEM_PROCESSOR a dependency sees (default: IOS_ARCH).
 
 set(CMAKE_SYSTEM_NAME iOS)
 # iOS CMake by default builds static libs unless told otherwise — we want that.
@@ -38,8 +45,32 @@ elseif(IOS_PLATFORM STREQUAL "MAC")
     set(CMAKE_OSX_ARCHITECTURES "arm64")
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0)
     set(CMAKE_SYSTEM_PROCESSOR arm64)
+elseif(IOS_PLATFORM STREQUAL "WATCHOS" OR IOS_PLATFORM STREQUAL "WATCHSIMULATOR")
+    # The OSX variables are cache entries here: a project that declares an old
+    # cmake_minimum_required (BLAKE3, liboqs) runs with policy CMP0126 OLD,
+    # where the Darwin platform module's own set(... CACHE) drops a plain
+    # variable, and arm64_32 would silently build as the default arm64.
+    set(CMAKE_SYSTEM_NAME watchOS)
+    set(CMAKE_SYSTEM_VERSION 10.0)
+    if(IOS_PLATFORM STREQUAL "WATCHOS")
+        set(CMAKE_OSX_SYSROOT watchos CACHE STRING "" FORCE)
+    else()
+        set(CMAKE_OSX_SYSROOT watchsimulator CACHE STRING "" FORCE)
+    endif()
+    if(NOT DEFINED IOS_ARCH)
+        set(IOS_ARCH arm64)
+    endif()
+    set(CMAKE_OSX_ARCHITECTURES "${IOS_ARCH}" CACHE STRING "" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 10.0 CACHE STRING "" FORCE)
+    if(DEFINED IOS_SYSTEM_PROCESSOR)
+        set(CMAKE_SYSTEM_PROCESSOR "${IOS_SYSTEM_PROCESSOR}")
+    else()
+        set(CMAKE_SYSTEM_PROCESSOR "${IOS_ARCH}")
+    endif()
+    # try_compile projects re-read this file; hand them the same platform.
+    list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES IOS_PLATFORM IOS_ARCH IOS_SYSTEM_PROCESSOR)
 else()
-    message(FATAL_ERROR "IOS_PLATFORM must be OS, SIMULATOR, or MAC (got '${IOS_PLATFORM}')")
+    message(FATAL_ERROR "IOS_PLATFORM must be OS, SIMULATOR, MAC, WATCHOS or WATCHSIMULATOR (got '${IOS_PLATFORM}')")
 endif()
 
 # Disable bitcode (Apple deprecated it)

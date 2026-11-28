@@ -6,7 +6,11 @@
 #   ./scripts/ios/build_all.sh                    # all slices
 #   ./scripts/ios/build_all.sh iphoneos           # just device
 #   ./scripts/ios/build_all.sh iphoneos iphonesimulator
+#   ./scripts/ios/build_all.sh iphoneos iphonesimulator macosx watchos watchsimulator
+#                                                 # adds the watchOS slices
 #
+# The default set stays iOS + macOS: the Engines workflow ships exactly that
+# xcframework for the Flutter plugin. The watchOS slices are opt-in.
 # Re-runs are fast: each dep script stamps itself as built and skips.
 
 set -euo pipefail

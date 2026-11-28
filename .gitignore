@@ -46,6 +46,8 @@ third_party/android/x86_64/
 third_party/ios/iphoneos/
 third_party/ios/iphonesimulator/
 third_party/ios/macosx/
+third_party/ios/watchos/
+third_party/ios/watchsimulator/
 third_party/web/
 
 # Keep the vendored dependency source tarballs; drop unpacked sources.

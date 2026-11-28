@@ -11,6 +11,8 @@
 # Usage:
 #   ./assemble_xcframework.sh                          # iphoneos+iphonesimulator+macosx
 #   ./assemble_xcframework.sh iphoneos iphonesimulator # iOS only
+#   ./assemble_xcframework.sh iphoneos iphonesimulator macosx watchos watchsimulator
+#                                                      # with the watchOS slices
 
 set -euo pipefail
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
@@ -28,6 +30,8 @@ slice_supported_platform() {
         iphoneos)         echo "iPhoneOS" ;;
         iphonesimulator)  echo "iPhoneSimulator" ;;
         macosx)           echo "MacOSX" ;;
+        watchos)          echo "WatchOS" ;;
+        watchsimulator)   echo "WatchSimulator" ;;
     esac
 }
 
@@ -84,9 +88,8 @@ make_static_framework() {
     local fwdir="$BUILD_ROOT/$slice/${FW_NAME}.framework"
     rm -rf "$fwdir"
 
-    local arch cc
-    arch="$(slice_arches "$slice")"     # single arch per slice (arm64)
-    cc="$(arch_clang "$slice" "$arch")" # xcrun --sdk … clang -arch … -isysroot … -m…-version-min
+    local cc
+    cc="$(slice_clang "$slice")"        # one -arch per slice arch, -isysroot and the version-min flag
 
     local modulemap
     modulemap="framework module ${FW_NAME} {
@@ -115,7 +118,7 @@ make_static_framework() {
               && ln -sfn Versions/Current/Modules Modules \
               && ln -sfn Versions/Current/Resources Resources )
     else
-        # Flat bundle (iOS device + simulator).
+        # Flat bundle (iOS and watchOS, device + simulator).
         mkdir -p "$fwdir/Headers" "$fwdir/Modules"
         # shellcheck disable=SC2086
         $cc -dynamiclib \
