@@ -59,7 +59,7 @@ Future<void> main() async {
     final empty = _hex('28b52ffd2000010000');
     expect(lib.zstdDecompress(empty, maxOutput: 0, oneFrame: true), isEmpty);
     final unsized = _hex('28b52ffd045859000068656c6c6f2c207a7374647896213c');
-    final text = lib.zstdDecompress(unsized, maxOutput: 1 << 40);
+    final text = lib.zstdDecompress(unsized, maxOutput: 0x10000000000);
     expect(utf8.decode(text), 'hello, zstd');
   });
 
