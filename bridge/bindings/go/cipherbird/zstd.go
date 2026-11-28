@@ -39,7 +39,8 @@ var (
 // maxOutput bytes with the engine's zstd decoder. Every frame header is
 // checked before anything is decoded, so a frame that declares more than
 // maxOutput costs nothing; a frame that declares no size is decoded into a
-// buffer of maxOutput bytes. A cipherpack chunk body is read with
+// buffer of at most maxOutput bytes, and no more than its blocks can hold
+// (128 KiB each). A cipherpack chunk body is read with
 // [ZstdOneFrame] and maxOutput set to the file's chunk_size.
 func ZstdDecompress(src []byte, maxOutput int, flags ZstdFlags) ([]byte, error) {
 	if maxOutput < 0 {

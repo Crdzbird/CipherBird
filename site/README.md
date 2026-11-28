@@ -6,7 +6,7 @@ against its SHA-384 digest before it is instantiated. Nothing is sent anywhere.
 
 - `index.html` is the landing page.
 - `tour.html` walks every feature area, one working demo per capability.
-- `explorer.html` calls any of the 356 C ABI functions by hand.
+- `explorer.html` calls any of the 357 C ABI functions by hand.
 
 ## Run it locally
 

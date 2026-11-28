@@ -258,7 +258,8 @@ public class CipherBird internal constructor(private val native: NativeApi) {
      * with [requireContentSize], every frame must declare its size. Every
      * header is checked before anything is decoded, so a frame that declares
      * more than [maxOutput] costs nothing. A frame that declares no size is
-     * decoded into a buffer of [maxOutput] bytes. A cipherpack chunk body is
+     * decoded into a buffer of at most [maxOutput] bytes, and no more than
+     * its blocks can hold (128 KiB each). A cipherpack chunk body is
      * read with `oneFrame = true` and [maxOutput] set to the file's
      * `chunk_size`. A refused input raises [ZstdException] naming the reason.
      */

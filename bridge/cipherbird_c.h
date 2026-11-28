@@ -2550,8 +2550,12 @@ CRYPTO_API const char* cipherbird_version(void);
  *  CIPHERBIRD_ZSTD_ONE_FRAME and max_output set to the file's chunk_size.
  *  When every frame declares its size, the output buffer is exactly their sum
  *  and the decoder needs no other memory than its context (about 96 KB).
- *  A frame that declares no size is decoded into a buffer of max_output bytes,
- *  so pass a max_output the device can hold, or require the content size.
+ *  A frame that declares no size is decoded into a buffer of the smaller of
+ *  max_output and the most its blocks can hold (blocks times 128 KiB, or the
+ *  window when smaller), so a small unsized frame stays cheap under a large
+ *  max_output; an unsized frame of many blocks can still need max_output
+ *  bytes, so pass a max_output the device can hold, or require the content
+ *  size.
  *  On CIPHERBIRD_ZSTD_OK, *out holds the output, malloc'd by the library
  *  (data is never NULL, len may be 0); release it with cipherbird_buffer_free(),
  *  which wipes it. On any other code *out is {NULL, 0}; partial output and the

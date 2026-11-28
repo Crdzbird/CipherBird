@@ -12,6 +12,8 @@ on:
       - "include/**"
       - "bridge/cipherbird_c.cpp"
       - "bridge/cipherbird_c.h"
+      - "bridge/cipherbird_zstd.hpp"
+      - "third_party/zstd/**"
       - "scripts/ios/**"
       - "scripts/android/**"
       - "scripts/web/**"

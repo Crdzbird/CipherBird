@@ -80,9 +80,12 @@ int zstd_read_frame(const uint8_t* p, size_t n, ZstdFrame* f) {
     return CIPHERBIRD_ZSTD_OK;
 }
 
-/** The totals of a header walk over a whole input. */
+/** The totals of a header walk over a whole input: the sizes the frames
+ *  declare, and for frames that declare none, the most their blocks can hold
+ *  (blocks times min(128 KiB, window)), saturated at SIZE_MAX. */
 struct ZstdPlan {
     size_t declared = 0;
+    size_t unsized_bound = 0;
     bool unsized = false;
 };
 
@@ -104,6 +107,10 @@ int zstd_plan(const uint8_t* src, size_t len, size_t max_output, uint32_t flags,
         if (rc != CIPHERBIRD_ZSTD_OK) return rc;
         if (!f.skippable && !f.sized) {
             if (require) return CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE;
+            const unsigned long long bound = ZSTD_decompressBound(src + pos, f.size);
+            if (bound == ZSTD_CONTENTSIZE_ERROR) return CIPHERBIRD_ZSTD_ERR_MALFORMED;
+            const size_t room = SIZE_MAX - plan->unsized_bound;
+            plan->unsized_bound = bound > room ? SIZE_MAX : plan->unsized_bound + static_cast<size_t>(bound);
             plan->unsized = true;
         }
         if (f.sized) {
@@ -115,11 +122,13 @@ int zstd_plan(const uint8_t* src, size_t len, size_t max_output, uint32_t flags,
     return CIPHERBIRD_ZSTD_OK;
 }
 
-/** Maps the error of decoding one frame into dst to a return code. */
-int zstd_decode_error(size_t r, bool sized) {
+/** Maps the error of decoding one frame into dst to a return code. Running
+ *  out of room is TOO_LARGE only when the room was the caller's max_output;
+ *  past a declared size or the block bound it means the frame lied. */
+int zstd_decode_error(size_t r, bool room_is_the_limit) {
     switch (ZSTD_getErrorCode(r)) {
     case ZSTD_error_dstSize_tooSmall:
-        return sized ? CIPHERBIRD_ZSTD_ERR_MALFORMED : CIPHERBIRD_ZSTD_ERR_TOO_LARGE;
+        return room_is_the_limit ? CIPHERBIRD_ZSTD_ERR_TOO_LARGE : CIPHERBIRD_ZSTD_ERR_MALFORMED;
     case ZSTD_error_dictionary_wrong:
         return CIPHERBIRD_ZSTD_ERR_DICTIONARY;
     case ZSTD_error_memory_allocation:
@@ -130,10 +139,11 @@ int zstd_decode_error(size_t r, bool sized) {
 }
 
 /** Decodes every zstd frame of src, already checked by zstd_plan, into dst
- *  (cap bytes). A sized frame gets exactly its declared size, an unsized one
- *  the room left. Writes the output length to *produced. */
+ *  (cap bytes, which is max_output when cap_is_limit). A sized frame gets
+ *  exactly its declared size, an unsized one the room left. Writes the
+ *  output length to *produced. */
 int zstd_decode(ZSTD_DCtx* dctx, const uint8_t* src, size_t len,
-                uint8_t* dst, size_t cap, size_t* produced) {
+                uint8_t* dst, size_t cap, bool cap_is_limit, size_t* produced) {
     size_t pos = 0;
     size_t at = 0;
     while (pos < len) {
@@ -146,7 +156,7 @@ int zstd_decode(ZSTD_DCtx* dctx, const uint8_t* src, size_t len,
             if (f.sized && f.content > room) return CIPHERBIRD_ZSTD_ERR_TOO_LARGE;
             const size_t want = f.sized ? static_cast<size_t>(f.content) : room;
             const size_t r = ZSTD_decompressDCtx(dctx, dst + at, want, src + pos, f.size);
-            if (ZSTD_isError(r)) return zstd_decode_error(r, f.sized);
+            if (ZSTD_isError(r)) return zstd_decode_error(r, !f.sized && cap_is_limit);
             if (f.sized && r != want) return CIPHERBIRD_ZSTD_ERR_MALFORMED;
             at += r;
         }
@@ -179,13 +189,20 @@ CRYPTO_API int cipherbird_zstd_decompress(const uint8_t* src, size_t src_len,
     int rc = zstd_plan(src, src_len, max_output, flags, &plan);
     if (rc != CIPHERBIRD_ZSTD_OK) return rc;
 
-    const size_t cap = plan.unsized ? max_output : plan.declared;
+    size_t cap = plan.declared;
+    bool cap_is_limit = false;
+    if (plan.unsized) {
+        const size_t room = SIZE_MAX - plan.declared;
+        const size_t bound = plan.unsized_bound > room ? SIZE_MAX : plan.declared + plan.unsized_bound;
+        cap_is_limit = bound >= max_output;
+        cap = cap_is_limit ? max_output : bound;
+    }
     auto* dst = static_cast<uint8_t*>(std::malloc(cap ? cap : 1));
     const size_t ws_size = ZSTD_estimateDCtxSize();
     void* ws = std::malloc(ws_size);
     ZSTD_DCtx* dctx = ws ? ZSTD_initStaticDCtx(ws, ws_size) : nullptr;
     size_t produced = 0;
-    rc = (dst && dctx) ? zstd_decode(dctx, src, src_len, dst, cap, &produced)
+    rc = (dst && dctx) ? zstd_decode(dctx, src, src_len, dst, cap, cap_is_limit, &produced)
                        : CIPHERBIRD_ZSTD_ERR_INTERNAL;
     zstd_release(ws, ws_size);
     if (rc != CIPHERBIRD_ZSTD_OK) {

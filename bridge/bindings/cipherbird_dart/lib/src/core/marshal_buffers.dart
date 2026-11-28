@@ -2,11 +2,13 @@ part of '../cipher_bird.dart';
 
 extension _MarshalBuffers on CipherBird {
   Uint8List _copyBuf(CipherBirdBuffer buf) {
-    if (buf.data == nullptr || buf.len == 0) {
+    if (buf.data == nullptr) {
       return Uint8List(0);
     }
     final out = Uint8List(buf.len);
-    out.setAll(0, buf.data.asTypedList(buf.len));
+    if (buf.len > 0) {
+      out.setAll(0, buf.data.asTypedList(buf.len));
+    }
     final ptr = calloc<CipherBirdBuffer>();
     ptr.ref.data = buf.data;
     ptr.ref.len = buf.len;

@@ -7,7 +7,9 @@
 #include "json_lite.hpp"
 #include "../bridge/cipherbird_c.h"
 #include <sodium.h>
+#include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -139,6 +141,22 @@ TEST("zstd/unsized-frame-bound-is-exact") {
           == CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE);
 }
 
+TEST("zstd/small-unsized-frame-under-a-huge-bound") {
+    REQUIRE(cipherbird_init() == 0);
+    const uint8_t hello[] = {0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x00, 0x29, 0x00, 0x00,
+                             'h', 'e', 'l', 'l', 'o'};
+    CryptoBuffer out{nullptr, 0};
+    REQUIRE(cipherbird_zstd_decompress(hello, sizeof hello, SIZE_MAX, CIPHERBIRD_ZSTD_ONE_FRAME, &out)
+            == CIPHERBIRD_ZSTD_OK);
+    CHECK(out.len == 5 && std::memcmp(out.data, "hello", 5) == 0);
+    cipherbird_buffer_free(&out);
+    CHECK(cipherbird_zstd_decompress(hello, sizeof hello, 4, 0, &out) == CIPHERBIRD_ZSTD_ERR_TOO_LARGE);
+    CHECK(out.data == nullptr);
+    REQUIRE(cipherbird_zstd_decompress(hello, sizeof hello, 5, 0, &out) == CIPHERBIRD_ZSTD_OK);
+    CHECK(out.len == 5);
+    cipherbird_buffer_free(&out);
+}
+
 TEST("zstd/declared-size-refused-before-decoding") {
     REQUIRE(cipherbird_init() == 0);
     const uint8_t huge[] = {0x28, 0xb5, 0x2f, 0xfd, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
@@ -163,6 +181,7 @@ void run_tests_zstd() {
     RUN("zstd/known-answers");
     RUN("zstd/arguments");
     RUN("zstd/unsized-frame-bound-is-exact");
+    RUN("zstd/small-unsized-frame-under-a-huge-bound");
     RUN("zstd/declared-size-refused-before-decoding");
     RUN("zstd/swift-fixture-is-the-same-file");
 }

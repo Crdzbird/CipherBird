@@ -33,15 +33,18 @@ class ZstdVectorsTest {
                     requireContentSize = flags and 2 != 0,
                 )
             }
+            var out: ByteArray? = null
             val got = try {
-                val out = call()
-                assertEquals(v.getString("name"), v.getInt("output_len"), out.size)
-                assertEquals(v.getString("name"), v.getString("output_sha256"), Vectors.toHex(cb.sha256(out)))
+                out = call()
                 "ok"
             } catch (e: ZstdException) {
                 names.getValue(e.refusal.code)
             }
             assertEquals(v.getString("name"), v.getString("result"), got)
+            out?.let {
+                assertEquals(v.getString("name"), v.getInt("output_len"), it.size)
+                assertEquals(v.getString("name"), v.getString("output_sha256"), Vectors.toHex(cb.sha256(it)))
+            }
             passed++
         }
         assertTrue("expected the full vector set, ran $passed", passed >= 40)
