@@ -12,8 +12,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Otherwise we fall back to Homebrew / pkg-config discovery for native macOS.
 
 option(CIPHERBIRD_STATIC "Build cipherbird_c as a STATIC archive (for XCFramework)" OFF)
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    set(CIPHERBIRD_STATIC ON CACHE BOOL "Force STATIC on iOS" FORCE)
+if(CMAKE_SYSTEM_NAME MATCHES "^(iOS|watchOS)$")
+    set(CIPHERBIRD_STATIC ON CACHE BOOL "Force STATIC on iOS and watchOS" FORCE)
 endif()
 
 # ─── Dependency discovery (two modes) ───────────────────────────────────────

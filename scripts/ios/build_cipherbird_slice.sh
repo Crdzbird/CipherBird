@@ -30,6 +30,9 @@ build_arch() {
         fi
     done
 
+    # Inline assembly written for 32-bit ARM compiles on arm64_32 (AArch64
+    # with 32-bit pointers) into the 64-bit instruction, silently wrong; an
+    # operand width mismatch is therefore an error on every slice.
     log "Configuring cipherbird_c for $SLICE/$arch (platform=$PLATFORM, static)"
 
     rm -rf "$CMAKE_DIR"
@@ -40,6 +43,8 @@ build_arch() {
         -DIOS_ARCH="$arch" \
         -DCMAKE_BUILD_TYPE=Release \
         -DCIPHERBIRD_STATIC=ON \
+        -DCMAKE_C_FLAGS="-Werror=asm-operand-widths" \
+        -DCMAKE_CXX_FLAGS="-Werror=asm-operand-widths" \
         -DCIPHERBIRD_DEPS_ROOT="$DEPS" \
         -DCIPHERBIRD_BUILD_EXAMPLE=OFF \
         -DCIPHERBIRD_BUILD_TESTS=OFF \
