@@ -12,6 +12,7 @@
 
 // ── forward declarations (each test file defines one of these) ───────────────
 void run_tests_types();
+void run_tests_zstd();
 void run_tests_hash();
 void run_tests_symmetric();
 void run_tests_paseto_primitives();
@@ -94,6 +95,7 @@ int main(int argc, char** argv) {
 
     run_suite("c_abi_init",     run_tests_c_abi_init);
     run_suite("types",          run_tests_types);
+    run_suite("zstd",           run_tests_zstd);
 #ifdef CIPHERBIRD_HAS_FIPS_PROVIDER
     run_suite("fips_provider",  run_tests_fips_provider);
 #endif

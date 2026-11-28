@@ -75,6 +75,7 @@ define lets the await be dropped there too, see the package README. Each package
 | **P-256 (ES256)** | ECDSA with SHA-256 for JWS, Apple push and WebCrypto peers | raw `r || s` signatures, RFC 6979 nonces, strict PKCS#8 import (DER and PEM), over OpenSSL libcrypto; see `docs/P256.md` |
 | **EVM / Bitcoin** | Blockchain interop primitives | Keccak-256 (original padding), RIPEMD-160, secp256k1 ECDSA (keygen / pubkey / sign / verify / **ecrecover**, RFC6979 + low-S) via libsecp256k1 |
 | **High-level** | Vault (KDF to integrity to AEAD to signature), **MolecularVault** (cascade + Argon2id + committing, PQ-composable), Keyring (envelope encryption with device + passphrase slots, rotation, anti-downgrade), Shamir M-of-N secret sharing |  |
+| **Compression** | Bounded zstd decompression for data compressed before it was encrypted (cipherpack chunks), on platforms with no zstd decoder of their own; not cryptography | zstd 1.6.0 decoder (RFC 8878) with an explicit output maximum, one-frame and content-size policies and distinct refusal codes; `cipherbird_zstd_decompress` |
 | **Defense-in-depth** | Steganography (DCT/QIM, phase coding) and LavaRand-style media entropy, framed as novelty / defense-in-depth, not as confidentiality primitives | PPM / BMP / PNG / GIF / JPEG / WAV / FLAC / MP3 / MP4 / AVI / CRVF |
 
 - **Tokens.** PASETO v4.local, byte for byte the specification, and cb1, CipherBird's own tokens on BLAKE3 and the Ed25519 + ML-DSA-65 hybrid signature (`docs/CB1_TOKEN.md`), in C++, Go, Node and both Dart packages. One API reaches every format by its name (`v4.local`, `cb1.local`, `cb1.public`): list the formats, generate keys, issue, accept and peek, with the caller always naming the format it expects, so a new format is an engine change and nothing in the bindings (`docs/TOKEN_API.md`).
@@ -542,7 +543,7 @@ vendored merged static archive (see `PUBLISHING.md`).
 # Native dependencies (macOS)
 brew install cmake ninja libsodium liboqs blake3 openssl@3
 
-# Build + run the C++ test suite (624 cases, ASan and UBSan clean)
+# Build + run the C++ test suite (629 cases, ASan and UBSan clean)
 cmake -S . -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCIPHERBIRD_BUILD_TESTS=ON -DCIPHERBIRD_BUILD_BRIDGE=OFF
 cmake --build build/test --target cipherbird_tests

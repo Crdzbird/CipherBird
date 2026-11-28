@@ -1,6 +1,6 @@
 #pragma once
 /* A minimal JSON reader for test vectors: objects, arrays, strings with
- * escapes, booleans, null and numbers (kept as text). Not for production. */
+ * escapes, booleans, null and numbers (kept as text in s). Not for production. */
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -85,8 +85,10 @@ struct JsonParser {
         if (in.substr(i, 4) == "true") { i += 4; j.kind = Json::Bool; j.b = true; return j; }
         if (in.substr(i, 5) == "false") { i += 5; j.kind = Json::Bool; return j; }
         if (in.substr(i, 4) == "null") { i += 4; return j; }
+        const size_t start = i;
         while (i < in.size() && std::strchr("+-0123456789.eE", in[i]) && in[i]) ++i;
         j.kind = Json::Num;
+        j.s = std::string(in.substr(start, i - start));
         return j;
     }
 };
