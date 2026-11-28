@@ -10568,6 +10568,40 @@
    "params": [],
    "section": "Version",
    "doc": "Returns version string. Do NOT free."
+  },
+  {
+   "name": "cipherbird_zstd_decompress",
+   "ret": "int",
+   "retKind": "i32",
+   "params": [
+    {
+     "name": "src",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "src_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "max_output",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "flags",
+     "ctype": "uint32_t",
+     "kind": "i32"
+    },
+    {
+     "name": "out",
+     "ctype": "CryptoBuffer*",
+     "kind": "ptr"
+    }
+   ],
+   "section": "zstd decompression",
+   "doc": "Decompresses src, a sequence of zstd frames, into at most max_output bytes. Every frame header is checked before anything is decoded or allocated, and each check that fails returns its own code: CIPHERBIRD_ZSTD_ERR_ARGUMENT out is NULL, src is NULL with a non-zero src_len, or flags has an unknown bit. CIPHERBIRD_ZSTD_ERR_MALFORMED src is empty, does not start with a frame, or holds a frame that is truncated, corrupt, uses a reserved value, or fails its content checksum or declared content size. CIPHERBIRD_ZSTD_ERR_TOO_LARGE the output would exceed max_output, by the sizes the frames declare (then nothing is decoded) or while decoding a frame that declares none. CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE with CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE, a frame does not declare its size. CIPHERBIRD_ZSTD_ERR_TRAILING_DATA bytes after the last frame that do not start another frame. CIPHERBIRD_ZSTD_ERR_FRAME_COUNT with CIPHERBIRD_ZSTD_ONE_FRAME, src is not exactly one zstd frame: a second frame follows, or a skippable frame comes anywhere. CIPHERBIRD_ZSTD_ERR_DICTIONARY a frame needs a dictionary; none is supported. CIPHERBIRD_ZSTD_ERR_INTERNAL out of memory. Without CIPHERBIRD_ZSTD_ONE_FRAME, zstd frames and skippable frames may follow one another (skippable frames are passed over) and the output is the frames' outputs joined. A cipherpack chunk is read with CIPHERBIRD_ZSTD_ONE_FRAME and max_output set to the file's chunk_size. When every frame declares its size, the output buffer is exactly their sum and the decoder needs no other memory than its context (about 96 KB). A frame that declares no size is decoded into a buffer of max_output bytes, so pass a max_output the device can hold, or require the content size. On CIPHERBIRD_ZSTD_OK, out holds the output, malloc'd by the library (data is never NULL, len may be 0); release it with cipherbird_buffer_free(), which wipes it. On any other code out is {NULL, 0}; partial output and the decoder context are wiped before the call returns."
   }
  ],
  "structs": {

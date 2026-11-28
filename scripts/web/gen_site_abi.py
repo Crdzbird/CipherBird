@@ -45,6 +45,10 @@ def sections_and_docs(text):
             section = re.split(r'\s+[' + DASH + r'(-]\s*|\s+\(', title)[0].strip()
             doc = []
             continue
+        if line.startswith('/* Section: '):
+            section = line[len('/* Section: '):].strip(' */')
+            doc = []
+            continue
         if stripped.startswith('/**'):
             doc = [stripped]
             if not stripped.endswith('*/'):
