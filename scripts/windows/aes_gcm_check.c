@@ -1,10 +1,12 @@
 /*
- * Cross-checks the two AES-256-GCM implementations the engine can take on
- * this machine, libsodium (AES-NI) and OpenSSL EVP, as built for the Windows
- * dependency set: the same key, nonce, AAD and plaintext must give the same
- * ciphertext and tag, and each must open the other's output, at sizes around
- * the block, the 8-block batch and the buffer boundaries. build_dll.sh runs
- * it in a native build. Exit status 0 means every case held.
+ * Checks AES-256-GCM as built for the Windows dependency set, at sizes around
+ * the block, the 8-block batch and the buffer boundaries, with and without
+ * AAD: OpenSSL EVP must open its own output, and where libsodium's AES-NI
+ * path is available the two must give the same ciphertext and tag and open
+ * each other's. It prints a digest of every OpenSSL ciphertext, so runs under
+ * different OPENSSL_ia32cap masks (which select OpenSSL's AES-NI, AVX-512 or
+ * table code) can be compared: the output must not depend on the path.
+ * Exit status 0 means every case held.
  */
 #include <openssl/evp.h>
 #include <sodium.h>
@@ -34,10 +36,11 @@ int main(void) {
     unsigned char key[32], iv[12], aad[40];
     int failures = 0;
     if (sodium_init() < 0) return 2;
-    if (!crypto_aead_aes256gcm_is_available()) {
-        printf("libsodium AES-256-GCM is not available on this CPU; nothing to cross-check\n");
-        return 0;
-    }
+    const int sodium = crypto_aead_aes256gcm_is_available();
+    crypto_generichash_state digest;
+    unsigned char sum[16];
+    crypto_generichash_init(&digest, NULL, 0, sizeof sum);
+    printf("libsodium AES-256-GCM %s\n", sodium ? "available" : "not available on this CPU");
     for (int i = 0; i < 32; i++) key[i] = (unsigned char)(i * 7);
     for (int i = 0; i < 12; i++) iv[i] = (unsigned char)(200 - i);
     for (int i = 0; i < 40; i++) aad[i] = (unsigned char)(255 - i);
@@ -49,26 +52,35 @@ int main(void) {
             unsigned char tag[16];
             unsigned long long sod_len = 0, back_len = 0;
             for (int i = 0; i < n; i++) pt[i] = (unsigned char)(i * 31);
-            crypto_aead_aes256gcm_encrypt(sod, &sod_len, pt, (unsigned long long)n, aad, (unsigned long long)a,
-                                          NULL, iv, key);
             int ssl_ok = evp(1, key, iv, aad, a, pt, n, ssl, tag);
             memcpy(ssl + n, tag, 16);
-            int same = ssl_ok && sod_len == (unsigned long long)n + 16 && memcmp(sod, ssl, (size_t)n + 16) == 0;
-            int sod_opens_ssl = crypto_aead_aes256gcm_decrypt(back, &back_len, NULL, ssl, (unsigned long long)n + 16,
+            crypto_generichash_update(&digest, ssl, (unsigned long long)n + 16);
+            int ssl_opens_ssl = ssl_ok && evp(0, key, iv, aad, a, ssl, n, back, ssl + n)
+                                && memcmp(back, pt, (size_t)n) == 0;
+            int same = 1, sod_opens_ssl = 1, ssl_opens_sod = 1, first = -1;
+            if (sodium) {
+                crypto_aead_aes256gcm_encrypt(sod, &sod_len, pt, (unsigned long long)n, aad,
+                                              (unsigned long long)a, NULL, iv, key);
+                same = sod_len == (unsigned long long)n + 16 && memcmp(sod, ssl, (size_t)n + 16) == 0;
+                sod_opens_ssl = crypto_aead_aes256gcm_decrypt(back, &back_len, NULL, ssl, (unsigned long long)n + 16,
                                                               aad, (unsigned long long)a, iv, key) == 0
                                 && back_len == (unsigned long long)n && memcmp(back, pt, (size_t)n) == 0;
-            int ssl_opens_sod = evp(0, key, iv, aad, a, sod, n, back, sod + n) && memcmp(back, pt, (size_t)n) == 0;
-            if (!same || !sod_opens_ssl || !ssl_opens_sod) {
-                int first = -1;
+                ssl_opens_sod = evp(0, key, iv, aad, a, sod, n, back, sod + n) && memcmp(back, pt, (size_t)n) == 0;
                 for (int i = 0; i < n + 16 && first < 0; i++) if (sod[i] != ssl[i]) first = i;
-                printf("MISMATCH n=%d aad=%d: same=%d libsodium-opens-openssl=%d openssl-opens-libsodium=%d "
-                       "first differing byte %d\n", n, a, same, sod_opens_ssl, ssl_opens_sod, first);
+            }
+            if (!ssl_opens_ssl || !same || !sod_opens_ssl || !ssl_opens_sod) {
+                printf("MISMATCH n=%d aad=%d: openssl-round-trip=%d same-as-libsodium=%d "
+                       "libsodium-opens-openssl=%d openssl-opens-libsodium=%d first differing byte %d\n",
+                       n, a, ssl_opens_ssl, same, sod_opens_ssl, ssl_opens_sod, first);
                 failures++;
             }
             free(pt); free(sod); free(ssl); free(back);
         }
     }
-    printf("AES-256-GCM cross-check: %d of %d cases differ\n", failures,
+    crypto_generichash_final(&digest, sum, sizeof sum);
+    printf("OpenSSL ciphertext digest ");
+    for (size_t i = 0; i < sizeof sum; i++) printf("%02x", sum[i]);
+    printf("\nAES-256-GCM check: %d of %d cases failed\n", failures,
            (int)(2 * sizeof sizes / sizeof sizes[0]));
     return failures ? 1 : 0;
 }

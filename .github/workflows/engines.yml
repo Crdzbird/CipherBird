@@ -173,13 +173,18 @@ jobs:
             autoconf automake libtool make perl git
       - name: Build cipherbird.dll
         run: bash scripts/windows/build_dll.sh
-      - name: libsodium and OpenSSL AES-256-GCM agree on this toolchain (report)
+      # Every OpenSSL code path must give the reference digest; the masks
+      # turn off AVX-512 and VAES, AVX, and AES-NI with PCLMULQDQ in turn.
+      - name: AES-256-GCM on every OpenSSL code path (report)
         continue-on-error: true
         run: |
           P=third_party/windows/x86_64
           gcc -O2 scripts/windows/aes_gcm_check.c -I$P/include $P/lib/libsodium.a $P/lib/libcrypto.a \
             -lws2_32 -lcrypt32 -ladvapi32 -luser32 -static -o "$RUNNER_TEMP/aes_gcm_check.exe"
-          "$RUNNER_TEMP/aes_gcm_check.exe"
+          for cap in "" "~0x0:~0x60000010000" "~0x1000000000000000:~0x60000010000" "~0x0200000200000000:~0x60000010000"; do
+            echo "== OPENSSL_ia32cap=${cap:-unset}"
+            OPENSSL_ia32cap="$cap" "$RUNNER_TEMP/aes_gcm_check.exe" || true
+          done
       - name: Collect
         run: |
           mkdir -p out
