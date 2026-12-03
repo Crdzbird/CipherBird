@@ -173,17 +173,19 @@ jobs:
             autoconf automake libtool make perl git
       - name: Build cipherbird.dll
         run: bash scripts/windows/build_dll.sh
-      # Every OpenSSL code path must give the reference digest; the masks
-      # turn off AVX-512 and VAES, AVX, and AES-NI with PCLMULQDQ in turn.
-      - name: AES-256-GCM on every OpenSSL code path (report)
-        continue-on-error: true
+      # The Windows dependency set's AES-256-GCM on every OpenSSL code path
+      # (the masks turn off AVX-512 and VAES, AVX, then AES-NI with
+      # PCLMULQDQ) must round-trip and give the reference digest, the one
+      # libsodium and OpenSSL agree on elsewhere.
+      - name: AES-256-GCM of the dependency set on every OpenSSL code path
         run: |
           P=third_party/windows/x86_64
           gcc -O2 scripts/windows/aes_gcm_check.c -I$P/include $P/lib/libsodium.a $P/lib/libcrypto.a \
             -lws2_32 -lcrypt32 -ladvapi32 -luser32 -static -o "$RUNNER_TEMP/aes_gcm_check.exe"
           for cap in "" "~0x0:~0x60000010000" "~0x1000000000000000:~0x60000010000" "~0x0200000200000000:~0x60000010000"; do
             echo "== OPENSSL_ia32cap=${cap:-unset}"
-            OPENSSL_ia32cap="$cap" "$RUNNER_TEMP/aes_gcm_check.exe" || true
+            OPENSSL_ia32cap="$cap" "$RUNNER_TEMP/aes_gcm_check.exe" | tee "$RUNNER_TEMP/aes.txt"
+            grep -q "OpenSSL ciphertext digest 2bbbcf4d8c04658c0b823bcd9eabf715" "$RUNNER_TEMP/aes.txt"
           done
       - name: Collect
         run: |
