@@ -1,12 +1,13 @@
 @TestOn('vm')
 library;
 
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:cipherbird/cipherbird.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/engine_symbols_web.dart'
+    if (dart.library.ffi) 'support/engine_symbols_ffi.dart';
 import 'support/shipped_engine.dart';
 
 void main() {
@@ -24,7 +25,6 @@ void main() {
   }, skip: asset == null ? notDesktop : false);
 
   test('the engine exports every function of bridge/cipherbird_c.h', () {
-    final engine = DynamicLibrary.open(path!);
     final names = File('../../cipherbird_c.h')
         .readAsLinesSync()
         .where((l) => l.startsWith('CRYPTO_API'))
@@ -33,7 +33,7 @@ void main() {
         .where((n) => !n.endsWith('_for_testing'))
         .toList();
     expect(names.length, greaterThan(300));
-    expect(names.where((n) => !engine.providesSymbol(n)), isEmpty);
+    expect(missingSymbols(path!, names), isEmpty);
   }, skip: path == null ? 'no engine path on this host' : false);
 
   test('desktop engines carry P-256 (desktop libcrypto trim)', () {

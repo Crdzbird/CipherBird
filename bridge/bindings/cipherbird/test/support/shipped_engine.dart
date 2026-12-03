@@ -1,11 +1,12 @@
-import 'dart:ffi';
 import 'dart:io';
 
 /// The release asset name of the engine for a Linux or Windows host, as
-/// pinned in desktop_engines.sha256; null on other hosts.
+/// pinned in desktop_engines.sha256; null on other hosts. The architecture
+/// comes from Platform.version (`on "linux_arm64"`), not dart:ffi, so the
+/// suite still compiles for the web.
 String? desktopAsset() {
   if (Platform.isLinux) {
-    final arm = Abi.current() == Abi.linuxArm64;
+    final arm = Platform.version.contains('"linux_arm64"');
     return 'libcipherbird-linux-${arm ? 'arm64' : 'x64'}.so';
   }
   return Platform.isWindows ? 'cipherbird-windows-x64.dll' : null;
