@@ -9,6 +9,13 @@
 # mingw-w64 cmake ninja-build autoconf automake libtool). The dll links
 # libstdc++, libgcc and winpthread statically, so it needs only DLLs that ship
 # with Windows 10 and later. Output: build/windows/x64/cipherbird.dll
+#
+# With --with-static it also builds libcipherbird_c.a, the C ABI object and
+# every dependency archive merged into one MinGW static archive (not an MSVC
+# .lib). A program linking it defines CIPHERBIRD_STATIC and links
+# -lstdc++ -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 (with -static for
+# a self-contained .exe). In a native build the archive is linked into
+# tests/static/static_link_check.c and run before the script succeeds.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
@@ -194,3 +201,38 @@ HDR="$(grep '^CRYPTO_API' "$REPO_ROOT/bridge/cipherbird_c.h" | grep -vc _for_tes
 [[ "$SYMS" == "$HDR" ]] || die "export count $SYMS does not match header $HDR"
 echo "imports: $(echo "$IMPORTS" | tr '\n' ' ')"
 echo "Built $DLL ($SYMS exports, $(du -h "$DLL" | cut -f1))"
+
+[[ "${1:-}" == "--with-static" ]] || exit 0
+OBJ="$OUT/cipherbird_c.o"
+ARCHIVE="$OUT/libcipherbird_c.a"
+"$CXX" -std=c++20 -O2 -c \
+    -DCIPHERBIRD_HAS_BLAKE3=1 -DCIPHERBIRD_HAS_PQ=1 -DCIPHERBIRD_HAS_SODIUM_CRYPTO=1 -DCIPHERBIRD_HAS_STEGO=1 -DCIPHERBIRD_HAS_MEDIA_ENTROPY=1 -DCIPHERBIRD_HAS_NATIVE_COMBINERS=1 -DCIPHERBIRD_HAS_BLS=1 \
+    -DCIPHERBIRD_HAS_OPENSSL=1 -DCIPHERBIRD_HAS_SECP256K1=1 -DCIPHERBIRD_STATIC -DSODIUM_STATIC -DSECP256K1_STATIC \
+    -I "$REPO_ROOT/include" -I "$PREFIX/include" \
+    "$REPO_ROOT/bridge/cipherbird_c.cpp" -o "$OBJ" > "$OUT/static.log" 2>&1 \
+    || { cat "$OUT/static.log"; die "compiling the static archive object failed"; }
+rm -f "$ARCHIVE"
+{
+    echo "create $(winpath "$ARCHIVE")"
+    echo "addmod $(winpath "$OBJ")"
+    for dep in "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$OQS_LINK" "$PREFIX/lib/libcrypto.a" \
+               "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a"; do
+        echo "addlib $(winpath "$dep")"
+    done
+    echo "save"
+    echo "end"
+} | "$AR" -M
+rm -f "$OBJ"
+"$STRIP" --strip-debug "$ARCHIVE"
+ASYMS="$("$(tool nm)" --defined-only "$ARCHIVE" 2>/dev/null | grep -c ' T cipherbird_' || true)"
+[[ "$ASYMS" == "$HDR" ]] || die "archive defines $ASYMS C ABI functions, header has $HDR"
+CHECK="$OUT/static_link_check.exe"
+"$CC" -O2 -DCIPHERBIRD_STATIC -I "$REPO_ROOT/bridge" "$REPO_ROOT/tests/static/static_link_check.c" "$ARCHIVE" \
+    -static -lstdc++ -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 -o "$CHECK" > "$OUT/static-check.log" 2>&1 \
+    || { cat "$OUT/static-check.log"; die "a program does not link against $ARCHIVE"; }
+if [[ "$NATIVE" == 1 ]]; then
+    "$CHECK"
+else
+    echo "linked $CHECK (run it on Windows)"
+fi
+echo "Built $ARCHIVE ($ASYMS functions, $(du -h "$ARCHIVE" | cut -f1))"

@@ -6,9 +6,16 @@
 # Build on the oldest distribution the apps must run on: the result requires
 # the glibc of the build host or newer (CI builds on Ubuntu 22.04, glibc 2.35).
 #
+# With --with-static it also builds the static archive libcipherbird_c.a: the
+# C ABI object and every dependency archive merged into one, position
+# independent, for programs that link the engine in (for example the Go
+# binding with -tags cipherbird_static); such a program links it with
+# -lstdc++ -lm -lpthread -ldl. The archive is linked into
+# tests/static/static_link_check.c and run before the script succeeds.
+#
 # Prereqs (Debian/Ubuntu): apt-get install -y build-essential cmake ninja-build
 #   autoconf automake libtool pkg-config git curl perl
-# Output: build/linux/<x64|arm64>/libcipherbird.so
+# Output: build/linux/<x64|arm64>/libcipherbird.so (and libcipherbird_c.a)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 case "$(uname -m)" in
@@ -44,3 +51,28 @@ GLIBC="$(objdump -T "$SO" | grep -oE 'GLIBC_[0-9.]+' | sort -t. -k1,1 -k2,2n -k3
 echo "needed: $(echo "$NEEDED" | tr '\n' ' ')"
 echo "newest glibc symbol: $GLIBC"
 echo "Built $SO ($SYMS exports, $(du -h "$SO" | cut -f1))"
+
+[[ "${1:-}" == "--with-static" ]] || exit 0
+cmake -S "$REPO_ROOT" -B "$BUILD/cmake-static" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCIPHERBIRD_DEPS_ROOT="$DEPS" -DCIPHERBIRD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DCIPHERBIRD_BUILD_EXAMPLE=OFF -DCIPHERBIRD_BUILD_TESTS=OFF -DCIPHERBIRD_BUILD_SHOWCASES=OFF \
+    > "$BUILD/cmake-static.log" 2>&1 || { tail -60 "$BUILD/cmake-static.log"; exit 1; }
+cmake --build "$BUILD/cmake-static" --target cipherbird_c -j"$JOBS" > "$BUILD/build-static.log" 2>&1 \
+    || { tail -60 "$BUILD/build-static.log"; exit 1; }
+ARCHIVE="$BUILD/libcipherbird_c.a"
+rm -f "$ARCHIVE"
+{
+    echo "create $ARCHIVE"
+    echo "addlib $BUILD/cmake-static/libcipherbird_c.a"
+    for dep in libsodium libblake3 liboqs libcrypto libblst libsecp256k1; do echo "addlib $DEPS/lib/$dep.a"; done
+    echo "save"
+    echo "end"
+} | ar -M
+strip --strip-debug "$ARCHIVE"
+ranlib "$ARCHIVE"
+ASYMS="$(nm --defined-only "$ARCHIVE" 2>/dev/null | grep -c ' T cipherbird_' || true)"
+[[ "$ASYMS" == "$HDR" ]] || { echo "ERROR: archive defines $ASYMS C ABI functions, header has $HDR" >&2; exit 1; }
+cc -O2 -I "$REPO_ROOT/bridge" "$REPO_ROOT/tests/static/static_link_check.c" "$ARCHIVE" \
+    -lstdc++ -lm -lpthread -ldl -o "$BUILD/static_link_check"
+"$BUILD/static_link_check"
+echo "Built $ARCHIVE ($ASYMS functions, $(du -h "$ARCHIVE" | cut -f1))"
