@@ -3,7 +3,11 @@ name: Release
 # Tag-triggered release. Runs only for a commit whose CI run is green,
 # verifies that every binary a consumer receives carries a build provenance
 # attestation from the Engines workflow, then attaches those binaries, an
-# SBOM, checksums and a keyless signature to the GitHub release.
+# SBOM, checksums and a keyless signature to the GitHub release. The Linux
+# and Windows engines are not committed: they are taken from the Engines run
+# that bridge/bindings/cipherbird/desktop_engines.run names and attached only
+# when their SHA-256 equals desktop_engines.sha256, the pin the Flutter
+# plugin checks when it downloads them.
 on:
   push:
     tags: ["v*"]
@@ -43,6 +47,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/verify_attestations.sh
+      - name: Require the pinned, attested desktop engines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/desktop_engines.sh stage "$RUNNER_TEMP/desktop"
 
   publish:
     needs: [gate]
@@ -64,6 +72,10 @@ jobs:
           cp bridge/bindings/cipherbird/assets/cipherbird.wasm dist/cipherbird.wasm
           cp bridge/bindings/cipherbird/assets/cipherbird.js dist/cipherbird.js
           cp bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib dist/libcipherbird-darwin-arm64.dylib
+      - name: Stage the pinned desktop engines under their asset names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/desktop_engines.sh stage dist
       - name: Checksums
         id: hash
         working-directory: dist
