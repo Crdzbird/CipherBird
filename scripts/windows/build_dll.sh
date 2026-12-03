@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Cross-compile the Windows x64 engine, cipherbird.dll, with mingw-w64 from
-# the same hash-pinned sources and the same pinned blst commit as every other
-# shipped engine. Runs on macOS (brew install mingw-w64 cmake ninja autoconf
-# automake libtool) or Linux (apt-get install mingw-w64 cmake ninja-build
-# autoconf automake libtool). The dll links libstdc++, libgcc and winpthread
-# statically, so it needs only DLLs that ship with Windows 10 and later.
-# Output: build/windows/x64/cipherbird.dll
+# Build the Windows x64 engine, cipherbird.dll, with mingw-w64 from the same
+# hash-pinned sources and the same pinned blst commit as every other shipped
+# engine. Runs natively on Windows in an MSYS2 MINGW64 shell (pacman -S
+# mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+# autoconf automake libtool make perl git), which is how CI and the plugin's
+# windows/CMakeLists.txt build it, or as a cross build on macOS (brew install
+# mingw-w64 cmake ninja autoconf automake libtool) or Linux (apt-get install
+# mingw-w64 cmake ninja-build autoconf automake libtool). The dll links
+# libstdc++, libgcc and winpthread statically, so it needs only DLLs that ship
+# with Windows 10 and later. Output: build/windows/x64/cipherbird.dll
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
@@ -15,8 +18,34 @@ OPENSSL_VERSION="3.5.9"
 LIBOQS_VERSION="0.15.0"
 SECP256K1_VERSION="0.7.1"
 HOST="${MINGW_HOST:-x86_64-w64-mingw32}"
-CC="$HOST-gcc"
-CXX="$HOST-g++"
+case "$(uname -s)" in
+    MINGW*|MSYS*) NATIVE=1 ;;
+    *) NATIVE=0 ;;
+esac
+
+# The mingw-w64 tool named $1: host-prefixed in a cross build, and in an
+# MSYS2 MINGW64 shell the prefixed name when the toolchain has one, else the
+# plain one, which there is the mingw-w64 tool itself.
+tool() {
+    if command -v "$HOST-$1" > /dev/null 2>&1 || [[ "$NATIVE" == 0 ]]; then
+        echo "$HOST-$1"
+    else
+        echo "$1"
+    fi
+}
+CC="$(tool gcc)"
+CXX="$(tool g++)"
+AR="$(tool ar)"
+STRIP="$(tool strip)"
+OBJCOPY="$(tool objcopy)"
+OBJDUMP="$(tool objdump)"
+WINDRES="$(tool windres)"
+
+# A path as the native Windows CMake of an MSYS2 shell reads it (C:/...); the
+# unchanged path in a cross build.
+winpath() {
+    if [[ "$NATIVE" == 1 ]]; then cygpath -m "$1"; else echo "$1"; fi
+}
 SRC_DIR="$REPO_ROOT/third_party/windows/src"
 PREFIX="$REPO_ROOT/third_party/windows/x86_64"
 BUILD_ROOT="$REPO_ROOT/build/windows-deps"
@@ -58,11 +87,11 @@ set(CMAKE_SYSTEM_PROCESSOR AMD64)
 set(CMAKE_C_COMPILER $CC)
 set(CMAKE_CXX_COMPILER $CXX)
 set(CMAKE_ASM_COMPILER $CC)
-set(CMAKE_RC_COMPILER $HOST-windres)
+set(CMAKE_RC_COMPILER $WINDRES)
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
-set(CMAKE_FIND_ROOT_PATH $PREFIX)
+set(CMAKE_FIND_ROOT_PATH $(winpath "$PREFIX"))
 EOF
 
 if [[ ! -f "$PREFIX/lib/libsodium.a" ]]; then
@@ -78,8 +107,8 @@ if [[ ! -f "$PREFIX/lib/libblake3.a" ]]; then
     log "blake3 $BLAKE3_VERSION"
     A="$(fetch_tarball "https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/${BLAKE3_VERSION}.tar.gz" "blake3-${BLAKE3_VERSION}.tar.gz")"
     W="$BUILD_ROOT/blake3"; unpack "$A" "$W"
-    cmake -S "$W/src/c" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DCMAKE_BUILD_TYPE=Release \
-        -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
+    cmake -S "$W/src/c" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(winpath "$TOOLCHAIN")" -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX="$(winpath "$PREFIX")" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
         && cmake --build "$W/build" --target install -j"$JOBS" > "$W/build.log" 2>&1 || { tail -40 "$W"/*.log; die "blake3 failed"; }
 fi
 
@@ -87,7 +116,9 @@ if [[ ! -f "$PREFIX/lib/libcrypto.a" ]]; then
     log "openssl $OPENSSL_VERSION (libcrypto only)"
     A="$(fetch_tarball "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz" "openssl-${OPENSSL_VERSION}.tar.gz")"
     W="$BUILD_ROOT/openssl"; unpack "$A" "$W"
-    (cd "$W/src" && ./Configure mingw64 --cross-compile-prefix="$HOST-" no-shared no-dso no-hw no-engine no-tests \
+    CROSS=()
+    [[ "$NATIVE" == 0 ]] && CROSS=(--cross-compile-prefix="$HOST-")
+    (cd "$W/src" && ./Configure mingw64 ${CROSS[@]+"${CROSS[@]}"} no-shared no-dso no-hw no-engine no-tests \
         no-apps no-docs no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib $(bash "$REPO_ROOT/scripts/lib/openssl_trim.sh" desktop) \
         --prefix="$W/install" --libdir=lib > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" build_libs > "$W/make.log" 2>&1 && make install_dev > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "openssl failed"; }
@@ -103,10 +134,10 @@ if [[ ! -f "$PREFIX/lib/liboqs.a" ]]; then
     for hash in sha2 shake; do
         for lvl in 128s 128f 192s 192f 256s 256f; do ALGS+=";SIG_slh_dsa_pure_${hash}_${lvl}"; done
     done
-    cmake -S "$W/src" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DCMAKE_BUILD_TYPE=Release \
+    cmake -S "$W/src" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(winpath "$TOOLCHAIN")" -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=ON -DOQS_USE_OPENSSL=ON \
-        -DOPENSSL_ROOT_DIR="$PREFIX" -DOPENSSL_CRYPTO_LIBRARY="$PREFIX/lib/libcrypto.a" -DOPENSSL_INCLUDE_DIR="$PREFIX/include" \
-        -DOQS_DIST_BUILD=ON -DOQS_MINIMAL_BUILD="$ALGS" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
+        -DOPENSSL_ROOT_DIR="$(winpath "$PREFIX")" -DOPENSSL_CRYPTO_LIBRARY="$(winpath "$PREFIX/lib/libcrypto.a")" -DOPENSSL_INCLUDE_DIR="$(winpath "$PREFIX/include")" \
+        -DOQS_DIST_BUILD=ON -DOQS_MINIMAL_BUILD="$ALGS" -DCMAKE_INSTALL_PREFIX="$(winpath "$PREFIX")" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
         && cmake --build "$W/build" --target install -j"$JOBS" > "$W/build.log" 2>&1 || { tail -60 "$W"/*.log; die "liboqs failed"; }
 fi
 
@@ -118,7 +149,7 @@ if [[ ! -f "$PREFIX/lib/libblst.a" ]]; then
     cp "$BLST_SRC/bindings/blst.h" "$BLST_SRC/bindings/blst_aux.h" "$PREFIX/include/blst/"
     "$CC" -O2 -fno-builtin -D__BLST_PORTABLE__ -c "$BLST_SRC/build/assembly.S" -o "$W/assembly.o"
     "$CC" -O2 -fno-builtin -D__BLST_PORTABLE__ -I"$BLST_SRC/bindings" -c "$BLST_SRC/src/server.c" -o "$W/server.o"
-    "$HOST-ar" rcs "$PREFIX/lib/libblst.a" "$W/assembly.o" "$W/server.o"
+    "$AR" rcs "$PREFIX/lib/libblst.a" "$W/assembly.o" "$W/server.o"
 fi
 
 if [[ ! -f "$PREFIX/lib/libsecp256k1.a" ]]; then
@@ -136,7 +167,7 @@ fi
 # those -export directives, so a copy without them keeps the exports to the
 # cipherbird_* C ABI, as the version script does on Linux.
 OQS_LINK="$BUILD_ROOT/liboqs-noexport.a"
-"$HOST-objcopy" --remove-section=.drectve "$PREFIX/lib/liboqs.a" "$OQS_LINK"
+"$OBJCOPY" --remove-section=.drectve "$PREFIX/lib/liboqs.a" "$OQS_LINK"
 
 DLL="$OUT/cipherbird.dll"
 log "Linking cipherbird.dll against the pinned Windows dependency set"
@@ -147,15 +178,15 @@ log "Linking cipherbird.dll against the pinned Windows dependency set"
     "$REPO_ROOT/bridge/cipherbird_c.cpp" \
     "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$OQS_LINK" \
     "$PREFIX/lib/libcrypto.a" "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a" \
-    -static -static-libgcc -static-libstdc++ -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 \
+    -static -static-libgcc -static-libstdc++ -Wl,--no-insert-timestamp -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 \
     -o "$DLL" > "$OUT/link.log" 2>&1 \
     || { cat "$OUT/link.log"; die "cipherbird.dll link failed"; }
-"$HOST-strip" --strip-unneeded "$DLL"
+"$STRIP" --strip-unneeded "$DLL"
 
-IMPORTS="$("$HOST-objdump" -p "$DLL" | awk '/DLL Name:/ {print $3}' | sort -u)"
+IMPORTS="$("$OBJDUMP" -p "$DLL" | awk '/DLL Name:/ {print $3}' | sort -u)"
 EXTERNAL="$(echo "$IMPORTS" | grep -viE '^(kernel32|advapi32|bcrypt|crypt32|ws2_32|user32|msvcrt|api-ms-win-[a-z0-9-]+)\.dll$' || true)"
 [[ -z "$EXTERNAL" ]] || die "cipherbird.dll imports libraries Windows does not ship: $EXTERNAL"
-EXPORTS="$("$HOST-objdump" -p "$DLL" | awk '/\[Ordinal\/Name Pointer\] Table/ {t=1; next} t && NF==0 {t=0} t && /\]/ {print $NF}')"
+EXPORTS="$("$OBJDUMP" -p "$DLL" | awk '/\[Ordinal\/Name Pointer\] Table/ {t=1; next} t && NF==0 {t=0} t && /\]/ {print $NF}')"
 FOREIGN="$(echo "$EXPORTS" | grep -v '^cipherbird_' || true)"
 [[ -z "$FOREIGN" ]] || die "cipherbird.dll exports more than the C ABI: $(echo "$FOREIGN" | head -5 | tr '\n' ' ')"
 SYMS="$(echo "$EXPORTS" | grep -c '^cipherbird_' || true)"

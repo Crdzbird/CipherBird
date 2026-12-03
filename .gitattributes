@@ -1,0 +1,4 @@
+# Shell scripts, and the files they read, also run under bash on Windows
+# (MSYS2), where a CRLF checkout breaks them; keep them LF everywhere.
+*.sh text eol=lf
+scripts/** text eol=lf
