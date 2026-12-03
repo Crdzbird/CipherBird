@@ -35,20 +35,21 @@ void main() {
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'));
       for (final file in files) {
+        final path = file.path.replaceAll(r'\', '/');
         final lines = file.readAsLinesSync();
-        if (lines.length > maxLines && !lineLimitExempt.contains(file.path)) {
-          violations.add('${file.path}: ${lines.length} lines (max $maxLines)');
+        if (lines.length > maxLines && !lineLimitExempt.contains(path)) {
+          violations.add('$path: ${lines.length} lines (max $maxLines)');
         }
         final classCount = lines.where(classPattern.hasMatch).length;
         if (classCount > 1) {
-          violations.add('${file.path}: $classCount classes (max 1)');
+          violations.add('$path: $classCount classes (max 1)');
         }
         for (var i = 0; i < lines.length; i++) {
           if (elsePattern.hasMatch(lines[i])) {
-            violations.add('${file.path}:${i + 1}: else branch');
+            violations.add('$path:${i + 1}: else branch');
           }
           if (inlineComment.hasMatch(lines[i]) && !lines[i].contains("'")) {
-            violations.add('${file.path}:${i + 1}: inline comment');
+            violations.add('$path:${i + 1}: inline comment');
           }
         }
       }
