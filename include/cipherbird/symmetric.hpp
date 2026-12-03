@@ -14,10 +14,11 @@
 #include "types.hpp"
 #include "detail/ct.hpp"
 #include <sodium.h>
+#include <array>
+#include <cstring>
 #ifdef CIPHERBIRD_HAS_OPENSSL
 #include <openssl/evp.h>
 #include "detail/openssl_threads.hpp"
-#include <cstring>
 #include <memory>
 #endif
 #include <string_view>
@@ -200,8 +201,9 @@ public:
             return Result<PublicBuffer>::err("AES-256-GCM: invalid key");
         PublicBuffer out(NONCE_BYTES + plaintext.size() + MAC_BYTES);
         randombytes_buf(out.data(), NONCE_BYTES);
-        return evp_gcm(true, key, std::span<const uint8_t>(out.data(), NONCE_BYTES), aad,
-                       plaintext, std::move(out));
+        std::array<uint8_t, NONCE_BYTES> nonce{};
+        std::memcpy(nonce.data(), out.data(), NONCE_BYTES);
+        return evp_gcm(true, key, std::span<const uint8_t>(nonce), aad, plaintext, std::move(out));
     }
 
     /// The OpenSSL EVP path for [decrypt]; see [encrypt_portable].
