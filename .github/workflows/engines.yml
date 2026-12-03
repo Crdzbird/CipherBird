@@ -8,21 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "include/**"
-      - "bridge/cipherbird_c.cpp"
-      - "bridge/cipherbird_c.h"
-      - "bridge/cipherbird_zstd.hpp"
-      - "third_party/zstd/**"
-      - "scripts/ios/**"
-      - "scripts/android/**"
-      - "scripts/web/**"
-      - "scripts/macos/**"
-      - "scripts/linux/**"
-      - "scripts/windows/**"
-      - "scripts/lib/**"
-      - "third_party/*/src/*.tar.gz"
-      - ".github/workflows/engines.yml"
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -157,6 +143,7 @@ jobs:
         run: |
           mkdir -p out
           cp build/linux/${{ matrix.slot }}/libcipherbird.so out/
+          sha256sum out/libcipherbird.so
       - name: Attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
@@ -166,24 +153,30 @@ jobs:
           name: engine-linux-${{ matrix.slot }}
           path: out
 
-  # The Windows x64 engine, cross-compiled with mingw-w64 (POSIX thread model,
-  # libstdc++ and winpthread linked in) from the same pinned sources.
+  # The Windows x64 engine, built natively on Windows with the MSYS2 UCRT64
+  # mingw-w64 toolchain (libstdc++, libgcc and winpthread linked in) from the
+  # same pinned sources.
   windows:
-    runs-on: ubuntu-24.04
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: msys2 {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Install build tools
-        run: |
-          sudo apt-get update && sudo apt-get install -y mingw-w64 ninja-build autoconf automake libtool
-          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix
-          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix
-          python3 -m pip install --break-system-packages 'cmake>=4.1,<5'
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            autoconf automake libtool make perl git
       - name: Build cipherbird.dll
         run: bash scripts/windows/build_dll.sh
       - name: Collect
         run: |
           mkdir -p out
           cp build/windows/x64/cipherbird.dll out/
+          sha256sum out/cipherbird.dll
       - name: Attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
@@ -193,9 +186,9 @@ jobs:
           name: engine-windows-x64
           path: out
 
-  # Loads each desktop engine on its own operating system, runs the plugin's
-  # known-answer tests and full suite against it, and builds an app that
-  # bundles it.
+  # Loads each desktop engine on its own operating system and runs the
+  # plugin's known-answer tests, then its full suite, against it, and checks
+  # the plugin's download path (pinned SHA-256, fail closed) with that file.
   desktop-check:
     needs: [linux, windows]
     strategy:
@@ -204,19 +197,13 @@ jobs:
         include:
           - runner: ubuntu-22.04
             engine: engine-linux-x64
-            dest: linux/x64
             file: libcipherbird.so
-            platform: linux
           - runner: ubuntu-22.04-arm
             engine: engine-linux-arm64
-            dest: linux/arm64
             file: libcipherbird.so
-            platform: linux
           - runner: windows-2025
             engine: engine-windows-x64
-            dest: windows/x64
             file: cipherbird.dll
-            platform: windows
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -227,22 +214,93 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: ${{ matrix.engine }}
-          path: bridge/bindings/cipherbird/${{ matrix.dest }}
-      - name: Linux desktop build dependencies
-        if: matrix.platform == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+          path: ${{ runner.temp }}/engine
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-      - name: Known answers through the shipped engine
+      - name: Known answers through the built engine
+        env:
+          CIPHERBIRD_LIBRARY: ${{ runner.temp }}/engine/${{ matrix.file }}
         run: |
           flutter pub get
           flutter test test/desktop_engine_test.dart test/desktop_kat_test.dart
-      - name: Full plugin suite against the shipped engine
-        run: CIPHERBIRD_LIBRARY="$PWD/${{ matrix.dest }}/${{ matrix.file }}" flutter test
-      - name: An app bundles the engine
+      - name: Full plugin suite against the built engine
+        env:
+          CIPHERBIRD_LIBRARY: ${{ runner.temp }}/engine/${{ matrix.file }}
+        run: flutter test
+      - name: The download path accepts only the pinned engine
+        run: cmake -DENGINE="$RUNNER_TEMP/engine/${{ matrix.file }}" -DWORK="$RUNNER_TEMP/resolver" -P test/cmake/engine_resolver_test.cmake
+
+  # The example app as a user builds it: flutter build linux or flutter build
+  # windows with nothing prepared by hand. It depends on the plugin by path,
+  # so the plugin's CMake builds the engine from this checkout during the
+  # build. Then its integration tests run on the desktop (hardware_test and
+  # fips_test need a platform key module and a validated module, which Linux
+  # and Windows do not have).
+  example:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            platform: linux
+          - runner: ubuntu-22.04-arm
+            platform: linux
+          - runner: windows-2025
+            platform: windows
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
         working-directory: bridge/bindings/cipherbird/example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Linux build machine
+        if: matrix.platform == 'linux'
         run: |
-          flutter create --platforms=${{ matrix.platform }} .
-          flutter build ${{ matrix.platform }} --debug
-          find build -name '${{ matrix.file }}' | grep -q .
+          sudo apt-get update && sudo apt-get install -y clang ninja-build pkg-config libgtk-3-dev \
+            autoconf automake libtool xvfb
+          python3 -m pip install --user 'cmake>=4.1,<5'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Windows build machine (MSYS2 for the engine)
+        if: matrix.platform == 'windows'
+        id: msys2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+            autoconf automake libtool make perl git
+      - name: Point the plugin at MSYS2
+        if: matrix.platform == 'windows'
+        run: echo "MSYS2_ROOT=${{ steps.msys2.outputs.msys2-location }}" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+      - name: The desktop runner, from this Flutter's template
+        run: |
+          flutter create --platforms=${{ matrix.platform }} --org dev.cipherbird .
+          rm -rf test
+      - name: flutter build ${{ matrix.platform }}
+        run: |
+          flutter pub get
+          flutter build ${{ matrix.platform }} --release
+      - name: The app carries the engine
+        run: |
+          if [ "${{ matrix.platform }}" = linux ]; then
+            f="$(find build/linux -path '*/release/bundle/lib/libcipherbird.so')"
+          else
+            f="$(find build/windows -path '*/runner/Release/cipherbird.dll')"
+          fi
+          test -n "$f" && ls -l $f && sha256sum $f
+      - name: Integration tests on the desktop
+        run: |
+          tests="integration_test/showcase_test.dart integration_test/playground_test.dart
+                 integration_test/stego_playground_test.dart integration_test/entropy_playground_test.dart
+                 integration_test/live_playground_test.dart"
+          if [ "${{ matrix.platform }}" = linux ]; then
+            xvfb-run -a flutter test $tests -d linux
+          else
+            flutter test $tests -d windows
+          fi
