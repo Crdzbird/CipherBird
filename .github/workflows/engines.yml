@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
   attestations: write
 
@@ -216,14 +217,24 @@ jobs:
           name: ${{ matrix.engine }}
           path: ${{ runner.temp }}/engine
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        if: runner.os != 'Linux' || runner.arch != 'ARM64'
         with:
           channel: stable
+      # The Flutter release archives have no Linux arm64 SDK; the stable
+      # branch of the Flutter repository runs on an arm64 Linux host.
+      - name: Flutter stable from git (Linux arm64)
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git flutter
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
       - name: Known answers through the built engine
         env:
           CIPHERBIRD_LIBRARY: ${{ runner.temp }}/engine/${{ matrix.file }}
         run: |
           flutter pub get
-          flutter test test/desktop_engine_test.dart test/desktop_kat_test.dart
+          flutter test test/desktop_engine_test.dart test/desktop_kat_test.dart test/desktop_aes_gcm_test.dart
       - name: Full plugin suite against the built engine
         env:
           CIPHERBIRD_LIBRARY: ${{ runner.temp }}/engine/${{ matrix.file }}
@@ -233,10 +244,14 @@ jobs:
 
   # The example app as a user builds it: flutter build linux or flutter build
   # windows with nothing prepared by hand. It depends on the plugin by path,
-  # so the plugin's CMake builds the engine from this checkout during the
-  # build. Then its integration tests run on the desktop (hardware_test and
-  # fips_test need a platform key module and a validated module, which Linux
-  # and Windows do not have).
+  # so by default the plugin's CMake builds the engine from this checkout
+  # during the build (engine: source). With engine: download the plugin takes
+  # the pub.dev path instead: the engines pinned in desktop_engines.sha256 are
+  # staged in a local directory as release assets and the build downloads and
+  # checks them against the pin, with no engine toolchain installed. Then the
+  # integration tests run on the desktop (hardware_test and fips_test need a
+  # platform key module and a validated module, which Linux and Windows do
+  # not have).
   example:
     strategy:
       fail-fast: false
@@ -244,10 +259,19 @@ jobs:
         include:
           - runner: ubuntu-22.04
             platform: linux
+            engine: source
           - runner: ubuntu-22.04-arm
             platform: linux
+            engine: source
           - runner: windows-2025
             platform: windows
+            engine: source
+          - runner: ubuntu-22.04
+            platform: linux
+            engine: download
+          - runner: windows-2025
+            platform: windows
+            engine: download
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -257,13 +281,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Linux build machine
         if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev xvfb
+      - name: Linux engine toolchain
+        if: matrix.platform == 'linux' && matrix.engine == 'source'
         run: |
-          sudo apt-get update && sudo apt-get install -y clang ninja-build pkg-config libgtk-3-dev \
-            autoconf automake libtool xvfb
+          sudo apt-get install -y autoconf automake libtool
           python3 -m pip install --user 'cmake>=4.1,<5'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Windows build machine (MSYS2 for the engine)
-        if: matrix.platform == 'windows'
+      - name: Windows engine toolchain (MSYS2)
+        if: matrix.platform == 'windows' && matrix.engine == 'source'
         id: msys2
         uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
         with:
@@ -273,11 +299,32 @@ jobs:
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
             autoconf automake libtool make perl git
       - name: Point the plugin at MSYS2
-        if: matrix.platform == 'windows'
+        if: matrix.platform == 'windows' && matrix.engine == 'source'
         run: echo "MSYS2_ROOT=${{ steps.msys2.outputs.msys2-location }}" >> "$GITHUB_ENV"
+      - name: The pinned engines as release assets in a local directory
+        if: matrix.engine == 'download'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/release/desktop_engines.sh stage "$RUNNER_TEMP/release"
+          dir="$RUNNER_TEMP/release"
+          if [ "${{ runner.os }}" = Windows ]; then dir="/$(cygpath -m "$dir")"; fi
+          echo "CIPHERBIRD_ENGINE=download" >> "$GITHUB_ENV"
+          echo "CIPHERBIRD_ENGINE_BASE_URL=file://$dir" >> "$GITHUB_ENV"
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        if: runner.os != 'Linux' || runner.arch != 'ARM64'
         with:
           channel: stable
+      # The Flutter release archives have no Linux arm64 SDK; the stable
+      # branch of the Flutter repository runs on an arm64 Linux host.
+      - name: Flutter stable from git (Linux arm64)
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git flutter
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
       - name: The desktop runner, from this Flutter's template
         run: |
           flutter create --platforms=${{ matrix.platform }} --org dev.cipherbird .
@@ -294,6 +341,13 @@ jobs:
             f="$(find build/windows -path '*/runner/Release/cipherbird.dll')"
           fi
           test -n "$f" && ls -l $f && sha256sum $f
+          if [ "${{ matrix.engine }}" = download ]; then
+            asset=cipherbird-windows-x64.dll
+            [ "${{ matrix.platform }}" = linux ] && asset=libcipherbird-linux-x64.so
+            want="$(awk -v a="$asset" '$2 == a {print $1}' ../desktop_engines.sha256)"
+            test "$(sha256sum $f | cut -d' ' -f1)" = "$want"
+            echo "the bundled engine is the pinned $asset"
+          fi
       - name: Integration tests on the desktop
         run: |
           tests="integration_test/showcase_test.dart integration_test/playground_test.dart
