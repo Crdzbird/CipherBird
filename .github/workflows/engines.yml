@@ -138,21 +138,28 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ninja-build autoconf automake libtool pkg-config
           python3 -m pip install --user 'cmake>=4.1,<5'
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Build libcipherbird.so
-        run: bash scripts/linux/build_so.sh
+      - name: Build libcipherbird.so and the static libcipherbird_c.a
+        run: bash scripts/linux/build_so.sh --with-static
       - name: Collect
         run: |
-          mkdir -p out
+          mkdir -p out static
           cp build/linux/${{ matrix.slot }}/libcipherbird.so out/
-          sha256sum out/libcipherbird.so
+          cp build/linux/${{ matrix.slot }}/libcipherbird_c.a static/
+          sha256sum out/libcipherbird.so static/libcipherbird_c.a
       - name: Attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: out/libcipherbird.so
+          subject-path: |
+            out/libcipherbird.so
+            static/libcipherbird_c.a
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: engine-linux-${{ matrix.slot }}
           path: out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: static-linux-${{ matrix.slot }}
+          path: static
 
   # The Windows x64 engine, built natively on Windows with the MSYS2 UCRT64
   # mingw-w64 toolchain (libstdc++, libgcc and winpthread linked in) from the
@@ -171,8 +178,8 @@ jobs:
           install: >-
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
             autoconf automake libtool make perl git
-      - name: Build cipherbird.dll
-        run: bash scripts/windows/build_dll.sh
+      - name: Build cipherbird.dll and the static libcipherbird_c.a
+        run: bash scripts/windows/build_dll.sh --with-static
       # The Windows dependency set's AES-256-GCM on every OpenSSL code path
       # (the masks turn off AVX-512 and VAES, AVX, then AES-NI with
       # PCLMULQDQ) must round-trip and give the reference digest, the one
@@ -189,17 +196,24 @@ jobs:
           done
       - name: Collect
         run: |
-          mkdir -p out
+          mkdir -p out static
           cp build/windows/x64/cipherbird.dll out/
-          sha256sum out/cipherbird.dll
+          cp build/windows/x64/libcipherbird_c.a static/
+          sha256sum out/cipherbird.dll static/libcipherbird_c.a
       - name: Attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
-          subject-path: out/cipherbird.dll
+          subject-path: |
+            out/cipherbird.dll
+            static/libcipherbird_c.a
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: engine-windows-x64
           path: out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: static-windows-x64
+          path: static
 
   # Loads each desktop engine on its own operating system and runs the
   # plugin's known-answer tests, then its full suite, against it, and checks
@@ -255,6 +269,22 @@ jobs:
         run: flutter test
       - name: The download path accepts only the pinned engine
         run: cmake -DENGINE="$RUNNER_TEMP/engine/${{ matrix.file }}" -DWORK="$RUNNER_TEMP/resolver" -P test/cmake/engine_resolver_test.cmake
+      # The static archive as its existing consumer links it: the Go binding's
+      # suite with -tags cipherbird_static, which bakes build/static/libcipherbird_c.a
+      # into the test binary (no shared engine on the library path).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'Linux'
+        with:
+          name: static-${{ matrix.engine == 'engine-linux-arm64' && 'linux-arm64' || 'linux-x64' }}
+          path: build/static
+      - name: Go suite linked against the static archive
+        if: runner.os == 'Linux'
+        working-directory: bridge/bindings/go
+        run: |
+          go test -tags cipherbird_static -count=1 ./cipherbird/
+          go test -tags cipherbird_static -c -o "$RUNNER_TEMP/cb.test" ./cipherbird/
+          ldd "$RUNNER_TEMP/cb.test" | tee "$RUNNER_TEMP/ldd.txt"
+          ! grep -q cipherbird "$RUNNER_TEMP/ldd.txt"
 
   # The example app as a user builds it: flutter build linux or flutter build
   # windows with nothing prepared by hand. It depends on the plugin by path,

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The desktop engines the Flutter plugin pins, staged under their release
-# asset names. They are not in the repository: the plugin pins their SHA-256
-# in bridge/bindings/cipherbird/desktop_engines.sha256, and
+# The desktop engines the Flutter plugin pins, and the static archives built
+# with them, staged under their release asset names. They are not in the
+# repository: bridge/bindings/cipherbird/desktop_engines.sha256 pins their
+# SHA-256 (the plugin reads only its own engines from it), and
 # desktop_engines.run names the Engines workflow run that built them.
 #
 #   desktop_engines.sh pin <run-id>   record the run and the SHA-256 of its
@@ -17,9 +18,10 @@ REPO="${GITHUB_REPOSITORY:-Crdzbird/CipherBird}"
 PLUGIN="$ROOT/bridge/bindings/cipherbird"
 PINS="$PLUGIN/desktop_engines.sha256"
 RUNFILE="$PLUGIN/desktop_engines.run"
-ARTIFACTS=(engine-linux-x64 engine-linux-arm64 engine-windows-x64)
-FILES=(libcipherbird.so libcipherbird.so cipherbird.dll)
-ASSETS=(libcipherbird-linux-x64.so libcipherbird-linux-arm64.so cipherbird-windows-x64.dll)
+ARTIFACTS=(engine-linux-x64 engine-linux-arm64 engine-windows-x64 static-linux-x64 static-linux-arm64 static-windows-x64)
+FILES=(libcipherbird.so libcipherbird.so cipherbird.dll libcipherbird_c.a libcipherbird_c.a libcipherbird_c.a)
+ASSETS=(libcipherbird-linux-x64.so libcipherbird-linux-arm64.so cipherbird-windows-x64.dll
+        libcipherbird_c-linux-x64.a libcipherbird_c-linux-arm64.a libcipherbird_c-windows-x64-mingw.a)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 # Hashed from stdin: given a path with a backslash, Git Bash's sha256sum
