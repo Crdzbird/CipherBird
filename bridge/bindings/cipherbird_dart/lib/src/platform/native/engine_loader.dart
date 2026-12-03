@@ -16,7 +16,9 @@ String? _environmentOverride() {
 
 /// Opens the native engine: an explicit [path], else (outside release builds)
 /// the `CIPHERBIRD_LIBRARY` or `CRYPTOLIB_DYLIB` environment variable, else
-/// the bundled library.
+/// the bundled library: `libcipherbird.so` on Android and Linux (the app's
+/// lib/ directory), `cipherbird.dll` on Windows (beside the executable), the
+/// process image on Apple platforms.
 DynamicLibrary openEngineLibrary(String? path) {
   final explicit = (path ?? '').isNotEmpty ? path : null;
   final resolved = explicit ?? _environmentOverride() ?? _bundledLibraryPath();
@@ -25,6 +27,9 @@ DynamicLibrary openEngineLibrary(String? path) {
   }
   if (Platform.isAndroid || Platform.isLinux) {
     return DynamicLibrary.open('libcipherbird.so');
+  }
+  if (Platform.isWindows) {
+    return DynamicLibrary.open('cipherbird.dll');
   }
   return DynamicLibrary.process();
 }

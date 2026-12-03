@@ -10,13 +10,15 @@ topics:
   - post-quantum
   - ffi
   - security
-# Platforms with a bundled native binary. Linux, Windows and web are not
-# supported by this release (no prebuilt library is shipped for them).
+# Platforms with a bundled engine: a native library on Android, iOS, macOS,
+# Linux (x64, arm64) and Windows (x64), WebAssembly on the web.
 platforms:
   android:
   ios:
+  linux:
   macos:
   web:
+  windows:
 
 environment:
   sdk: ^3.12.0
@@ -41,8 +43,9 @@ flutter:
   plugin:
     # ffiPlugin: native code is bundled and loaded via dart:ffi (no method
     # channel / plugin class). The prebuilt native engine is vendored per
-    # platform — iOS/macOS via the podspec's vendored xcframework, Android via
-    # jniLibs — so consuming apps need no manual setup or library path.
+    # platform (iOS/macOS via the vendored xcframework, Android via jniLibs,
+    # Linux and Windows via the libraries listed in linux/ and windows/), so
+    # consuming apps need no manual setup or library path.
     platforms:
       android:
         # ffiPlugin bundles the .so; CipherbirdStartup (a manifest-registered
@@ -61,6 +64,17 @@ flutter:
         # binary target (which Flutter's SPM integration does not propagate).
         ffiPlugin: true
       macos:
+        ffiPlugin: true
+      linux:
+        # FFI plugin. linux/CMakeLists.txt hands the prebuilt engine
+        # (linux/<x64|arm64>/libcipherbird.so) to the Flutter tool, which
+        # copies it into the app bundle's lib/ directory, where Dart opens it
+        # by name.
+        ffiPlugin: true
+      windows:
+        # FFI plugin. windows/CMakeLists.txt hands the prebuilt engine
+        # (windows/x64/cipherbird.dll) to the Flutter tool, which copies it
+        # next to the app's executable, where Dart opens it by name.
         ffiPlugin: true
       web:
         # Pure Dart on the web: the engine is the WebAssembly build shipped

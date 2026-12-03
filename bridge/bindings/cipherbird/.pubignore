@@ -27,3 +27,6 @@ example/android/.gradle/
 !ios/cipherbird/CipherBird.xcframework/**
 !macos/cipherbird/CipherBird.xcframework/
 !macos/cipherbird/CipherBird.xcframework/**
+!linux/x64/libcipherbird.so
+!linux/arm64/libcipherbird.so
+!windows/x64/cipherbird.dll

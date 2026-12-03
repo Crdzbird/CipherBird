@@ -425,7 +425,7 @@ final class CipherBird {
 
   /// Opens the native library: an explicit [path], else `CIPHERBIRD_LIBRARY`,
   /// else the platform default (process image on Apple platforms, the bundled
-  /// `libcipherbird.so` on Android and Linux).
+  /// `libcipherbird.so` on Android and Linux, `cipherbird.dll` on Windows).
   factory CipherBird.load([String? path]) =>
       CipherBird._(openEngineLibrary(path));
 
