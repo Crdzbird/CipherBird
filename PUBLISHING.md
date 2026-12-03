@@ -75,8 +75,11 @@ blst, OpenSSL, BLAKE3) so it runs on a machine without them installed.
   ```
   This is the binary the npm / JVM / .NET bundles now ship (verified: all three
   package smokes pass against it, and `SHA256SUMS` shows they are byte-identical).
-- **Linux/Windows desktop:** apply the same static-link approach on those
-  runners (CI) — tracked in §2 of the prerequisites below.
+- **Linux/Windows desktop:** the Flutter plugin ships a self-contained
+  `libcipherbird.so` (Linux x64 and arm64, `scripts/linux/build_so.sh`, glibc
+  only) and `cipherbird.dll` (Windows x64, `scripts/windows/build_dll.sh`,
+  mingw-w64 cross build, system DLLs only), built and attested by the
+  Engines workflow. The other bindings still ship only the host slice (§2).
 
 ### 2. Cross-arch / cross-OS prebuilt matrix (needs CI)
 Each package currently ships only the host slice (`darwin-arm64`). Publishing

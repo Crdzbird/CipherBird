@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Linux (x64, arm64) and Windows (x64) desktop support. The plugin declares
+  both platforms as FFI plugins and bundles `linux/<arch>/libcipherbird.so`
+  and `windows/x64/cipherbird.dll` into the app; on Windows the loader opens
+  `cipherbird.dll` beside the executable. Engines are built by
+  `scripts/linux/build_so.sh` and `scripts/windows/build_dll.sh` from the
+  same pinned sources and attested by the Engines workflow.
+
 - `zstdDecompress`: bounded zstd decompression by the engine's vendored zstd
   1.6.0 decoder, with `oneFrame` and `requireContentSize` policies and a
   `ZstdException` whose `ZstdRefusal` names each refusal. The bundled engines

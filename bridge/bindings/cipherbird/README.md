@@ -33,7 +33,8 @@ the same API.
 
 `cipherbird` is the Flutter package. Use it in a Flutter app: it carries the
 compiled engine for every mobile and desktop target the app can run on and
-plugs it into Flutter's build through Swift Package Manager and `jniLibs`.
+plugs it into Flutter's build through Swift Package Manager, `jniLibs` and
+the plugin's Linux and Windows CMake files.
 It is optional everywhere else. A server, a command-line tool or a plain Dart
 desktop program should depend on
 [cipherbird_dart](https://pub.dev/packages/cipherbird_dart) instead, which
@@ -44,8 +45,8 @@ program.
 | | cipherbird | cipherbird_dart |
 |---|---|---|
 | Depends on | Flutter SDK, `ffi` | `ffi` only |
-| Engine binaries | bundled per platform: Android arm64-v8a and x86_64, iOS device and simulator, macOS, and WebAssembly for the web | bundled for the host under `native/<os>-<arch>/`, macOS on Apple silicon in this release, and WebAssembly for the web |
-| How the engine is found | the process image on iOS and macOS, `libcipherbird.so` from `jniLibs` on Android, the package asset on the web | the package's `native/` directory, located through the program's package configuration; the package asset on the web |
+| Engine binaries | bundled per platform: Android arm64-v8a and x86_64, iOS device and simulator, macOS, Linux x64 and arm64, Windows x64, and WebAssembly for the web | bundled for the host under `native/<os>-<arch>/`, macOS on Apple silicon in this release, and WebAssembly for the web |
+| How the engine is found | the process image on iOS and macOS, `libcipherbird.so` from `jniLibs` on Android and from the app bundle's `lib/` on Linux, `cipherbird.dll` beside the executable on Windows, the package asset on the web | the package's `native/` directory, located through the program's package configuration; the package asset on the web |
 | Startup | none; lazy on first use, and on the web the engine starts loading at plugin registration, gate the first use on `CipherBird.ready` | none; lazy on first use, on the web await `CipherBird.ready` once |
 | Build integration | Flutter's plugin tooling, nothing to configure | none needed; `dart run`, `dart test` and `dart compile exe` (pass the library path) |
 | Download size | about 17 MB | about 7 MB |
@@ -59,7 +60,8 @@ flutter pub add cipherbird
 
 Nothing else is required. The engine is vendored per platform: a dynamic
 `CipherBird` framework through Swift Package Manager on iOS and macOS,
-`libcipherbird.so` under `jniLibs` on Android, and a WebAssembly build
+`libcipherbird.so` under `jniLibs` on Android and under `linux/` on Linux,
+`cipherbird.dll` under `windows/` on Windows, and a WebAssembly build
 under `assets/` for the web. libsodium, liboqs, OpenSSL libcrypto, blst,
 secp256k1 and BLAKE3 are linked into it statically, so no system library is
 needed.
@@ -69,6 +71,8 @@ needed.
 | Android | API 24, arm64-v8a and x86_64 |
 | iOS | 15.0, arm64 device and arm64 simulator |
 | macOS | 12.0, Apple silicon, Swift Package Manager |
+| Linux | x64 and arm64, glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later); see [Linux and Windows](#linux-and-windows) |
+| Windows | 10 or 11, x64; see [Linux and Windows](#linux-and-windows) |
 | Web | any browser with WebAssembly; `flutter build web` and `flutter build web --wasm`; see [Web](#web) |
 
 One await at startup, the same on every platform:
@@ -81,7 +85,7 @@ Future<void> main() async {
 }
 ```
 
-On Android, iOS and macOS the call returns immediately: the library opens
+On Android, iOS, macOS, Linux and Windows the call returns immediately: the library opens
 synchronously on first use, so skipping it is also fine there. In the
 browser the plugin registration starts downloading the WebAssembly engine
 before `main` runs, and `preload` joins that download, so the await covers
@@ -121,6 +125,63 @@ turn it on only for pages whose scripts you control. Without the define,
 `preload` always loads the engine itself through the digest-checked path,
 and a direct `CipherBird.instance` before it completes throws a
 `StateError` that says to await it.
+
+## Linux and Windows
+
+A Flutter desktop app gets the engine the same way a mobile app does:
+`flutter pub add cipherbird`, then `flutter run -d linux` or
+`flutter build windows`. The plugin is an FFI plugin on both. Its
+`linux/CMakeLists.txt` and `windows/CMakeLists.txt` hand the prebuilt
+library to the Flutter tool, which copies it into the build:
+
+| | Linux | Windows |
+|---|---|---|
+| Library in the package | `linux/x64/libcipherbird.so`, `linux/arm64/libcipherbird.so` | `windows/x64/cipherbird.dll` |
+| Where the app gets it | `build/linux/<arch>/<mode>/bundle/lib/libcipherbird.so` | `build/windows/x64/runner/<Mode>/cipherbird.dll` |
+| How Dart opens it | `DynamicLibrary.open('libcipherbird.so')`, from the bundle's `lib/` | `DynamicLibrary.open('cipherbird.dll')`, from the executable's directory |
+
+Ship the whole bundle directory (Linux) or the whole `Release` directory
+(Windows), as for any Flutter desktop app; the library must stay next to
+the files the Flutter tool put beside it. Outside release builds
+`CIPHERBIRD_LIBRARY` still overrides the path, as on the other platforms.
+
+What each machine needs:
+
+- **End-user machine, Linux.** glibc 2.35 or newer on x64 or arm64 (the
+  engine is built on Ubuntu 22.04), plus what any Flutter Linux app needs
+  (GTK 3). libstdc++, libgcc, OpenSSL, libsodium, liboqs, blst, secp256k1
+  and BLAKE3 are linked into the library, so nothing else is installed;
+  `scripts/linux/build_so.sh` refuses a library that needs anything beyond
+  glibc.
+- **End-user machine, Windows.** Windows 10 or 11 on x64. The DLL links
+  libstdc++, libgcc and winpthread statically and imports only system DLLs
+  (`KERNEL32`, `ADVAPI32`, `CRYPT32`, `USER32`, `WS2_32` and the C runtime
+  that ships with Windows, the Universal C Runtime or `msvcrt` depending on
+  the mingw-w64 toolchain). No Visual C++ redistributable is needed. Windows on Arm runs x64 apps under emulation; there is no native
+  arm64 engine, and an arm64 app build stops with a CMake error that says so.
+- **Build machine.** Only what Flutter requires for the target: on Linux
+  `clang cmake ninja-build pkg-config libgtk-3-dev`, on Windows Visual
+  Studio with the C++ desktop workload. Nothing is compiled for the plugin;
+  the libraries are prebuilt.
+
+The engine is the desktop build, so P-256 (ECDSA, `p256*`) is in it, as on
+macOS. Hardware-backed keys have no module on Linux and Windows
+(`HardwareKeyException` with code `unsupported`), and `DeviceFips.platform()`
+reports `unsupported` unless the loaded engine is the fips profile.
+
+`test/desktop_engine_test.dart` and `test/desktop_kat_test.dart` load the
+library this package ships for the host by its path and run known answers
+(SHA-256, RFC 4231, BLAKE3, RFC 8032, NIST ACVP ML-KEM-768 and ML-DSA-65)
+and check that it exports every function of the C header. On a Linux or
+Windows machine with Flutter:
+
+```bash
+flutter test test/desktop_engine_test.dart test/desktop_kat_test.dart
+```
+
+The Engines workflow runs them, the full suite against the shipped library,
+and a `flutter build linux` or `flutter build windows` of the example app,
+on Ubuntu 22.04 (x64 and arm64) and Windows Server 2025.
 
 ## Quick start
 
@@ -823,6 +884,24 @@ rm -rf ios/cipherbird/CipherBird.xcframework macos/cipherbird/CipherBird.xcframe
 cp -R CipherBird.xcframework ios/cipherbird/CipherBird.xcframework
 cp -R CipherBird.xcframework macos/cipherbird/CipherBird.xcframework
 ```
+
+The Linux engine is built natively on each architecture (Ubuntu 22.04 or
+the oldest distribution the apps support) and the Windows engine is
+cross-compiled with mingw-w64 from macOS or Linux
+(`brew install mingw-w64` or `apt-get install mingw-w64`, POSIX thread
+model). Both use the same hash-pinned sources as the other engines and
+check that exactly the C ABI is exported and that no non-system library is
+needed:
+
+```bash
+bash scripts/linux/build_so.sh
+cp build/linux/x64/libcipherbird.so linux/x64/libcipherbird.so
+bash scripts/windows/build_dll.sh
+cp build/windows/x64/cipherbird.dll windows/x64/cipherbird.dll
+```
+
+The release imports all of them, attested, from an Engines workflow run
+with `scripts/release/import_engines.sh <run-id>`.
 
 Then check the symbol count against the header, and run the consumer proof,
 which installs the exact archive as a hosted package in a fresh app and runs
