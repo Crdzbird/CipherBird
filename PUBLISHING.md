@@ -86,7 +86,17 @@ blst, OpenSSL, BLAKE3) so it runs on a machine without them installed.
   attaches exactly the pinned files to the tag, and the plugin downloads and
   checks them at app build time (see the plugin README, "Linux and
   Windows"). The run's artifacts must still exist when the tag is pushed
-  (90 days). The other bindings still ship only the host slice (section 2).
+  (90 days). The same jobs build the static archive `libcipherbird_c.a`
+  (the C ABI and every dependency merged, for programs that link the engine
+  in, such as the Go binding with `-tags cipherbird_static`) for Linux x64
+  and arm64 and, as a MinGW archive, for Windows x64. Each is attested,
+  linked into `tests/static/static_link_check.c` and run on its own OS, and
+  on Linux the Go suite runs against it; the release attaches them as
+  `libcipherbird_c-linux-x64.a`, `libcipherbird_c-linux-arm64.a` and
+  `libcipherbird_c-windows-x64-mingw.a`, pinned and checked like the
+  engines. On Windows define `CIPHERBIRD_STATIC` when compiling against the
+  header so the functions are not declared `dllimport`. The other bindings
+  still ship only the host slice (section 2).
 
 ### 2. Cross-arch / cross-OS prebuilt matrix (needs CI)
 Each package currently ships only the host slice (`darwin-arm64`). Publishing

@@ -16,6 +16,10 @@ package cipherbird
 //	scripts/build_static_archive.sh
 //	go build -tags cipherbird_static ./...
 //
+// On Linux the archive can also be the attested one the Engines workflow
+// builds (artifact static-linux-x64 or static-linux-arm64, release asset
+// libcipherbird_c-linux-<arch>.a), copied to build/static/libcipherbird_c.a.
+//
 // Only the C++ runtime is still resolved dynamically (-lc++ / -lstdc++), which
 // is present on every macOS and Linux system.
 
