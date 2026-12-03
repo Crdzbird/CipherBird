@@ -49,6 +49,8 @@ third_party/ios/macosx/
 third_party/ios/watchos/
 third_party/ios/watchsimulator/
 third_party/web/
+third_party/linux/
+third_party/windows/
 
 # Keep the vendored dependency source tarballs; drop unpacked sources.
 third_party/ios/src/*

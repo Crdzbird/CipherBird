@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Build the static dependency set for a native Linux x86_64 host from the
-# hash-pinned tarballs and the pinned blst commit, into
-# third_party/linux/x86_64 for -DCIPHERBIRD_DEPS_ROOT. Used by the CI
-# constant-time job; the recipes mirror scripts/android/deps.
+# Build the static dependency set for a native Linux x86_64 or aarch64 host
+# from the hash-pinned tarballs and the pinned blst commit, into
+# third_party/linux/<uname -m> for -DCIPHERBIRD_DEPS_ROOT. Used by the CI
+# constant-time job and scripts/linux/build_so.sh; the recipes mirror
+# scripts/android/deps.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
@@ -12,8 +13,14 @@ OPENSSL_VERSION="3.5.9"
 LIBOQS_VERSION="0.15.0"
 SECP256K1_VERSION="0.7.1"
 SRC_DIR="$REPO_ROOT/third_party/linux/src"
-PREFIX="$REPO_ROOT/third_party/linux/x86_64"
-BUILD_ROOT="$REPO_ROOT/build/linux-deps"
+ARCH="$(uname -m)"
+case "$ARCH" in
+    x86_64) OPENSSL_TARGET=linux-x86_64 ;;
+    aarch64|arm64) ARCH=aarch64; OPENSSL_TARGET=linux-aarch64 ;;
+    *) echo "ERROR: unsupported Linux architecture $ARCH" >&2; exit 1 ;;
+esac
+PREFIX="$REPO_ROOT/third_party/linux/$ARCH"
+BUILD_ROOT="$REPO_ROOT/build/linux-deps/$ARCH"
 JOBS="$(nproc 2>/dev/null || echo 4)"
 mkdir -p "$SRC_DIR" "$PREFIX/lib" "$PREFIX/include" "$BUILD_ROOT"
 
@@ -63,7 +70,7 @@ if [[ ! -f "$PREFIX/lib/libcrypto.a" ]]; then
     log "openssl $OPENSSL_VERSION (libcrypto only)"
     A="$(fetch_tarball "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz" "openssl-${OPENSSL_VERSION}.tar.gz")"
     W="$BUILD_ROOT/openssl"; unpack "$A" "$W"
-    (cd "$W/src" && ./Configure linux-x86_64 no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
+    (cd "$W/src" && ./Configure "$OPENSSL_TARGET" no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
         no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib $(bash "$REPO_ROOT/scripts/lib/openssl_trim.sh" desktop) \
         --prefix="$W/install" --libdir=lib > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" build_libs > "$W/make.log" 2>&1 && make install_dev > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "openssl failed"; }
