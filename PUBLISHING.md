@@ -75,11 +75,18 @@ blst, OpenSSL, BLAKE3) so it runs on a machine without them installed.
   ```
   This is the binary the npm / JVM / .NET bundles now ship (verified: all three
   package smokes pass against it, and `SHA256SUMS` shows they are byte-identical).
-- **Linux/Windows desktop:** the Flutter plugin ships a self-contained
-  `libcipherbird.so` (Linux x64 and arm64, `scripts/linux/build_so.sh`, glibc
-  only) and `cipherbird.dll` (Windows x64, `scripts/windows/build_dll.sh`,
-  mingw-w64 cross build, system DLLs only), built and attested by the
-  Engines workflow. The other bindings still ship only the host slice (§2).
+- **Linux/Windows desktop:** the Flutter plugin commits no desktop binary.
+  The Engines workflow builds `libcipherbird.so` (Linux x64 and arm64,
+  `scripts/linux/build_so.sh`, glibc only) and `cipherbird.dll` (Windows x64,
+  `scripts/windows/build_dll.sh` under MSYS2, system DLLs only) on native
+  runners, attests them and tests them on their own OS.
+  `scripts/release/import_engines.sh <run-id>` pins their SHA-256 in
+  `bridge/bindings/cipherbird/desktop_engines.sha256` (and the run id in
+  `desktop_engines.run`); commit that before tagging. The Release workflow
+  attaches exactly the pinned files to the tag, and the plugin downloads and
+  checks them at app build time (see the plugin README, "Linux and
+  Windows"). The run's artifacts must still exist when the tag is pushed
+  (90 days). The other bindings still ship only the host slice (section 2).
 
 ### 2. Cross-arch / cross-OS prebuilt matrix (needs CI)
 Each package currently ships only the host slice (`darwin-arm64`). Publishing

@@ -60,9 +60,10 @@ flutter pub add cipherbird
 
 Nothing else is required. The engine is vendored per platform: a dynamic
 `CipherBird` framework through Swift Package Manager on iOS and macOS,
-`libcipherbird.so` under `jniLibs` on Android and under `linux/` on Linux,
-`cipherbird.dll` under `windows/` on Windows, and a WebAssembly build
-under `assets/` for the web. libsodium, liboqs, OpenSSL libcrypto, blst,
+`libcipherbird.so` under `jniLibs` on Android, and a WebAssembly build under
+`assets/` for the web. On Linux and Windows the plugin gets the engine during
+your app's own `flutter build`, without any step run by hand (see
+[Linux and Windows](#linux-and-windows)). libsodium, liboqs, OpenSSL libcrypto, blst,
 secp256k1 and BLAKE3 are linked into it statically, so no system library is
 needed.
 
@@ -128,60 +129,130 @@ and a direct `CipherBird.instance` before it completes throws a
 
 ## Linux and Windows
 
-A Flutter desktop app gets the engine the same way a mobile app does:
-`flutter pub add cipherbird`, then `flutter run -d linux` or
-`flutter build windows`. The plugin is an FFI plugin on both. Its
-`linux/CMakeLists.txt` and `windows/CMakeLists.txt` hand the prebuilt
-library to the Flutter tool, which copies it into the build:
+A Flutter desktop app gets the engine with nothing run by hand: add the
+dependency, then `flutter build linux`, `flutter build windows` or
+`flutter run`. The plugin is an FFI plugin on both. Its `linux/` and
+`windows/` CMake (both include `cmake/cipherbird_engine.cmake`) hand one
+library to the Flutter tool, which copies it into the app:
 
 | | Linux | Windows |
 |---|---|---|
-| Library in the package | `linux/x64/libcipherbird.so`, `linux/arm64/libcipherbird.so` | `windows/x64/cipherbird.dll` |
 | Where the app gets it | `build/linux/<arch>/<mode>/bundle/lib/libcipherbird.so` | `build/windows/x64/runner/<Mode>/cipherbird.dll` |
 | How Dart opens it | `DynamicLibrary.open('libcipherbird.so')`, from the bundle's `lib/` | `DynamicLibrary.open('cipherbird.dll')`, from the executable's directory |
 
-Ship the whole bundle directory (Linux) or the whole `Release` directory
-(Windows), as for any Flutter desktop app; the library must stay next to
-the files the Flutter tool put beside it. Outside release builds
-`CIPHERBIRD_LIBRARY` still overrides the path, as on the other platforms.
+### Where the engine comes from
 
-What each machine needs:
+One rule, decided by what the package directory is:
 
-- **End-user machine, Linux.** glibc 2.35 or newer on x64 or arm64 (the
-  engine is built on Ubuntu 22.04), plus what any Flutter Linux app needs
-  (GTK 3). libstdc++, libgcc, OpenSSL, libsodium, liboqs, blst, secp256k1
-  and BLAKE3 are linked into the library, so nothing else is installed;
-  `scripts/linux/build_so.sh` refuses a library that needs anything beyond
-  glibc.
+- **Inside a CipherBird checkout** (a `path:` dependency on this repository,
+  or a `git:` dependency, which pub clones whole): the engine is built from
+  that checkout during the Flutter build, by `scripts/linux/build_so.sh` or
+  `scripts/windows/build_dll.sh`, as a CMake custom command that reruns only
+  when an engine source changes. The dependencies come from the tarballs and
+  the blst commit pinned in `scripts/lib/`, each checked against its SHA-256.
+  The first build compiles them (about 10 minutes); later builds reuse them.
+- **From pub.dev** (no sources beside the package): the engine is the
+  release asset of tag `v<package version>` on GitHub
+  (`libcipherbird-linux-x64.so`, `libcipherbird-linux-arm64.so`,
+  `cipherbird-windows-x64.dll`), downloaded once into the app's build
+  directory. It is used only when its SHA-256 equals the one this package
+  pins in `desktop_engines.sha256`; any other content is deleted and the
+  build stops with an error that names both hashes. A cached copy is checked
+  again on every build.
+
+`CIPHERBIRD_ENGINE=source` or `CIPHERBIRD_ENGINE=download` (environment
+variable or CMake variable) overrides the rule, for example to use the
+pinned release engine from a checkout. `CIPHERBIRD_ENGINE_BASE_URL` points
+the download at a mirror or a `file://` directory; the pinned SHA-256 still
+decides.
+
+Why this design: a source checkout already holds the exact sources, so
+building them keeps a path dependency in step with the code it sits in (a
+downloaded engine could lag the Dart API by one release), and a pub.dev
+package holds no binary at all, so nothing hand-built can reach an app. The
+pins are written from a CI run, not from a workstation: the Engines workflow
+builds the Linux engines on Ubuntu 22.04 (x64 and arm64) and the Windows
+engine on Windows Server 2025 with MSYS2, attests each one, and runs the
+desktop known answers and the full plugin suite against it on its own
+operating system. `scripts/release/import_engines.sh <run-id>` records that
+run's engines in `desktop_engines.sha256` and `desktop_engines.run`, and the
+Release workflow attaches exactly those files to the tag after checking
+their attestations and pins, together with `SHA256SUMS`, its Sigstore
+signature and SLSA provenance. CMake rather than a Dart build hook: the
+Flutter tool bundles a desktop FFI plugin's libraries from its CMake, so
+this needs no experimental Flutter feature and works with the stable
+toolchain. A build hook would be the better home once native assets are
+stable in Flutter.
+
+### What each machine needs
+
+- **End-user machine, Linux.** glibc 2.35 or newer on x64 or arm64 (Ubuntu
+  22.04, Debian 12, Fedora 36 and later; the release engine is built on
+  Ubuntu 22.04), plus what any Flutter Linux app needs (GTK 3). libstdc++,
+  libgcc, OpenSSL, libsodium, liboqs, blst, secp256k1 and BLAKE3 are linked
+  into the library, so nothing else is installed; `build_so.sh` refuses a
+  library that needs anything beyond glibc.
 - **End-user machine, Windows.** Windows 10 or 11 on x64. The DLL links
-  libstdc++, libgcc and winpthread statically and imports only system DLLs
-  (`KERNEL32`, `ADVAPI32`, `CRYPT32`, `USER32`, `WS2_32` and the C runtime
-  that ships with Windows, the Universal C Runtime or `msvcrt` depending on
-  the mingw-w64 toolchain). No Visual C++ redistributable is needed. Windows on Arm runs x64 apps under emulation; there is no native
-  arm64 engine, and an arm64 app build stops with a CMake error that says so.
-- **Build machine.** Only what Flutter requires for the target: on Linux
-  `clang cmake ninja-build pkg-config libgtk-3-dev`, on Windows Visual
-  Studio with the C++ desktop workload. Nothing is compiled for the plugin;
-  the libraries are prebuilt.
+  libstdc++, libgcc and winpthread statically and imports only system DLLs:
+  `KERNEL32`, `ADVAPI32`, `CRYPT32`, `USER32`, `WS2_32` and the
+  Universal C Runtime (`api-ms-win-crt-*`, part of Windows 10 and later).
+  No Visual C++ redistributable is needed. There is no Windows arm64
+  engine; an arm64 app build stops with a CMake error that says so, and
+  Windows on Arm runs x64 apps under emulation.
+- **Build machine, pub.dev dependency.** Only what Flutter requires for the
+  target (on Linux `clang cmake ninja-build pkg-config libgtk-3-dev`, on
+  Windows Visual Studio with the C++ desktop workload) and HTTPS access to
+  github.com for the one download, which is cached in the build directory.
+- **Build machine, path or git dependency.** The Flutter requirements above
+  plus the engine toolchain:
+  - Linux: `build-essential cmake ninja-build autoconf automake libtool
+    pkg-config perl git curl`, with CMake 4.1 or newer
+    (`pip install 'cmake>=4.1,<5'` where the distribution ships an older
+    one). The engine is built for the host architecture; a cross build
+    (`--target-platform linux-arm64` on x64) stops with an error that
+    suggests `CIPHERBIRD_ENGINE=download`.
+  - Windows: MSYS2 at `C:\msys64` (or `MSYS2_ROOT`) with, in its shell,
+    `pacman -S mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
+    mingw-w64-ucrt-x86_64-ninja autoconf automake libtool make perl git`.
+    The plugin runs `build_dll.sh` in the UCRT64 environment
+    (`CIPHERBIRD_MSYSTEM` changes it).
 
 The engine is the desktop build, so P-256 (ECDSA, `p256*`) is in it, as on
 macOS. Hardware-backed keys have no module on Linux and Windows
 (`HardwareKeyException` with code `unsupported`), and `DeviceFips.platform()`
-reports `unsupported` unless the loaded engine is the fips profile.
+reports `unsupported` unless the loaded engine is the fips profile. Outside
+release builds `CIPHERBIRD_LIBRARY` still overrides the library path, as on
+the other platforms.
 
-`test/desktop_engine_test.dart` and `test/desktop_kat_test.dart` load the
-library this package ships for the host by its path and run known answers
-(SHA-256, RFC 4231, BLAKE3, RFC 8032, NIST ACVP ML-KEM-768 and ML-DSA-65)
-and check that it exports every function of the C header. On a Linux or
-Windows machine with Flutter:
+### Tests
+
+`test/desktop_engine_test.dart`, `test/desktop_kat_test.dart` and
+`test/desktop_aes_gcm_test.dart` run known answers (SHA-256, RFC 4231,
+BLAKE3, RFC 8032, NIST ACVP ML-KEM-768 and ML-DSA-65, GCM test cases 13 and
+14) through the engine `CIPHERBIRD_LIBRARY` names, check that it
+exports every function of the C header, and check that the package pins an
+engine for the host. `test/cmake/engine_resolver_test.cmake` checks the
+download path with a real engine file: the pinned file is accepted and
+cached, a tampered download or cache is refused and removed, and an
+unpinned asset stops the build.
 
 ```bash
-flutter test test/desktop_engine_test.dart test/desktop_kat_test.dart
+CIPHERBIRD_LIBRARY=/path/to/libcipherbird.so flutter test test/desktop_engine_test.dart test/desktop_kat_test.dart test/desktop_aes_gcm_test.dart
 ```
 
-The Engines workflow runs them, the full suite against the shipped library,
-and a `flutter build linux` or `flutter build windows` of the example app,
-on Ubuntu 22.04 (x64 and arm64) and Windows Server 2025.
+```bash
+cmake -DENGINE=/path/to/libcipherbird.so -DWORK=/tmp/cipherbird-resolver -P test/cmake/engine_resolver_test.cmake
+```
+
+The Engines workflow runs both on each engine's own operating system, with
+`test/desktop_aes_gcm_test.dart` and the full plugin suite against it. It
+also builds the example app with `flutter build linux` (Ubuntu 22.04, x64
+and arm64) and `flutter build windows` (Windows Server 2025) twice: once
+building the engine from source inside the Flutter build, and once on the
+pub.dev path (`CIPHERBIRD_ENGINE=download`, the pinned engines served from a
+local directory, no engine toolchain installed), checking that the app
+carries exactly the pinned file. The example's integration tests then run on
+that desktop.
 
 ## Quick start
 
