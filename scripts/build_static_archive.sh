@@ -31,16 +31,13 @@ SECP=/opt/homebrew/opt/secp256k1
 # latent socket/dlopen code. Built on demand from pinned OpenSSL source. Set
 # CIPHERBIRD_SEALED_OPENSSL=0 to skip it and use the system libcrypto (which
 # retains OpenSSL's BIO sockets — dormant but present).
+# The script itself decides whether a cached build still matches its version
+# and options, so it runs every time and returns at once when nothing changed.
 LIBCRYPTO_A="build/host-deps/openssl-nosock/lib/libcrypto.a"
-if [ ! -f "$LIBCRYPTO_A" ] && [ "${CIPHERBIRD_SEALED_OPENSSL:-1}" = "1" ]; then
+if [ "${CIPHERBIRD_SEALED_OPENSSL:-1}" = "1" ]; then
     bash scripts/build_openssl_nosock.sh
 fi
 OSSL_INC="build/host-deps/openssl-nosock/include"
-if [ -f "$LIBCRYPTO_A" ] && [ ! -f "$OSSL_INC/openssl/opensslconf.h" ]; then
-    # A sealed libcrypto from before its headers were kept: rebuild it, so
-    # the bridge is compiled against the configuration it links.
-    bash scripts/build_openssl_nosock.sh
-fi
 if [ ! -f "$LIBCRYPTO_A" ]; then
     echo "!! sealed libcrypto unavailable — using system libcrypto (retains BIO sockets)"
     LIBCRYPTO_A="$OSSL/lib/libcrypto.a"

@@ -31,10 +31,23 @@ DEPS="$ROOT/build/host-deps"
 OUT="$DEPS/openssl-nosock"
 mkdir -p "$DEPS"
 
-if [ -f "$OUT/lib/libcrypto.a" ]; then
-    echo "→ already built: ${OUT#$ROOT/}/lib/libcrypto.a"
+# shellcheck disable=SC2207
+TRIM_OPTIONS=($(bash "$ROOT/scripts/lib/openssl_trim.sh" desktop))
+CONFIGURE_OPTIONS=(no-shared no-sock no-dso no-tests no-apps no-docs no-quic "${TRIM_OPTIONS[@]}")
+
+# A libcrypto built from another version or with other options is not this
+# one: both are recorded next to the build, and an archive without the
+# record, or with a different one, is rebuilt.
+TRIM_RECORD="$OUT/.openssl.trim"
+RECORD="openssl-$VER ${CONFIGURE_OPTIONS[*]}"
+if [ -f "$OUT/lib/libcrypto.a" ] && [ -f "$TRIM_RECORD" ] && [ "$(cat "$TRIM_RECORD")" = "$RECORD" ]; then
+    echo "already built: ${OUT#$ROOT/}/lib/libcrypto.a"
     exit 0
 fi
+if [ -f "$OUT/lib/libcrypto.a" ]; then
+    echo "== ${OUT#$ROOT/} does not match this version and these options, rebuilding =="
+fi
+rm -rf "$OUT"
 
 TARBALL="$DEPS/openssl-$VER.tar.gz"
 URL="https://github.com/openssl/openssl/releases/download/openssl-$VER/openssl-$VER.tar.gz"
@@ -49,9 +62,7 @@ tar xzf "$TARBALL" -C "$DEPS"
 
 echo "== configuring (no-sock no-dso, static libcrypto only) =="
 ( cd "$SRC"
-  # shellcheck disable=SC2046
-  ./Configure no-shared no-sock no-dso no-tests no-apps no-docs no-quic \
-      $(bash "$ROOT/scripts/lib/openssl_trim.sh" desktop) \
+  ./Configure "${CONFIGURE_OPTIONS[@]}" \
       --prefix="$OUT" --openssldir="$OUT/ssl" >/dev/null
   echo "== building libcrypto.a (build_libs: generates headers first) =="
   # build_libs is the canonical target for just the libraries; it runs the
@@ -70,4 +81,5 @@ NET=$(nm "$OUT/lib/libcrypto.a" 2>/dev/null | grep -cE 'U _(socket|connect|bind|
 DL=$(nm "$OUT/lib/libcrypto.a" 2>/dev/null | grep -cE 'U _(dlopen|dlsym)$' || true)
 echo "   network refs: $NET   dlopen refs: $DL"
 [ "$NET" = "0" ] && [ "$DL" = "0" ] || { echo "   WARNING: expected 0/0 — inspect the build" >&2; }
+printf '%s\n' "$RECORD" > "$TRIM_RECORD"
 echo "→ ${OUT#$ROOT/}/lib/libcrypto.a (no-sock no-dso)"
