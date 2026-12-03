@@ -173,6 +173,13 @@ jobs:
             autoconf automake libtool make perl git
       - name: Build cipherbird.dll
         run: bash scripts/windows/build_dll.sh
+      - name: libsodium and OpenSSL AES-256-GCM agree on this toolchain (report)
+        continue-on-error: true
+        run: |
+          P=third_party/windows/x86_64
+          gcc -O2 scripts/windows/aes_gcm_check.c -I$P/include $P/lib/libsodium.a $P/lib/libcrypto.a \
+            -lws2_32 -lcrypt32 -ladvapi32 -luser32 -static -o "$RUNNER_TEMP/aes_gcm_check.exe"
+          "$RUNNER_TEMP/aes_gcm_check.exe"
       - name: Collect
         run: |
           mkdir -p out
@@ -345,7 +352,7 @@ jobs:
             asset=cipherbird-windows-x64.dll
             [ "${{ matrix.platform }}" = linux ] && asset=libcipherbird-linux-x64.so
             want="$(awk -v a="$asset" '$2 == a {print $1}' ../desktop_engines.sha256)"
-            test "$(sha256sum $f | cut -d' ' -f1)" = "$want"
+            test "$(sha256sum < $f | cut -d' ' -f1)" = "$want"
             echo "the bundled engine is the pinned $asset"
           fi
       - name: Integration tests on the desktop
