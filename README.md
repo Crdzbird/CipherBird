@@ -372,7 +372,7 @@ for the full guide, the comparison with other Dart packages and benchmarks.
 1. **Add the plugin.** In your app's `pubspec.yaml`:
    ```yaml
    dependencies:
-     cipherbird: ^1.6.0
+     cipherbird: ^1.7.0
    ```
    To evaluate an unpublished checkout instead, depend on the path
    `bridge/bindings/cipherbird` of this repository.
@@ -451,7 +451,7 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
    scripts/android/build_aar.sh
    ```
 2. **Depend on it** from `bridge/bindings/cipherbird-android/build/maven` as
-   `io.github.crdzbird:cipherbird-android:1.6.0`, or as a file dependency on
+   `io.github.crdzbird:cipherbird-android:1.7.0`, or as a file dependency on
    the AAR, and call:
    ```kotlin
    val cb = cipherbird.CipherBird()
@@ -543,7 +543,7 @@ vendored merged static archive (see `PUBLISHING.md`).
 # Native dependencies (macOS)
 brew install cmake ninja libsodium liboqs blake3 openssl@3
 
-# Build + run the C++ test suite (629 cases, ASan and UBSan clean)
+# Build + run the C++ test suite (631 cases, ASan and UBSan clean)
 cmake -S . -B build/test -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCIPHERBIRD_BUILD_TESTS=ON -DCIPHERBIRD_BUILD_BRIDGE=OFF
 cmake --build build/test --target cipherbird_tests

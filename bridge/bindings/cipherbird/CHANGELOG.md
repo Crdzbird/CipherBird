@@ -13,8 +13,22 @@
 
 - `zstdDecompress`: bounded zstd decompression by the engine's vendored zstd
   1.6.0 decoder, with `oneFrame` and `requireContentSize` policies and a
-  `ZstdException` whose `ZstdRefusal` names each refusal. The bundled engines
-  are the attested build of Engines run 46172659876, which exports it.
+  `ZstdException` whose `ZstdRefusal` names each refusal.
+- Fixed: AES-256-GCM sealed by the engine's OpenSSL path did not open where
+  the compiler moved the output buffer before reading the nonce from it (the
+  Windows engine): OpenSSL encrypted under a null IV while the output carried
+  the random nonce. The nonce is now copied first. Output elsewhere is
+  unchanged byte for byte.
+- Fixed: on Apple platforms a host that unloaded the engine with `dlclose`
+  and then let a thread exit that had made a libcrypto call crashed in the
+  thread's exit cleanup. The thread exit key is now deleted when the image
+  unloads.
+- The release also carries static archives of the engine for programs that
+  link it in (`libcipherbird_c-linux-x64.a`, `libcipherbird_c-linux-arm64.a`,
+  `libcipherbird_c-windows-x64-mingw.a`), attested and pinned like the
+  desktop engines.
+- The bundled engines, and the pinned Linux and Windows engines, are the
+  attested build of Engines run 47203445303.
 
 ## 1.6.0
 
