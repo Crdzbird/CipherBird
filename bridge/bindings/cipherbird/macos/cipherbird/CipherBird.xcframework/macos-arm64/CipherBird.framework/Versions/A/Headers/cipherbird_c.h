@@ -31,9 +31,14 @@
 extern "C" {
 #endif
 
+/* On Windows a program linking the static archive (libcipherbird_c.a)
+ * defines CIPHERBIRD_STATIC, so the functions are declared without dllimport;
+ * one using cipherbird.dll defines nothing. */
 #ifdef _WIN32
-#  ifdef CIPHERBIRD_BUILD_SHARED
+#  if defined(CIPHERBIRD_BUILD_SHARED)
 #    define CRYPTO_API __declspec(dllexport)
+#  elif defined(CIPHERBIRD_STATIC)
+#    define CRYPTO_API
 #  else
 #    define CRYPTO_API __declspec(dllimport)
 #  endif

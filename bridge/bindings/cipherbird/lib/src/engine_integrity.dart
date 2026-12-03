@@ -12,7 +12,7 @@ final class EngineIntegrity {
 
   /// Digest of `cipherbird.wasm`.
   static const String wasm =
-      'sha384-/nh2QgRDu8VQwRfviBsnVhMW/f5lpXwOGeAVChrGDcbCUBpit8F5/ansiFFdaFNh';
+      'sha384-BbAvSCytgpOo/o8HCur3xL3Xv88dFlNu43PGWXBHh065/MqfPyyXSt5aNChUvthR';
 
   /// Digest of `cipherbird_worker.js`.
   static const String worker =
