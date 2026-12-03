@@ -22,7 +22,9 @@ FILES=(libcipherbird.so libcipherbird.so cipherbird.dll)
 ASSETS=(libcipherbird-linux-x64.so libcipherbird-linux-arm64.so cipherbird-windows-x64.dll)
 
 die() { echo "ERROR: $*" >&2; exit 1; }
-sha256() { if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+# Hashed from stdin: given a path with a backslash, Git Bash's sha256sum
+# prefixes the hash with one.
+sha256() { if command -v sha256sum > /dev/null 2>&1; then sha256sum; else shasum -a 256; fi < "$1" | cut -d' ' -f1; }
 
 # Downloads run's desktop engines into dir under their asset names and
 # checks that each carries this repository's build provenance attestation.
