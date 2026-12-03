@@ -1,18 +1,27 @@
 import 'dart:ffi';
 import 'dart:io';
 
-/// The engine this plugin ships for a Linux or Windows host, the file the
-/// Flutter tool bundles into apps, relative to the plugin root; null on other
-/// hosts.
-String? shippedEngine() {
-  final arm = Abi.current() == Abi.linuxArm64;
+/// The release asset name of the engine for a Linux or Windows host, as
+/// pinned in desktop_engines.sha256; null on other hosts.
+String? desktopAsset() {
   if (Platform.isLinux) {
-    return 'linux/${arm ? 'arm64' : 'x64'}/libcipherbird.so';
+    final arm = Abi.current() == Abi.linuxArm64;
+    return 'libcipherbird-linux-${arm ? 'arm64' : 'x64'}.so';
   }
-  return Platform.isWindows ? 'windows/x64/cipherbird.dll' : null;
+  return Platform.isWindows ? 'cipherbird-windows-x64.dll' : null;
 }
 
-/// The engine a test opens: the shipped one on Linux and Windows, so the test
-/// runs exactly that file, else the one named by CIPHERBIRD_LIBRARY.
-String? testedEngine() =>
-    shippedEngine() ?? Platform.environment['CIPHERBIRD_LIBRARY'];
+/// The engine a test opens, named by CIPHERBIRD_LIBRARY: on Linux and
+/// Windows CI points it at the engine it built for that runner.
+String? testedEngine() => Platform.environment['CIPHERBIRD_LIBRARY'];
+
+/// The SHA-256 desktop_engines.sha256 pins for [asset], or null.
+String? pinnedSha256(String asset) {
+  for (final line in File('desktop_engines.sha256').readAsLinesSync()) {
+    final m = RegExp(r'^([0-9a-f]{64})\s+\*?(\S+)$').firstMatch(line);
+    if (m != null && m.group(2) == asset) {
+      return m.group(1);
+    }
+  }
+  return null;
+}

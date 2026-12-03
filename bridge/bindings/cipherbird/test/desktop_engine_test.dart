@@ -10,12 +10,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/shipped_engine.dart';
 
 void main() {
-  final shipped = shippedEngine();
+  final asset = desktopAsset();
   final path = testedEngine();
+  const notDesktop = 'not a Linux or Windows host';
 
-  test('the plugin ships an engine for this Linux or Windows host', () {
-    expect(File(shipped!).existsSync(), isTrue, reason: '$shipped missing');
-  }, skip: shipped == null ? 'not a Linux or Windows host' : false);
+  test('the package pins a SHA-256 for this host\'s release engine', () {
+    expect(pinnedSha256(asset!), isNotNull, reason: '$asset is not pinned');
+  }, skip: asset == null ? notDesktop : false);
+
+  test('CIPHERBIRD_LIBRARY names the engine under test', () {
+    expect(path, isNotNull, reason: 'set CIPHERBIRD_LIBRARY to the engine');
+    expect(File(path!).existsSync(), isTrue, reason: '$path missing');
+  }, skip: asset == null ? notDesktop : false);
 
   test('the engine exports every function of bridge/cipherbird_c.h', () {
     final engine = DynamicLibrary.open(path!);
@@ -33,5 +39,5 @@ void main() {
   test('desktop engines carry P-256 (desktop libcrypto trim)', () {
     final lib = CipherBird.load(path)..init();
     expect(lib.p256Available(), isTrue);
-  }, skip: shipped == null ? 'not a Linux or Windows host' : false);
+  }, skip: asset == null ? notDesktop : false);
 }

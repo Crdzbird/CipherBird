@@ -10,10 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/pqc_vectors.dart';
 import 'support/shipped_engine.dart';
 
-/// Known answers through the engine the plugin ships for a Linux or Windows
-/// host (else CIPHERBIRD_LIBRARY): SHA-256 (FIPS 180-4), RFC 4231 case 6,
-/// BLAKE3's test_vectors.json, RFC 8032 test 1, and NIST ACVP ML-KEM-768 and
-/// ML-DSA-65 from tests/vectors/pqc_kat_vectors.hpp.
+/// Known answers through the engine named by CIPHERBIRD_LIBRARY (on Linux
+/// and Windows CI, the engine built for that runner): SHA-256 (FIPS 180-4),
+/// RFC 4231 case 6, BLAKE3's test_vectors.json, RFC 8032 test 1, and NIST
+/// ACVP ML-KEM-768 and ML-DSA-65 from tests/vectors/pqc_kat_vectors.hpp.
 void main() {
   final lib = CipherBird.load(testedEngine())..init();
   const hex = PqcVectors.hex;

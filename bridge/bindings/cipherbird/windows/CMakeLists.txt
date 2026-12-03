@@ -1,14 +1,14 @@
-# The prebuilt Windows engine, copied next to the app's executable by the
-# Flutter tool (ffiPlugin). The Dart side opens it as cipherbird.dll.
-cmake_minimum_required(VERSION 3.14)
+# The Windows engine, handed to the Flutter tool (ffiPlugin), which copies it
+# next to the app's executable; Dart opens it as cipherbird.dll. Where it
+# comes from (built from the repository's sources, or the release asset
+# pinned by SHA-256) is decided in ../cmake/cipherbird_engine.cmake.
+cmake_minimum_required(VERSION 3.19)
 project(cipherbird_library NONE)
+include("${CMAKE_CURRENT_LIST_DIR}/../cmake/cipherbird_engine.cmake")
 
 if(CMAKE_GENERATOR_PLATFORM MATCHES "^(ARM64|arm64)$")
-  message(FATAL_ERROR "cipherbird: no Windows arm64 engine is shipped; build the app for x64")
-endif()
-set(cipherbird_engine "${CMAKE_CURRENT_SOURCE_DIR}/x64/cipherbird.dll")
-if(NOT EXISTS "${cipherbird_engine}")
-  message(FATAL_ERROR "cipherbird: no Windows x64 engine at ${cipherbird_engine}")
+  message(FATAL_ERROR "cipherbird: there is no Windows arm64 engine; build the app for x64")
 endif()
 
-set(cipherbird_bundled_libraries "${cipherbird_engine}" PARENT_SCOPE)
+cipherbird_resolve_engine(windows "cipherbird-windows-x64.dll" cipherbird.dll engine)
+set(cipherbird_bundled_libraries "${engine}" PARENT_SCOPE)

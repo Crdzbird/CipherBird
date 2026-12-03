@@ -1,11 +1,15 @@
-## Unreleased
+## 1.7.0
 
 - Linux (x64, arm64) and Windows (x64) desktop support. The plugin declares
-  both platforms as FFI plugins and bundles `linux/<arch>/libcipherbird.so`
-  and `windows/x64/cipherbird.dll` into the app; on Windows the loader opens
-  `cipherbird.dll` beside the executable. Engines are built by
-  `scripts/linux/build_so.sh` and `scripts/windows/build_dll.sh` from the
-  same pinned sources and attested by the Engines workflow.
+  both platforms as FFI plugins and gets the engine during the app's own
+  `flutter build linux` or `flutter build windows`, with no step run by
+  hand: inside a CipherBird checkout (a path or git dependency) it builds
+  the engine from those sources with `scripts/linux/build_so.sh` or
+  `scripts/windows/build_dll.sh`; from pub.dev it downloads the release
+  asset of tag `v1.7.0` and uses it only if its SHA-256 equals the one this
+  package pins in `desktop_engines.sha256`. No desktop binary is in the
+  package or the repository. On Windows the loader opens `cipherbird.dll`
+  beside the executable. See the README, "Linux and Windows".
 
 - `zstdDecompress`: bounded zstd decompression by the engine's vendored zstd
   1.6.0 decoder, with `oneFrame` and `requireContentSize` policies and a
