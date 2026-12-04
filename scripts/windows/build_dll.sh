@@ -12,7 +12,9 @@
 #
 # With --with-static it also builds libcipherbird_c.a, the C ABI object and
 # every dependency archive merged into one MinGW static archive (not an MSVC
-# .lib). A program linking it defines CIPHERBIRD_STATIC and links
+# .lib). Its C ABI object is compiled with CIPHERBIRD_STATIC, so it carries
+# no dllexport and a DLL that links the archive does not re-export the
+# CipherBird API. A program linking it defines CIPHERBIRD_STATIC and links
 # -lstdc++ -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 (with -static for
 # a self-contained .exe). In a native build the archive is linked into
 # tests/static/static_link_check.c and run before the script succeeds.
@@ -226,6 +228,7 @@ rm -f "$OBJ"
 "$STRIP" --strip-debug "$ARCHIVE"
 ASYMS="$("$(tool nm)" --defined-only "$ARCHIVE" 2>/dev/null | grep -c ' T cipherbird_' || true)"
 [[ "$ASYMS" == "$HDR" ]] || die "archive defines $ASYMS C ABI functions, header has $HDR"
+bash "$REPO_ROOT/scripts/windows/check_exports.sh" "$DLL" "$ARCHIVE" "$OBJDUMP"
 CHECK="$OUT/static_link_check.exe"
 "$CC" -O2 -DCIPHERBIRD_STATIC -I "$REPO_ROOT/bridge" "$REPO_ROOT/tests/static/static_link_check.c" "$ARCHIVE" \
     -static -lstdc++ -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 -o "$CHECK" > "$OUT/static-check.log" 2>&1 \

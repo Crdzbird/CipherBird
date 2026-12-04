@@ -95,8 +95,11 @@ blst, OpenSSL, BLAKE3) so it runs on a machine without them installed.
   `libcipherbird_c-linux-x64.a`, `libcipherbird_c-linux-arm64.a` and
   `libcipherbird_c-windows-x64-mingw.a`, pinned and checked like the
   engines. On Windows define `CIPHERBIRD_STATIC` when compiling against the
-  header so the functions are not declared `dllimport`. The other bindings
-  still ship only the host slice (section 2).
+  header so the functions are not declared `dllimport`. The archive's own
+  objects are compiled the same way, so they carry no `-export:` directive
+  and a DLL that links the archive exports only its own API
+  (`scripts/windows/check_exports.sh` checks both files in CI). The other
+  bindings still ship only the host slice (section 2).
 
 ### 2. Cross-arch / cross-OS prebuilt matrix (needs CI)
 Each package currently ships only the host slice (`darwin-arm64`). Publishing

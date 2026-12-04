@@ -180,6 +180,11 @@ jobs:
             autoconf automake libtool make perl git
       - name: Build cipherbird.dll and the static libcipherbird_c.a
         run: bash scripts/windows/build_dll.sh --with-static
+      # The static archive must carry no -export: directive (GNU ld would
+      # make any DLL linking it re-export the CipherBird API) and
+      # cipherbird.dll must export every cipherbird_ function of the header.
+      - name: Exports of cipherbird.dll and the static archive
+        run: bash scripts/windows/check_exports.sh build/windows/x64/cipherbird.dll build/windows/x64/libcipherbird_c.a
       # The Windows dependency set's AES-256-GCM on every OpenSSL code path
       # (the masks turn off AVX-512 and VAES, AVX, then AES-NI with
       # PCLMULQDQ) must round-trip and give the reference digest, the one
