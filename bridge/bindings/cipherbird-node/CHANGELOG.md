@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1
+
+- Fixed: the Windows static archive (`libcipherbird_c-windows-x64-mingw.a`)
+  carried an `-export:` linker directive for every C ABI function, so a DLL
+  that linked it re-exported the whole CipherBird API. Its objects are now
+  compiled with `CIPHERBIRD_STATIC` and carry none; CI checks both the
+  archive and `cipherbird.dll`, which exports exactly the header's functions.
+- The bundled darwin-arm64 prebuild is the attested build of Engines run
+  47388271700.
+
 ## 1.7.0
 
 - `zstdDecompress(src, maxOutput, { oneFrame, requireContentSize })`, bounded
