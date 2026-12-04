@@ -12,7 +12,10 @@
  * use dup_err_cstr() (malloc-based, noexcept) so they cannot themselves throw.
  */
 
-#ifndef CIPHERBIRD_BUILD_SHARED
+/* A shared build exports the C ABI. The objects of a static archive are
+ * compiled with CIPHERBIRD_STATIC, so on Windows they carry no dllexport and
+ * a DLL that links the archive does not re-export the CipherBird API. */
+#if !defined(CIPHERBIRD_BUILD_SHARED) && !defined(CIPHERBIRD_STATIC)
 #define CIPHERBIRD_BUILD_SHARED
 #endif
 #include "cipherbird_c.h"
