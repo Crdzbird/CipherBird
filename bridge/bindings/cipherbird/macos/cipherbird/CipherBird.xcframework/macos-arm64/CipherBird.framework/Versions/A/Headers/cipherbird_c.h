@@ -596,6 +596,15 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_file(
     const uint8_t* envelope, size_t env_len, const char* path,
     const uint8_t* aad, size_t aad_len);
 
+/** File-as-key with the key media held in memory: the same bytes as a file
+ *  give the same master. */
+CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_media(
+    const uint8_t* pt, size_t pt_len, const uint8_t* key_media, size_t media_len,
+    const uint8_t* aad, size_t aad_len);
+CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_media(
+    const uint8_t* envelope, size_t env_len, const uint8_t* key_media, size_t media_len,
+    const uint8_t* aad, size_t aad_len);
+
 /** Keyring-guarded: a Keyring slot unlock provides the MolecularVault master. */
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_keyring_device(
     const uint8_t* pt, size_t pt_len, CryptoKeyringHandle kr,
@@ -989,6 +998,26 @@ CRYPTO_API CryptoPacket cipherbird_seal_from_file(
 /** One-liner: decrypt a packet using a file as the key. */
 CRYPTO_API CryptoBufferResult cipherbird_open_from_file(
     const char* path, const CryptoPacket* packet, const char* aad);
+
+/* Media entropy on bytes: the key media is read from memory, never from a
+ * file, and the same bytes as a file give the same deterministic keys. */
+
+/** cipherbird_entropy_from_file_with_policy over bytes held in memory. */
+CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_bytes(
+    const uint8_t* media, size_t media_len, int deterministic,
+    double min_bits_per_byte, int require_rct, char** out_error);
+
+/** cipherbird_key_from_file over bytes held in memory. */
+CRYPTO_API CryptoBufferResult cipherbird_key_from_bytes(const uint8_t* media, size_t media_len);
+
+/** cipherbird_seal_from_file with the key media held in memory. */
+CRYPTO_API CryptoPacket cipherbird_seal_with_bytes(
+    const uint8_t* media, size_t media_len, const char* plaintext, const char* aad,
+    char** out_error);
+
+/** cipherbird_open_from_file with the key media held in memory. */
+CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(
+    const uint8_t* media, size_t media_len, const CryptoPacket* packet, const char* aad);
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * BLAKE3 — fast parallelizable hash (requires libblake3, -DCIPHERBIRD_BLAKE3=ON)
@@ -1967,6 +1996,21 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_open(
     const uint8_t* aad, size_t aad_len,
     const char* stego_path);
 
+/** cipherbird_physical_seal with the key media and the cover held in memory;
+ *  `cover_format` is the cover's MediaFormat wire value. Returns the
+ *  carrier. */
+CRYPTO_API CryptoBufferResult cipherbird_physical_seal_bytes(
+    const uint8_t* key_media, size_t media_len,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format);
+
+/** cipherbird_physical_open with the key media and the carrier in memory. */
+CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(
+    const uint8_t* key_media, size_t media_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format);
+
 /* ── Forward error correction (stego robustness knob) ───────────────────────
  * scheme: 0 = None, 1 = Repetition-3, 2 = Repetition-5, 3 = Hamming(7,4).
  * Trades capacity for recovery from bounded bit errors. Classic codes. */
@@ -2130,6 +2174,10 @@ typedef struct {
 CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_file_health_v2(
     const char* path, size_t max_bytes, double floor_bits_per_byte);
 
+/** cipherbird_entropy_assess_file_health_v2 over bytes held in memory. */
+CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(
+    const uint8_t* media, size_t media_len, size_t max_bytes, double floor_bits_per_byte);
+
 /* ── LiveEntropy — a continuous source fed by a live stream ─────────────────
  * Feed chunks as they arrive (camera frames, audio buffers, packets). Each
  * chunk is assessed under the policy with the repetition-count run carried
@@ -2212,6 +2260,23 @@ CRYPTO_API CryptoBufferResult cipherbird_image_factor_open(
     const uint8_t* aad, size_t aad_len,
     const char* stego_path);
 
+/** cipherbird_image_factor_seal with the reference image and the cover held
+ *  in memory; returns the carrier. */
+CRYPTO_API CryptoBufferResult cipherbird_image_factor_seal_bytes(
+    const uint8_t* oprf_secret_seed, size_t seed_len,
+    const uint8_t* reference_image, size_t image_len,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format);
+
+/** cipherbird_image_factor_open with the reference image and the carrier
+ *  held in memory. */
+CRYPTO_API CryptoBufferResult cipherbird_image_factor_open_bytes(
+    const uint8_t* oprf_secret_seed, size_t seed_len,
+    const uint8_t* reference_image, size_t image_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format);
+
 /* ── HpkeStegoSeal — keyed stego bound to an HPKE session (RFC 9180) ─────────
  * One HPKE session (DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305) governs both
  * the AEAD ciphertext and the stego key (via the exporter). Get pkR/skR from
@@ -2235,6 +2300,25 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open(
     const uint8_t* aad, size_t aad_len,
     const uint8_t* info, size_t info_len,
     const char* stego_path);
+
+/** cipherbird_hpke_stego_seal with the cover held in memory. Returns the
+ *  carrier and writes the public encapsulation to *out_enc (free both with
+ *  cipherbird_buffer_free); on failure *out_enc is empty. */
+CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal_bytes(
+    const uint8_t* pkR, size_t pkR_len,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* info, size_t info_len,
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format,
+    CryptoBuffer* out_enc);
+
+/** cipherbird_hpke_stego_open with the carrier held in memory. */
+CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open_bytes(
+    const uint8_t* skR, size_t skR_len,
+    const uint8_t* enc, size_t enc_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* info, size_t info_len,
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format);
 
 /* ── HMAC-DRBG (SP 800-90A) — stateful accumulator/beacon ───────────────────
  * Instantiate once from >= 32 bytes of entropy, then pull a forward-secure
