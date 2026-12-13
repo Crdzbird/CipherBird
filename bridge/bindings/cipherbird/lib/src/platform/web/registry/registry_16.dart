@@ -1,6 +1,15 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry16 = {
+  'cipherbird_stream_enc_free': (Pointer<NativeType> h) => WebEngine.current
+      .callVoid('_cbw_cipherbird_stream_enc_free', [h.address.toJS]),
+  'cipherbird_stream_dec_create':
+      (Pointer<NativeType> key, Pointer<NativeType> header) => Pointer<Void>._(
+        WebEngine.current.callInt('_cbw_cipherbird_stream_dec_create', [
+          key.address.toJS,
+          header.address.toJS,
+        ]),
+      ),
   'cipherbird_stream_dec_pull':
       (
         Pointer<NativeType> h,
@@ -63,29 +72,6 @@ final Map<String, Function> _registry16 = {
       ]),
   'cipherbird_x25519_keygen': () => WebEngine.current.callStruct(
     '_cbw_cipherbird_x25519_keygen',
-    [],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_x25519_shared_secret':
-      (
-        Pointer<NativeType> ourSecret,
-        int ourLen,
-        Pointer<NativeType> theirPublic,
-        int theirLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_x25519_shared_secret',
-        [
-          ourSecret.address.toJS,
-          ourLen.toJS,
-          theirPublic.address.toJS,
-          theirLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_box_keygen': () => WebEngine.current.callStruct(
-    '_cbw_cipherbird_box_keygen',
     [],
     CipherBirdKeyPair.size,
     CipherBirdKeyPair._new,

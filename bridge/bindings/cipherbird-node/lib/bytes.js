@@ -1,13 +1,11 @@
 /*
  * Steganography, the composed seals and media entropy on bytes instead of
- * files. Steganography calls the engine's byte functions, so the carrier
- * never reaches the disk; the composed seals and media entropy still run
- * the path entry points over a scratch file. The format names the carrier's
+ * files. Every function calls the engine's byte entry points, so key media
+ * and carriers never reach the disk. The format names the carrier's
  * container; it is a MediaFormat name ('pngImage'), its wire value, or a
  * bare extension ('png').
  */
 'use strict';
-const { withScratch } = require('./scratch');
 
 const EXTENSIONS = {
   ppmImage: 'ppm', wavAudio: 'wav', crvfVideo: 'crvf', bmpImage: 'bmp', pngImage: 'png', flacAudio: 'flac',
@@ -38,6 +36,7 @@ module.exports = (api) => {
   };
   const wire = MediaFormat.wireValueOf;
   const sb = api._stegoBytes;
+  const mb = api._mediaBytes;
 
   return {
     /** Embed `payload` into `cover` and return the carrier bytes. */
@@ -60,45 +59,35 @@ module.exports = (api) => {
       sb.embedEncrypted(cover, wire(format), plaintext, masterKey),
     stegoExtractDecryptBytes: (stego, format, masterKey) => sb.extractDecrypt(stego, wire(format), masterKey),
 
-    /** Composed.physicalSeal on bytes; returns the carrier. */
-    physicalSealBytes: ({ keyMedia, keyMediaFormat, plaintext, cover, coverFormat, aad = null }) => withScratch((s) => {
-      const out = s.reserve(ext(coverFormat));
-      api.Composed.physicalSeal({ keyMediaPath: s.put(ext(keyMediaFormat), keyMedia), plaintext,
-        coverPath: s.put(ext(coverFormat), cover), outputPath: out, aad });
-      return s.take(out);
-    }),
-    physicalOpenBytes: ({ keyMedia, keyMediaFormat, stego, stegoFormat, aad = null }) => withScratch((s) =>
-      api.Composed.physicalOpen({ keyMediaPath: s.put(ext(keyMediaFormat), keyMedia), stegoPath: s.put(ext(stegoFormat), stego), aad })),
+    /** Composed.physicalSeal on bytes; returns the carrier. `keyMediaFormat` is ignored and kept for compatibility. */
+    physicalSealBytes: ({ keyMedia, plaintext, cover, coverFormat, aad = null }) =>
+      mb.physicalSeal(keyMedia, plaintext, aad, cover, wire(coverFormat)),
+    /** Composed.physicalOpen on bytes. */
+    physicalOpenBytes: ({ keyMedia, stego, stegoFormat, aad = null }) =>
+      mb.physicalOpen(keyMedia, aad, stego, wire(stegoFormat)),
     /** Composed.hpkeStegoSeal on bytes; returns { enc, carrier }. */
-    hpkeStegoSealBytes: ({ recipientPublic, plaintext, cover, coverFormat, aad = null, info = null }) => withScratch((s) => {
-      const out = s.reserve(ext(coverFormat));
-      const enc = api.Composed.hpkeStegoSeal({ recipientPublic, plaintext, coverPath: s.put(ext(coverFormat), cover), outputPath: out, aad, info });
-      return { enc, carrier: s.take(out) };
-    }),
-    hpkeStegoOpenBytes: ({ recipientSecret, enc, stego, stegoFormat, aad = null, info = null }) => withScratch((s) =>
-      api.Composed.hpkeStegoOpen({ recipientSecret, enc, stegoPath: s.put(ext(stegoFormat), stego), aad, info })),
-    /** Composed.imageFactorSeal on bytes; returns the carrier. */
-    imageFactorSealBytes: ({ oprfSecretSeed, referenceImage, referenceFormat, plaintext, cover, coverFormat, aad = null }) => withScratch((s) => {
-      const out = s.reserve(ext(coverFormat));
-      api.Composed.imageFactorSeal({ oprfSecretSeed, referenceImagePath: s.put(ext(referenceFormat), referenceImage), plaintext,
-        coverPath: s.put(ext(coverFormat), cover), outputPath: out, aad });
-      return s.take(out);
-    }),
-    imageFactorOpenBytes: ({ oprfSecretSeed, referenceImage, referenceFormat, stego, stegoFormat, aad = null }) => withScratch((s) =>
-      api.Composed.imageFactorOpen({ oprfSecretSeed, referenceImagePath: s.put(ext(referenceFormat), referenceImage),
-        stegoPath: s.put(ext(stegoFormat), stego), aad })),
+    hpkeStegoSealBytes: ({ recipientPublic, plaintext, cover, coverFormat, aad = null, info = null }) =>
+      mb.hpkeStegoSeal(recipientPublic, plaintext, aad, info, cover, wire(coverFormat)),
+    /** Composed.hpkeStegoOpen on bytes. */
+    hpkeStegoOpenBytes: ({ recipientSecret, enc, stego, stegoFormat, aad = null, info = null }) =>
+      mb.hpkeStegoOpen(recipientSecret, enc, aad, info, stego, wire(stegoFormat)),
+    /** Composed.imageFactorSeal on bytes; returns the carrier. `referenceFormat` is ignored and kept for compatibility. */
+    imageFactorSealBytes: ({ oprfSecretSeed, referenceImage, plaintext, cover, coverFormat, aad = null }) =>
+      mb.imageFactorSeal(oprfSecretSeed, referenceImage, plaintext, aad, cover, wire(coverFormat)),
+    /** Composed.imageFactorOpen on bytes. */
+    imageFactorOpenBytes: ({ oprfSecretSeed, referenceImage, stego, stegoFormat, aad = null }) =>
+      mb.imageFactorOpen(oprfSecretSeed, referenceImage, aad, stego, wire(stegoFormat)),
 
-    /** entropyFromFileWithPolicy on bytes; free the handle with entropyFree. `extension` only names the scratch file. */
-    entropyFromBytes: (bytes, { deterministic = false, minBitsPerByte = 1.0, requireRct = true, extension = 'bin' } = {}) =>
-      withScratch((s) => api.entropyFromFileWithPolicy(s.put(extension, bytes), { deterministic, minBitsPerByte, requireRct })),
+    /** entropyFromFileWithPolicy on bytes; free the handle with entropyFree. `extension` is ignored and kept for compatibility. */
+    entropyFromBytes: (bytes, { deterministic = false, minBitsPerByte = 1.0, requireRct = true } = {}) =>
+      mb.entropy(bytes, deterministic, minBitsPerByte, requireRct),
     /** assessFileHealth on bytes. */
-    assessHealthOf: (bytes, maxBytes = 1 << 20, floorBitsPerByte = 1.0) =>
-      withScratch((s) => api.assessFileHealth(s.put('bin', bytes), maxBytes, floorBitsPerByte)),
+    assessHealthOf: (bytes, maxBytes = 1 << 20, floorBitsPerByte = 1.0) => mb.health(bytes, maxBytes, floorBitsPerByte),
     /** keyFromFile on bytes: a 32-byte key from any buffer. */
-    keyFromBytes: (bytes) => withScratch((s) => api.keyFromFile(s.put('bin', bytes))),
+    keyFromBytes: (bytes) => mb.key(bytes),
     /** sealFromFile on bytes: encrypt `plaintext` with `bytes` as the key. */
-    sealWithBytes: (bytes, plaintext, aad = '') => withScratch((s) => api.sealFromFile(s.put('bin', bytes), plaintext, aad)),
+    sealWithBytes: (bytes, plaintext, aad = '') => mb.seal(bytes, plaintext, aad),
     /** openFromFile on bytes. */
-    openWithBytes: (bytes, packet, aad = '') => withScratch((s) => api.openFromFile(s.put('bin', bytes), packet, aad)),
+    openWithBytes: (bytes, packet, aad = '') => mb.open(bytes, packet, aad),
   };
 };

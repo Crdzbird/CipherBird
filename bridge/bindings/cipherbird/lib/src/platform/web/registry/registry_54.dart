@@ -1,92 +1,92 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry54 = {
-  'cipherbird_session2_initiate':
+  'cipherbird_keyring_set_hardware_blob':
       (
-        Pointer<NativeType> bundle,
-        int bundleLen,
-        Pointer<NativeType> responderSigPublic,
-        int rpkLen,
-        Pointer<NativeType> initiatorSigPublic,
-        int ipkLen,
-        Pointer<NativeType> initiatorSigSecret,
-        int iskLen,
-        Pointer<NativeType> outError,
-      ) => Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_session2_initiate', [
-          bundle.address.toJS,
-          bundleLen.toJS,
-          responderSigPublic.address.toJS,
-          rpkLen.toJS,
-          initiatorSigPublic.address.toJS,
-          ipkLen.toJS,
-          initiatorSigSecret.address.toJS,
-          iskLen.toJS,
-          outError.address.toJS,
-        ]),
+        Pointer<NativeType> kr,
+        int index,
+        Pointer<NativeType> blob,
+        int blobLen,
+      ) => WebEngine.current.callInt(
+        '_cbw_cipherbird_keyring_set_hardware_blob',
+        [kr.address.toJS, index.toJS, blob.address.toJS, blobLen.toJS],
       ),
-  'cipherbird_session2_handshake': (Pointer<NativeType> h) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_session2_handshake',
-        [h.address.toJS],
+  'cipherbird_keyring_slot_type': (Pointer<NativeType> kr, int index) =>
+      WebEngine.current.callInt('_cbw_cipherbird_keyring_slot_type', [
+        kr.address.toJS,
+        index.toJS,
+      ]),
+  'cipherbird_keyring_hardware_slot':
+      (
+        Pointer<NativeType> kr,
+        int index,
+        Pointer<NativeType> outKeyId,
+        Pointer<NativeType> outBlob,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_keyring_hardware_slot', [
+        kr.address.toJS,
+        index.toJS,
+        outKeyId.address.toJS,
+        outBlob.address.toJS,
+      ]),
+  'cipherbird_keyring_unlock_with_hardware':
+      (
+        Pointer<NativeType> kr,
+        int index,
+        Pointer<NativeType> factor,
+        int factorLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_keyring_unlock_with_hardware',
+        [kr.address.toJS, index.toJS, factor.address.toJS, factorLen.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_session2_claimed_initiator':
-      (Pointer<NativeType> handshake, int hsLen) =>
+  'cipherbird_keyring_unlock_with_passphrase':
+      (Pointer<NativeType> kr, Pointer<NativeType> passphrase) =>
           WebEngine.current.callStruct(
-            '_cbw_cipherbird_session2_claimed_initiator',
-            [handshake.address.toJS, hsLen.toJS],
+            '_cbw_cipherbird_keyring_unlock_with_passphrase',
+            [kr.address.toJS, passphrase.address.toJS],
             CipherBirdBufferResult.size,
             CipherBirdBufferResult._new,
           ),
-  'cipherbird_session2_accept':
-      (
-        Pointer<NativeType> handshake,
-        int hsLen,
-        Pointer<NativeType> bundle,
-        int bundleLen,
-        Pointer<NativeType> prekeySecret,
-        int pskLen,
-        Pointer<NativeType> responderSigPublic,
-        int rpkLen,
-        Pointer<NativeType> responderSigSecret,
-        int rskLen,
-        Pointer<NativeType> expectedInitiatorSigPublic,
-        int ipkLen,
-        Pointer<NativeType> outError,
-      ) => Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_session2_accept', [
-          handshake.address.toJS,
-          hsLen.toJS,
-          bundle.address.toJS,
-          bundleLen.toJS,
-          prekeySecret.address.toJS,
-          pskLen.toJS,
-          responderSigPublic.address.toJS,
-          rpkLen.toJS,
-          responderSigSecret.address.toJS,
-          rskLen.toJS,
-          expectedInitiatorSigPublic.address.toJS,
-          ipkLen.toJS,
-          outError.address.toJS,
-        ]),
+  'cipherbird_keyring_free': (Pointer<NativeType> kr) => WebEngine.current
+      .callVoid('_cbw_cipherbird_keyring_free', [kr.address.toJS]),
+  'cipherbird_xwing_keygen': () => WebEngine.current.callStruct(
+    '_cbw_cipherbird_xwing_keygen',
+    [],
+    CipherBirdKeyPair.size,
+    CipherBirdKeyPair._new,
+  ),
+  'cipherbird_xwing_keypair_from_seed':
+      (Pointer<NativeType> seed, int seedLen) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_xwing_keypair_from_seed',
+        [seed.address.toJS, seedLen.toJS],
+        CipherBirdKeyPair.size,
+        CipherBirdKeyPair._new,
       ),
-  'cipherbird_session2_encrypt':
+  'cipherbird_xwing_encapsulate':
       (
-        Pointer<NativeType> h,
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> aad,
-        int aadLen,
+        Pointer<NativeType> publicKey,
+        int pkLen,
+        Pointer<NativeType> outError,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_session2_encrypt',
+        '_cbw_cipherbird_xwing_encapsulate',
+        [publicKey.address.toJS, pkLen.toJS, outError.address.toJS],
+        CipherBirdKemEncapsResult.size,
+        CipherBirdKemEncapsResult._new,
+      ),
+  'cipherbird_xwing_decapsulate':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> secretKey,
+        int skLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_xwing_decapsulate',
         [
-          h.address.toJS,
-          pt.address.toJS,
-          ptLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
+          ciphertext.address.toJS,
+          ctLen.toJS,
+          secretKey.address.toJS,
+          skLen.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,

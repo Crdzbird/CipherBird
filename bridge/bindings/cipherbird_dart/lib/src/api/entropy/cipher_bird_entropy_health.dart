@@ -37,31 +37,7 @@ extension CipherBirdEntropyHealth on CipherBird {
       }
       return null;
     }
-    final r = fn(p, maxBytes, floor);
-    if (r.error != nullptr) {
-      final msg = r.error.toDartString();
-      _core.strFree(r.error);
-      throw Exception(msg);
-    }
-    final summary = r.summary == nullptr ? '' : r.summary.toDartString();
-    if (r.summary != nullptr) {
-      _core.strFree(r.summary);
-    }
-    return HealthReport(
-      minEntropyPerByte: r.minEntropyPerByte,
-      mcvBitsPerByte: r.mcvBitsPerByte,
-      markovBitsPerByte: r.markovBitsPerByte,
-      floorBitsPerByte: r.floorBitsPerByte,
-      sampleBytes: r.sampleBytes,
-      longestRun: r.longestRun,
-      rctCutoff: r.rctCutoff,
-      maxWindowCount: r.maxWindowCount,
-      aptCutoff: r.aptCutoff,
-      aptWindow: r.aptWindow,
-      rctPassed: r.rctPassed == 1,
-      aptPassed: r.aptPassed == 1,
-      summary: summary,
-    );
+    return _healthReportOf(fn(p, maxBytes, floor));
   }
 
   HealthReport _healthV1(Pointer<Utf8> p, int maxBytes) {

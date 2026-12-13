@@ -193,11 +193,13 @@ console.log(verdict.summary);
 const envelope = cipherbird.recipe().withKeySource(new cipherbird.KeyBytesSource(photo)).seal(secret);
 ```
 
-The steganography methods hand the bytes to the engine, which reads the
-carrier from memory and returns the carrier it writes, so nothing reaches
-a file. The composed seals and media entropy pass the bytes through a
-private temporary directory that is overwritten and removed after each
-call. `MediaFormat.wireValueOf` gives the wire value a format maps to.
+Every one of them hands the bytes to the engine, which reads key media,
+reference images and carriers from memory and returns the carrier it
+writes, so nothing reaches a file. The same bytes as a file give the same
+deterministic keys, so a seal made on bytes opens from files and the other
+way round; `suiteSealWithMedia` and `suiteOpenWithMedia` do the same for
+the suite's file-as-key. Key media need no format.
+`MediaFormat.wireValueOf` gives the wire value a format maps to.
 
 ## Live entropy
 

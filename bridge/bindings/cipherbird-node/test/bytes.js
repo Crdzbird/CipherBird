@@ -108,6 +108,32 @@ ok('media entropy on bytes: policy, keys, seals and the recipe source', () => {
   assert.strictEqual(env[5], 3);
 });
 
+ok('bytes and files agree: the same key media opens either way', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cb-media-'));
+  try {
+    const keyPath = path.join(dir, 'key.ppm');
+    const stegoPath = path.join(dir, 'stego.ppm');
+    fs.writeFileSync(keyPath, cover);
+    const packet = c.sealWithBytes(cover, 'four', 'ctx');
+    assert.strictEqual(c.openFromFile(keyPath, packet, 'ctx').toString(), 'four');
+    assert.strictEqual(c.openWithBytes(cover, c.sealFromFile(keyPath, 'five', 'ctx'), 'ctx').toString(), 'five');
+    assert.strictEqual(c.assessHealthOf(cover).summary, c.assessFileHealth(keyPath).summary);
+    const aad = B('hdr');
+    const env = c.suiteSealWithMedia(secret, cover, aad);
+    assert.ok(c.suiteOpenWithFile(env, keyPath, aad).equals(secret));
+    assert.ok(c.suiteOpenWithMedia(c.suiteSealWithFile(secret, keyPath, aad), cover, aad).equals(secret));
+    assert.throws(() => c.suiteOpenWithMedia(env, keyPhoto, aad));
+    fs.writeFileSync(stegoPath, c.physicalSealBytes({ keyMedia: cover, plaintext: secret, cover, coverFormat: ppm, aad }));
+    assert.ok(c.Composed.physicalOpen({ keyMediaPath: keyPath, stegoPath, aad }).equals(secret));
+    assert.throws(() => c.physicalSealBytes({ keyMedia: cover, plaintext: secret, cover, coverFormat: 'xyz' }), /unknown media format/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 ok('the namespaces reach the same byte methods', () => {
   assert.ok(c.stego.extractBytes(c.stego.embedBytes(cover, ppm, secret), ppm).equals(secret));
   assert.strictEqual(c.entropy.keyFromBytes(cover).length, 32);

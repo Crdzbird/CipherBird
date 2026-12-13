@@ -61,8 +61,8 @@ extension CipherBirdAsyncMediaKeyed on CipherBird {
     CipherBirdRunner runner = const CipherBirdIsolateRunner(),
   }) => runner.run(
     EngineCallJob(
-      symbol: 'cipherbird_key_from_file',
-      args: [JobArg.file('bin', bytes)],
+      symbol: 'cipherbird_key_from_bytes',
+      args: [JobArg.bytes(bytes)],
       returns: JobReturn.buffer,
       cost: bytes.length,
       inline: () => CipherBird.instance.keyFromBytes(bytes),

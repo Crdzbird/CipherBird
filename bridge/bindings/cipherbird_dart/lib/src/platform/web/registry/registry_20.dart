@@ -1,6 +1,22 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry20 = {
+  'cipherbird_entropy_from_file':
+      (Pointer<NativeType> path, Pointer<NativeType> outError) =>
+          Pointer<Void>._(
+            WebEngine.current.callInt('_cbw_cipherbird_entropy_from_file', [
+              path.address.toJS,
+              outError.address.toJS,
+            ]),
+          ),
+  'cipherbird_entropy_from_file_deterministic':
+      (Pointer<NativeType> path, Pointer<NativeType> outError) =>
+          Pointer<Void>._(
+            WebEngine.current.callInt(
+              '_cbw_cipherbird_entropy_from_file_deterministic',
+              [path.address.toJS, outError.address.toJS],
+            ),
+          ),
   'cipherbird_entropy_from_file_with_policy':
       (
         Pointer<NativeType> path,
@@ -69,24 +85,5 @@ final Map<String, Function> _registry20 = {
         [h.address.toJS],
         CipherBirdEntropyInfo.size,
         CipherBirdEntropyInfo._new,
-      ),
-  'cipherbird_entropy_asym_bundle':
-      (Pointer<NativeType> h, Pointer<NativeType> outError) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_entropy_asym_bundle',
-            [h.address.toJS, outError.address.toJS],
-            CipherBirdAsymBundle.size,
-            CipherBirdAsymBundle._new,
-          ),
-  'cipherbird_entropy_refresh': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_entropy_refresh', [h.address.toJS]),
-  'cipherbird_entropy_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_entropy_free', [h.address.toJS]),
-  'cipherbird_key_from_file': (Pointer<NativeType> path) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_key_from_file',
-        [path.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
       ),
 };

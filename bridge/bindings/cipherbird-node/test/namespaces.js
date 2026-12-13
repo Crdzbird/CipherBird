@@ -36,7 +36,7 @@ const EXPECTED = {
   composed: ['fecEncode', 'fecDecode', 'physicalSeal', 'physicalOpen', 'imageFactorSeal', 'imageFactorOpen', 'hpkeStegoSeal', 'hpkeStegoOpen',
     'physicalSealBytes', 'physicalOpenBytes', 'imageFactorSealBytes', 'imageFactorOpenBytes', 'hpkeStegoSealBytes', 'hpkeStegoOpenBytes'],
   chain: ['keccak256', 'ripemd160', 'secp256k1Keygen', 'secp256k1Pubkey', 'secp256k1Sign', 'secp256k1Verify', 'secp256k1Recover'],
-  suite: ['sealPq', 'sealPqSntrup', 'openPq', 'sealSignedPq', 'sealSignedPqSntrup', 'openSignedPq', 'sealWithFile', 'openWithFile',
+  suite: ['sealPq', 'sealPqSntrup', 'openPq', 'sealSignedPq', 'sealSignedPqSntrup', 'openSignedPq', 'sealWithFile', 'openWithFile', 'sealWithMedia', 'openWithMedia',
     'sealWithKeyringDevice', 'openWithKeyringDevice', 'sealWithKeyringPassphrase', 'openWithKeyringPassphrase', 'evmAddress',
     'sealThreshold', 'openThreshold'],
   sealed: ['newIdentity', 'inspect', 'addressedTo', 'seal', 'open', 'sealerBegin', 'openerBegin'],

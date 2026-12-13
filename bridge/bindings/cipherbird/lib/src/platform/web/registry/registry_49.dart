@@ -1,94 +1,90 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry49 = {
-  'cipherbird_drbg_instantiate':
+  'cipherbird_entropy_assess_health_bytes':
       (
-        Pointer<NativeType> entropy,
-        int entropyLen,
-        Pointer<NativeType> nonce,
-        int nonceLen,
-        Pointer<NativeType> personalization,
-        int persoLen,
+        Pointer<NativeType> media,
+        int mediaLen,
+        int maxBytes,
+        double floorBitsPerByte,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_entropy_assess_health_bytes',
+        [
+          media.address.toJS,
+          mediaLen.toJS,
+          maxBytes.toJS,
+          floorBitsPerByte.toJS,
+        ],
+        CipherBirdHealthReport2.size,
+        CipherBirdHealthReport2._new,
+      ),
+  'cipherbird_live_entropy_new':
+      (
+        double minBitsPerByte,
+        int requireRct,
+        double minCreditedBits,
         Pointer<NativeType> outError,
       ) => Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_drbg_instantiate', [
-          entropy.address.toJS,
-          entropyLen.toJS,
-          nonce.address.toJS,
-          nonceLen.toJS,
-          personalization.address.toJS,
-          persoLen.toJS,
+        WebEngine.current.callInt('_cbw_cipherbird_live_entropy_new', [
+          minBitsPerByte.toJS,
+          requireRct.toJS,
+          minCreditedBits.toJS,
           outError.address.toJS,
         ]),
       ),
-  'cipherbird_drbg_generate':
+  'cipherbird_live_entropy_feed':
       (
         Pointer<NativeType> h,
-        int numBytes,
-        Pointer<NativeType> additional,
-        int additionalLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_drbg_generate',
-        [
-          h.address.toJS,
-          numBytes.toJS,
-          additional.address.toJS,
-          additionalLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_drbg_reseed':
-      (
-        Pointer<NativeType> h,
-        Pointer<NativeType> entropy,
-        int entropyLen,
-        Pointer<NativeType> additional,
-        int additionalLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_drbg_reseed',
-        [
-          h.address.toJS,
-          entropy.address.toJS,
-          entropyLen.toJS,
-          additional.address.toJS,
-          additionalLen.toJS,
-        ],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
-      ),
-  'cipherbird_drbg_free': (Pointer<NativeType> h) =>
-      WebEngine.current.callVoid('_cbw_cipherbird_drbg_free', [h.address.toJS]),
-  'cipherbird_fortuna_new': () => Pointer<Void>._(
-    WebEngine.current.callInt('_cbw_cipherbird_fortuna_new', []),
-  ),
-  'cipherbird_fortuna_add_entropy':
-      (
-        Pointer<NativeType> h,
-        int sourceId,
         Pointer<NativeType> data,
         int len,
-      ) => WebEngine.current.callVoid('_cbw_cipherbird_fortuna_add_entropy', [
-        h.address.toJS,
-        sourceId.toJS,
-        data.address.toJS,
-        len.toJS,
-      ]),
-  'cipherbird_fortuna_generate': (Pointer<NativeType> h, int numBytes) =>
+        int sourceId,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_live_entropy_feed',
+        [h.address.toJS, data.address.toJS, len.toJS, sourceId.toJS],
+        CipherBirdLiveFeedReport.size,
+        CipherBirdLiveFeedReport._new,
+      ),
+  'cipherbird_live_entropy_generate': (Pointer<NativeType> h, int numBytes) =>
       WebEngine.current.callStruct(
-        '_cbw_cipherbird_fortuna_generate',
+        '_cbw_cipherbird_live_entropy_generate',
         [h.address.toJS, numBytes.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_fortuna_reseed': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_fortuna_reseed', [h.address.toJS]),
-  'cipherbird_fortuna_reseed_count': (Pointer<NativeType> h) => WebEngine
-      .current
-      .callU64('_cbw_cipherbird_fortuna_reseed_count', [h.address.toJS]),
-  'cipherbird_fortuna_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_fortuna_free', [h.address.toJS]),
-  'cipherbird_keyring_create': () => Pointer<Void>._(
-    WebEngine.current.callInt('_cbw_cipherbird_keyring_create', []),
-  ),
+  'cipherbird_live_entropy_status': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_live_entropy_status',
+        [h.address.toJS],
+        CipherBirdLiveStatus.size,
+        CipherBirdLiveStatus._new,
+      ),
+  'cipherbird_live_entropy_free': (Pointer<NativeType> h) => WebEngine.current
+      .callVoid('_cbw_cipherbird_live_entropy_free', [h.address.toJS]),
+  'cipherbird_image_factor_seal':
+      (
+        Pointer<NativeType> oprfSecretSeed,
+        int seedLen,
+        Pointer<NativeType> referenceImagePath,
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        Pointer<NativeType> coverPath,
+        Pointer<NativeType> outputPath,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_image_factor_seal',
+        [
+          oprfSecretSeed.address.toJS,
+          seedLen.toJS,
+          referenceImagePath.address.toJS,
+          plaintext.address.toJS,
+          ptLen.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+          coverPath.address.toJS,
+          outputPath.address.toJS,
+        ],
+        CipherBirdResult.size,
+        CipherBirdResult._new,
+      ),
 };

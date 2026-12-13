@@ -1582,6 +1582,20 @@ func SuiteOpenWithFile(envelope []byte, path string, aad []byte) ([]byte, error)
 		u8(envelope), C.size_t(len(envelope)), cp, u8(aad), C.size_t(len(aad))))
 }
 
+// SuiteSealWithMedia is SuiteSealWithFile with the key media held in memory:
+// the same bytes as a file derive the same master, so either opens the
+// other's envelope.
+func SuiteSealWithMedia(plaintext, keyMedia, aad []byte) ([]byte, error) {
+	return checkBufResult(C.cipherbird_suite_seal_with_media(
+		u8(plaintext), C.size_t(len(plaintext)), u8(keyMedia), C.size_t(len(keyMedia)), u8(aad), C.size_t(len(aad))))
+}
+
+// SuiteOpenWithMedia is SuiteOpenWithFile with the key media held in memory.
+func SuiteOpenWithMedia(envelope, keyMedia, aad []byte) ([]byte, error) {
+	return checkBufResult(C.cipherbird_suite_open_with_media(
+		u8(envelope), C.size_t(len(envelope)), u8(keyMedia), C.size_t(len(keyMedia)), u8(aad), C.size_t(len(aad))))
+}
+
 // SuiteSealWithKeyringDevice unlocks the keyring's master via a device factor and
 // seals under it (the master never lives in plaintext at rest).
 func SuiteSealWithKeyringDevice(plaintext []byte, kr *Keyring, factorKey, aad []byte) ([]byte, error) {

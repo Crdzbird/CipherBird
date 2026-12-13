@@ -196,6 +196,8 @@ module.exports = (api) => {
     openSignedPq: (env, sk, signerPk, { aad = null } = {}) => api.suiteOpenSignedPq(env, sk, signerPk, aad),
     sealWithFile: (pt, p, { aad = null } = {}) => api.suiteSealWithFile(pt, p, aad),
     openWithFile: (env, p, { aad = null } = {}) => api.suiteOpenWithFile(env, p, aad),
+    sealWithMedia: (pt, media, { aad = null } = {}) => api.suiteSealWithMedia(pt, media, aad),
+    openWithMedia: (env, media, { aad = null } = {}) => api.suiteOpenWithMedia(env, media, aad),
     sealWithKeyringDevice: (pt, kr, factor, { aad = null } = {}) => api.suiteSealWithKeyringDevice(pt, kr, factor, aad),
     openWithKeyringDevice: (env, kr, factor, { aad = null } = {}) => api.suiteOpenWithKeyringDevice(env, kr, factor, aad),
     sealWithKeyringPassphrase: (pt, kr, pw, { aad = null } = {}) => api.suiteSealWithKeyringPassphrase(pt, kr, pw, aad),

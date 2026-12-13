@@ -64,23 +64,21 @@ final Map<String, Function> _registry10 = {
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_suite_seal_with_keyring_device':
+  'cipherbird_suite_seal_with_media':
       (
         Pointer<NativeType> pt,
         int ptLen,
-        Pointer<NativeType> kr,
-        Pointer<NativeType> factorKey,
-        int factorLen,
+        Pointer<NativeType> keyMedia,
+        int mediaLen,
         Pointer<NativeType> aad,
         int aadLen,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_seal_with_keyring_device',
+        '_cbw_cipherbird_suite_seal_with_media',
         [
           pt.address.toJS,
           ptLen.toJS,
-          kr.address.toJS,
-          factorKey.address.toJS,
-          factorLen.toJS,
+          keyMedia.address.toJS,
+          mediaLen.toJS,
           aad.address.toJS,
           aadLen.toJS,
         ],

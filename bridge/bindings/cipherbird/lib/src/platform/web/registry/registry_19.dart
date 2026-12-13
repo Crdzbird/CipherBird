@@ -1,6 +1,37 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry19 = {
+  'cipherbird_vault_open_boosted':
+      (
+        Pointer<NativeType> vault,
+        Pointer<NativeType> packet,
+        Pointer<NativeType> aad,
+        Pointer<NativeType> boost,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_vault_open_boosted',
+        [
+          vault.address.toJS,
+          packet.address.toJS,
+          aad.address.toJS,
+          boost.address.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_vault_public_key': (Pointer<NativeType> vault) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_vault_public_key',
+        [vault.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_packet_serialise': (Pointer<NativeType> packet) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_packet_serialise',
+        [packet.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_packet_deserialise':
       (Pointer<NativeType> data, int len, Pointer<NativeType> outError) =>
           WebEngine.current.callStruct(
@@ -59,20 +90,4 @@ final Map<String, Function> _registry19 = {
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_entropy_from_file':
-      (Pointer<NativeType> path, Pointer<NativeType> outError) =>
-          Pointer<Void>._(
-            WebEngine.current.callInt('_cbw_cipherbird_entropy_from_file', [
-              path.address.toJS,
-              outError.address.toJS,
-            ]),
-          ),
-  'cipherbird_entropy_from_file_deterministic':
-      (Pointer<NativeType> path, Pointer<NativeType> outError) =>
-          Pointer<Void>._(
-            WebEngine.current.callInt(
-              '_cbw_cipherbird_entropy_from_file_deterministic',
-              [path.address.toJS, outError.address.toJS],
-            ),
-          ),
 };

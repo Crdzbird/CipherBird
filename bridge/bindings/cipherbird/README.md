@@ -1050,20 +1050,21 @@ web as on a phone: `stegoEmbedBytes`, `stegoExtractBytes`,
 `physicalSealBytes` and `physicalOpenBytes`, `hpkeStegoSealBytes` and
 `hpkeStegoOpenBytes`, `imageFactorSealBytes` and `imageFactorOpenBytes`,
 `entropyFromBytes`, `assessHealthOf`, `keyFromBytes`, `sealWithBytes`,
-`openWithBytes`, and `KeyBytesSource` for a recipe. Each takes the
-carrier's `MediaFormat`, since the engine dispatches on the container.
+`openWithBytes`, `suiteSealWithMedia` and `suiteOpenWithMedia`, and
+`KeyBytesSource` for a recipe. Each carrier takes its `MediaFormat`, since
+the engine dispatches on the container; key media and reference images
+need none, as their bytes are hashed as they are.
 
 ```dart
 final carrier = lib.stegoEmbedEncryptedBytes(photo, MediaFormat.pngImage, secret, key);
 final back = lib.stegoExtractDecryptBytes(carrier, MediaFormat.pngImage, key);
 ```
 
-The steganography methods hand the bytes to the engine, which reads the
-carrier from memory and returns the carrier it writes, so nothing reaches
-a file. The composed seals and media entropy still pass the bytes through
-a scratch file: in the browser the engine's in-memory file system,
-natively a private temporary directory, overwritten before removal. The
-path-taking methods stay as they were.
+Every one of them hands the bytes to the engine, which reads key media,
+reference images and carriers from memory and returns the carrier it
+writes, so nothing reaches a file. The same bytes as a file give the same
+deterministic keys, so a seal made on bytes opens from files and the other
+way round. The path-taking methods stay as they were.
 
 ## Off the main thread
 

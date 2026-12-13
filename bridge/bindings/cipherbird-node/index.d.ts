@@ -313,12 +313,12 @@ export const Composed: {
   hpkeStegoSeal(o: { recipientPublic: Bytes; plaintext: Bytes; coverPath: string; outputPath: string; aad?: Bytes | null; info?: Bytes | null }): Buffer;
   hpkeStegoOpen(o: { recipientSecret: Bytes; enc: Bytes; stegoPath: string; aad?: Bytes | null; info?: Bytes | null }): Buffer;
 };
-export function physicalSealBytes(o: { keyMedia: Bytes; keyMediaFormat: MediaFormatRef; plaintext: Bytes; cover: Bytes; coverFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
-export function physicalOpenBytes(o: { keyMedia: Bytes; keyMediaFormat: MediaFormatRef; stego: Bytes; stegoFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
+export function physicalSealBytes(o: { keyMedia: Bytes; keyMediaFormat?: MediaFormatRef; plaintext: Bytes; cover: Bytes; coverFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
+export function physicalOpenBytes(o: { keyMedia: Bytes; keyMediaFormat?: MediaFormatRef; stego: Bytes; stegoFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
 export function hpkeStegoSealBytes(o: { recipientPublic: Bytes; plaintext: Bytes; cover: Bytes; coverFormat: MediaFormatRef; aad?: Bytes | null; info?: Bytes | null }): { enc: Buffer; carrier: Buffer };
 export function hpkeStegoOpenBytes(o: { recipientSecret: Bytes; enc: Bytes; stego: Bytes; stegoFormat: MediaFormatRef; aad?: Bytes | null; info?: Bytes | null }): Buffer;
-export function imageFactorSealBytes(o: { oprfSecretSeed: Bytes; referenceImage: Bytes; referenceFormat: MediaFormatRef; plaintext: Bytes; cover: Bytes; coverFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
-export function imageFactorOpenBytes(o: { oprfSecretSeed: Bytes; referenceImage: Bytes; referenceFormat: MediaFormatRef; stego: Bytes; stegoFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
+export function imageFactorSealBytes(o: { oprfSecretSeed: Bytes; referenceImage: Bytes; referenceFormat?: MediaFormatRef; plaintext: Bytes; cover: Bytes; coverFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
+export function imageFactorOpenBytes(o: { oprfSecretSeed: Bytes; referenceImage: Bytes; referenceFormat?: MediaFormatRef; stego: Bytes; stegoFormat: MediaFormatRef; aad?: Bytes | null }): Buffer;
 /** Scratch files in a private temporary directory, wiped on dispose(). */
 export class MediaScratch {
   put(extension: string, bytes: Bytes): string;
@@ -335,6 +335,10 @@ export function suiteSealSignedPqSntrup(pt: Bytes, recipientKemPublic: Bytes, si
 export function suiteOpenSignedPq(env: Bytes, recipientKemSecret: Bytes, signerSigPublic: Bytes, aad?: Bytes | null): Buffer;
 export function suiteSealWithFile(pt: Bytes, path: string, aad?: Bytes | null): Buffer;
 export function suiteOpenWithFile(env: Bytes, path: string, aad?: Bytes | null): Buffer;
+/** suiteSealWithFile with the key media as bytes: the same bytes as a file derive the same master. */
+export function suiteSealWithMedia(pt: Bytes, keyMedia: Bytes, aad?: Bytes | null): Buffer;
+/** suiteOpenWithFile with the key media as bytes. */
+export function suiteOpenWithMedia(env: Bytes, keyMedia: Bytes, aad?: Bytes | null): Buffer;
 export function suiteSealWithKeyringDevice(pt: Bytes, kr: Handle, factorKey: Bytes, aad?: Bytes | null): Buffer;
 export function suiteOpenWithKeyringDevice(env: Bytes, kr: Handle, factorKey: Bytes, aad?: Bytes | null): Buffer;
 export function suiteSealWithKeyringPassphrase(pt: Bytes, kr: Handle, passphrase: Bytes, aad?: Bytes | null): Buffer;
@@ -1006,6 +1010,8 @@ export const suite: {
   openSignedPq(env: Bytes, sk: Bytes, signerPk: Bytes, o?: { aad?: Bytes | null }): Buffer;
   sealWithFile(pt: Bytes, p: string, o?: { aad?: Bytes | null }): Buffer;
   openWithFile(env: Bytes, p: string, o?: { aad?: Bytes | null }): Buffer;
+  sealWithMedia(pt: Bytes, keyMedia: Bytes, o?: { aad?: Bytes | null }): Buffer;
+  openWithMedia(env: Bytes, keyMedia: Bytes, o?: { aad?: Bytes | null }): Buffer;
   sealWithKeyringDevice(pt: Bytes, kr: Handle, factor: Bytes, o?: { aad?: Bytes | null }): Buffer;
   openWithKeyringDevice(env: Bytes, kr: Handle, factor: Bytes, o?: { aad?: Bytes | null }): Buffer;
   sealWithKeyringPassphrase(pt: Bytes, kr: Handle, pw: Bytes, o?: { aad?: Bytes | null }): Buffer;

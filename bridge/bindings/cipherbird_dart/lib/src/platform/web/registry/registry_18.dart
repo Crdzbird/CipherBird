@@ -1,6 +1,36 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry18 = {
+  'cipherbird_sealedbox_decrypt':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> recipientPub,
+        int rpubLen,
+        Pointer<NativeType> recipientSec,
+        int rsecLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_sealedbox_decrypt',
+        [
+          ciphertext.address.toJS,
+          ctLen.toJS,
+          recipientPub.address.toJS,
+          rpubLen.toJS,
+          recipientSec.address.toJS,
+          rsecLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_vault_create':
+      (Pointer<NativeType> masterKey, int mkLen, int kdfPreset) =>
+          Pointer<Void>._(
+            WebEngine.current.callInt('_cbw_cipherbird_vault_create', [
+              masterKey.address.toJS,
+              mkLen.toJS,
+              kdfPreset.toJS,
+            ]),
+          ),
   'cipherbird_vault_from_entropy':
       (Pointer<NativeType> entropy, int kdfPreset) => Pointer<Void>._(
         WebEngine.current.callInt('_cbw_cipherbird_vault_from_entropy', [
@@ -56,37 +86,6 @@ final Map<String, Function> _registry18 = {
       ) => WebEngine.current.callStruct(
         '_cbw_cipherbird_vault_open',
         [vault.address.toJS, packet.address.toJS, aad.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_vault_open_boosted':
-      (
-        Pointer<NativeType> vault,
-        Pointer<NativeType> packet,
-        Pointer<NativeType> aad,
-        Pointer<NativeType> boost,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_vault_open_boosted',
-        [
-          vault.address.toJS,
-          packet.address.toJS,
-          aad.address.toJS,
-          boost.address.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_vault_public_key': (Pointer<NativeType> vault) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_vault_public_key',
-        [vault.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_packet_serialise': (Pointer<NativeType> packet) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_packet_serialise',
-        [packet.address.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),

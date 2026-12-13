@@ -33,7 +33,6 @@ extension on StegoPlayground {
       'encrypted' => _lib.stegoEmbedEncryptedBytes(c, f, pt, _keyBytes),
       'physical seal (a photo is the key)' => _lib.physicalSealBytes(
         keyMedia: _keyPhoto,
-        keyMediaFormat: MediaFormat.ppmImage,
         plaintext: pt,
         cover: c,
         coverFormat: f,
@@ -44,7 +43,6 @@ extension on StegoPlayground {
         _lib.imageFactorSealBytes(
           oprfSecretSeed: _oprfSeed,
           referenceImage: _keyPhoto,
-          referenceFormat: MediaFormat.ppmImage,
           plaintext: pt,
           cover: c,
           coverFormat: f,

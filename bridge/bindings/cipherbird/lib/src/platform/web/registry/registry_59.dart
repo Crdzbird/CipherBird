@@ -1,80 +1,75 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry59 = {
-  'cipherbird_fips_hpke_p256_seal':
-      (
-        Pointer<NativeType> pkR,
-        int pkRLen,
-        Pointer<NativeType> info,
-        int infoLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> outEnc,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_hpke_p256_seal',
-        [
-          pkR.address.toJS,
-          pkRLen.toJS,
-          info.address.toJS,
-          infoLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          pt.address.toJS,
-          ptLen.toJS,
-          outEnc.address.toJS,
-        ],
+  'cipherbird_fips_status': () => WebEngine.current.callStruct(
+    '_cbw_cipherbird_fips_status',
+    [],
+    CipherBirdFipsStatus.size,
+    CipherBirdFipsStatus._new,
+  ),
+  'cipherbird_fips_status_free': (Pointer<NativeType> s) => WebEngine.current
+      .callVoid('_cbw_cipherbird_fips_status_free', [s.address.toJS]),
+  'cipherbird_fips_digest': (int hash, Pointer<NativeType> data, int len) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_digest',
+        [hash.toJS, data.address.toJS, len.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_fips_hpke_p256_open':
+  'cipherbird_fips_hmac':
       (
-        Pointer<NativeType> enc,
-        int encLen,
-        Pointer<NativeType> skR,
-        int skRLen,
-        Pointer<NativeType> pkR,
-        int pkRLen,
-        Pointer<NativeType> info,
-        int infoLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-        Pointer<NativeType> ct,
-        int ctLen,
+        int hash,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> data,
+        int len,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_hpke_p256_open',
-        [
-          enc.address.toJS,
-          encLen.toJS,
-          skR.address.toJS,
-          skRLen.toJS,
-          pkR.address.toJS,
-          pkRLen.toJS,
-          info.address.toJS,
-          infoLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          ct.address.toJS,
-          ctLen.toJS,
-        ],
+        '_cbw_cipherbird_fips_hmac',
+        [hash.toJS, key.address.toJS, keyLen.toJS, data.address.toJS, len.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_version': () =>
-      Pointer<Utf8>._(WebEngine.current.callInt('_cbw_cipherbird_version', [])),
-  'cipherbird_zstd_decompress':
+  'cipherbird_fips_hmac_verify':
       (
-        Pointer<NativeType> src,
-        int srcLen,
-        int maxOutput,
-        int flags,
-        Pointer<NativeType> out,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_zstd_decompress', [
-        src.address.toJS,
-        srcLen.toJS,
-        maxOutput.toJS,
-        flags.toJS,
-        out.address.toJS,
+        int hash,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> data,
+        int len,
+        Pointer<NativeType> tag,
+        int tagLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_fips_hmac_verify', [
+        hash.toJS,
+        key.address.toJS,
+        keyLen.toJS,
+        data.address.toJS,
+        len.toJS,
+        tag.address.toJS,
+        tagLen.toJS,
       ]),
+  'cipherbird_fips_hkdf':
+      (
+        int hash,
+        Pointer<NativeType> ikm,
+        int ikmLen,
+        Pointer<NativeType> salt,
+        int saltLen,
+        Pointer<NativeType> info,
+        int infoLen,
+        int outLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_hkdf',
+        [
+          hash.toJS,
+          ikm.address.toJS,
+          ikmLen.toJS,
+          salt.address.toJS,
+          saltLen.toJS,
+          info.address.toJS,
+          infoLen.toJS,
+          outLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
 };

@@ -23,14 +23,12 @@ extension on StegoPlayground {
   Uint8List _revealWith({required bool right}) {
     final s = _hiddenBytes;
     final f = _format;
-    const ppm = MediaFormat.ppmImage;
     return switch (_mode.value) {
       'plain' => _lib.stegoExtractBytes(s, f),
       'keyed placement' => _lib.stegoExtractKeyedBytes(s, f, _keyFor(right)),
       'encrypted' => _lib.stegoExtractDecryptBytes(s, f, _keyFor(right)),
       'physical seal (a photo is the key)' => _lib.physicalOpenBytes(
         keyMedia: right ? _keyPhoto : _otherPhoto,
-        keyMediaFormat: ppm,
         stego: s,
         stegoFormat: f,
         aad: _aadBytes,
@@ -46,7 +44,6 @@ extension on StegoPlayground {
         _lib.imageFactorOpenBytes(
           oprfSecretSeed: right ? _oprfSeed : _lib.randomBytes(32),
           referenceImage: _keyPhoto,
-          referenceFormat: ppm,
           stego: s,
           stegoFormat: f,
           aad: _aadBytes,

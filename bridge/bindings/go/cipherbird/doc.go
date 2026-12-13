@@ -148,7 +148,8 @@
 //   - Vault & Keyring: [Vault] (4-layer KDF→integrity→AEAD→signature) and
 //     [Keyring] (revocable device/passphrase unlock slots).
 //   - Media entropy: [EntropyFromFiles], [EntropyFromFilesDeterministic] and the
-//     [Entropy] handle's key-derivation methods.
+//     [Entropy] handle's key-derivation methods; [EntropyFromBytes] and the
+//     other byte twins read media held in memory, never a file.
 //   - EVM/Bitcoin interop: [Keccak256], [Ripemd160], [Secp256k1Keygen],
 //     [Secp256k1Sign], [Secp256k1Verify], [Secp256k1Recover], [Secp256k1Pubkey].
 //

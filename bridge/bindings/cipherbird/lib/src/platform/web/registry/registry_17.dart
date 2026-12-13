@@ -1,6 +1,29 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry17 = {
+  'cipherbird_x25519_shared_secret':
+      (
+        Pointer<NativeType> ourSecret,
+        int ourLen,
+        Pointer<NativeType> theirPublic,
+        int theirLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_x25519_shared_secret',
+        [
+          ourSecret.address.toJS,
+          ourLen.toJS,
+          theirPublic.address.toJS,
+          theirLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_box_keygen': () => WebEngine.current.callStruct(
+    '_cbw_cipherbird_box_keygen',
+    [],
+    CipherBirdKeyPair.size,
+    CipherBirdKeyPair._new,
+  ),
   'cipherbird_box_encrypt':
       (
         Pointer<NativeType> plaintext,
@@ -60,34 +83,4 @@ final Map<String, Function> _registry17 = {
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_sealedbox_decrypt':
-      (
-        Pointer<NativeType> ciphertext,
-        int ctLen,
-        Pointer<NativeType> recipientPub,
-        int rpubLen,
-        Pointer<NativeType> recipientSec,
-        int rsecLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_sealedbox_decrypt',
-        [
-          ciphertext.address.toJS,
-          ctLen.toJS,
-          recipientPub.address.toJS,
-          rpubLen.toJS,
-          recipientSec.address.toJS,
-          rsecLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_vault_create':
-      (Pointer<NativeType> masterKey, int mkLen, int kdfPreset) =>
-          Pointer<Void>._(
-            WebEngine.current.callInt('_cbw_cipherbird_vault_create', [
-              masterKey.address.toJS,
-              mkLen.toJS,
-              kdfPreset.toJS,
-            ]),
-          ),
 };

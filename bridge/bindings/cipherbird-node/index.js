@@ -399,6 +399,19 @@ function ensureLoaded() {
   stegoInspectBytes: f('CryptoFileInspection cipherbird_stego_inspect_bytes(uint8_t*, size_t, uint8_t)'),
   stegoContentDigestBytes: f('CryptoBufferResult cipherbird_stego_content_digest_bytes(uint8_t*, size_t)'),
   stegoDetectHiddenBytes: f('CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(uint8_t*, size_t, uint8_t)'),
+  entFromBytes: f('void *cipherbird_entropy_from_bytes(uint8_t*, size_t, int, double, int, _Out_ void**)'),
+  assessHealthBytes: f('CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(uint8_t*, size_t, size_t, double)'),
+  keyFromBytes: f('CryptoBufferResult cipherbird_key_from_bytes(uint8_t*, size_t)'),
+  sealWithBytes: f('CryptoPacket cipherbird_seal_with_bytes(uint8_t*, size_t, const char*, const char*, _Out_ void**)'),
+  openWithBytes: f('CryptoBufferResult cipherbird_open_with_bytes(uint8_t*, size_t, CryptoPacket*, const char*)'),
+  suiteSealWithMedia: f('CryptoBufferResult cipherbird_suite_seal_with_media(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  suiteOpenWithMedia: f('CryptoBufferResult cipherbird_suite_open_with_media(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  physicalSealBytes: f('CryptoBufferResult cipherbird_physical_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
+  physicalOpenBytes: f('CryptoBufferResult cipherbird_physical_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
+  imageFactorSealBytes: f('CryptoBufferResult cipherbird_image_factor_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
+  imageFactorOpenBytes: f('CryptoBufferResult cipherbird_image_factor_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
+  hpkeStegoSealBytes: f('CryptoBufferResult cipherbird_hpke_stego_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  hpkeStegoOpenBytes: f('CryptoBufferResult cipherbird_hpke_stego_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
   assessFileHealth: f('CryptoHealthReport cipherbird_entropy_assess_file_health(const char*, size_t)'),
   fecEncode: f('CryptoBufferResult cipherbird_fec_encode(uint8_t*, size_t, int)'),
   fecDecode: f('CryptoBufferResult cipherbird_fec_decode(uint8_t*, size_t, int, size_t)'),
@@ -1323,6 +1336,48 @@ const StegoBytes = {
   detectHidden: (bytes, format) => hiddenReportOf(fn.stegoDetectHiddenBytes(u8(bytes), u8(bytes).length, format)),
 };
 
+const bytesArg = (b) => (b ? u8(b) : Buffer.alloc(0));
+const pairs = (...items) => items.flatMap((b) => { const v = bytesArg(b); return [v, v.length]; });
+
+/*
+ * Media entropy, the suite's file-as-key and the composed seals on bytes:
+ * key media, reference images and carriers are read from memory and never
+ * reach the disk. The same bytes as a file give the same keys. `format` is
+ * the MediaFormat wire value of the cover or carrier.
+ */
+const MediaBytes = {
+  entropy(bytes, deterministic, minBitsPerByte, requireRct) {
+    const e = [null];
+    const h = fn.entFromBytes(u8(bytes), u8(bytes).length, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0, e);
+    return handleOut(h, e, 'entropy harvest');
+  },
+  health: (bytes, maxBytes, floor) => healthReportOf(fn.assessHealthBytes(u8(bytes), u8(bytes).length, maxBytes, floor)),
+  key: (bytes) => consume(fn.keyFromBytes(u8(bytes), u8(bytes).length)),
+  seal(bytes, plaintext, aad) {
+    const e = [null];
+    const pkt = fn.sealWithBytes(u8(bytes), u8(bytes).length, plaintext, aad, e);
+    outErr(e);
+    return pktFrom(pkt);
+  },
+  open: (bytes, packet, aad) => consume(fn.openWithBytes(u8(bytes), u8(bytes).length, pktTo(packet), aad)),
+  suiteSeal: (pt, media, aad) => consume(fn.suiteSealWithMedia(...pairs(pt, media, aad))),
+  suiteOpen: (env, media, aad) => consume(fn.suiteOpenWithMedia(...pairs(env, media, aad))),
+  physicalSeal: (keyMedia, plaintext, aad, cover, format) =>
+    consume(fn.physicalSealBytes(...pairs(keyMedia, plaintext, aad, cover), format)),
+  physicalOpen: (keyMedia, aad, stego, format) => consume(fn.physicalOpenBytes(...pairs(keyMedia, aad, stego), format)),
+  imageFactorSeal: (seed, image, plaintext, aad, cover, format) =>
+    consume(fn.imageFactorSealBytes(...pairs(seed, image, plaintext, aad, cover), format)),
+  imageFactorOpen: (seed, image, aad, stego, format) =>
+    consume(fn.imageFactorOpenBytes(...pairs(seed, image, aad, stego), format)),
+  hpkeStegoSeal(recipientPublic, plaintext, aad, info, cover, format) {
+    const outEnc = {};
+    const carrier = consume(fn.hpkeStegoSealBytes(...pairs(recipientPublic, plaintext, aad, info, cover), format, outEnc));
+    return { enc: takeOutBuf(outEnc), carrier };
+  },
+  hpkeStegoOpen: (recipientSecret, enc, aad, info, stego, format) =>
+    consume(fn.hpkeStegoOpenBytes(...pairs(recipientSecret, enc, aad, info, stego), format)),
+};
+
 /** SP 800-90B health assessment of a file's entropy: the calibrated report with every number behind the verdict and a summary. */
 function assessFileHealth(path, maxBytes = 1 << 20, floorBitsPerByte = 1.0) {
   return assessFileHealthV2(path, maxBytes, floorBitsPerByte);
@@ -2151,7 +2206,10 @@ Rng.live = liveEntropy;
 
 /** The full SP 800-90B verdict for a file with every number behind it and a one-line-per-signal summary. */
 function assessFileHealthV2(path, maxBytes = 1 << 20, floorBitsPerByte = 1.0) {
-  const r = fn.assessFileHealth2(path, maxBytes, floorBitsPerByte);
+  return healthReportOf(fn.assessFileHealth2(path, maxBytes, floorBitsPerByte));
+}
+/** The calibrated health report as a plain object; throws when it carries an error. */
+function healthReportOf(r) {
   throwIfErr(r);
   return {
     minEntropyPerByte: r.min_entropy_per_byte, mcvBitsPerByte: r.mcv_bits_per_byte, markovBitsPerByte: r.markov_bits_per_byte,
@@ -2688,6 +2746,10 @@ module.exports = {
   suiteSealSignedPqSntrup: (pt, recipientKemPublic, signerSigSecret, aad = null) => consume(fn.suiteSealSignedPqSntrup(u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigSecret), u8(signerSigSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
   suiteOpenSignedPq: (env, recipientKemSecret, signerSigPublic, aad = null) => consume(fn.suiteOpenSignedPq(u8(env), u8(env).length, u8(recipientKemSecret), u8(recipientKemSecret).length, u8(signerSigPublic), u8(signerSigPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
   /* File-as-key: deterministic media entropy from `path` derives the master. */
+  /** suiteSealWithFile with the key media as bytes: the same bytes as a file derive the same master. */
+  suiteSealWithMedia: (pt, keyMedia, aad = null) => MediaBytes.suiteSeal(pt, keyMedia, aad),
+  /** suiteOpenWithFile with the key media as bytes. */
+  suiteOpenWithMedia: (env, keyMedia, aad = null) => MediaBytes.suiteOpen(env, keyMedia, aad),
   suiteSealWithFile: (pt, path, aad = null) => consume(fn.suiteSealWithFile(u8(pt), u8(pt).length, path, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
   suiteOpenWithFile: (env, path, aad = null) => consume(fn.suiteOpenWithFile(u8(env), u8(env).length, path, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
   /* Keyring-guarded (kr from keyringCreate()/keyringDeserialise()). */
@@ -2771,6 +2833,7 @@ module.exports = {
   /* Escape hatch for advanced/raw use. */
   _fn: fn,
   _stegoBytes: StegoBytes,
+  _mediaBytes: MediaBytes,
 };
 
 /*

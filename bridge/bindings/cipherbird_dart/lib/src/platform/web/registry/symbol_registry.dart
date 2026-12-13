@@ -61,4 +61,8 @@ final Map<String, Function> symbolRegistry = {
   ..._registry57,
   ..._registry58,
   ..._registry59,
+  ..._registry60,
+  ..._registry61,
+  ..._registry62,
+  ..._registry63,
 };
