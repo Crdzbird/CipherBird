@@ -99,7 +99,7 @@ CryptoBufferResult ok_buf(const crypto::PublicBuffer& d) {
 }
 
 /** A malloc'd output buffer of n bytes for a digest written in place. */
-CryptoBufferResult digest_buf(size_t n) {
+[[maybe_unused]] CryptoBufferResult digest_buf(size_t n) {
     auto* p = static_cast<uint8_t*>(std::malloc(n ? n : 1));
     if (!p) throw std::bad_alloc();
     return { {p, n}, nullptr };
@@ -128,13 +128,13 @@ std::span<const uint8_t> sp(const uint8_t* p, size_t n) {
 }
 
 /** A SecureBuffer copy of caller memory, checked like sp(). */
-crypto::SecureBuffer sbuf(const uint8_t* p, size_t n) {
+[[maybe_unused]] crypto::SecureBuffer sbuf(const uint8_t* p, size_t n) {
     const auto s = sp(p, n);
     return crypto::SecureBuffer(s.data(), s.size());
 }
 
 /** A PublicBuffer copy of caller memory, checked like sp(). */
-crypto::PublicBuffer pbuf(const uint8_t* p, size_t n) {
+[[maybe_unused]] crypto::PublicBuffer pbuf(const uint8_t* p, size_t n) {
     const auto s = sp(p, n);
     return crypto::PublicBuffer(s.data(), s.size());
 }

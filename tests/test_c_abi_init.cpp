@@ -248,6 +248,10 @@ TEST("c-abi/vault/create-rejects-short-master-key") {
 /// through NULL.
 TEST("c-abi/contract/null-pointer-with-length-is-an-error") {
     REQUIRE(cipherbird_init() == 0);
+    const uint8_t same[5] = { 1, 2, 3, 4, 5 };
+    CHECK(cipherbird_secure_equal(nullptr, 5, same, sizeof same) == 0);
+    CHECK(cipherbird_secure_equal(same, sizeof same, same, sizeof same) == 1);
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
     auto r = cipherbird_sha256(nullptr, 5);
     REQUIRE(r.error != nullptr);
     CHECK(std::string(r.error).find("invalid argument") != std::string::npos);
@@ -257,6 +261,7 @@ TEST("c-abi/contract/null-pointer-with-length-is-an-error") {
     CHECK(empty.error == nullptr);
     CHECK(empty.buf.len == 32);
     cipherbird_buffer_free(&empty.buf);
+#endif
 }
 
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
