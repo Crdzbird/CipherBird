@@ -18,6 +18,7 @@ import 'package:ffi/ffi.dart' hide StringUtf8Pointer, calloc, malloc;
 export 'dart:ffi';
 export 'package:ffi/ffi.dart' hide StringUtf8Pointer, calloc, malloc;
 
+part 'background_worker.dart';
 part 'bundled_library.dart';
 part 'cipher_bird_isolate_runner.dart';
 part 'engine_loader.dart';
