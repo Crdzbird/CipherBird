@@ -108,7 +108,8 @@ public:
 
         // Add header size back: capacity() returns user-payload bytes (header excluded).
         std::size_t max_bytes = capacity(channel.size(), params) + StegoHeader::SIZE;
-        Bytes raw = extract_phase(channel, max_bytes, params);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) { return extract_phase(channel, n, params); }, max_bytes, params.key);
 
         return parse_embed_stream(std::span<const uint8_t>(raw), params.key);
     }

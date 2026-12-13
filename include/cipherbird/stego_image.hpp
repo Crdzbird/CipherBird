@@ -80,7 +80,8 @@ public:
 
         auto [w, h, pixels] = img.value();
         std::size_t max_stream = capacity(w, h) + StegoHeader::SIZE;
-        Bytes raw = DctQimEngine::extract_bits(pixels, w, h, max_stream, Q);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) { return DctQimEngine::extract_bits(pixels, w, h, n, Q); }, max_stream, {});
         return parse_embed_stream(std::span<const uint8_t>(raw));
     }
 
@@ -96,7 +97,11 @@ public:
         auto [w, h, pixels] = img.value();
         std::size_t max_stream = capacity(w, h) + StegoHeader::SIZE;
         auto perm = block_permutation((w / 8) * (h / 8), key);
-        Bytes raw = DctQimEngine::extract_bits(pixels, w, h, max_stream, Q, key.empty() ? nullptr : &perm);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) {
+                return DctQimEngine::extract_bits(pixels, w, h, n, Q, key.empty() ? nullptr : &perm);
+            },
+            max_stream, key);
         return parse_embed_stream(std::span<const uint8_t>(raw), key);
     }
 

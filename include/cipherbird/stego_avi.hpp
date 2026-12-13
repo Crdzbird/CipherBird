@@ -60,7 +60,9 @@ public:
 
         auto& [hdr, frames] = avi.value();
         std::size_t max_bytes = capacity(frames.size(), hdr.width, hdr.height) + StegoHeader::SIZE;
-        Bytes raw = extract_across_frames(frames, hdr.width, hdr.height, max_bytes, Q);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) { return extract_across_frames(frames, hdr.width, hdr.height, n, Q); },
+            max_bytes, key);
         return parse_embed_stream(std::span<const uint8_t>(raw), key);
     }
 

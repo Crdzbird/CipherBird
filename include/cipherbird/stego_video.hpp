@@ -152,7 +152,9 @@ public:
         const std::size_t w = hdr.width, h = hdr.height;
 
         std::size_t max_bytes = capacity(hdr.frame_count, w, h, params) + StegoHeader::SIZE;
-        Bytes raw = extract_across_frames(frames, w, h, max_bytes, params.image_quant_step);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) { return extract_across_frames(frames, w, h, n, params.image_quant_step); },
+            max_bytes, params.key);
         return parse_embed_stream(std::span<const uint8_t>(raw), params.key);
     }
 

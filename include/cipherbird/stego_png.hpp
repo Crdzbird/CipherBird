@@ -84,7 +84,8 @@ public:
 
         auto& [w, h, pixels] = img.value();
         std::size_t max_stream = DctQimEngine::capacity(w, h) + StegoHeader::SIZE;
-        Bytes raw = DctQimEngine::extract_bits(pixels, w, h, max_stream, Q);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) { return DctQimEngine::extract_bits(pixels, w, h, n, Q); }, max_stream, key);
         return parse_embed_stream(std::span<const uint8_t>(raw), key);
     }
 

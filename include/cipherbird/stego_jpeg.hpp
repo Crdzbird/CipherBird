@@ -34,6 +34,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -81,10 +82,21 @@ public:
             file_data = Result<Bytes>::ok(std::move(conv.value()));
         }
 
-        auto raw = jsteg_extract(file_data.value());
-        if (raw.is_err()) return Result<Bytes>::err(raw.error().message);
+        const Bytes& jpeg = file_data.value();
+        std::string failure;
+        Bytes raw = extract_announced(
+            [&](std::size_t n) {
+                auto part = jsteg_extract(jpeg, n);
+                if (part.is_err()) {
+                    failure = part.error().message;
+                    return Bytes{};
+                }
+                return std::move(part.value());
+            },
+            std::numeric_limits<std::size_t>::max(), key);
+        if (!failure.empty()) return Result<Bytes>::err(failure);
 
-        return parse_embed_stream(std::span<const uint8_t>(raw.value()), key);
+        return parse_embed_stream(std::span<const uint8_t>(raw), key);
     }
 
     [[nodiscard]] static Result<std::size_t> capacity_from_file(const crypto::detail::MediaIn& path) {
@@ -631,7 +643,8 @@ private:
 
     // ── JSteg extract ────────────────────────────────────────────────────────
 
-    [[nodiscard]] static Result<Bytes> jsteg_extract(const Bytes& jpeg) {
+    [[nodiscard]] static Result<Bytes> jsteg_extract(
+        const Bytes& jpeg, std::size_t limit = std::numeric_limits<std::size_t>::max()) {
         auto si_res = parse_jpeg_markers(jpeg);
         if (si_res.is_err()) return Result<Bytes>::err(si_res.error().message);
         auto& si = si_res.value();
@@ -641,6 +654,7 @@ private:
         std::size_t max_coeff_bits = (si.scan_end - si.scan_start) * 8;
         std::size_t max_bytes = max_coeff_bits / 8;
         if (max_bytes > 1024 * 1024) max_bytes = 1024 * 1024;
+        if (max_bytes > limit) max_bytes = limit;
 
         Bytes result(max_bytes, 0);
         std::size_t bit_idx = 0;

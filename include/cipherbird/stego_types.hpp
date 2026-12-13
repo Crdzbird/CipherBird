@@ -307,4 +307,24 @@ struct StegoHeader {
     return parse_embed_stream(std::span<const uint8_t>(buf.data(), buf.size()));
 }
 
+/// Reads only as much of an embedded stream as its header announces, so a
+/// small payload in a large carrier costs a small read. `read(n)` returns
+/// the first n stream bytes, and a longer read must begin with a shorter
+/// one. The header is read first, then the header and payload together, up
+/// to `max` bytes. When the header is unreadable the header bytes alone are
+/// returned, and when it announces more than `max` the read stops at `max`,
+/// so parse_embed_stream reports exactly what it reports for a full read.
+template <class Read>
+[[nodiscard]] Bytes extract_announced(Read&& read, std::size_t max, std::span<const uint8_t> key)
+{
+    if (max <= StegoHeader::SIZE) return read(max);
+    Bytes head = read(StegoHeader::SIZE);
+    Bytes plain(head);
+    if (!key.empty()) stego_whiten(std::span<uint8_t>(plain.data(), plain.size()), key);
+    auto hdr = StegoHeader::deserialise(std::span<const uint8_t>(plain));
+    if (hdr.is_err()) return head;
+    const std::size_t total = StegoHeader::SIZE + static_cast<std::size_t>(hdr.value().payload_len);
+    return read(total < max ? total : max);
+}
+
 } // namespace crypto::stego

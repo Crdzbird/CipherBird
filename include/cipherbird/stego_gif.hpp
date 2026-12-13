@@ -65,7 +65,8 @@ public:
 
         auto& g = gif.value();
         std::size_t max_stream = capacity(g.width, g.height) + StegoHeader::SIZE;
-        Bytes raw = extract_index_lsb(g.indices, max_stream);
+        Bytes raw = extract_announced(
+            [&](std::size_t n) { return extract_index_lsb(g.indices, n); }, max_stream, key);
         return parse_embed_stream(std::span<const uint8_t>(raw), key);
     }
 
