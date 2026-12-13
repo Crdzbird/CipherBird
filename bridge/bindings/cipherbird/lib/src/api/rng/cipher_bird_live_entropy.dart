@@ -12,8 +12,8 @@ extension CipherBirdLiveEntropy on CipherBird {
   }) {
     final errPtr = calloc<Pointer<Utf8>>();
     try {
-      final h =
-          _lib.lookupFunction<
+      final h = _lib
+          .lookupFunction<
             Pointer<Void> Function(
               Double,
               Int32,
@@ -21,12 +21,9 @@ extension CipherBirdLiveEntropy on CipherBird {
               Pointer<Pointer<Utf8>>,
             ),
             Pointer<Void> Function(double, int, double, Pointer<Pointer<Utf8>>)
-          >('cipherbird_live_entropy_new')(
-            minBitsPerByte,
-            requireRct ? 1 : 0,
-            minCreditedBits,
-            errPtr,
-          );
+          >(
+            'cipherbird_live_entropy_new',
+          )(minBitsPerByte, requireRct ? 1 : 0, minCreditedBits, errPtr);
       if (errPtr.value != nullptr) {
         final msg = errPtr.value.toDartString();
         _core.strFree(errPtr.value);

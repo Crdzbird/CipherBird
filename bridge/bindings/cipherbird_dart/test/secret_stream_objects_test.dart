@@ -122,9 +122,7 @@ Future<void> main() async {
       dec.close();
       final cut = Uint8List.sublistView(s.chunks.last, 0, 40);
       final dec2 = lib.secretStreamDecryptor(key, s.header);
-      for (final c in s.chunks.take(s.chunks.length - 1)) {
-        dec2.pull(c);
-      }
+      s.chunks.take(s.chunks.length - 1).forEach(dec2.pull);
       expect(() => dec2.pull(cut), fails(SecretStreamError.invalid));
       expect(dec2.isFinished, isFalse);
       expect(dec2.pull(s.chunks.last).isFinal, isTrue);
@@ -149,10 +147,7 @@ Future<void> main() async {
       expect(() => dec.pull(longer), fails(SecretStreamError.invalid));
       expect(() => dec.pull(Uint8List(0)), fails(SecretStreamError.invalid));
       expect(() => dec.pull(Uint8List(16)), fails(SecretStreamError.invalid));
-      expect(
-        () => dec.pull(s.chunks.last),
-        fails(SecretStreamError.invalid),
-      );
+      expect(() => dec.pull(s.chunks.last), fails(SecretStreamError.invalid));
       for (var i = 1; i < plain.length; i++) {
         expect(dec.pull(s.chunks[i]).plaintext, plain[i]);
       }

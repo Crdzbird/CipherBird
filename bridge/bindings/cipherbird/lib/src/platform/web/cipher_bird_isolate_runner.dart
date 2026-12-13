@@ -21,5 +21,5 @@ final class CipherBirdIsolateRunner implements CipherBirdRunner {
   }
 
   @override
-  Future<R> runHeavy<R>(FutureOr<R> Function() task) async => task();
+  Future<R> runHeavy<R>(FutureOr<R> Function() task) async => await task();
 }

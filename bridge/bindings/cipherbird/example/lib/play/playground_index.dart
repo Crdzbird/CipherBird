@@ -12,7 +12,7 @@ import 'package:cipherbird_example/play/signature_playground.dart';
 import 'package:cipherbird_example/play/stego_playground.dart';
 import 'package:cipherbird_example/play/suite2_playground.dart';
 import 'package:cipherbird_example/play/symmetric_playground.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The list of playgrounds; tapping one opens it.
 final class PlaygroundIndex extends StatelessWidget {

@@ -42,9 +42,7 @@ final class Fortuna {
       _lib._lib.lookupFunction<
         Void Function(Pointer<Void>),
         void Function(Pointer<Void>)
-      >(
-        'cipherbird_fortuna_reseed',
-      )(_h);
+      >('cipherbird_fortuna_reseed')(_h);
 
   /// How many times the pool has reseeded. `0` means never seeded, so
   /// [generate] would throw.
@@ -60,9 +58,7 @@ final class Fortuna {
       _lib._lib.lookupFunction<
         Void Function(Pointer<Void>),
         void Function(Pointer<Void>)
-      >(
-        'cipherbird_fortuna_free',
-      )(_h);
+      >('cipherbird_fortuna_free')(_h);
       _h = nullptr;
     }
   }

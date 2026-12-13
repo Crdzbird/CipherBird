@@ -11,7 +11,7 @@ Future<JSArrayBuffer> _fetchVerified(String url, String integrity) async {
   if (!response.getProperty<JSBoolean>('ok'.toJS).toDart) {
     throw StateError('cipherbird: failed to fetch $url');
   }
-  return response
+  return await response
       .callMethod<JSPromise<JSArrayBuffer>>('arrayBuffer'.toJS)
       .toDart;
 }

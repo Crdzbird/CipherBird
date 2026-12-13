@@ -2,7 +2,7 @@ import 'package:cipherbird_example/checks/check.dart';
 import 'package:cipherbird_example/checks/check_outcome.dart';
 import 'package:cipherbird_example/checks/check_runner.dart';
 import 'package:cipherbird_example/checks/outcome_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Runs a section's checks when first shown and lists their outcomes.
 final class ChecksScreen extends StatefulWidget {

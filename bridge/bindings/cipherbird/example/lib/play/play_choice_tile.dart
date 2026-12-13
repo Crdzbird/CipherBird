@@ -1,5 +1,5 @@
 import 'package:cipherbird_example/play/play_choice.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A drop-down for one [PlayChoice].
 final class PlayChoiceTile extends StatelessWidget {

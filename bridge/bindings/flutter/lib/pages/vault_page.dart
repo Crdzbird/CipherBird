@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../cipherbird_ffi.dart';
 import '../widgets/hex_display.dart';
 import '../widgets/result_card.dart';
@@ -72,30 +72,30 @@ class _VaultPageState extends State<VaultPage>
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select entropy source file',
     );
-    if (result != null && result.files.single.path != null) {
+    if (result != null && result.path != null) {
       setState(() {
-        _filePath = result.files.single.path;
+        _filePath = result.path;
       });
     }
   }
 
   Future<void> _pickBoostFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select entropy boost file (two-factor)',
     );
-    if (result != null && result.files.single.path != null) {
+    if (result != null && result.path != null) {
       // Free old boost handle if any
       if (_boostHandle != null) {
         widget.lib.entropyFree(_boostHandle!);
         _boostHandle = null;
       }
       try {
-        _boostHandle = widget.lib.entropyFromFileDeterministic(result.files.single.path!);
+        _boostHandle = widget.lib.entropyFromFileDeterministic(result.path!);
         setState(() {
-          _boostFilePath = result.files.single.path;
+          _boostFilePath = result.path;
           _boostError = null;
           _boostStatus = 'Boost file loaded';
         });

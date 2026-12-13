@@ -9,16 +9,14 @@ final Map<String, Function> _registry20 = {
         int requireRct,
         Pointer<NativeType> outError,
       ) => Pointer<Void>._(
-        WebEngine.current.callInt(
-          '_cbw_cipherbird_entropy_from_file_with_policy',
-          [
-            path.address.toJS,
-            deterministic.toJS,
-            minBitsPerByte.toJS,
-            requireRct.toJS,
-            outError.address.toJS,
-          ],
-        ),
+        WebEngine.current
+            .callInt('_cbw_cipherbird_entropy_from_file_with_policy', [
+              path.address.toJS,
+              deterministic.toJS,
+              minBitsPerByte.toJS,
+              requireRct.toJS,
+              outError.address.toJS,
+            ]),
       ),
   'cipherbird_entropy_from_files':
       (Pointer<NativeType> paths, int count, Pointer<NativeType> outError) =>

@@ -6,9 +6,7 @@ extension CipherBirdBls on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_bls_keygen',
-    )(),
+    >('cipherbird_bls_keygen')(),
   );
 
   Uint8List blsSign(Uint8List msg, Uint8List secretKey) {

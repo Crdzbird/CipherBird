@@ -22,7 +22,7 @@ final class AppleBackend implements HardwareBackend {
       (b, l) => b.create(l, biometric ? 1 : 0),
     );
     AppleCall.check(status);
-    return backing(label);
+    return await backing(label);
   }
 
   @override

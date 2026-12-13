@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoKemEncapsResult` struct.
 final class CipherBirdKemEncapsResult extends Struct {
-  const CipherBirdKemEncapsResult._(super.memory, super.base);
+  const CipherBirdKemEncapsResult._(super._memory, super._base);
 
   static CipherBirdKemEncapsResult _new(Memory memory, int base) =>
       CipherBirdKemEncapsResult._(memory, base);

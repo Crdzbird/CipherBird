@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoLiveFeedReport` struct.
 final class CipherBirdLiveFeedReport extends Struct {
-  const CipherBirdLiveFeedReport._(super.memory, super.base);
+  const CipherBirdLiveFeedReport._(super._memory, super._base);
 
   static CipherBirdLiveFeedReport _new(Memory memory, int base) =>
       CipherBirdLiveFeedReport._(memory, base);

@@ -15,10 +15,7 @@ final class Argon2VerifyJob extends CipherBirdJob<bool> {
   String get op => 'argon2id_verify_str';
 
   @override
-  Map<String, Object?> get arguments => {
-    'password': password,
-    'phc': phcHash,
-  };
+  Map<String, Object?> get arguments => {'password': password, 'phc': phcHash};
 
   @override
   bool execute() => CipherBird.instance.easy.verifyPassword(password, phcHash);

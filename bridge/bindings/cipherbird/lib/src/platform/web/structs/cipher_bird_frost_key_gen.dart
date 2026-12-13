@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoFrostKeyGen` struct.
 final class CipherBirdFrostKeyGen extends Struct {
-  const CipherBirdFrostKeyGen._(super.memory, super.base);
+  const CipherBirdFrostKeyGen._(super._memory, super._base);
 
   static CipherBirdFrostKeyGen _new(Memory memory, int base) =>
       CipherBirdFrostKeyGen._(memory, base);

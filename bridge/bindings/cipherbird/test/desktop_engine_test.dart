@@ -15,7 +15,7 @@ void main() {
   final path = testedEngine();
   const notDesktop = 'not a Linux or Windows host';
 
-  test('the package pins a SHA-256 for this host\'s release engine', () {
+  test("the package pins a SHA-256 for this host's release engine", () {
     expect(pinnedSha256(asset!), isNotNull, reason: '$asset is not pinned');
   }, skip: asset == null ? notDesktop : false);
 

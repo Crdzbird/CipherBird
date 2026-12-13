@@ -42,7 +42,6 @@ final class Argon2DeriveJob extends CipherBirdJob<Uint8List> {
   );
 
   @override
-  Uint8List decode(Object? reply) => Uint8List.fromList(
-    (reply! as List<Object?>).cast<int>(),
-  );
+  Uint8List decode(Object? reply) =>
+      Uint8List.fromList((reply! as List<Object?>).cast<int>());
 }

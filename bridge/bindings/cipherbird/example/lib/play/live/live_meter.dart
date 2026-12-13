@@ -1,7 +1,7 @@
 import 'package:cipherbird_example/play/live/live_meter_painter.dart';
 import 'package:cipherbird_example/play/live/live_meter_state.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The live picture of the stream: a bar per chunk, the credit filling up
 /// towards the seed, and the counters.

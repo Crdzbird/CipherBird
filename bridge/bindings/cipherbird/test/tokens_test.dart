@@ -88,9 +88,9 @@ Future<void> main() async {
         final tests =
             (jsonDecode(file.readAsStringSync()) as Map)['tests'] as List;
         var decrypted = 0, rejected = 0;
-        for (final t in tests.cast<Map>()) {
+        for (final t in tests.cast<Map<String, dynamic>>()) {
           final name = t['name'] as String;
-          if (name == '4-F-1' || !RegExp(r'^4-[EF]-').hasMatch(name)) {
+          if (name == '4-F-1' || !RegExp('^4-[EF]-').hasMatch(name)) {
             continue;
           }
           final k = Uint8List.fromList(
@@ -274,7 +274,7 @@ Future<void> main() async {
           (i) => int.parse(h.substring(2 * i, 2 * i + 2), radix: 16),
         ),
       );
-      Uint8List? opt(Object? s) => (s as String).isEmpty ? null : bytes(s);
+      Uint8List? opt(Object? s) => s == '' ? null : bytes(s! as String);
       final v =
           jsonDecode(
                 File(
@@ -282,8 +282,8 @@ Future<void> main() async {
                 ).readAsStringSync(),
               )
               as Map;
-      final local = (v['local'] as List).cast<Map>();
-      final public = (v['public'] as List).cast<Map>();
+      final local = (v['local'] as List).cast<Map<String, dynamic>>();
+      final public = (v['public'] as List).cast<Map<String, dynamic>>();
       expect(local.length, greaterThanOrEqualTo(10));
       expect(public.length, greaterThanOrEqualTo(8));
       for (final t in local) {

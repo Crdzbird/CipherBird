@@ -30,27 +30,15 @@ final class AppleFipsKeys {
   static Uint8List ecdh(Uint8List privateKey, Uint8List peerPublic) =>
       AppleFipsCall.run(
         [privateKey, peerPublic],
-        (b, i, o, l) => b.p256Ecdh(
-          i[0],
-          privateKey.length,
-          i[1],
-          peerPublic.length,
-          o,
-          l,
-        ),
+        (b, i, o, l) =>
+            b.p256Ecdh(i[0], privateKey.length, i[1], peerPublic.length, o, l),
       );
 
   static Uint8List sign(Uint8List privateKey, Uint8List message) =>
       AppleFipsCall.run(
         [privateKey, message],
-        (b, i, o, l) => b.p256Sign(
-          i[0],
-          privateKey.length,
-          i[1],
-          message.length,
-          o,
-          l,
-        ),
+        (b, i, o, l) =>
+            b.p256Sign(i[0], privateKey.length, i[1], message.length, o, l),
       );
 
   static bool verify(

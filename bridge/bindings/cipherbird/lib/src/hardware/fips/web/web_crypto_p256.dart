@@ -23,7 +23,7 @@ final class WebCryptoP256 {
   Future<Uint8List> ecdh(Uint8List privateKey, Uint8List peerPublic) async {
     final mine = await _keys.private(privateKey, 'ECDH', 'deriveBits');
     final theirs = await _keys.public(peerPublic, 'ECDH', const []);
-    return _subtle.deriveBits(
+    return await _subtle.deriveBits(
       {'name': 'ECDH', 'public': JsValue(theirs)},
       mine,
       256,
@@ -47,6 +47,6 @@ final class WebCryptoP256 {
     } on Object {
       return false;
     }
-    return _subtle.verify(_ecdsa, k, raw, message);
+    return await _subtle.verify(_ecdsa, k, raw, message);
   }
 }

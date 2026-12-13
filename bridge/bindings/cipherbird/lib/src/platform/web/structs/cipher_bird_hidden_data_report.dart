@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoHiddenDataReport` struct.
 final class CipherBirdHiddenDataReport extends Struct {
-  const CipherBirdHiddenDataReport._(super.memory, super.base);
+  const CipherBirdHiddenDataReport._(super._memory, super._base);
 
   static CipherBirdHiddenDataReport _new(Memory memory, int base) =>
       CipherBirdHiddenDataReport._(memory, base);

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../cipherbird_ffi.dart';
 import '../widgets/hex_display.dart';
 import '../widgets/result_card.dart';
@@ -65,12 +65,12 @@ class _EntropyPageState extends State<EntropyPage>
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select a media file for entropy',
     );
-    if (result != null && result.files.single.path != null) {
+    if (result != null && result.path != null) {
       setState(() {
-        _filePath = result.files.single.path;
+        _filePath = result.path;
         _derivedKeys = null;
         _info = null;
         _error = null;

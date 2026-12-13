@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoPacket` struct.
 final class CipherBirdPacket extends Struct {
-  const CipherBirdPacket._(super.memory, super.base);
+  const CipherBirdPacket._(super._memory, super._base);
 
   static CipherBirdPacket _new(Memory memory, int base) =>
       CipherBirdPacket._(memory, base);

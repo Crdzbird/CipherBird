@@ -12,5 +12,5 @@ final class CipherBirdInlineRunner implements CipherBirdRunner {
   Future<R> run<R>(CipherBirdJob<R> job) async => job.execute();
 
   @override
-  Future<R> runHeavy<R>(FutureOr<R> Function() task) async => task();
+  Future<R> runHeavy<R>(FutureOr<R> Function() task) async => await task();
 }

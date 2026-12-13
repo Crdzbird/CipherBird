@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoOpaqueRecord` struct.
 final class CipherBirdOpaqueRecord extends Struct {
-  const CipherBirdOpaqueRecord._(super.memory, super.base);
+  const CipherBirdOpaqueRecord._(super._memory, super._base);
 
   static CipherBirdOpaqueRecord _new(Memory memory, int base) =>
       CipherBirdOpaqueRecord._(memory, base);

@@ -70,7 +70,7 @@ def write_struct(struct, layout, native_dir, out_dir):
     lines = ["part of '../web_platform.dart';", '',
              '/// Web view of the C `%s` struct.' % struct['name'],
              'final class %s extends Struct {' % dart,
-             '  const %s._(super.memory, super.base);' % dart, '',
+             '  const %s._(super._memory, super._base);' % dart, '',
              '  static %s _new(Memory memory, int base) => %s._(memory, base);' % (dart, dart), '',
              '  /// Byte size under wasm32.',
              '  static const int size = %d;' % layout['size'], '']

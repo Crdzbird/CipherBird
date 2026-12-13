@@ -30,9 +30,7 @@ final class MediaScratch {
   /// Overwrites and removes every file this scratch created.
   void dispose() {
     if (_dir.existsSync()) {
-      for (final f in _dir.listSync().whereType<File>()) {
-        _wipe(f);
-      }
+      _dir.listSync().whereType<File>().forEach(_wipe);
       _dir.deleteSync(recursive: true);
     }
   }

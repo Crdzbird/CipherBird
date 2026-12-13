@@ -16,9 +16,7 @@ final class WebPageCheck {
   static final _bootTag = RegExp(
     '<script src="${_assets}cipherbird_boot.js"[^>]*>',
   );
-  static final _preload = RegExp(
-    '<link[^>]*rel="preload"[^>]*cipherbird.wasm',
-  );
+  static final _preload = RegExp('<link[^>]*rel="preload"[^>]*cipherbird.wasm');
   static final _csp = RegExp(
     '<meta[^>]*http-equiv="Content-Security-Policy"[^>]*content="([^"]*)"',
   );

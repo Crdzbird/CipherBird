@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cipherbird_example/play/play_picture.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows one [PlayPicture] with its label, or a placeholder.
 final class PlayPictureTile extends StatelessWidget {

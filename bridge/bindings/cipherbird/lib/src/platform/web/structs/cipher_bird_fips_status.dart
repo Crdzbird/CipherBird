@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoFipsStatus` struct.
 final class CipherBirdFipsStatus extends Struct {
-  const CipherBirdFipsStatus._(super.memory, super.base);
+  const CipherBirdFipsStatus._(super._memory, super._base);
 
   static CipherBirdFipsStatus _new(Memory memory, int base) =>
       CipherBirdFipsStatus._(memory, base);

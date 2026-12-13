@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoFrostCommit` struct.
 final class CipherBirdFrostCommit extends Struct {
-  const CipherBirdFrostCommit._(super.memory, super.base);
+  const CipherBirdFrostCommit._(super._memory, super._base);
 
   static CipherBirdFrostCommit _new(Memory memory, int base) =>
       CipherBirdFrostCommit._(memory, base);

@@ -1,5 +1,5 @@
 import 'package:cipherbird_example/checks/check_outcome.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One outcome row: status icon, label, detail.
 final class OutcomeTile extends StatelessWidget {

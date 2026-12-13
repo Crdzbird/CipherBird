@@ -51,9 +51,7 @@ final class Drbg {
       _lib._lib.lookupFunction<
         Void Function(Pointer<Void>),
         void Function(Pointer<Void>)
-      >(
-        'cipherbird_drbg_free',
-      )(_h);
+      >('cipherbird_drbg_free')(_h);
       _h = nullptr;
     }
   }

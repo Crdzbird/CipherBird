@@ -42,7 +42,7 @@ void main(List<String> arguments) {
   if (check) {
     final report = const WebPageCheck().report(file.readAsStringSync());
     report.forEach(stdout.writeln);
-    exitCode = report.any((String l) => l.startsWith('missing')) ? 1 : 0;
+    exitCode = report.any((l) => l.startsWith('missing')) ? 1 : 0;
     return;
   }
   final updated = remove

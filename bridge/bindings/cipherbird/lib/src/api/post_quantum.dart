@@ -87,8 +87,6 @@ extension CipherBirdPostQuantum on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_hybrid_kem_keygen',
-    )(),
+    >('cipherbird_hybrid_kem_keygen')(),
   );
 }

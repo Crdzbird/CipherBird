@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reusable Card widget showing success (green) or error (red) with message.
 class ResultCard extends StatelessWidget {

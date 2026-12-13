@@ -48,9 +48,7 @@ extension CipherBirdHybridSig on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_hybrid_sig_keygen',
-    )(),
+    >('cipherbird_hybrid_sig_keygen')(),
   );
 
   Uint8List hybridSigSign(Uint8List msg, Uint8List secretKey) {

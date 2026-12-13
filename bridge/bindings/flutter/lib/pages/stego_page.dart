@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../cipherbird_ffi.dart';
@@ -92,12 +92,12 @@ class _StegoPageState extends State<StegoPage>
           _experimentalFormats.contains(fmt));
 
   Future<void> _pickCoverFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select cover media file',
       type: FileType.any,
     );
-    if (result != null && result.files.single.path != null) {
-      final path = result.files.single.path!;
+    if (result != null && result.path != null) {
+      final path = result.path!;
       final fmt = _detectFormat(path);
       int cap = 0;
       try {
@@ -120,12 +120,12 @@ class _StegoPageState extends State<StegoPage>
   }
 
   Future<void> _pickStegoFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select stego file to extract from',
       type: FileType.any,
     );
-    if (result != null && result.files.single.path != null) {
-      final path = result.files.single.path!;
+    if (result != null && result.path != null) {
+      final path = result.path!;
       setState(() {
         _stegoPath = path;
         _detectedStegoFormat = _detectFormat(path);
@@ -139,12 +139,12 @@ class _StegoPageState extends State<StegoPage>
   }
 
   Future<void> _pickPayloadFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select file to hide',
       type: FileType.any,
     );
-    if (result != null && result.files.single.path != null) {
-      final path = result.files.single.path!;
+    if (result != null && result.path != null) {
+      final path = result.path!;
       final file = File(path);
       final size = file.lengthSync();
       setState(() {

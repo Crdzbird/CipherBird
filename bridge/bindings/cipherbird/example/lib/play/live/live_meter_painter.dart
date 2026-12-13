@@ -1,5 +1,5 @@
 import 'package:cipherbird_example/play/live/live_meter_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Draws one bar per chunk: height is bits of min-entropy per byte out of
 /// eight, green when credited, red when the policy refused it.

@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoSealedInfo` struct.
 final class CipherBirdSealedInfo extends Struct {
-  const CipherBirdSealedInfo._(super.memory, super.base);
+  const CipherBirdSealedInfo._(super._memory, super._base);
 
   static CipherBirdSealedInfo _new(Memory memory, int base) =>
       CipherBirdSealedInfo._(memory, base);

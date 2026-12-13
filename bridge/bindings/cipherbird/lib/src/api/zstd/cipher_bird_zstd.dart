@@ -9,13 +9,7 @@ typedef _ZstdNative =
       Pointer<CipherBirdBuffer>,
     );
 typedef _Zstd =
-    int Function(
-      Pointer<Uint8>,
-      int,
-      int,
-      int,
-      Pointer<CipherBirdBuffer>,
-    );
+    int Function(Pointer<Uint8>, int, int, int, Pointer<CipherBirdBuffer>);
 
 /// Bounded zstd decompression on CipherBird.
 extension CipherBirdZstd on CipherBird {

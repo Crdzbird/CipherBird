@@ -1,5 +1,5 @@
 import 'dart:io' show Platform;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'cipherbird_ffi.dart';
 import 'pages/hashing_page.dart';
 import 'pages/encryption_page.dart';

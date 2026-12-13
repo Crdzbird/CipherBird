@@ -8,12 +8,8 @@ extension type TokenApi(CipherBird _l) {
     Uint8List message, {
     Uint8List? footer,
     Uint8List? implicit,
-  }) => _l.pasetoV4LocalEncrypt(
-    key,
-    message,
-    footer: footer,
-    implicit: implicit,
-  );
+  }) =>
+      _l.pasetoV4LocalEncrypt(key, message, footer: footer, implicit: implicit);
 
   /// Open a PASETO v4.local token.
   Uint8List v4LocalDecrypt(
@@ -55,12 +51,8 @@ extension type TokenApi(CipherBird _l) {
     Uint8List message, {
     Uint8List? footer,
     Uint8List? implicit,
-  }) => _l.cb1PublicSign(
-    secretKey,
-    message,
-    footer: footer,
-    implicit: implicit,
-  );
+  }) =>
+      _l.cb1PublicSign(secretKey, message, footer: footer, implicit: implicit);
 
   /// Verify a cb1.public token and return its message.
   Uint8List cb1PublicVerify(

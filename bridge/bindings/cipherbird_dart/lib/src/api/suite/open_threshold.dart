@@ -16,9 +16,7 @@ extension CipherBirdSuiteOpenThreshold on CipherBird {
     Uint8List? aad,
   }) {
     final blob = BytesBuilder();
-    for (final s in shares) {
-      blob.add(s);
-    }
+    shares.forEach(blob.add);
     final joined = blob.toBytes();
     final pe = _toNative(envelope);
     final ps = _toNative(joined);

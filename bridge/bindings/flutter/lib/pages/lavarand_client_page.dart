@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../cipherbird_ffi.dart';
 import '../widgets/hex_display.dart';
@@ -141,11 +141,11 @@ class _LavaRandClientPageState extends State<LavaRandClientPage>
   // ---------------------------------------------------------------------------
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select entropy source for Ed25519 identity',
     );
-    if (result != null && result.files.single.path != null) {
-      _deriveIdentity(result.files.single.path!);
+    if (result != null && result.path != null) {
+      _deriveIdentity(result.path!);
     }
   }
 

@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoBufferResult` struct.
 final class CipherBirdBufferResult extends Struct {
-  const CipherBirdBufferResult._(super.memory, super.base);
+  const CipherBirdBufferResult._(super._memory, super._base);
 
   static CipherBirdBufferResult _new(Memory memory, int base) =>
       CipherBirdBufferResult._(memory, base);

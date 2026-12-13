@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoOpaqueKe1` struct.
 final class CipherBirdOpaqueKe1 extends Struct {
-  const CipherBirdOpaqueKe1._(super.memory, super.base);
+  const CipherBirdOpaqueKe1._(super._memory, super._base);
 
   static CipherBirdOpaqueKe1 _new(Memory memory, int base) =>
       CipherBirdOpaqueKe1._(memory, base);

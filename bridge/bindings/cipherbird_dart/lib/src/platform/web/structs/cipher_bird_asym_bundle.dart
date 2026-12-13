@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoAsymBundle` struct.
 final class CipherBirdAsymBundle extends Struct {
-  const CipherBirdAsymBundle._(super.memory, super.base);
+  const CipherBirdAsymBundle._(super._memory, super._base);
 
   static CipherBirdAsymBundle _new(Memory memory, int base) =>
       CipherBirdAsymBundle._(memory, base);

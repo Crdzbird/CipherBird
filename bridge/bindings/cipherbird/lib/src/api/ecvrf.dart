@@ -7,9 +7,7 @@ extension CipherBirdEcvrf on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_ecvrf_keygen',
-    )(),
+    >('cipherbird_ecvrf_keygen')(),
   );
 
   /// Derive the public key Y = x,B from a 32-byte secret seed.

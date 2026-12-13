@@ -7,9 +7,7 @@ extension CipherBirdSession on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_session_generate_prekey',
-    )(),
+    >('cipherbird_session_generate_prekey')(),
   );
 
   /// Initiator: start a session to the responder's prekey public key.

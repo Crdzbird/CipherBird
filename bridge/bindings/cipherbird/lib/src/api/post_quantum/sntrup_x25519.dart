@@ -36,9 +36,7 @@ extension CipherBirdSntrupX25519 on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_sntrup_x25519_keygen',
-    )(),
+    >('cipherbird_sntrup_x25519_keygen')(),
   );
 
   /// Returns (ciphertext, sharedSecret).

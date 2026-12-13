@@ -8,7 +8,7 @@ import 'package:cipherbird_example/sections/overview_checks.dart';
 import 'package:cipherbird_example/sections/post_quantum_checks.dart';
 import 'package:cipherbird_example/sections/primitives_checks.dart';
 import 'package:cipherbird_example/sections/validated_module_checks.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The section switcher. The primitives section also runs once at startup
 /// and prints CIPHERBIRD_SELFTEST for the scripted verifications.

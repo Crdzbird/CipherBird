@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../cipherbird_ffi.dart';
 import '../widgets/hex_display.dart';
 import '../widgets/result_card.dart';
@@ -106,12 +106,12 @@ class _AdvancedPageState extends State<AdvancedPage>
   }
 
   Future<void> _pickFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select a media file for advanced demos',
     );
-    if (result != null && result.files.single.path != null) {
+    if (result != null && result.path != null) {
       setState(() {
-        _filePath = result.files.single.path;
+        _filePath = result.path;
         // Reset all state
         _fingerprintHex = '';
         _fingerprintResult = null;
@@ -462,20 +462,20 @@ class _AdvancedPageState extends State<AdvancedPage>
   // ── Section 5: Multi-Source Entropy Pool ────────────────────────────────
 
   Future<void> _pickEntropyFile2() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select Source File 2',
     );
-    if (result != null && result.files.single.path != null) {
-      setState(() => _entropyFile2 = result.files.single.path);
+    if (result != null && result.path != null) {
+      setState(() => _entropyFile2 = result.path);
     }
   }
 
   Future<void> _pickEntropyFile3() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select Source File 3',
     );
-    if (result != null && result.files.single.path != null) {
-      setState(() => _entropyFile3 = result.files.single.path);
+    if (result != null && result.path != null) {
+      setState(() => _entropyFile3 = result.path);
     }
   }
 
@@ -609,29 +609,29 @@ class _AdvancedPageState extends State<AdvancedPage>
   // ── Section 7: Multi-Party Key Ceremony ───────────────────────────────
 
   Future<void> _pickAliceCeremonyFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select Alice\'s File',
     );
-    if (result != null && result.files.single.path != null) {
-      setState(() => _aliceCeremonyFile = result.files.single.path);
+    if (result != null && result.path != null) {
+      setState(() => _aliceCeremonyFile = result.path);
     }
   }
 
   Future<void> _pickBobCeremonyFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select Bob\'s File',
     );
-    if (result != null && result.files.single.path != null) {
-      setState(() => _bobCeremonyFile = result.files.single.path);
+    if (result != null && result.path != null) {
+      setState(() => _bobCeremonyFile = result.path);
     }
   }
 
   Future<void> _pickCharlieCeremonyFile() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       dialogTitle: 'Select Charlie\'s File',
     );
-    if (result != null && result.files.single.path != null) {
-      setState(() => _charlieCeremonyFile = result.files.single.path);
+    if (result != null && result.path != null) {
+      setState(() => _charlieCeremonyFile = result.path);
     }
   }
 

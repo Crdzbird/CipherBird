@@ -37,9 +37,7 @@ final class MediaScratch {
 
   /// Removes every file this scratch created.
   void dispose() {
-    for (final p in List.of(_paths)) {
-      _remove(p);
-    }
+    List.of(_paths).forEach(_remove);
   }
 
   void _remove(String path) {

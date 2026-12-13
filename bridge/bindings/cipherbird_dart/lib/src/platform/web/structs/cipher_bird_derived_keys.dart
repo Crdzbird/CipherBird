@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoDerivedKeys` struct.
 final class CipherBirdDerivedKeys extends Struct {
-  const CipherBirdDerivedKeys._(super.memory, super.base);
+  const CipherBirdDerivedKeys._(super._memory, super._base);
 
   static CipherBirdDerivedKeys _new(Memory memory, int base) =>
       CipherBirdDerivedKeys._(memory, base);

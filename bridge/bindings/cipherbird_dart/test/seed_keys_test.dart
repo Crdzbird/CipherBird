@@ -16,10 +16,7 @@ Future<void> main() async {
 
   test('x-wing refuses a seed that is not 32 bytes', () {
     for (final n in [0, 16, 31, 33, 64]) {
-      expect(
-        () => lib.xwingKeypairFromSeed(Uint8List(n)),
-        throwsArgumentError,
-      );
+      expect(() => lib.xwingKeypairFromSeed(Uint8List(n)), throwsArgumentError);
     }
   });
 

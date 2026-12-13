@@ -36,11 +36,7 @@ extension CipherBirdP256Sign on CipherBird {
   /// verifies over SHA-256([message]) under a 65-byte uncompressed
   /// [publicKey] on the curve. Any other length, range or encoding is false.
   /// Both halves of the `s` range are accepted, as JWS requires.
-  bool p256Verify(
-    Uint8List publicKey,
-    Uint8List message,
-    Uint8List signature,
-  ) {
+  bool p256Verify(Uint8List publicKey, Uint8List message, Uint8List signature) {
     final pk = _toNative(publicKey);
     final msg = _toNative(message);
     final sig = _toNative(signature);

@@ -38,9 +38,7 @@ extension CipherBirdEvmBtc on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_secp256k1_keygen',
-    )(),
+    >('cipherbird_secp256k1_keygen')(),
   );
 
   /// Derive the public key from a 32-byte secret key.

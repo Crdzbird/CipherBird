@@ -5,11 +5,7 @@ import 'package:ffi/ffi.dart';
 typedef _CreateC = Int32 Function(Pointer<Utf8>, Int32);
 typedef _LabelC = Int32 Function(Pointer<Utf8>);
 typedef _OutC =
-    Int32 Function(
-      Pointer<Utf8>,
-      Pointer<Pointer<Uint8>>,
-      Pointer<IntPtr>,
-    );
+    Int32 Function(Pointer<Utf8>, Pointer<Pointer<Uint8>>, Pointer<IntPtr>);
 typedef _WrapC =
     Int32 Function(
       Pointer<Utf8>,

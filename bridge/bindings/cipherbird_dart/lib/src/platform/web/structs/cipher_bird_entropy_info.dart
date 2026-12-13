@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoEntropyInfo` struct.
 final class CipherBirdEntropyInfo extends Struct {
-  const CipherBirdEntropyInfo._(super.memory, super.base);
+  const CipherBirdEntropyInfo._(super._memory, super._base);
 
   static CipherBirdEntropyInfo _new(Memory memory, int base) =>
       CipherBirdEntropyInfo._(memory, base);

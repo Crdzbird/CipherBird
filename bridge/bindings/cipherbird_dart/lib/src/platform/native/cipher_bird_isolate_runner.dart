@@ -14,7 +14,7 @@ final class CipherBirdIsolateRunner implements CipherBirdRunner {
     if (job.cost < inlineThreshold) {
       return job.execute();
     }
-    return Isolate.run(job.execute);
+    return await Isolate.run(job.execute);
   }
 
   @override

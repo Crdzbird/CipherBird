@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 final class ResultBlock extends StatelessWidget {
   const ResultBlock({required this.title, required this.body, super.key});

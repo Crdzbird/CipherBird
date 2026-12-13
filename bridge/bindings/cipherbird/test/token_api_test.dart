@@ -46,11 +46,7 @@ Future<void> main() async {
         if (f.isPublic) {
           expect(
             [f.publicKeyBytes, f.secretKeyBytes, f.signatureBytes],
-            [
-              1984,
-              4096,
-              3373,
-            ],
+            [1984, 4096, 3373],
           );
           continue;
         }
@@ -119,12 +115,8 @@ Future<void> main() async {
           invalid,
         );
         expect(
-          () => lib.tokenAccept(
-            f.format,
-            tok,
-            acceptKey,
-            expectedFooter: footer,
-          ),
+          () =>
+              lib.tokenAccept(f.format, tok, acceptKey, expectedFooter: footer),
           invalid,
         );
         final flipped =

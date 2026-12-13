@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoFileInspection` struct.
 final class CipherBirdFileInspection extends Struct {
-  const CipherBirdFileInspection._(super.memory, super.base);
+  const CipherBirdFileInspection._(super._memory, super._base);
 
   static CipherBirdFileInspection _new(Memory memory, int base) =>
       CipherBirdFileInspection._(memory, base);

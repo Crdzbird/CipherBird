@@ -2,7 +2,7 @@ part of '../web_platform.dart';
 
 /// Web view of the C `CryptoOprfBlind` struct.
 final class CipherBirdOprfBlind extends Struct {
-  const CipherBirdOprfBlind._(super.memory, super.base);
+  const CipherBirdOprfBlind._(super._memory, super._base);
 
   static CipherBirdOprfBlind _new(Memory memory, int base) =>
       CipherBirdOprfBlind._(memory, base);

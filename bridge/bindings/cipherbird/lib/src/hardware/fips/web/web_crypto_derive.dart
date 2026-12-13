@@ -25,7 +25,7 @@ final class WebCryptoDerive {
   Future<Uint8List> hmac(FipsHash hash, Uint8List key, Uint8List data) async {
     final alg = {'name': 'HMAC', 'hash': hashName(hash)};
     final k = await _keys.importRaw(key, alg, ['sign']);
-    return _subtle.sign({'name': 'HMAC'}, k, data);
+    return await _subtle.sign({'name': 'HMAC'}, k, data);
   }
 
   Future<Uint8List> hkdf(
@@ -42,7 +42,7 @@ final class WebCryptoDerive {
       'salt': salt ?? Uint8List(0),
       'info': info ?? Uint8List(0),
     };
-    return _subtle.deriveBits(alg, k, count * 8);
+    return await _subtle.deriveBits(alg, k, count * 8);
   }
 
   Future<Uint8List> pbkdf2(
@@ -55,9 +55,7 @@ final class WebCryptoDerive {
     final k = await _keys.importRaw(
       password,
       {'name': 'PBKDF2'},
-      [
-        'deriveBits',
-      ],
+      ['deriveBits'],
     );
     final alg = {
       'name': 'PBKDF2',
@@ -65,6 +63,6 @@ final class WebCryptoDerive {
       'salt': salt,
       'iterations': iterations,
     };
-    return _subtle.deriveBits(alg, k, count * 8);
+    return await _subtle.deriveBits(alg, k, count * 8);
   }
 }

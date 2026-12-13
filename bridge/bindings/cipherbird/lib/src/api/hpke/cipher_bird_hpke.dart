@@ -7,9 +7,7 @@ extension CipherBirdHpke on CipherBird {
     _lib.lookupFunction<
       CipherBirdKeyPair Function(),
       CipherBirdKeyPair Function()
-    >(
-      'cipherbird_hpke_keygen',
-    )(),
+    >('cipherbird_hpke_keygen')(),
   );
 
   /// Deterministic DHKEM(X25519).DeriveKeyPair from input keying material.
