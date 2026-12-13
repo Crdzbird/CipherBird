@@ -59,39 +59,15 @@ public:
     encrypt(std::span<const uint8_t> plaintext,
             std::span<const uint8_t> key,
             std::span<const uint8_t> aad = {}) {
-        const detail::OpensslCall call;
-        if (!call.ready()) return Result<PublicBuffer>::err("AES-256-GCM-SIV: OpenSSL init failed");
         if (key.size() != KEY_BYTES)
             return Result<PublicBuffer>::err("AES-256-GCM-SIV: key must be 32 bytes");
-        auto cipher = fetch();
-        if (!cipher) return Result<PublicBuffer>::err("AES-256-GCM-SIV: unavailable in this OpenSSL");
-        CtxPtr ctx{EVP_CIPHER_CTX_new()};
-        if (!ctx) return Result<PublicBuffer>::err("AES-256-GCM-SIV: ctx alloc failed");
-
         if (!detail::fits_int(aad.size()) || !detail::fits_int(plaintext.size()))
             return Result<PublicBuffer>::err("AES-256-GCM-SIV: input too large");
         PublicBuffer out(NONCE_BYTES + plaintext.size() + TAG_BYTES);
         randombytes_buf(out.data(), NONCE_BYTES);
-        uint8_t* ct  = out.data() + NONCE_BYTES;
-        uint8_t* tag = ct + plaintext.size();
-
-        int len = 0;
-        if (EVP_EncryptInit_ex2(ctx.get(), cipher.get(), nullptr, nullptr, nullptr) != 1 ||
-            EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_IVLEN, NONCE_BYTES, nullptr) != 1 ||
-            EVP_EncryptInit_ex2(ctx.get(), nullptr, key.data(), out.data(), nullptr) != 1)
-            return Result<PublicBuffer>::err("AES-256-GCM-SIV: init failed");
-        if (!aad.empty() &&
-            EVP_EncryptUpdate(ctx.get(), nullptr, &len, aad.data(),
-                              static_cast<int>(aad.size())) != 1)
-            return Result<PublicBuffer>::err("AES-256-GCM-SIV: aad failed");
-        if (EVP_EncryptUpdate(ctx.get(), ct, &len, plaintext.data(),
-                              static_cast<int>(plaintext.size())) != 1)
-            return Result<PublicBuffer>::err("AES-256-GCM-SIV: encrypt failed");
-        int fin = 0;
-        if (EVP_EncryptFinal_ex(ctx.get(), ct + len, &fin) != 1)
-            return Result<PublicBuffer>::err("AES-256-GCM-SIV: finalize failed");
-        if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_GET_TAG, TAG_BYTES, tag) != 1)
-            return Result<PublicBuffer>::err("AES-256-GCM-SIV: get tag failed");
+        uint8_t* ct = out.data() + NONCE_BYTES;
+        auto sealed = seal_core(key, aad, out.data(), plaintext.data(), ct, plaintext.size(), ct + plaintext.size());
+        if (sealed.is_err()) return Result<PublicBuffer>::err(sealed.error().message);
         return Result<PublicBuffer>::ok(std::move(out));
     }
 
@@ -100,45 +76,50 @@ public:
     decrypt(std::span<const uint8_t> wire,
             std::span<const uint8_t> key,
             std::span<const uint8_t> aad = {}) {
-        const detail::OpensslCall call;
-        if (!call.ready()) return Result<SecureBuffer>::err("AES-256-GCM-SIV: OpenSSL init failed");
         if (key.size() != KEY_BYTES)
             return Result<SecureBuffer>::err("AES-256-GCM-SIV: key must be 32 bytes");
         if (wire.size() < NONCE_BYTES + TAG_BYTES)
             return Result<SecureBuffer>::err("AES-256-GCM-SIV: ciphertext too short");
-        if (!detail::fits_int(aad.size()) || !detail::fits_int(wire.size()))
-            return Result<SecureBuffer>::err("AES-256-GCM-SIV: input too large");
-        auto cipher = fetch();
-        if (!cipher) return Result<SecureBuffer>::err("AES-256-GCM-SIV: unavailable in this OpenSSL");
-        CtxPtr ctx{EVP_CIPHER_CTX_new()};
-        if (!ctx) return Result<SecureBuffer>::err("AES-256-GCM-SIV: ctx alloc failed");
-
-        const uint8_t* nonce = wire.data();
-        std::size_t    ct_len = wire.size() - NONCE_BYTES - TAG_BYTES;
-        const uint8_t* ct  = nonce + NONCE_BYTES;
-        const uint8_t* tag = ct + ct_len;
-
+        const std::size_t ct_len = wire.size() - NONCE_BYTES - TAG_BYTES;
+        const uint8_t* ct = wire.data() + NONCE_BYTES;
         SecureBuffer out(ct_len);
-        int len = 0;
-        if (EVP_DecryptInit_ex2(ctx.get(), cipher.get(), nullptr, nullptr, nullptr) != 1 ||
-            EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_IVLEN, NONCE_BYTES, nullptr) != 1 ||
-            EVP_DecryptInit_ex2(ctx.get(), nullptr, key.data(), nonce, nullptr) != 1)
-            return Result<SecureBuffer>::err("AES-256-GCM-SIV: init failed");
-        // SIV: the tag is the synthetic IV — must be set before decryption.
-        if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_TAG, TAG_BYTES,
-                                const_cast<uint8_t*>(tag)) != 1)
-            return Result<SecureBuffer>::err("AES-256-GCM-SIV: set tag failed");
-        if (!aad.empty() &&
-            EVP_DecryptUpdate(ctx.get(), nullptr, &len, aad.data(),
-                              static_cast<int>(aad.size())) != 1)
-            return Result<SecureBuffer>::err("AES-256-GCM-SIV: aad failed");
-        if (EVP_DecryptUpdate(ctx.get(), out.data(), &len, ct,
-                              static_cast<int>(ct_len)) != 1)
-            return Result<SecureBuffer>::err("AES-256-GCM-SIV: decryption failed (tampered?)");
-        int fin = 0;
-        if (EVP_DecryptFinal_ex(ctx.get(), out.data() + len, &fin) != 1)
-            return Result<SecureBuffer>::err("AES-256-GCM-SIV: authentication failed");
+        auto opened = open_core(key, aad, wire.data(), ct, out.data(), ct_len, ct + ct_len);
+        if (opened.is_err()) return Result<SecureBuffer>::err(opened.error().message);
         return Result<SecureBuffer>::ok(std::move(out));
+    }
+
+    /// Encrypts in place. `box` is laid out as encrypt() returns it,
+    /// nonce(12) | plaintext | tag(16), with the plaintext already written:
+    /// a fresh nonce is drawn, the plaintext becomes ciphertext and the tag
+    /// is filled, so `box` ends up exactly as encrypt() would return it.
+    [[nodiscard]] static Result<void>
+    encrypt_in_place(std::span<uint8_t> box,
+                     std::span<const uint8_t> key,
+                     std::span<const uint8_t> aad = {}) {
+        if (key.size() != KEY_BYTES)
+            return Result<void>::err("AES-256-GCM-SIV: key must be 32 bytes");
+        if (box.size() < NONCE_BYTES + TAG_BYTES)
+            return Result<void>::err("AES-256-GCM-SIV: buffer too short");
+        const std::size_t n = box.size() - NONCE_BYTES - TAG_BYTES;
+        uint8_t* body = box.data() + NONCE_BYTES;
+        randombytes_buf(box.data(), NONCE_BYTES);
+        return seal_core(key, aad, box.data(), body, body, n, body + n);
+    }
+
+    /// Decrypts in place a `box` laid out as encrypt() returns it. On success
+    /// the plaintext is box[NONCE_BYTES, box.size() - TAG_BYTES). On failure
+    /// the body may hold unauthenticated plaintext, so the caller must wipe it.
+    [[nodiscard]] static Result<void>
+    decrypt_in_place(std::span<uint8_t> box,
+                     std::span<const uint8_t> key,
+                     std::span<const uint8_t> aad = {}) {
+        if (key.size() != KEY_BYTES)
+            return Result<void>::err("AES-256-GCM-SIV: key must be 32 bytes");
+        if (box.size() < NONCE_BYTES + TAG_BYTES)
+            return Result<void>::err("AES-256-GCM-SIV: ciphertext too short");
+        const std::size_t n = box.size() - NONCE_BYTES - TAG_BYTES;
+        uint8_t* body = box.data() + NONCE_BYTES;
+        return open_core(key, aad, box.data(), body, body, n, body + n);
     }
 
 private:
@@ -149,6 +130,73 @@ private:
 
     [[nodiscard]] static CipherPtr fetch() {
         return CipherPtr{EVP_CIPHER_fetch(nullptr, ALG, nullptr)};
+    }
+
+    /// Encrypts n bytes from `in` to `out` (equal or not overlapping) under
+    /// `nonce`, and writes the tag. Holds a detail::OpensslCall. OpenSSL's
+    /// GCM-SIV reads a null output as associated data and a null input as
+    /// the final call, so an empty body passes a pointer to a dummy byte.
+    [[nodiscard]] static Result<void>
+    seal_core(std::span<const uint8_t> key, std::span<const uint8_t> aad, const uint8_t* nonce,
+              const uint8_t* in, uint8_t* out, std::size_t n, uint8_t* tag) {
+        const detail::OpensslCall call;
+        if (!call.ready()) return Result<void>::err("AES-256-GCM-SIV: OpenSSL init failed");
+        if (!detail::fits_int(aad.size()) || !detail::fits_int(n))
+            return Result<void>::err("AES-256-GCM-SIV: input too large");
+        auto cipher = fetch();
+        if (!cipher) return Result<void>::err("AES-256-GCM-SIV: unavailable in this OpenSSL");
+        CtxPtr ctx{EVP_CIPHER_CTX_new()};
+        if (!ctx) return Result<void>::err("AES-256-GCM-SIV: ctx alloc failed");
+        int len = 0;
+        if (EVP_EncryptInit_ex2(ctx.get(), cipher.get(), nullptr, nullptr, nullptr) != 1 ||
+            EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_IVLEN, NONCE_BYTES, nullptr) != 1 ||
+            EVP_EncryptInit_ex2(ctx.get(), nullptr, key.data(), nonce, nullptr) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: init failed");
+        if (!aad.empty() &&
+            EVP_EncryptUpdate(ctx.get(), nullptr, &len, aad.data(), static_cast<int>(aad.size())) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: aad failed");
+        uint8_t none = 0;
+        if (EVP_EncryptUpdate(ctx.get(), n ? out : &none, &len, n ? in : &none, static_cast<int>(n)) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: encrypt failed");
+        int fin = 0;
+        if (EVP_EncryptFinal_ex(ctx.get(), out + len, &fin) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: finalize failed");
+        if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_GET_TAG, TAG_BYTES, tag) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: get tag failed");
+        return Result<void>::ok();
+    }
+
+    /// Decrypts n bytes from `in` to `out` (equal or not overlapping) and
+    /// checks `tag`. Holds a detail::OpensslCall. An empty body passes a
+    /// pointer to a dummy byte, as in seal_core.
+    [[nodiscard]] static Result<void>
+    open_core(std::span<const uint8_t> key, std::span<const uint8_t> aad, const uint8_t* nonce,
+              const uint8_t* in, uint8_t* out, std::size_t n, const uint8_t* tag) {
+        const detail::OpensslCall call;
+        if (!call.ready()) return Result<void>::err("AES-256-GCM-SIV: OpenSSL init failed");
+        if (!detail::fits_int(aad.size()) || !detail::fits_int(n + NONCE_BYTES + TAG_BYTES))
+            return Result<void>::err("AES-256-GCM-SIV: input too large");
+        auto cipher = fetch();
+        if (!cipher) return Result<void>::err("AES-256-GCM-SIV: unavailable in this OpenSSL");
+        CtxPtr ctx{EVP_CIPHER_CTX_new()};
+        if (!ctx) return Result<void>::err("AES-256-GCM-SIV: ctx alloc failed");
+        int len = 0;
+        if (EVP_DecryptInit_ex2(ctx.get(), cipher.get(), nullptr, nullptr, nullptr) != 1 ||
+            EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_IVLEN, NONCE_BYTES, nullptr) != 1 ||
+            EVP_DecryptInit_ex2(ctx.get(), nullptr, key.data(), nonce, nullptr) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: init failed");
+        if (EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_AEAD_SET_TAG, TAG_BYTES, const_cast<uint8_t*>(tag)) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: set tag failed");
+        if (!aad.empty() &&
+            EVP_DecryptUpdate(ctx.get(), nullptr, &len, aad.data(), static_cast<int>(aad.size())) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: aad failed");
+        uint8_t none = 0;
+        if (EVP_DecryptUpdate(ctx.get(), n ? out : &none, &len, n ? in : &none, static_cast<int>(n)) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: decryption failed (tampered?)");
+        int fin = 0;
+        if (EVP_DecryptFinal_ex(ctx.get(), out + len, &fin) != 1)
+            return Result<void>::err("AES-256-GCM-SIV: authentication failed");
+        return Result<void>::ok();
     }
 };
 
