@@ -507,8 +507,14 @@ function ensureLoaded() {
 const fn = new Proxy({}, { get: (_t, prop) => ensureLoaded()[prop] });
 
 /* Helpers */
+/* koffi.decode already returns a fresh Uint8Array that owns its memory, so
+ * the Buffer wraps it rather than copying it again. */
+function decodeBytes(ptr, len) {
+  const u = koffi.decode(ptr, 'uint8_t', len);
+  return Buffer.from(u.buffer, u.byteOffset, u.byteLength);
+}
 const b = (cb) => (!cb.data || Number(cb.len) === 0) ? Buffer.alloc(0)
-  : Buffer.from(koffi.decode(cb.data, 'uint8_t', Number(cb.len)));
+  : decodeBytes(cb.data, Number(cb.len));
 function consume(r) {
   if ((!r.buf.data || Number(r.buf.len) === 0) && r.error) {
     const m = koffi.decode(r.error, 'char', -1); fn.strFree(r.error); throw new Error(m);
@@ -660,7 +666,7 @@ class SealedStreamSealer {
     const outTrailer = {};
     const ciphertext = consume(fn.sealedSealerFinalize(this._h, last ? u8(last) : null, last ? u8(last).length : 0, outTrailer));
     const trailer = (outTrailer.data && Number(outTrailer.len) > 0)
-      ? Buffer.from(koffi.decode(outTrailer.data, 'uint8_t', Number(outTrailer.len))) : Buffer.alloc(0);
+      ? decodeBytes(outTrailer.data, Number(outTrailer.len)) : Buffer.alloc(0);
     fn.bufFree(outTrailer);
     return { ciphertext, trailer };
   }
@@ -1943,7 +1949,7 @@ function kemOut(r, e) {
 }
 function takeOutBuf(box) {
   const out = (box.data && Number(box.len) > 0)
-    ? Buffer.from(koffi.decode(box.data, 'uint8_t', Number(box.len))) : Buffer.alloc(0);
+    ? decodeBytes(box.data, Number(box.len)) : Buffer.alloc(0);
   fn.bufFree(box);
   return out;
 }
@@ -2650,7 +2656,7 @@ module.exports = {
     const outShares = {};
     const env = consume(fn.suiteSealThr(u8(pt), u8(pt).length, n, k, aad ? u8(aad) : null, aad ? u8(aad).length : 0, outShares));
     const blob = (outShares.data && Number(outShares.len) > 0)
-      ? Buffer.from(koffi.decode(outShares.data, 'uint8_t', Number(outShares.len))) : Buffer.alloc(0);
+      ? decodeBytes(outShares.data, Number(outShares.len)) : Buffer.alloc(0);
     fn.bufFree(outShares);
     return { envelope: env, shares: splitShareRecords(blob) };
   },

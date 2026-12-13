@@ -1440,8 +1440,8 @@ func MolecularSeal(plaintext []byte, passphrase string, aad []byte, ops uint64, 
 	if passphrase == "" {
 		return nil, errors.New("cipherbird: MolecularSeal requires a passphrase")
 	}
-	cpw := C.CString(passphrase)
-	defer C.free(unsafe.Pointer(cpw))
+	cpw := cstrSecret(passphrase)
+	defer wipeFreeStr(cpw)
 	m := mem
 	if m < 0 {
 		m = 0
@@ -1455,8 +1455,8 @@ func MolecularSeal(plaintext []byte, passphrase string, aad []byte, ops uint64, 
 // MolecularOpen decrypts a passphrase-sealed envelope. AAD must match exactly;
 // a wrong passphrase, wrong AAD, or any tampering fails closed with an error.
 func MolecularOpen(envelope []byte, passphrase string, aad []byte) ([]byte, error) {
-	cpw := C.CString(passphrase)
-	defer C.free(unsafe.Pointer(cpw))
+	cpw := cstrSecret(passphrase)
+	defer wipeFreeStr(cpw)
 	return checkBufResult(C.cipherbird_molecular_open(
 		u8(envelope), C.size_t(len(envelope)), cpw,
 		u8(aad), C.size_t(len(aad))))
@@ -1588,8 +1588,8 @@ func SuiteOpenWithKeyringDevice(envelope []byte, kr *Keyring, factorKey, aad []b
 // SuiteSealWithKeyringPassphrase unlocks the keyring's master via a passphrase slot.
 func SuiteSealWithKeyringPassphrase(plaintext []byte, kr *Keyring, passphrase string, aad []byte) ([]byte, error) {
 	defer runtime.KeepAlive(kr)
-	cpw := C.CString(passphrase)
-	defer C.free(unsafe.Pointer(cpw))
+	cpw := cstrSecret(passphrase)
+	defer wipeFreeStr(cpw)
 	return checkBufResult(C.cipherbird_suite_seal_with_keyring_passphrase(
 		u8(plaintext), C.size_t(len(plaintext)), kr.handle, cpw, u8(aad), C.size_t(len(aad))))
 }
@@ -1597,8 +1597,8 @@ func SuiteSealWithKeyringPassphrase(plaintext []byte, kr *Keyring, passphrase st
 // SuiteOpenWithKeyringPassphrase unlocks via a passphrase slot and opens the envelope.
 func SuiteOpenWithKeyringPassphrase(envelope []byte, kr *Keyring, passphrase string, aad []byte) ([]byte, error) {
 	defer runtime.KeepAlive(kr)
-	cpw := C.CString(passphrase)
-	defer C.free(unsafe.Pointer(cpw))
+	cpw := cstrSecret(passphrase)
+	defer wipeFreeStr(cpw)
 	return checkBufResult(C.cipherbird_suite_open_with_keyring_passphrase(
 		u8(envelope), C.size_t(len(envelope)), kr.handle, cpw, u8(aad), C.size_t(len(aad))))
 }
