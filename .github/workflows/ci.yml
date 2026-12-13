@@ -255,9 +255,10 @@ jobs:
       - name: Go binding
         working-directory: bridge/bindings/go
         run: DYLD_LIBRARY_PATH="$GITHUB_WORKSPACE/build/release" go test ./cipherbird/
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: 22
+          node-version: 26
+          package-manager-cache: false
       - name: cipherbird (Node) suite
         working-directory: bridge/bindings/cipherbird-node
         run: |
