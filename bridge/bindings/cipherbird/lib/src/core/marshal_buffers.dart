@@ -42,18 +42,20 @@ extension _MarshalBuffers on CipherBird {
   /// A NUL-terminated native copy of a password given as bytes, in memory
   /// that is wiped on free. A password containing a zero byte ends there.
   Pointer<Utf8> _toNativeZ(Uint8List password) {
-    final ptr = calloc<Uint8>(password.length + 1);
+    final ptr = malloc<Uint8>(password.length + 1);
     ptr.asTypedList(password.length + 1)
       ..setAll(0, password)
       ..[password.length] = 0;
     return ptr.cast<Utf8>();
   }
 
+  /// A native copy of [data], or nullptr when it is empty, in memory that is
+  /// wiped on free. Every byte is written, so it skips calloc's zero fill.
   Pointer<Uint8> _toNative(Uint8List data) {
     if (data.isEmpty) {
       return nullptr;
     }
-    final ptr = calloc<Uint8>(data.length);
+    final ptr = malloc<Uint8>(data.length);
     ptr.asTypedList(data.length).setAll(0, data);
     return ptr;
   }
