@@ -184,6 +184,27 @@ public:
         return MolecularVault::open_with_key(envelope, m.value().span(), aad);
     }
 
+    /// seal_with_file() with the key media held in memory; the same bytes
+    /// as a file give the same envelope key.
+    [[nodiscard]] static Result<PublicBuffer>
+    seal_with_media(std::span<const uint8_t> plaintext,
+                    std::span<const uint8_t> key_media,
+                    std::span<const uint8_t> aad = {}) {
+        auto m = master_from_bytes(key_media);
+        if (m.is_err()) return Result<PublicBuffer>::err(m.error().message);
+        return MolecularVault::seal_with_key(plaintext, m.value().span(), aad);
+    }
+
+    /// open_with_file() with the key media held in memory.
+    [[nodiscard]] static Result<SecureBuffer>
+    open_with_media(std::span<const uint8_t> envelope,
+                    std::span<const uint8_t> key_media,
+                    std::span<const uint8_t> aad = {}) {
+        auto m = master_from_bytes(key_media);
+        if (m.is_err()) return Result<SecureBuffer>::err(m.error().message);
+        return MolecularVault::open_with_key(envelope, m.value().span(), aad);
+    }
+
     // ── 4. Keyring-guarded ──────────────────────────────────────────────────
     // The master key is never at rest in plaintext: a Keyring wraps it under a
     // device factor and/or a passphrase. Either slot unlocks the same master.
@@ -286,6 +307,18 @@ private:
         return Result<SecureBuffer>::ok(std::move(e.value().derive_all().vault_master_key));
 #else
         (void)p;
+        return Result<SecureBuffer>::err("Suite: file-as-key needs media entropy, not available in this profile");
+#endif
+    }
+
+    [[nodiscard]] static Result<SecureBuffer>
+    master_from_bytes(std::span<const uint8_t> media) {
+#ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
+        auto e = entropy::MediaEntropy::from_bytes_deterministic(media);
+        if (e.is_err()) return Result<SecureBuffer>::err(e.error().message);
+        return Result<SecureBuffer>::ok(std::move(e.value().derive_all().vault_master_key));
+#else
+        (void)media;
         return Result<SecureBuffer>::err("Suite: file-as-key needs media entropy, not available in this profile");
 #endif
     }

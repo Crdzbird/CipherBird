@@ -51,7 +51,18 @@ public:
     /// value used as the OPRF input. Streams large files safely.
     [[nodiscard]] static Result<SecureBuffer>
     image_input(const std::filesystem::path& reference_image) {
-        auto me = entropy::MediaEntropy::from_file_deterministic(reference_image);
+        return input_of(entropy::MediaEntropy::from_file_deterministic(reference_image));
+    }
+
+    /// image_input() over a reference image held in memory; the same bytes
+    /// as a file give the same input.
+    [[nodiscard]] static Result<SecureBuffer>
+    image_input_bytes(std::span<const uint8_t> reference_image) {
+        return input_of(entropy::MediaEntropy::from_bytes_deterministic(reference_image));
+    }
+
+    [[nodiscard]] static Result<SecureBuffer>
+    input_of(const Result<entropy::MediaEntropy>& me) {
         if (me.is_err()) return Result<SecureBuffer>::err(me.error().message);
         const auto& raw = me.value().raw();               // 64B, content-deterministic
         SecureBuffer out(raw.span().size());
@@ -68,7 +79,7 @@ public:
          const std::filesystem::path& cover,
          const std::filesystem::path& out_stego)
     {
-        auto prf = local_prf(oprf_secret_seed, reference_image);
+        auto prf = local_prf(oprf_secret_seed, image_input(reference_image));
         if (prf.is_err()) return Result<void>::err(prf.error().message);
         return seal_with_prf(prf.value().span(), plaintext, aad, cover, out_stego);
     }
@@ -79,9 +90,43 @@ public:
          std::span<const uint8_t>     aad,
          const std::filesystem::path& stego)
     {
-        auto prf = local_prf(oprf_secret_seed, reference_image);
+        auto prf = local_prf(oprf_secret_seed, image_input(reference_image));
         if (prf.is_err()) return Result<Bytes>::err(prf.error().message);
         return open_with_prf(prf.value().span(), aad, stego);
+    }
+
+    /// seal() with the reference image and the cover held in memory: the
+    /// cover's format is given and the carrier is returned.
+    [[nodiscard]] static Result<Bytes>
+    seal_bytes(std::span<const uint8_t> oprf_secret_seed,
+               std::span<const uint8_t> reference_image,
+               std::span<const uint8_t> plaintext,
+               std::span<const uint8_t> aad,
+               std::span<const uint8_t> cover,
+               stego::MediaFormat       cover_format)
+    {
+        auto prf = local_prf(oprf_secret_seed, image_input_bytes(reference_image));
+        if (prf.is_err()) return Result<Bytes>::err(prf.error().message);
+        Bytes carrier;
+        auto r = seal_core(prf.value().span(), plaintext, aad,
+                           crypto::detail::MediaIn::of(cover), cover_format,
+                           crypto::detail::MediaOut::into(carrier));
+        if (r.is_err()) return Result<Bytes>::err(r.error().message);
+        return Result<Bytes>::ok(std::move(carrier));
+    }
+
+    /// open() with the reference image and the carrier held in memory.
+    [[nodiscard]] static Result<Bytes>
+    open_bytes(std::span<const uint8_t> oprf_secret_seed,
+               std::span<const uint8_t> reference_image,
+               std::span<const uint8_t> aad,
+               std::span<const uint8_t> stego,
+               stego::MediaFormat       stego_format)
+    {
+        auto prf = local_prf(oprf_secret_seed, image_input_bytes(reference_image));
+        if (prf.is_err()) return Result<Bytes>::err(prf.error().message);
+        return open_core(prf.value().span(), aad,
+                         crypto::detail::MediaIn::of(stego), stego_format);
     }
 
     // ── Oblivious building blocks (OPRF secret lives on a remote server) ───────
@@ -112,6 +157,29 @@ public:
                   const std::filesystem::path& cover,
                   const std::filesystem::path& out_stego)
     {
+        return seal_core(prf, plaintext, aad, crypto::detail::MediaIn(cover.string()),
+                         stego::StegoEngine::detect_format(cover.string()),
+                         crypto::detail::MediaOut(out_stego.string()));
+    }
+
+    [[nodiscard]] static Result<Bytes>
+    open_with_prf(std::span<const uint8_t>     prf,
+                  std::span<const uint8_t>     aad,
+                  const std::filesystem::path& stego)
+    {
+        return open_core(prf, aad, crypto::detail::MediaIn(stego.string()),
+                         stego::StegoEngine::detect_format(stego.string()));
+    }
+
+private:
+    [[nodiscard]] static Result<void>
+    seal_core(std::span<const uint8_t>        prf,
+              std::span<const uint8_t>        plaintext,
+              std::span<const uint8_t>        aad,
+              const crypto::detail::MediaIn&  cover,
+              stego::MediaFormat              cover_format,
+              const crypto::detail::MediaOut& out_stego)
+    {
         auto keys = keys_from_prf(prf);
         if (keys.is_err()) return Result<void>::err(keys.error().message);
         auto& [aead_key, stego_key] = keys.value();
@@ -123,15 +191,16 @@ public:
         params.key.assign(stego_key.span().begin(), stego_key.span().end());
         const auto& blob = ct.value();
         auto r = stego::StegoEngine::embed(
-            cover.string(), { blob.data(), blob.size() }, out_stego.string(), params);
+            cover, cover_format, { blob.data(), blob.size() }, out_stego, params);
         sodium_memzero(params.key.data(), params.key.size());
         return r;
     }
 
     [[nodiscard]] static Result<Bytes>
-    open_with_prf(std::span<const uint8_t>     prf,
-                  std::span<const uint8_t>     aad,
-                  const std::filesystem::path& stego)
+    open_core(std::span<const uint8_t>       prf,
+              std::span<const uint8_t>       aad,
+              const crypto::detail::MediaIn& stego,
+              stego::MediaFormat             stego_format)
     {
         auto keys = keys_from_prf(prf);
         if (keys.is_err()) return Result<Bytes>::err(keys.error().message);
@@ -139,7 +208,7 @@ public:
 
         stego::StegoParams params;
         params.key.assign(stego_key.span().begin(), stego_key.span().end());
-        auto ct = stego::StegoEngine::extract(stego.string(), params);
+        auto ct = stego::StegoEngine::extract(stego, stego_format, params);
         sodium_memzero(params.key.data(), params.key.size());
         if (ct.is_err()) return Result<Bytes>::err(ct.error().message);
 
@@ -151,15 +220,13 @@ public:
         return Result<Bytes>::ok(Bytes(sb.data(), sb.data() + sb.size()));
     }
 
-private:
     // Local PRF: derive a valid OPRF secret key from the caller's seed, then
     // evaluate the OPRF over the image digest. Deterministic → reproducible.
     [[nodiscard]] static Result<SecureBuffer>
     local_prf(std::span<const uint8_t> oprf_secret_seed,
-              const std::filesystem::path& reference_image) {
+              const Result<SecureBuffer>& input) {
         auto kp = Oprf::derive_keypair(oprf_secret_seed);
         if (kp.is_err()) return Result<SecureBuffer>::err(kp.error().message);
-        auto input = image_input(reference_image);
         if (input.is_err()) return Result<SecureBuffer>::err(input.error().message);
         return Oprf::evaluate(kp.value().secret_key.span(), input.value().span());
     }

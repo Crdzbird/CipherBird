@@ -42,6 +42,10 @@ cipherbird_stego_embed_bytes cipherbird_stego_embed_encrypted_bytes cipherbird_s
 cipherbird_stego_extract_bytes cipherbird_stego_extract_decrypt_bytes cipherbird_stego_extract_keyed_bytes
 cipherbird_stego_inspect_bytes
 cipherbird_vault_seal_boosted
+cipherbird_entropy_from_bytes cipherbird_entropy_assess_health_bytes cipherbird_key_from_bytes
+cipherbird_seal_with_bytes cipherbird_open_with_bytes cipherbird_physical_seal_bytes
+cipherbird_physical_open_bytes cipherbird_image_factor_seal_bytes cipherbird_image_factor_open_bytes
+cipherbird_hpke_stego_seal_bytes cipherbird_hpke_stego_open_bytes
 """.split()
 
 
@@ -62,6 +66,8 @@ def stub(ret, name, params, with_error):
         lines.append("    " + " ".join(f"(void){n};" for n in unused))
     if has_out_error:
         lines.append("    if (out_error) *out_error = dup_err_cstr(kNotInCore);")
+    for out_buf in re.findall(r"\bCryptoBuffer\s*\*\s*(out_\w+)", params):
+        lines.append(f"    if ({out_buf}) *{out_buf} = CryptoBuffer{{ nullptr, 0 }};")
     if ret == "void":
         pass
     elif ret == "CryptoBufferResult":

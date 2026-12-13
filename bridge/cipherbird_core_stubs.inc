@@ -295,3 +295,63 @@ CRYPTO_API CryptoPacket cipherbird_vault_seal_boosted(CryptoVaultHandle vault, c
     if (out_error) *out_error = dup_err_cstr(kNotInCore);
     return CryptoPacket{};
 }
+
+CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_bytes(const uint8_t* media, size_t media_len, int deterministic, double min_bits_per_byte, int require_rct, char** out_error) {
+    (void)media; (void)media_len; (void)deterministic; (void)min_bits_per_byte; (void)require_rct;
+    if (out_error) *out_error = dup_err_cstr(kNotInCore);
+    return nullptr;
+}
+
+CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(const uint8_t* media, size_t media_len, size_t max_bytes, double floor_bits_per_byte) {
+    (void)media; (void)media_len; (void)max_bytes; (void)floor_bits_per_byte;
+    CryptoHealthReport2 out{};
+    out.error = dup_err_cstr(kNotInCore);
+    return out;
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_key_from_bytes(const uint8_t* media, size_t media_len) {
+    (void)media; (void)media_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoPacket cipherbird_seal_with_bytes(const uint8_t* media, size_t media_len, const char* plaintext, const char* aad, char** out_error) {
+    (void)media; (void)media_len; (void)plaintext; (void)aad;
+    if (out_error) *out_error = dup_err_cstr(kNotInCore);
+    return CryptoPacket{};
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(const uint8_t* media, size_t media_len, const CryptoPacket* packet, const char* aad) {
+    (void)media; (void)media_len; (void)packet; (void)aad;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_physical_seal_bytes(const uint8_t* key_media, size_t media_len, const uint8_t* plaintext, size_t pt_len, const uint8_t* aad, size_t aad_len, const uint8_t* cover, size_t cover_len, uint8_t cover_format) {
+    (void)key_media; (void)media_len; (void)plaintext; (void)pt_len; (void)aad; (void)aad_len; (void)cover; (void)cover_len; (void)cover_format;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(const uint8_t* key_media, size_t media_len, const uint8_t* aad, size_t aad_len, const uint8_t* stego, size_t stego_len, uint8_t stego_format) {
+    (void)key_media; (void)media_len; (void)aad; (void)aad_len; (void)stego; (void)stego_len; (void)stego_format;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_image_factor_seal_bytes(const uint8_t* oprf_secret_seed, size_t seed_len, const uint8_t* reference_image, size_t image_len, const uint8_t* plaintext, size_t pt_len, const uint8_t* aad, size_t aad_len, const uint8_t* cover, size_t cover_len, uint8_t cover_format) {
+    (void)oprf_secret_seed; (void)seed_len; (void)reference_image; (void)image_len; (void)plaintext; (void)pt_len; (void)aad; (void)aad_len; (void)cover; (void)cover_len; (void)cover_format;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_image_factor_open_bytes(const uint8_t* oprf_secret_seed, size_t seed_len, const uint8_t* reference_image, size_t image_len, const uint8_t* aad, size_t aad_len, const uint8_t* stego, size_t stego_len, uint8_t stego_format) {
+    (void)oprf_secret_seed; (void)seed_len; (void)reference_image; (void)image_len; (void)aad; (void)aad_len; (void)stego; (void)stego_len; (void)stego_format;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal_bytes(const uint8_t* pkR, size_t pkR_len, const uint8_t* plaintext, size_t pt_len, const uint8_t* aad, size_t aad_len, const uint8_t* info, size_t info_len, const uint8_t* cover, size_t cover_len, uint8_t cover_format, CryptoBuffer* out_enc) {
+    (void)pkR; (void)pkR_len; (void)plaintext; (void)pt_len; (void)aad; (void)aad_len; (void)info; (void)info_len; (void)cover; (void)cover_len; (void)cover_format; (void)out_enc;
+    if (out_enc) *out_enc = CryptoBuffer{ nullptr, 0 };
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open_bytes(const uint8_t* skR, size_t skR_len, const uint8_t* enc, size_t enc_len, const uint8_t* aad, size_t aad_len, const uint8_t* info, size_t info_len, const uint8_t* stego, size_t stego_len, uint8_t stego_format) {
+    (void)skR; (void)skR_len; (void)enc; (void)enc_len; (void)aad; (void)aad_len; (void)info; (void)info_len; (void)stego; (void)stego_len; (void)stego_format;
+    return err_buf(kNotInCore);
+}

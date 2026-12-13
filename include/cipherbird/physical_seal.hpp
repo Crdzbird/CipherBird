@@ -60,21 +60,10 @@ public:
          const std::filesystem::path& cover,
          const std::filesystem::path& out_stego)
     {
-        auto keys = derive_keys(key_media);
-        if (keys.is_err()) return Result<void>::err(keys.error().message);
-        auto& [aead_key, stego_key] = keys.value();
-
-        auto ct = symmetric::XChaCha20Poly1305::encrypt(
-            plaintext, aead_key.span(), aad);
-        if (ct.is_err()) return Result<void>::err(ct.error().message);
-
-        stego::StegoParams params;
-        params.key.assign(stego_key.span().begin(), stego_key.span().end());
-        const auto& blob = ct.value();
-        auto r = stego::StegoEngine::embed(
-            cover.string(), { blob.data(), blob.size() }, out_stego.string(), params);
-        sodium_memzero(params.key.data(), params.key.size());
-        return r;
+        return seal_core(entropy::MediaEntropy::from_file_deterministic(key_media),
+                         plaintext, aad, crypto::detail::MediaIn(cover.string()),
+                         stego::StegoEngine::detect_format(cover.string()),
+                         crypto::detail::MediaOut(out_stego.string()));
     }
 
     /// Recover the plaintext: reconstruct the entropy from `key_media`, extract
@@ -86,23 +75,38 @@ public:
          std::span<const uint8_t>     aad,
          const std::filesystem::path& stego)
     {
-        auto keys = derive_keys(key_media);
-        if (keys.is_err()) return Result<Bytes>::err(keys.error().message);
-        auto& [aead_key, stego_key] = keys.value();
+        return open_core(entropy::MediaEntropy::from_file_deterministic(key_media), aad,
+                         crypto::detail::MediaIn(stego.string()),
+                         stego::StegoEngine::detect_format(stego.string()));
+    }
 
-        stego::StegoParams params;
-        params.key.assign(stego_key.span().begin(), stego_key.span().end());
-        auto ct = stego::StegoEngine::extract(stego.string(), params);
-        sodium_memzero(params.key.data(), params.key.size());
-        if (ct.is_err()) return Result<Bytes>::err(ct.error().message);
+    /// seal() with the key media and the cover held in memory: the cover's
+    /// format is given and the carrier is returned, so nothing reaches a file.
+    /// The same key media bytes as a file give the same keys.
+    [[nodiscard]] static Result<Bytes>
+    seal_bytes(std::span<const uint8_t> key_media,
+               std::span<const uint8_t> plaintext,
+               std::span<const uint8_t> aad,
+               std::span<const uint8_t> cover,
+               stego::MediaFormat       cover_format)
+    {
+        Bytes carrier;
+        auto r = seal_core(entropy::MediaEntropy::from_bytes_deterministic(key_media),
+                           plaintext, aad, crypto::detail::MediaIn::of(cover), cover_format,
+                           crypto::detail::MediaOut::into(carrier));
+        if (r.is_err()) return Result<Bytes>::err(r.error().message);
+        return Result<Bytes>::ok(std::move(carrier));
+    }
 
-        auto& blob = ct.value();
-        auto pt = symmetric::XChaCha20Poly1305::decrypt(
-            { blob.data(), blob.size() }, aead_key.span(), aad);
-        if (pt.is_err()) return Result<Bytes>::err(pt.error().message);
-
-        const auto& sb = pt.value();
-        return Result<Bytes>::ok(Bytes(sb.data(), sb.data() + sb.size()));
+    /// open() with the key media and the carrier held in memory.
+    [[nodiscard]] static Result<Bytes>
+    open_bytes(std::span<const uint8_t> key_media,
+               std::span<const uint8_t> aad,
+               std::span<const uint8_t> stego,
+               stego::MediaFormat       stego_format)
+    {
+        return open_core(entropy::MediaEntropy::from_bytes_deterministic(key_media), aad,
+                         crypto::detail::MediaIn::of(stego), stego_format);
     }
 
     /// String-view convenience for text plaintext / AAD.
@@ -129,10 +133,59 @@ public:
     }
 
 private:
-    // Derive the two independent 32-byte keys from the key-media entropy.
+    [[nodiscard]] static Result<void>
+    seal_core(Result<entropy::MediaEntropy>  key_media,
+              std::span<const uint8_t>       plaintext,
+              std::span<const uint8_t>       aad,
+              const crypto::detail::MediaIn&  cover,
+              stego::MediaFormat             cover_format,
+              const crypto::detail::MediaOut& out_stego)
+    {
+        auto keys = derive_keys(key_media);
+        if (keys.is_err()) return Result<void>::err(keys.error().message);
+        auto& [aead_key, stego_key] = keys.value();
+
+        auto ct = symmetric::XChaCha20Poly1305::encrypt(
+            plaintext, aead_key.span(), aad);
+        if (ct.is_err()) return Result<void>::err(ct.error().message);
+
+        stego::StegoParams params;
+        params.key.assign(stego_key.span().begin(), stego_key.span().end());
+        const auto& blob = ct.value();
+        auto r = stego::StegoEngine::embed(
+            cover, cover_format, { blob.data(), blob.size() }, out_stego, params);
+        sodium_memzero(params.key.data(), params.key.size());
+        return r;
+    }
+
+    [[nodiscard]] static Result<Bytes>
+    open_core(Result<entropy::MediaEntropy> key_media,
+              std::span<const uint8_t>      aad,
+              const crypto::detail::MediaIn& stego,
+              stego::MediaFormat            stego_format)
+    {
+        auto keys = derive_keys(key_media);
+        if (keys.is_err()) return Result<Bytes>::err(keys.error().message);
+        auto& [aead_key, stego_key] = keys.value();
+
+        stego::StegoParams params;
+        params.key.assign(stego_key.span().begin(), stego_key.span().end());
+        auto ct = stego::StegoEngine::extract(stego, stego_format, params);
+        sodium_memzero(params.key.data(), params.key.size());
+        if (ct.is_err()) return Result<Bytes>::err(ct.error().message);
+
+        auto& blob = ct.value();
+        auto pt = symmetric::XChaCha20Poly1305::decrypt(
+            { blob.data(), blob.size() }, aead_key.span(), aad);
+        if (pt.is_err()) return Result<Bytes>::err(pt.error().message);
+
+        const auto& sb = pt.value();
+        return Result<Bytes>::ok(Bytes(sb.data(), sb.data() + sb.size()));
+    }
+
+    /// The two independent 32-byte keys from the key-media entropy.
     [[nodiscard]] static Result<std::pair<SecureBuffer, SecureBuffer>>
-    derive_keys(const std::filesystem::path& key_media) {
-        auto me = entropy::MediaEntropy::from_file_deterministic(key_media);
+    derive_keys(const Result<entropy::MediaEntropy>& me) {
         if (me.is_err())
             return Result<std::pair<SecureBuffer, SecureBuffer>>::err(me.error().message);
         auto aead_key  = me.value().derive(AEAD_LABEL,

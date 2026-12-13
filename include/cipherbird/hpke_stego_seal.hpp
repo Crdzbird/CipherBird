@@ -53,6 +53,68 @@ public:
          const std::filesystem::path& cover,
          const std::filesystem::path& out_stego)
     {
+        return seal_core(pkR, plaintext, aad, info, crypto::detail::MediaIn(cover.string()),
+                         stego::StegoEngine::detect_format(cover.string()),
+                         crypto::detail::MediaOut(out_stego.string()));
+    }
+
+    [[nodiscard]] static Result<Bytes>
+    open(std::span<const uint8_t>     skR,
+         std::span<const uint8_t>     enc,
+         std::span<const uint8_t>     aad,
+         std::span<const uint8_t>     info,
+         const std::filesystem::path& stego)
+    {
+        return open_core(skR, enc, aad, info, crypto::detail::MediaIn(stego.string()),
+                         stego::StegoEngine::detect_format(stego.string()));
+    }
+
+    /// What seal_bytes() returns: the public encapsulation to send with the
+    /// carrier, and the carrier.
+    struct Sealed {
+        SecureBuffer enc;
+        Bytes        carrier;
+    };
+
+    /// seal() with the cover held in memory: the cover's format is given and
+    /// the carrier is returned with the encapsulation.
+    [[nodiscard]] static Result<Sealed>
+    seal_bytes(std::span<const uint8_t> pkR,
+               std::span<const uint8_t> plaintext,
+               std::span<const uint8_t> aad,
+               std::span<const uint8_t> info,
+               std::span<const uint8_t> cover,
+               stego::MediaFormat       cover_format)
+    {
+        Bytes carrier;
+        auto enc = seal_core(pkR, plaintext, aad, info, crypto::detail::MediaIn::of(cover),
+                             cover_format, crypto::detail::MediaOut::into(carrier));
+        if (enc.is_err()) return Result<Sealed>::err(enc.error().message);
+        return Result<Sealed>::ok(Sealed{ std::move(enc.value()), std::move(carrier) });
+    }
+
+    /// open() with the carrier held in memory.
+    [[nodiscard]] static Result<Bytes>
+    open_bytes(std::span<const uint8_t> skR,
+               std::span<const uint8_t> enc,
+               std::span<const uint8_t> aad,
+               std::span<const uint8_t> info,
+               std::span<const uint8_t> stego,
+               stego::MediaFormat       stego_format)
+    {
+        return open_core(skR, enc, aad, info, crypto::detail::MediaIn::of(stego), stego_format);
+    }
+
+private:
+    [[nodiscard]] static Result<SecureBuffer>
+    seal_core(std::span<const uint8_t>        pkR,
+              std::span<const uint8_t>        plaintext,
+              std::span<const uint8_t>        aad,
+              std::span<const uint8_t>        info,
+              const crypto::detail::MediaIn&  cover,
+              stego::MediaFormat              cover_format,
+              const crypto::detail::MediaOut& out_stego)
+    {
         auto sc = Hpke::setup_base_s(KDF, AEAD, pkR, info);
         if (sc.is_err()) return Result<SecureBuffer>::err(sc.error().message);
         auto& ctx = sc.value().ctx;
@@ -67,7 +129,7 @@ public:
         params.key.assign(stego_key.value().span().begin(), stego_key.value().span().end());
         const auto& blob = ct.value();
         auto r = stego::StegoEngine::embed(
-            cover.string(), { blob.data(), blob.size() }, out_stego.string(), params);
+            cover, cover_format, { blob.data(), blob.size() }, out_stego, params);
         sodium_memzero(params.key.data(), params.key.size());
         if (r.is_err()) return Result<SecureBuffer>::err(r.error().message);
 
@@ -78,11 +140,12 @@ public:
     /// the same stego key, extract the ciphertext, and AEAD-open it. Fails closed
     /// for the wrong skR/enc/info/aad or a tampered carrier.
     [[nodiscard]] static Result<Bytes>
-    open(std::span<const uint8_t>     skR,
-         std::span<const uint8_t>     enc,
-         std::span<const uint8_t>     aad,
-         std::span<const uint8_t>     info,
-         const std::filesystem::path& stego)
+    open_core(std::span<const uint8_t>       skR,
+              std::span<const uint8_t>       enc,
+              std::span<const uint8_t>       aad,
+              std::span<const uint8_t>       info,
+              const crypto::detail::MediaIn& stego,
+              stego::MediaFormat             stego_format)
     {
         auto ctx_res = Hpke::setup_base_r(KDF, AEAD, enc, skR, info);
         if (ctx_res.is_err()) return Result<Bytes>::err(ctx_res.error().message);
@@ -93,7 +156,7 @@ public:
 
         stego::StegoParams params;
         params.key.assign(stego_key.value().span().begin(), stego_key.value().span().end());
-        auto ct = stego::StegoEngine::extract(stego.string(), params);
+        auto ct = stego::StegoEngine::extract(stego, stego_format, params);
         sodium_memzero(params.key.data(), params.key.size());
         if (ct.is_err()) return Result<Bytes>::err(ct.error().message);
 
@@ -104,7 +167,6 @@ public:
         return Result<Bytes>::ok(Bytes(sb.data(), sb.data() + sb.size()));
     }
 
-private:
     [[nodiscard]] static std::span<const uint8_t> label_bytes() {
         return { reinterpret_cast<const uint8_t*>(EXPORT_LABEL.data()), EXPORT_LABEL.size() };
     }

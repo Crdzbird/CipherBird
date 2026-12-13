@@ -165,6 +165,22 @@ public:
 
     /// LavaRand mode — mixes fresh system entropy on every call.
     /// Keys are NOT reproducible across separate from_files() calls.
+    /// from_file() over bytes held in memory: LavaRand mode, fresh system
+    /// entropy mixed in on every call. The keys depend only on the bytes, so
+    /// a buffer and a file with the same content give the same deterministic
+    /// keys.
+    [[nodiscard]] static Result<MediaEntropy>
+    from_bytes(std::span<const uint8_t> media, SourcePolicy policy = {}) {
+        return harvest_bytes(media, true, policy);
+    }
+
+    /// from_file_deterministic() over bytes held in memory: the keys are
+    /// derived from the bytes alone. The same security warning applies.
+    [[nodiscard]] static Result<MediaEntropy>
+    from_bytes_deterministic(std::span<const uint8_t> media, SourcePolicy policy = {}) {
+        return harvest_bytes(media, false, policy);
+    }
+
     [[nodiscard]] static Result<MediaEntropy>
     from_files(const std::vector<std::filesystem::path>& paths, SourcePolicy policy = {}) {
         return harvest_multiple(paths, /*mix_system=*/true, policy);
@@ -352,6 +368,18 @@ public:
         return Result<HealthReport>::ok(report);
     }
 
+    /// assess_file_health() over bytes held in memory: the same tests over
+    /// the first `max_bytes`, read in place.
+    [[nodiscard]] static Result<HealthReport>
+    assess_bytes_health(std::span<const uint8_t> media,
+                        std::size_t max_bytes = (1u << 20),
+                        double floor_bits_per_byte = 1.0) {
+        if (media.size() < MIN_FILE_BYTES)
+            return Result<HealthReport>::err("MediaEntropy: input too small (<256 bytes)");
+        return Result<HealthReport>::ok(
+            assess_health(media.first(std::min(max_bytes, media.size())), floor_bits_per_byte));
+    }
+
     /// Return a 32-byte entropy boost key suitable for injection into
     /// SecureVault::seal() / open() or AsymmetricVault::seal() / open().
     ///
@@ -482,64 +510,102 @@ private:
             return Result<MediaInfo>::err(
                 "MediaEntropy: cannot open the file");
 
-        // NOTE: we intentionally do NOT hash the file path.  Binding the
-        // path breaks deterministic-mode portability — the same file content
-        // at different filesystem locations would yield different keys.
-        // Only the file's byte content determines the entropy output.
-
-        // Stream file contents in chunks, accumulating a byte histogram so we
-        // can report a real entropy estimate instead of a fixed bits-per-byte.
         std::vector<uint8_t> buf(CHUNK_SIZE);
-        std::size_t chunks = 0;
-        std::array<std::uint64_t, 256> hist{};
-        std::uint64_t total = 0;
-        std::vector<uint8_t> sample;
-        sample.reserve(HEALTH_SAMPLE_BYTES);
-
+        ChunkHasher hasher(state, file_size);
         while (file) {
             file.read(reinterpret_cast<char*>(buf.data()),
                       static_cast<std::streamsize>(CHUNK_SIZE));
-            const auto bytes_read = static_cast<std::size_t>(file.gcount());
-            if (bytes_read == 0) break;
-            crypto_generichash_update(&state, buf.data(), bytes_read);
-            for (std::size_t i = 0; i < bytes_read; ++i) ++hist[buf[i]];
-            if (sample.size() < HEALTH_SAMPLE_BYTES) {
-                const std::size_t take = std::min(bytes_read, HEALTH_SAMPLE_BYTES - sample.size());
-                sample.insert(sample.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(take));
-            }
-            total += bytes_read;
-            ++chunks;
+            const auto got = static_cast<std::size_t>(file.gcount());
+            if (got == 0) break;
+            hasher.add({ buf.data(), got });
+        }
+        sodium_memzero(buf.data(), buf.size());
+        return Result<MediaInfo>::ok(hasher.finish(path.string(), file_size, floor_bits_per_byte));
+    }
+
+    /// stream_file_into_hash() over bytes held in memory, hashed in place in
+    /// the same chunks.
+    [[nodiscard]] static Result<MediaInfo>
+    stream_bytes_into_hash(crypto_generichash_state& state,
+                           std::span<const uint8_t> media,
+                           double floor_bits_per_byte = 1.0) {
+        if (media.size() < MIN_FILE_BYTES)
+            return Result<MediaInfo>::err(
+                "MediaEntropy: input too small (<256 bytes)");
+        ChunkHasher hasher(state, media.size());
+        for (std::size_t offset = 0; offset < media.size(); offset += CHUNK_SIZE)
+            hasher.add(media.subspan(offset, std::min(CHUNK_SIZE, media.size() - offset)));
+        return Result<MediaInfo>::ok(hasher.finish("<memory>", media.size(), floor_bits_per_byte));
+    }
+
+    /// The shared core: hashes each chunk into `state` and measures the
+    /// entropy of what it saw. The path is never hashed, so only the content
+    /// determines the output.
+    class ChunkHasher {
+    public:
+        ChunkHasher(crypto_generichash_state& state, std::uintmax_t size) : state_(state) {
+            sample_.reserve(static_cast<std::size_t>(
+                std::min<std::uintmax_t>(HEALTH_SAMPLE_BYTES, size)));
         }
 
-        // Wipe the read buffers: they may contain sensitive frame data.
-        // sodium_memzero survives dead-store elimination; std::fill does not.
-        sodium_memzero(buf.data(), buf.size());
+        void add(std::span<const uint8_t> chunk) {
+            crypto_generichash_update(&state_, chunk.data(), chunk.size());
+            for (uint8_t b : chunk) ++hist_[b];
+            if (sample_.size() < HEALTH_SAMPLE_BYTES) {
+                const std::size_t take = std::min(chunk.size(), HEALTH_SAMPLE_BYTES - sample_.size());
+                sample_.insert(sample_.end(), chunk.begin(),
+                               chunk.begin() + static_cast<std::ptrdiff_t>(take));
+            }
+            total_ += chunk.size();
+            ++chunks_;
+        }
 
-        // Two SP 800-90B estimators over the sampled prefix and the
-        // Most-Common-Value bound over the whole file; the smaller wins.
-        HealthReport health = assess_health(sample, floor_bits_per_byte);
-        sodium_memzero(sample.data(), sample.size());
-        health.mcv_bits_per_byte = std::min(health.mcv_bits_per_byte, mcv_bits_per_byte(hist, total));
-        health.min_entropy_per_byte = std::min(health.min_entropy_per_byte, health.mcv_bits_per_byte);
-        const double estimate = health.min_entropy_per_byte * static_cast<double>(total);
+        [[nodiscard]] MediaInfo finish(std::string label, std::uintmax_t size, double floor_bits_per_byte) {
+            HealthReport health = assess_health(sample_, floor_bits_per_byte);
+            sodium_memzero(sample_.data(), sample_.size());
+            health.mcv_bits_per_byte = std::min(health.mcv_bits_per_byte, mcv_bits_per_byte(hist_, total_));
+            health.min_entropy_per_byte = std::min(health.min_entropy_per_byte, health.mcv_bits_per_byte);
+            const double estimate = health.min_entropy_per_byte * static_cast<double>(total_);
+            return MediaInfo{
+                .path                  = std::move(label),
+                .file_size             = size,
+                .chunks_read           = chunks_,
+                .entropy_estimate_bits = estimate,
+                .health                = health,
+                .entropy_bits_claimed  = std::min(estimate, 8.0 * ENTROPY_BYTES)
+            };
+        }
 
-        return Result<MediaInfo>::ok(MediaInfo{
-            .path                  = path.string(),
-            .file_size             = file_size,
-            .chunks_read           = chunks,
-            .entropy_estimate_bits = estimate,
-            .health                = health,
-            .entropy_bits_claimed  = std::min(estimate, 8.0 * ENTROPY_BYTES)
-        });
-    }
+    private:
+        crypto_generichash_state& state_;
+        std::array<std::uint64_t, 256> hist_{};
+        std::uint64_t total_ = 0;
+        std::size_t chunks_ = 0;
+        std::vector<uint8_t> sample_;
+    };
 
     // ─── Harvest a single file: open, hash, optionally mix ───────────────────
     [[nodiscard]] static Result<MediaEntropy>
     harvest_single(const std::filesystem::path& path, bool mix_system, SourcePolicy policy) {
         crypto_generichash_state state{};
         crypto_generichash_init(&state, nullptr, 0, ENTROPY_BYTES);
-
         auto info = stream_file_into_hash(state, path, policy.min_bits_per_byte);
+        return harvest_one(state, info, mix_system, policy);
+    }
+
+    [[nodiscard]] static Result<MediaEntropy>
+    harvest_bytes(std::span<const uint8_t> media, bool mix_system, SourcePolicy policy) {
+        crypto_generichash_state state{};
+        crypto_generichash_init(&state, nullptr, 0, ENTROPY_BYTES);
+        auto info = stream_bytes_into_hash(state, media, policy.min_bits_per_byte);
+        return harvest_one(state, info, mix_system, policy);
+    }
+
+    /// Finishes a harvest whose media `state` has already hashed: applies the
+    /// source policy, then optionally mixes in system entropy.
+    [[nodiscard]] static Result<MediaEntropy>
+    harvest_one(crypto_generichash_state& state, const Result<MediaInfo>& info,
+                bool mix_system, SourcePolicy policy) {
         if (info.is_err())
             return Result<MediaEntropy>::err(info.error().message);
         if (auto why = policy.reject(info.value().health); !why.empty())
@@ -635,6 +701,14 @@ key_from_file(const std::filesystem::path& path) {
     return Result<SecureBuffer>::ok(me.value().symmetric_key());
 }
 
+/// key_from_file() over bytes held in memory.
+[[nodiscard]] inline Result<SecureBuffer>
+key_from_bytes(std::span<const uint8_t> media) {
+    auto me = MediaEntropy::from_bytes(media);
+    if (me.is_err()) return Result<SecureBuffer>::err(me.error().message);
+    return Result<SecureBuffer>::ok(me.value().symmetric_key());
+}
+
 /// Quickly create a SecureVault seeded from a single media file.
 [[nodiscard]] inline Result<SecureVault>
 vault_from_file(const std::filesystem::path& path,
@@ -676,6 +750,26 @@ open_from_file(const std::filesystem::path& path,
                const EncryptedPacket&       packet,
                std::string_view             aad = {}) {
     auto me = MediaEntropy::from_file_deterministic(path);
+    if (me.is_err()) return Result<SecureBuffer>::err(me.error().message);
+    return me.value().open(packet, aad);
+}
+
+/// seal_from_file() with the key media held in memory.
+[[nodiscard]] inline Result<EncryptedPacket>
+seal_with_bytes(std::span<const uint8_t> media,
+                std::string_view         plaintext,
+                std::string_view         aad = {}) {
+    auto me = MediaEntropy::from_bytes_deterministic(media);
+    if (me.is_err()) return Result<EncryptedPacket>::err(me.error().message);
+    return me.value().seal(plaintext, aad);
+}
+
+/// open_from_file() with the key media held in memory.
+[[nodiscard]] inline Result<SecureBuffer>
+open_with_bytes(std::span<const uint8_t> media,
+                const EncryptedPacket&   packet,
+                std::string_view         aad = {}) {
+    auto me = MediaEntropy::from_bytes_deterministic(media);
     if (me.is_err()) return Result<SecureBuffer>::err(me.error().message);
     return me.value().open(packet, aad);
 }

@@ -219,6 +219,10 @@ crypto::SecureBuffer sb_from(const CryptoBuffer& cb) {
     catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoPacket{}; } \
     catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoPacket{}; } \
     catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoPacket{}; }
+#define CL_FAIL_HANDLE \
+    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return nullptr; } \
+    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return nullptr; } \
+    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
 #define CL_FAIL_DERIVED catch (...) { return CryptoDerivedKeys{}; }
 #define CL_FAIL_KEM \
     catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; } \
@@ -774,6 +778,20 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_file(
     return r.is_err() ? err_buf(r.error().message) : ok_buf(r.value());
 } CL_FAIL_BUFRES
 
+CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_media(
+    const uint8_t* pt, size_t pt_len, const uint8_t* key_media, size_t media_len,
+    const uint8_t* aad, size_t aad_len) try {
+    auto r = crypto::Suite::seal_with_media(sp(pt, pt_len), sp(key_media, media_len), opt_aad(aad, aad_len));
+    return r.is_err() ? err_buf(r.error().message) : ok_buf(r.value());
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_media(
+    const uint8_t* env, size_t env_len, const uint8_t* key_media, size_t media_len,
+    const uint8_t* aad, size_t aad_len) try {
+    auto r = crypto::Suite::open_with_media(sp(env, env_len), sp(key_media, media_len), opt_aad(aad, aad_len));
+    return r.is_err() ? err_buf(r.error().message) : ok_buf(r.value());
+} CL_FAIL_BUFRES
+
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_keyring_device(
     const uint8_t* pt, size_t pt_len, CryptoKeyringHandle kr,
     const uint8_t* factor, size_t factor_len, const uint8_t* aad, size_t aad_len) try {
@@ -1018,6 +1036,8 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_seal_signed_pq_sntrup(const uint8
 CRYPTO_API CryptoBufferResult cipherbird_suite_open_signed_pq(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_file(const uint8_t*, size_t, const char*, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_file(const uint8_t*, size_t, const char*, const uint8_t*, size_t) { return suite_unavailable(); }
+CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_media(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
+CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_media(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_keyring_device(const uint8_t*, size_t, CryptoKeyringHandle, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_keyring_device(const uint8_t*, size_t, CryptoKeyringHandle, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_keyring_passphrase(const uint8_t*, size_t, CryptoKeyringHandle, const char*, const uint8_t*, size_t) { return suite_unavailable(); }
@@ -1596,6 +1616,52 @@ CRYPTO_API CryptoBufferResult cipherbird_open_from_file(
     if (r.is_err()) return err_buf(r.error().message);
     return ok_buf(r.value());
 } CL_FAIL_BUFRES
+
+CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_bytes(
+    const uint8_t* media, size_t media_len, int deterministic,
+    double min_bits_per_byte, int require_rct, char** out_error) try
+{
+    if (out_error) *out_error = nullptr;
+    crypto::entropy::SourcePolicy policy{ min_bits_per_byte, require_rct != 0, false };
+    auto bytes = sp(media, media_len);
+    auto r = deterministic
+        ? crypto::entropy::MediaEntropy::from_bytes_deterministic(bytes, policy)
+        : crypto::entropy::MediaEntropy::from_bytes(bytes, policy);
+    if (r.is_err()) { if (out_error) *out_error = dup_str(r.error().message); return nullptr; }
+    return static_cast<CryptoEntropyHandle>(new EntropyImpl{std::move(r.value())});
+} CL_FAIL_HANDLE
+
+CRYPTO_API CryptoBufferResult cipherbird_key_from_bytes(const uint8_t* media, size_t media_len) try {
+    auto r = crypto::entropy::key_from_bytes(sp(media, media_len));
+    if (r.is_err()) return err_buf(r.error().message);
+    return ok_buf(r.value());
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoPacket cipherbird_seal_with_bytes(
+    const uint8_t* media, size_t media_len, const char* plaintext, const char* aad,
+    char** out_error) try
+{
+    if (out_error) *out_error = nullptr;
+    auto r = crypto::entropy::seal_with_bytes(
+        sp(media, media_len), plaintext ? std::string_view(plaintext) : std::string_view{},
+        aad ? std::string_view(aad) : std::string_view{});
+    if (r.is_err()) {
+        if (out_error) *out_error = dup_str(r.error().message);
+        return {{}, {}, {}};
+    }
+    return packet_from_cpp(r.value());
+} CL_FAIL_PKT
+
+CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(
+    const uint8_t* media, size_t media_len, const CryptoPacket* packet, const char* aad) try
+{
+    if (!packet) return err_buf("null packet");
+    auto pkt = packet_to_cpp(packet);
+    auto r = crypto::entropy::open_with_bytes(
+        sp(media, media_len), pkt, aad ? std::string_view(aad) : std::string_view{});
+    if (r.is_err()) return err_buf(r.error().message);
+    return ok_buf(r.value());
+} CL_FAIL_BUFRES
 #endif
 
 #endif // CIPHERBIRD_HAS_MEDIA_ENTROPY
@@ -1704,6 +1770,21 @@ CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_file_health_v2(
         path ? path : "", max_bytes ? max_bytes : (1u << 20), floor_bits_per_byte);
     if (r.is_err()) return health2_error(r.error().message.c_str());
     return health2_of(r.value());
+} catch (...) {
+    return health2_error("internal error");
+}
+
+CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(
+    const uint8_t* media, size_t media_len, size_t max_bytes, double floor_bits_per_byte) try
+{
+    auto r = crypto::entropy::MediaEntropy::assess_bytes_health(
+        sp(media, media_len), max_bytes ? max_bytes : (1u << 20), floor_bits_per_byte);
+    if (r.is_err()) return health2_error(r.error().message.c_str());
+    return health2_of(r.value());
+} catch (const std::bad_alloc&) {
+    return health2_error("out of memory");
+} catch (const std::invalid_argument& e) {
+    return health2_error(e.what());
 } catch (...) {
     return health2_error("internal error");
 }
@@ -3746,6 +3827,114 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open(
         stego ? stego : "");
     if (r.is_err()) return err_buf(r.error().message);
     return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+} CL_FAIL_BUFRES
+
+namespace {
+
+std::span<const uint8_t> opt_span(const uint8_t* p, size_t n) {
+    return p ? sp(p, n) : std::span<const uint8_t>{};
+}
+
+CryptoBufferResult plaintext_out(crypto::Result<crypto::Bytes>& r) {
+    if (r.is_err()) return err_buf(r.error().message);
+    auto& pt = r.value();
+    CryptoBufferResult out{ to_cbuf(std::span<const uint8_t>(pt)), nullptr };
+    sodium_memzero(pt.data(), pt.size());
+    return out;
+}
+
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_physical_seal_bytes(
+    const uint8_t* key_media, size_t media_len,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format) try
+{
+    if (!known_format(cover_format)) return err_buf(kUnknownFormat);
+    return bytes_out(crypto::PhysicalSeal::seal_bytes(
+        sp(key_media, media_len), sp(plaintext, pt_len), opt_span(aad, aad_len),
+        sp(cover, cover_len), MediaFormat(cover_format)));
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(
+    const uint8_t* key_media, size_t media_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format) try
+{
+    if (!known_format(stego_format)) return err_buf(kUnknownFormat);
+    auto r = crypto::PhysicalSeal::open_bytes(
+        sp(key_media, media_len), opt_span(aad, aad_len),
+        sp(stego, stego_len), MediaFormat(stego_format));
+    return plaintext_out(r);
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_image_factor_seal_bytes(
+    const uint8_t* oprf_secret_seed, size_t seed_len,
+    const uint8_t* reference_image, size_t image_len,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format) try
+{
+    if (!known_format(cover_format)) return err_buf(kUnknownFormat);
+    return bytes_out(crypto::ImageFactorSeal::seal_bytes(
+        sp(oprf_secret_seed, seed_len), sp(reference_image, image_len),
+        sp(plaintext, pt_len), opt_span(aad, aad_len),
+        sp(cover, cover_len), MediaFormat(cover_format)));
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_image_factor_open_bytes(
+    const uint8_t* oprf_secret_seed, size_t seed_len,
+    const uint8_t* reference_image, size_t image_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format) try
+{
+    if (!known_format(stego_format)) return err_buf(kUnknownFormat);
+    auto r = crypto::ImageFactorSeal::open_bytes(
+        sp(oprf_secret_seed, seed_len), sp(reference_image, image_len),
+        opt_span(aad, aad_len), sp(stego, stego_len), MediaFormat(stego_format));
+    return plaintext_out(r);
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal_bytes(
+    const uint8_t* pkR, size_t pkR_len,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* info, size_t info_len,
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format,
+    CryptoBuffer* out_enc) try
+{
+    if (!out_enc) return err_buf("invalid argument: out_enc is NULL");
+    *out_enc = CryptoBuffer{ nullptr, 0 };
+    if (!known_format(cover_format)) return err_buf(kUnknownFormat);
+    auto r = crypto::HpkeStegoSeal::seal_bytes(
+        sp(pkR, pkR_len), sp(plaintext, pt_len), opt_span(aad, aad_len),
+        opt_span(info, info_len), sp(cover, cover_len), MediaFormat(cover_format));
+    if (r.is_err()) return err_buf(r.error().message);
+    CryptoBuffer enc_buf = to_cbuf(r.value().enc.span());
+    CryptoBuffer carrier_buf{ nullptr, 0 };
+    try {
+        carrier_buf = to_cbuf(std::span<const uint8_t>(r.value().carrier));
+    } catch (...) {
+        cipherbird_buffer_free(&enc_buf);
+        throw;
+    }
+    *out_enc = enc_buf;
+    return { carrier_buf, nullptr };
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open_bytes(
+    const uint8_t* skR, size_t skR_len,
+    const uint8_t* enc, size_t enc_len,
+    const uint8_t* aad, size_t aad_len,
+    const uint8_t* info, size_t info_len,
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format) try
+{
+    if (!known_format(stego_format)) return err_buf(kUnknownFormat);
+    auto r = crypto::HpkeStegoSeal::open_bytes(
+        sp(skR, skR_len), sp(enc, enc_len), opt_span(aad, aad_len),
+        opt_span(info, info_len), sp(stego, stego_len), MediaFormat(stego_format));
+    return plaintext_out(r);
 } CL_FAIL_BUFRES
 
 #endif /* CIPHERBIRD_HAS_STEGO */

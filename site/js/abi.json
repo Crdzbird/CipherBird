@@ -1882,6 +1882,84 @@
    "doc": ""
   },
   {
+   "name": "cipherbird_suite_seal_with_media",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "pt",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "pt_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "key_media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Symmetric encryption",
+   "doc": "File-as-key with the key media held in memory: the same bytes as a file give the same master."
+  },
+  {
+   "name": "cipherbird_suite_open_with_media",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "envelope",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "env_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "key_media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Symmetric encryption",
+   "doc": ""
+  },
+  {
    "name": "cipherbird_suite_seal_with_keyring_device",
    "ret": "CryptoBufferResult",
    "retKind": "struct",
@@ -3758,6 +3836,127 @@
    ],
    "section": "Media Entropy",
    "doc": "One-liner: decrypt a packet using a file as the key."
+  },
+  {
+   "name": "cipherbird_entropy_from_bytes",
+   "ret": "CryptoEntropyHandle",
+   "retKind": "ptr",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "deterministic",
+     "ctype": "int",
+     "kind": "i32"
+    },
+    {
+     "name": "min_bits_per_byte",
+     "ctype": "double",
+     "kind": "f64"
+    },
+    {
+     "name": "require_rct",
+     "ctype": "int",
+     "kind": "i32"
+    },
+    {
+     "name": "out_error",
+     "ctype": "char**",
+     "kind": "ptr"
+    }
+   ],
+   "section": "Media Entropy",
+   "doc": "cipherbird_entropy_from_file_with_policy over bytes held in memory."
+  },
+  {
+   "name": "cipherbird_key_from_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Media Entropy",
+   "doc": "cipherbird_key_from_file over bytes held in memory."
+  },
+  {
+   "name": "cipherbird_seal_with_bytes",
+   "ret": "CryptoPacket",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "plaintext",
+     "ctype": "const char*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad",
+     "ctype": "const char*",
+     "kind": "ptr"
+    },
+    {
+     "name": "out_error",
+     "ctype": "char**",
+     "kind": "ptr"
+    }
+   ],
+   "section": "Media Entropy",
+   "doc": "cipherbird_seal_from_file with the key media held in memory."
+  },
+  {
+   "name": "cipherbird_open_with_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "packet",
+     "ctype": "const CryptoPacket*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad",
+     "ctype": "const char*",
+     "kind": "ptr"
+    }
+   ],
+   "section": "Media Entropy",
+   "doc": "cipherbird_open_from_file with the key media held in memory."
   },
   {
    "name": "cipherbird_blake3",
@@ -8059,6 +8258,104 @@
    "doc": "Recover: reconstruct keys from `key_media`, extract from `stego`, open."
   },
   {
+   "name": "cipherbird_physical_seal_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "key_media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "plaintext",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "pt_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "cover_format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_physical_seal with the key media and the cover held in memory; `cover_format` is the cover's MediaFormat wire value. Returns the carrier."
+  },
+  {
+   "name": "cipherbird_physical_open_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "key_media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "stego",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "stego_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "stego_format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_physical_open with the key media and the carrier in memory."
+  },
+  {
    "name": "cipherbird_fec_encode",
    "ret": "CryptoBufferResult",
    "retKind": "struct",
@@ -8502,6 +8799,35 @@
    "doc": "Assess a media file under a floor; `max_bytes` 0 means 1 MiB."
   },
   {
+   "name": "cipherbird_entropy_assess_health_bytes",
+   "ret": "CryptoHealthReport2",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "max_bytes",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "floor_bits_per_byte",
+     "ctype": "double",
+     "kind": "f64"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_entropy_assess_file_health_v2 over bytes held in memory."
+  },
+  {
    "name": "cipherbird_live_entropy_new",
    "ret": "CryptoLiveEntropyHandle",
    "retKind": "ptr",
@@ -8700,6 +9026,124 @@
    "doc": "Recover: re-derive the keys from the OPRF secret + reference image, extract, AEAD-open. Wrong secret / wrong image / tamper to error."
   },
   {
+   "name": "cipherbird_image_factor_seal_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "oprf_secret_seed",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "seed_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "reference_image",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "image_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "plaintext",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "pt_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "cover_format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_image_factor_seal with the reference image and the cover held in memory; returns the carrier."
+  },
+  {
+   "name": "cipherbird_image_factor_open_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "oprf_secret_seed",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "seed_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "reference_image",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "image_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "stego",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "stego_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "stego_format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_image_factor_open with the reference image and the carrier held in memory."
+  },
+  {
    "name": "cipherbird_hpke_stego_seal",
    "ret": "CryptoBufferResult",
    "retKind": "struct",
@@ -8811,6 +9255,139 @@
    ],
    "section": "Steganography",
    "doc": "Recover: rebuild the session from `enc` + recipient secret `skR`, extract, AEAD-open. Only the holder of skR can."
+  },
+  {
+   "name": "cipherbird_hpke_stego_seal_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "pkR",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "pkR_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "plaintext",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "pt_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "info",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "info_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "cover_format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    },
+    {
+     "name": "out_enc",
+     "ctype": "CryptoBuffer*",
+     "kind": "ptr"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_hpke_stego_seal with the cover held in memory. Returns the carrier and writes the public encapsulation to out_enc (free both with cipherbird_buffer_free); on failure out_enc is empty."
+  },
+  {
+   "name": "cipherbird_hpke_stego_open_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "skR",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "skR_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "enc",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "enc_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "aad",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "aad_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "info",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "info_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "stego",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "stego_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "stego_format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": "cipherbird_hpke_stego_open with the carrier held in memory."
   },
   {
    "name": "cipherbird_drbg_instantiate",
