@@ -13,6 +13,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_dct_qim.hpp"
 
 #include <cstdint>
@@ -26,9 +27,9 @@ namespace crypto::stego {
 class AviSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      Q = 16,
         std::span<const uint8_t> key = {})
     {
@@ -50,7 +51,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                Q = 16,
         std::span<const uint8_t> key = {})
     {
@@ -91,15 +92,16 @@ private:
     }
 
     [[nodiscard]] static Result<std::pair<AviHeader, std::vector<std::vector<uint8_t>>>>
-    read_avi(const std::string& path)
+    read_avi(const crypto::detail::MediaIn& path)
     {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
+        auto f_owner = path.open(std::ios::binary | std::ios::ate);
+        std::istream& f = *f_owner;
         if (!f) return Result<std::pair<AviHeader,std::vector<std::vector<uint8_t>>>>::err(
-            "AVI: cannot open '" + path + "'");
+            "AVI: cannot open '" + path.name() + "'");
 
         auto sz = f.tellg();
         if (sz <= 0) return Result<std::pair<AviHeader,std::vector<std::vector<uint8_t>>>>::err(
-            "AVI: empty or unreadable '" + path + "'");
+            "AVI: empty or unreadable '" + path.name() + "'");
         f.seekg(0);
         std::vector<uint8_t> data(static_cast<std::size_t>(sz));
         f.read(reinterpret_cast<char*>(data.data()), sz);
@@ -234,12 +236,13 @@ private:
     }
 
     [[nodiscard]] static Result<void> write_avi(
-        const std::string&                       path,
+        const crypto::detail::MediaOut&                       path,
         const AviHeader&                         hdr,
         const std::vector<std::vector<uint8_t>>& frames)
     {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("AVI: cannot write '" + path + "'");
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("AVI: cannot write '" + path.name() + "'");
 
         std::size_t row_bytes = hdr.width * 3;
         std::size_t row_pad = (4 - (row_bytes % 4)) % 4;

@@ -21,6 +21,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_fec.hpp"
 #include "symmetric.hpp"
 #include "stego_image.hpp"
@@ -44,14 +45,28 @@ namespace crypto::stego {
 
 class StegoEngine {
 public:
-    /// Embed arbitrary bytes into a carrier file.
+    /// Embed arbitrary bytes into a carrier file; the format comes from the
+    /// cover's extension.
     [[nodiscard]] static Result<void> embed(
         std::string_view         cover_path,
         std::span<const uint8_t> payload,
         std::string_view         output_path,
         const StegoParams&       params = {})
     {
-        auto fmt = detect_format(cover_path);
+        return embed(crypto::detail::MediaIn(cover_path), detect_format(cover_path), payload,
+                     crypto::detail::MediaOut(output_path), params);
+    }
+
+    /// Embed arbitrary bytes into a carrier of format `fmt`, read from
+    /// `cover_path` and written to `output_path`, either of which may be
+    /// bytes in memory.
+    [[nodiscard]] static Result<void> embed(
+        const crypto::detail::MediaIn& cover_path,
+        MediaFormat              fmt,
+        std::span<const uint8_t> payload,
+        const crypto::detail::MediaOut& output_path,
+        const StegoParams&       params = {})
+    {
         // Keyed embedding: EVERY carrier whitens the embedded stream when a key is
         // set, so no 'CSTG' signature survives (B1, all formats). The PPM/DCT image
         // path additionally applies the key-seeded block permutation (B2); other
@@ -60,122 +75,131 @@ public:
         case MediaFormat::PPM_IMAGE:
             if (!params.key.empty())
                 return ImageSteganographer::embed(
-                    std::string(cover_path), payload, std::string(output_path),
+                    cover_path, payload, output_path,
                     std::span<const uint8_t>(params.key), params.image_quant_step);
             return ImageSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step);
+                cover_path, payload,
+                output_path, params.image_quant_step);
         case MediaFormat::BMP_IMAGE:
             return BmpSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::PNG_IMAGE:
             return PngSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::GIF_IMAGE:
             return GifSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::JPEG_IMAGE:
             return JpegSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::WAV_AUDIO:
             return AudioSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params);
+                cover_path, payload,
+                output_path, params);
         case MediaFormat::FLAC_AUDIO:
             return FlacSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params);
+                cover_path, payload,
+                output_path, params);
         case MediaFormat::MP3_AUDIO:
             return Mp3Steganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::CRVF_VIDEO:
             return VideoSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params);
+                cover_path, payload,
+                output_path, params);
         case MediaFormat::AVI_VIDEO:
             return AviSteganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::MP4_VIDEO:
             return Mp4Steganographer::embed(
-                std::string(cover_path), payload,
-                std::string(output_path), params.image_quant_step,
+                cover_path, payload,
+                output_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         default:
             return Result<void>::err(
                 "StegoEngine::embed — unsupported format for '"
-                + std::string(cover_path) + "' (supported: .ppm .bmp .png .gif "
+                + cover_path.name() + "' (supported: .ppm .bmp .png .gif "
                 ".jpg .jpeg .wav .flac .mp3 .crvf .avi .mp4)");
         }
     }
 
-    /// Extract hidden bytes from a stego carrier file.
+    /// Extract hidden bytes from a stego carrier file; the format comes from
+    /// the extension.
     [[nodiscard]] static Result<Bytes> extract(
         std::string_view   stego_path,
         const StegoParams& params = {})
     {
-        auto fmt = detect_format(stego_path);
+        return extract(crypto::detail::MediaIn(stego_path), detect_format(stego_path), params);
+    }
+
+    /// Extract hidden bytes from a carrier of format `fmt`.
+    [[nodiscard]] static Result<Bytes> extract(
+        const crypto::detail::MediaIn& stego_path,
+        MediaFormat        fmt,
+        const StegoParams& params = {})
+    {
         // Keyed extraction mirrors embed: un-whiten every carrier (B1) and, for
         // PPM/DCT, invert the block permutation (B2). Empty key ⇒ legacy path.
         switch (fmt) {
         case MediaFormat::PPM_IMAGE:
             if (!params.key.empty())
                 return ImageSteganographer::extract(
-                    std::string(stego_path), std::span<const uint8_t>(params.key), params.image_quant_step);
+                    stego_path, std::span<const uint8_t>(params.key), params.image_quant_step);
             return ImageSteganographer::extract(
-                std::string(stego_path), params.image_quant_step);
+                stego_path, params.image_quant_step);
         case MediaFormat::BMP_IMAGE:
             return BmpSteganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::PNG_IMAGE:
             return PngSteganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::GIF_IMAGE:
             return GifSteganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::JPEG_IMAGE:
             return JpegSteganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::WAV_AUDIO:
             return AudioSteganographer::extract(
-                std::string(stego_path), params);
+                stego_path, params);
         case MediaFormat::FLAC_AUDIO:
             return FlacSteganographer::extract(
-                std::string(stego_path), params);
+                stego_path, params);
         case MediaFormat::MP3_AUDIO:
             return Mp3Steganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::CRVF_VIDEO:
             return VideoSteganographer::extract(
-                std::string(stego_path), params);
+                stego_path, params);
         case MediaFormat::AVI_VIDEO:
             return AviSteganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         case MediaFormat::MP4_VIDEO:
             return Mp4Steganographer::extract(
-                std::string(stego_path), params.image_quant_step,
+                stego_path, params.image_quant_step,
                 std::span<const uint8_t>(params.key));
         default:
             return Result<Bytes>::err(
                 "StegoEngine::extract — unsupported format for '"
-                + std::string(stego_path) + "'");
+                + stego_path.name() + "'");
         }
     }
 
@@ -222,6 +246,21 @@ public:
         std::span<const uint8_t> master_key,
         const StegoParams&       base_params = {})
     {
+        return embed_encrypted(crypto::detail::MediaIn(cover_path), detect_format(cover_path),
+                               plaintext, crypto::detail::MediaOut(output_path),
+                               master_key, base_params);
+    }
+
+    /// embed_encrypted() for a carrier of format `fmt`, either end of which
+    /// may be bytes in memory.
+    [[nodiscard]] static Result<void> embed_encrypted(
+        const crypto::detail::MediaIn&  cover_path,
+        MediaFormat                     fmt,
+        std::span<const uint8_t>        plaintext,
+        const crypto::detail::MediaOut& output_path,
+        std::span<const uint8_t>        master_key,
+        const StegoParams&              base_params = {})
+    {
         if (master_key.empty())
             return Result<void>::err("StegoEngine::embed_encrypted — master_key must be non-empty");
 
@@ -235,7 +274,7 @@ public:
         StegoParams p = base_params;
         p.key.assign(master_key.begin(), master_key.end());
         const auto& blob = ct.value();
-        auto r = embed(cover_path, { blob.data(), blob.size() }, output_path, p);
+        auto r = embed(cover_path, fmt, { blob.data(), blob.size() }, output_path, p);
         sodium_memzero(p.key.data(), p.key.size());
         return r;
     }
@@ -249,12 +288,23 @@ public:
         std::span<const uint8_t> master_key,
         const StegoParams&       base_params = {})
     {
+        return extract_decrypt(crypto::detail::MediaIn(stego_path), detect_format(stego_path),
+                               master_key, base_params);
+    }
+
+    /// extract_decrypt() for a carrier of format `fmt`.
+    [[nodiscard]] static Result<Bytes> extract_decrypt(
+        const crypto::detail::MediaIn& stego_path,
+        MediaFormat                    fmt,
+        std::span<const uint8_t>       master_key,
+        const StegoParams&             base_params = {})
+    {
         if (master_key.empty())
             return Result<Bytes>::err("StegoEngine::extract_decrypt — master_key must be non-empty");
 
         StegoParams p = base_params;
         p.key.assign(master_key.begin(), master_key.end());
-        auto ct = extract(stego_path, p);
+        auto ct = extract(stego_path, fmt, p);
         sodium_memzero(p.key.data(), p.key.size());
         if (ct.is_err()) return Result<Bytes>::err(ct.error().message);
 
@@ -269,15 +319,24 @@ public:
         return Result<Bytes>::ok(Bytes(sb.data(), sb.data() + sb.size()));
     }
 
-    /// Query the maximum payload capacity of a carrier file.
+    /// Query the maximum payload capacity of a carrier file; the format
+    /// comes from the extension.
     [[nodiscard]] static Result<StegoCapacity> capacity(
         std::string_view   cover_path,
         const StegoParams& params = {})
     {
-        auto fmt = detect_format(cover_path);
+        return capacity(crypto::detail::MediaIn(cover_path), detect_format(cover_path), params);
+    }
+
+    /// Query the maximum payload capacity of a carrier of format `fmt`.
+    [[nodiscard]] static Result<StegoCapacity> capacity(
+        const crypto::detail::MediaIn& cover_path,
+        MediaFormat        fmt,
+        const StegoParams& params = {})
+    {
         switch (fmt) {
         case MediaFormat::PPM_IMAGE: {
-            auto dims = read_ppm_dims(std::string(cover_path));
+            auto dims = read_ppm_dims(cover_path);
             if (dims.is_err()) return Result<StegoCapacity>::err(dims.error().message);
             auto [w, h] = dims.value();
             std::size_t cap = ImageSteganographer::capacity(w, h);
@@ -288,7 +347,7 @@ public:
             });
         }
         case MediaFormat::BMP_IMAGE: {
-            auto dims = BmpSteganographer::dimensions(std::string(cover_path));
+            auto dims = BmpSteganographer::dimensions(cover_path);
             if (dims.is_err()) return Result<StegoCapacity>::err(dims.error().message);
             auto [w, h] = dims.value();
             std::size_t cap = BmpSteganographer::capacity(w, h);
@@ -299,7 +358,7 @@ public:
             });
         }
         case MediaFormat::PNG_IMAGE: {
-            auto dims = PngSteganographer::dimensions(std::string(cover_path));
+            auto dims = PngSteganographer::dimensions(cover_path);
             if (dims.is_err()) return Result<StegoCapacity>::err(dims.error().message);
             auto [w, h] = dims.value();
             std::size_t cap = PngSteganographer::capacity(w, h);
@@ -310,7 +369,7 @@ public:
             });
         }
         case MediaFormat::GIF_IMAGE: {
-            auto dims = GifSteganographer::dimensions(std::string(cover_path));
+            auto dims = GifSteganographer::dimensions(cover_path);
             if (dims.is_err()) return Result<StegoCapacity>::err(dims.error().message);
             auto [w, h] = dims.value();
             std::size_t cap = GifSteganographer::capacity(w, h);
@@ -321,7 +380,7 @@ public:
             });
         }
         case MediaFormat::JPEG_IMAGE: {
-            auto cap_res = JpegSteganographer::capacity_from_file(std::string(cover_path));
+            auto cap_res = JpegSteganographer::capacity_from_file(cover_path);
             if (cap_res.is_err()) return Result<StegoCapacity>::err(cap_res.error().message);
             return Result<StegoCapacity>::ok(StegoCapacity{
                 cap_res.value(), StegoHeader::SIZE,
@@ -329,7 +388,7 @@ public:
             });
         }
         case MediaFormat::WAV_AUDIO: {
-            auto info = read_wav_sample_count(std::string(cover_path));
+            auto info = read_wav_sample_count(cover_path);
             if (info.is_err()) return Result<StegoCapacity>::err(info.error().message);
             auto [samples, channels, rate] = info.value();
             std::size_t cap = AudioSteganographer::capacity(samples / channels, params);
@@ -345,7 +404,7 @@ public:
             });
         }
         case MediaFormat::MP3_AUDIO: {
-            auto cap_res = Mp3Steganographer::capacity_from_file(std::string(cover_path));
+            auto cap_res = Mp3Steganographer::capacity_from_file(cover_path);
             if (cap_res.is_err()) return Result<StegoCapacity>::err(cap_res.error().message);
             return Result<StegoCapacity>::ok(StegoCapacity{
                 cap_res.value(), StegoHeader::SIZE,
@@ -353,7 +412,7 @@ public:
             });
         }
         case MediaFormat::CRVF_VIDEO: {
-            auto dims = read_crvf_dims(std::string(cover_path));
+            auto dims = read_crvf_dims(cover_path);
             if (dims.is_err()) return Result<StegoCapacity>::err(dims.error().message);
             auto [w, h, fc] = dims.value();
             std::size_t cap = VideoSteganographer::capacity(fc, w, h, params);
@@ -378,7 +437,7 @@ public:
         default:
             return Result<StegoCapacity>::err(
                 "StegoEngine::capacity — unsupported format for '"
-                + std::string(cover_path) + "'");
+                + cover_path.name() + "'");
         }
     }
 
@@ -390,31 +449,31 @@ public:
         switch (detect_format(cover_path)) {
         case MediaFormat::PPM_IMAGE: {
             double v = ImageSteganographer::psnr(
-                std::string(cover_path), std::string(stego_path));
+                cover_path, stego_path);
             if (v < 0) return Result<double>::err("PSNR: file error");
             return Result<double>::ok(v);
         }
         case MediaFormat::BMP_IMAGE: {
             double v = BmpSteganographer::psnr(
-                std::string(cover_path), std::string(stego_path));
+                cover_path, stego_path);
             if (v < 0) return Result<double>::err("PSNR: file error");
             return Result<double>::ok(v);
         }
         case MediaFormat::PNG_IMAGE: {
             double v = PngSteganographer::psnr(
-                std::string(cover_path), std::string(stego_path));
+                cover_path, stego_path);
             if (v < 0) return Result<double>::err("PSNR: file error");
             return Result<double>::ok(v);
         }
         case MediaFormat::GIF_IMAGE: {
             double v = GifSteganographer::psnr(
-                std::string(cover_path), std::string(stego_path));
+                cover_path, stego_path);
             if (v < 0) return Result<double>::err("PSNR: file error");
             return Result<double>::ok(v);
         }
         case MediaFormat::WAV_AUDIO: {
             double v = AudioSteganographer::snr(
-                std::string(cover_path), std::string(stego_path));
+                cover_path, stego_path);
             if (v < 0) return Result<double>::err("SNR: file error");
             return Result<double>::ok(v);
         }
@@ -448,10 +507,11 @@ private:
     static constexpr std::string_view kAeadLabel = "cryptolib-stego-aead-v1";
 
     [[nodiscard]] static Result<std::pair<std::size_t,std::size_t>>
-    read_ppm_dims(const std::string& path) {
-        std::ifstream f(path);
+    read_ppm_dims(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
         if (!f) return Result<std::pair<std::size_t,std::size_t>>::err(
-            "capacity: cannot open '" + path + "'");
+            "capacity: cannot open '" + path.name() + "'");
         std::string magic; f >> magic;
         if (magic != "P6")
             return Result<std::pair<std::size_t,std::size_t>>::err("not a P6 PPM file");
@@ -461,10 +521,11 @@ private:
     }
 
     [[nodiscard]] static Result<std::tuple<std::size_t,uint16_t,uint32_t>>
-    read_wav_sample_count(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
+    read_wav_sample_count(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
         if (!f) return Result<std::tuple<std::size_t,uint16_t,uint32_t>>::err(
-            "capacity: cannot open '" + path + "'");
+            "capacity: cannot open '" + path.name() + "'");
 
         auto read_tag = [&]() { char t[4]; f.read(t,4); return std::string(t,4); };
         auto read_u32 = [&]() { uint8_t b[4]; f.read(reinterpret_cast<char*>(b),4);
@@ -491,10 +552,11 @@ private:
     }
 
     [[nodiscard]] static Result<std::tuple<std::size_t,std::size_t,std::size_t>>
-    read_crvf_dims(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
+    read_crvf_dims(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
         if (!f) return Result<std::tuple<std::size_t,std::size_t,std::size_t>>::err(
-            "capacity: cannot open '" + path + "'");
+            "capacity: cannot open '" + path.name() + "'");
         char magic[4]; f.read(magic, 4);
         if (std::string(magic,4) != "CRVF")
             return Result<std::tuple<std::size_t,std::size_t,std::size_t>>::err("not CRVF");
@@ -516,7 +578,7 @@ private:
         return ext;
     }
 
-    static void skip_comment(std::ifstream& f) {
+    static void skip_comment(std::istream& f) {
         char c;
         while (f.get(c)) {
             if (c == '#') { while (f.get(c) && c != '\n') {} }

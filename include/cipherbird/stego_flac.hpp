@@ -13,6 +13,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_audio.hpp"  // Reuse WAV writing and phase-coding via AudioSteganographer
 
 // Make dr_flac functions static to avoid duplicate symbols in multi-TU builds
@@ -36,9 +37,9 @@ namespace crypto::stego {
 class FlacSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         const StegoParams&       params = {})
     {
         if (!AudioSteganographer::valid_phase_params(params))
@@ -67,7 +68,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         const StegoParams& params = {})
     {
         // Output is WAV, so we read it as WAV for extraction
@@ -135,18 +136,19 @@ private:
         return DRFLAC_TRUE;
     }
 
-    [[nodiscard]] static Result<WavData> decode_flac_to_wav(const std::string& path) {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        if (!f) return Result<WavData>::err("FLAC: cannot open '" + path + "'");
+    [[nodiscard]] static Result<WavData> decode_flac_to_wav(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary | std::ios::ate);
+        std::istream& f = *f_owner;
+        if (!f) return Result<WavData>::err("FLAC: cannot open '" + path.name() + "'");
         auto sz = f.tellg();
-        if (sz <= 0) return Result<WavData>::err("FLAC: empty or unreadable '" + path + "'");
+        if (sz <= 0) return Result<WavData>::err("FLAC: empty or unreadable '" + path.name() + "'");
         f.seekg(0);
         std::vector<uint8_t> buf(static_cast<std::size_t>(sz));
         f.read(reinterpret_cast<char*>(buf.data()), sz);
 
         FlacMemory mem{buf.data(), buf.size(), 0};
         drflac* flac = drflac_open(flac_read_cb, flac_seek_cb, flac_tell_cb, &mem, nullptr);
-        if (!flac) return Result<WavData>::err("FLAC: failed to decode '" + path + "'");
+        if (!flac) return Result<WavData>::err("FLAC: failed to decode '" + path.name() + "'");
 
         WavData w;
         w.num_channels = static_cast<uint16_t>(flac->channels);
@@ -175,14 +177,15 @@ private:
         return Result<WavData>::ok(std::move(w));
     }
 
-    [[nodiscard]] static Result<WavData> read_wav_or_flac(const std::string& path) {
+    [[nodiscard]] static Result<WavData> read_wav_or_flac(const crypto::detail::MediaIn& path) {
         // Try reading as WAV first (since our output is WAV)
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<WavData>::err("Cannot open '" + path + "'");
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<WavData>::err("Cannot open '" + path.name() + "'");
 
-        char magic[4];
+        char magic[4] = {};
         f.read(magic, 4);
-        f.close();
+        f_owner.reset();
 
         if (std::string(magic, 4) == "RIFF") {
             // It's a WAV file
@@ -191,12 +194,13 @@ private:
             // It's a FLAC file
             return decode_flac_to_wav(path);
         }
-        return Result<WavData>::err("Unknown audio format in '" + path + "'");
+        return Result<WavData>::err("Unknown audio format in '" + path.name() + "'");
     }
 
-    [[nodiscard]] static Result<WavData> read_wav(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<WavData>::err("WAV: cannot open '" + path + "'");
+    [[nodiscard]] static Result<WavData> read_wav(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<WavData>::err("WAV: cannot open '" + path.name() + "'");
 
         auto read_u32 = [&]() -> uint32_t {
             uint8_t b[4]; f.read(reinterpret_cast<char*>(b), 4);
@@ -252,9 +256,10 @@ private:
         return Result<WavData>::ok(std::move(w));
     }
 
-    [[nodiscard]] static Result<void> write_wav(const std::string& path, const WavData& w) {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("WAV: cannot write '" + path + "'");
+    [[nodiscard]] static Result<void> write_wav(const crypto::detail::MediaOut& path, const WavData& w) {
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("WAV: cannot write '" + path.name() + "'");
 
         uint32_t data_size = static_cast<uint32_t>(w.samples.size() * 2);
         uint32_t file_size = 36 + data_size;

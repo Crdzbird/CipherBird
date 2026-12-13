@@ -8,6 +8,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_dct_qim.hpp"
 
 #include <cmath>
@@ -22,9 +23,9 @@ namespace crypto::stego {
 class ImageSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      Q = 16)
     {
         auto img = read_ppm(cover_path);
@@ -47,9 +48,9 @@ public:
     /// Keyed embed: whitens the stream (no 'CSTG' magic) and scatters the
     /// payload across a key-seeded block permutation. Extract with the same key.
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         std::span<const uint8_t> key,
         int                      Q = 16)
     {
@@ -71,7 +72,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                Q = 16)
     {
         auto img = read_ppm(stego_path);
@@ -85,7 +86,7 @@ public:
 
     /// Keyed extract — supply the same key used at embed time.
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string&       stego_path,
+        const crypto::detail::MediaIn&       stego_path,
         std::span<const uint8_t> key,
         int                      Q = 16)
     {
@@ -104,8 +105,8 @@ public:
     }
 
     [[nodiscard]] static double psnr(
-        const std::string& cover_path,
-        const std::string& stego_path)
+        const crypto::detail::MediaIn& cover_path,
+        const crypto::detail::MediaIn& stego_path)
     {
         auto cov_res = read_ppm(cover_path);
         auto stg_res = read_ppm(stego_path);
@@ -124,9 +125,10 @@ public:
         std::vector<uint8_t> pixels;
     };
 
-    [[nodiscard]] static Result<PpmImage> read_ppm(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<PpmImage>::err("PPM: cannot open '" + path + "'");
+    [[nodiscard]] static Result<PpmImage> read_ppm(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<PpmImage>::err("PPM: cannot open '" + path.name() + "'");
 
         std::string magic;
         f >> magic;
@@ -143,7 +145,7 @@ public:
         f >> maxval;
 
         if (!f || img.w == 0 || img.h == 0)
-            return Result<PpmImage>::err("PPM: invalid header in '" + path + "'");
+            return Result<PpmImage>::err("PPM: invalid header in '" + path.name() + "'");
         if (maxval != 255)
             return Result<PpmImage>::err("PPM: only 8-bit images (maxval=255) supported");
 
@@ -152,7 +154,7 @@ public:
         // DctQimEngine::blue_idx then indexes far out of bounds.
         auto byte_count = checked_image_bytes(img.w, img.h);
         if (!byte_count)
-            return Result<PpmImage>::err("PPM: image dimensions out of range in '" + path + "'");
+            return Result<PpmImage>::err("PPM: image dimensions out of range in '" + path.name() + "'");
 
         char sep;
         f.get(sep);
@@ -161,19 +163,20 @@ public:
         f.read(reinterpret_cast<char*>(img.pixels.data()),
                static_cast<std::streamsize>(img.pixels.size()));
         if (!f)
-            return Result<PpmImage>::err("PPM: truncated pixel data in '" + path + "'");
+            return Result<PpmImage>::err("PPM: truncated pixel data in '" + path.name() + "'");
 
         return Result<PpmImage>::ok(std::move(img));
     }
 
     [[nodiscard]] static Result<void> write_ppm(
-        const std::string&          path,
+        const crypto::detail::MediaOut&          path,
         std::size_t                 w,
         std::size_t                 h,
         const std::vector<uint8_t>& pixels)
     {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("PPM: cannot write '" + path + "'");
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("PPM: cannot write '" + path.name() + "'");
         f << "P6\n" << w << ' ' << h << "\n255\n";
         f.write(reinterpret_cast<const char*>(pixels.data()),
                 static_cast<std::streamsize>(pixels.size()));
@@ -182,7 +185,7 @@ public:
     }
 
 private:
-    static void skip_comments_and_whitespace(std::ifstream& f) {
+    static void skip_comments_and_whitespace(std::istream& f) {
         char c;
         while (f.get(c)) {
             if (c == '#') {

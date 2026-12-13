@@ -35,6 +35,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -57,9 +58,9 @@ public:
     /// @param output_path  destination stego .wav file
     /// @param params       phase coding parameters
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         const StegoParams&       params = {})
     {
         if (!valid_phase_params(params))
@@ -93,7 +94,7 @@ public:
 
     /// Extract the hidden payload from a stego WAV file.
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         const StegoParams& params = {})
     {
         if (!valid_phase_params(params))
@@ -127,8 +128,8 @@ public:
 
     /// Compute Signal-to-Noise Ratio (dB) between cover and stego WAV files.
     [[nodiscard]] static double snr(
-        const std::string& cover_path,
-        const std::string& stego_path)
+        const crypto::detail::MediaIn& cover_path,
+        const crypto::detail::MediaIn& stego_path)
     {
         auto cov_res = read_wav(cover_path);
         auto stg_res = read_wav(stego_path);
@@ -170,9 +171,10 @@ private:
         std::vector<int16_t>  samples; // interleaved if stereo
     };
 
-    [[nodiscard]] static Result<WavData> read_wav(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<WavData>::err("WAV: cannot open '" + path + "'");
+    [[nodiscard]] static Result<WavData> read_wav(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<WavData>::err("WAV: cannot open '" + path.name() + "'");
 
         auto read_u32 = [&]() -> uint32_t {
             uint8_t b[4]; f.read(reinterpret_cast<char*>(b), 4);
@@ -253,16 +255,17 @@ private:
         }
 
         if (!found_data)
-            return Result<WavData>::err("WAV: no data chunk found in '" + path + "'");
+            return Result<WavData>::err("WAV: no data chunk found in '" + path.name() + "'");
         return Result<WavData>::ok(std::move(w));
     }
 
     [[nodiscard]] static Result<void> write_wav(
-        const std::string& path,
+        const crypto::detail::MediaOut& path,
         const WavData&     w)
     {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("WAV: cannot write '" + path + "'");
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("WAV: cannot write '" + path.name() + "'");
 
         uint32_t data_size = static_cast<uint32_t>(w.samples.size() * 2);
         uint32_t file_size = 36 + data_size;

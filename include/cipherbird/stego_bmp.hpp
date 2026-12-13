@@ -8,6 +8,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_dct_qim.hpp"
 
 #include <cstdint>
@@ -21,9 +22,9 @@ namespace crypto::stego {
 class BmpSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      Q = 16,
         std::span<const uint8_t> key = {})
     {
@@ -45,7 +46,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                Q = 16,
         std::span<const uint8_t> key = {})
     {
@@ -60,7 +61,7 @@ public:
 
     /// Width and height of a 24-bit BMP whose every pixel row is present.
     [[nodiscard]] static Result<std::pair<std::size_t, std::size_t>>
-    dimensions(const std::string& path) {
+    dimensions(const crypto::detail::MediaIn& path) {
         using Dims = std::pair<std::size_t, std::size_t>;
         auto img = read_bmp(path);
         if (img.is_err()) return Result<Dims>::err(img.error().message);
@@ -72,8 +73,8 @@ public:
     }
 
     [[nodiscard]] static double psnr(
-        const std::string& cover_path,
-        const std::string& stego_path)
+        const crypto::detail::MediaIn& cover_path,
+        const crypto::detail::MediaIn& stego_path)
     {
         auto a = read_bmp(cover_path);
         auto b = read_bmp(stego_path);
@@ -90,9 +91,10 @@ private:
         std::size_t          row_padding;
     };
 
-    [[nodiscard]] static Result<BmpImage> read_bmp(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<BmpImage>::err("BMP: cannot open '" + path + "'");
+    [[nodiscard]] static Result<BmpImage> read_bmp(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<BmpImage>::err("BMP: cannot open '" + path.name() + "'");
 
         // File header (14 bytes)
         uint8_t fh[14];
@@ -181,15 +183,16 @@ private:
     }
 
     [[nodiscard]] static Result<void> write_bmp(
-        const std::string&          path,
+        const crypto::detail::MediaOut&          path,
         std::size_t                 w,
         std::size_t                 h,
         const std::vector<uint8_t>& pixels,
         const std::vector<uint8_t>& header_data,
         std::size_t                 row_padding)
     {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("BMP: cannot write '" + path + "'");
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("BMP: cannot write '" + path.name() + "'");
 
         // Write original header
         f.write(reinterpret_cast<const char*>(header_data.data()),

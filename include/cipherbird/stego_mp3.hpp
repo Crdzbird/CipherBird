@@ -20,6 +20,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -32,9 +33,9 @@ namespace crypto::stego {
 class Mp3Steganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -72,7 +73,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -97,7 +98,7 @@ public:
         return parse_embed_stream(std::span<const uint8_t>(raw), key);
     }
 
-    [[nodiscard]] static Result<std::size_t> capacity_from_file(const std::string& path) {
+    [[nodiscard]] static Result<std::size_t> capacity_from_file(const crypto::detail::MediaIn& path) {
         auto data_res = read_file(path);
         if (data_res.is_err()) return Result<std::size_t>::err(data_res.error().message);
 
@@ -118,9 +119,10 @@ private:
         std::size_t padding_bytes; // number of usable padding bytes
     };
 
-    [[nodiscard]] static Result<Bytes> read_file(const std::string& path) {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        if (!f) return Result<Bytes>::err("MP3: cannot open '" + path + "'");
+    [[nodiscard]] static Result<Bytes> read_file(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary | std::ios::ate);
+        std::istream& f = *f_owner;
+        if (!f) return Result<Bytes>::err("MP3: cannot open '" + path.name() + "'");
         auto sz = f.tellg();
         f.seekg(0);
         Bytes data(static_cast<std::size_t>(sz));
@@ -128,9 +130,10 @@ private:
         return Result<Bytes>::ok(std::move(data));
     }
 
-    [[nodiscard]] static Result<void> write_file(const std::string& path, const Bytes& data) {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("MP3: cannot write '" + path + "'");
+    [[nodiscard]] static Result<void> write_file(const crypto::detail::MediaOut& path, const Bytes& data) {
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("MP3: cannot write '" + path.name() + "'");
         f.write(reinterpret_cast<const char*>(data.data()),
                 static_cast<std::streamsize>(data.size()));
         if (!f) return Result<void>::err("MP3: write error");

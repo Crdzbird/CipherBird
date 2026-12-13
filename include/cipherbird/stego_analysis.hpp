@@ -28,6 +28,7 @@
 
 #include "types.hpp"
 #include "steganography.hpp"
+#include "detail/media_io.hpp"
 
 #include <sodium.h>
 #include <array>
@@ -71,8 +72,15 @@ class StegoAnalyzer {
 public:
     // 1) Validity ------------------------------------------------------------
     [[nodiscard]] static Result<FileInspection> inspect(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<FileInspection>::err("StegoAnalyzer: cannot open '" + path + "'");
+        return inspect(crypto::detail::MediaIn(path), StegoEngine::detect_format(path));
+    }
+
+    /// inspect() for a carrier claimed to be `claimed`, which may be bytes in
+    /// memory; ext_matches compares the content against the claim.
+    [[nodiscard]] static Result<FileInspection> inspect(const crypto::detail::MediaIn& path, MediaFormat claimed) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<FileInspection>::err("StegoAnalyzer: cannot open '" + path.name() + "'");
         std::vector<uint8_t> head(64, 0);
         f.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
         auto got = static_cast<std::size_t>(f.gcount());
@@ -82,7 +90,7 @@ public:
         f.clear(); f.seekg(0, std::ios::end);
         r.file_size = static_cast<std::size_t>(f.tellg());
         r.format    = sniff(head);
-        r.ext_matches = (r.format == StegoEngine::detect_format(path));
+        r.ext_matches = (r.format == claimed);
         std::string problem;
         if (r.format != MediaFormat::UNKNOWN) {
             problem = body_problem(path, r.format, r.width, r.height);
@@ -94,9 +102,10 @@ public:
     }
 
     // 2) Reference-based tamper detection ------------------------------------
-    [[nodiscard]] static Result<std::array<uint8_t, 32>> content_digest(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<std::array<uint8_t, 32>>::err("StegoAnalyzer: cannot open '" + path + "'");
+    [[nodiscard]] static Result<std::array<uint8_t, 32>> content_digest(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
+        if (!f) return Result<std::array<uint8_t, 32>>::err("StegoAnalyzer: cannot open '" + path.name() + "'");
         crypto_generichash_state st;
         crypto_generichash_init(&st, nullptr, 0, 32);
         std::vector<uint8_t> buf(65536);
@@ -114,7 +123,7 @@ public:
     /// Constant-time compare of the file's current digest against `expected`.
     /// Returns true iff unchanged. `expected` must be 32 bytes.
     [[nodiscard]] static Result<bool>
-    verify_digest(const std::string& path, std::span<const uint8_t> expected) {
+    verify_digest(const crypto::detail::MediaIn& path, std::span<const uint8_t> expected) {
         if (expected.size() != 32)
             return Result<bool>::err("StegoAnalyzer: expected digest must be 32 bytes");
         auto d = content_digest(path);
@@ -125,6 +134,12 @@ public:
 
     // 3) Hidden-data heuristic ----------------------------------------------
     [[nodiscard]] static Result<HiddenDataReport> detect_hidden(const std::string& path) {
+        return detect_hidden(crypto::detail::MediaIn(path), StegoEngine::detect_format(path));
+    }
+
+    /// detect_hidden() for a carrier of format `fmt`, which may be bytes in
+    /// memory.
+    [[nodiscard]] static Result<HiddenDataReport> detect_hidden(const crypto::detail::MediaIn& path, MediaFormat fmt) {
         HiddenDataReport r;
         r.note = "Heuristic, not proof. LSB test targets naive LSB embedding in natural "
                  "images; high-entropy carriers false-positive. cipherbird keyed/whitened "
@@ -132,15 +147,14 @@ public:
                  "NOT evidence of absence.";
 
         // (a) Definitive check for an UNKEYED cipherbird payload.
-        auto payload = StegoEngine::extract(path);
+        auto payload = StegoEngine::extract(path, fmt);
         r.cipherbird_payload = payload.is_ok();
 
         // (b) Read the bytes and run the chi-square LSB attack over the payload
         //     region (skip a plausible header so structural bytes don't dominate).
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return Result<HiddenDataReport>::err("StegoAnalyzer: cannot open '" + path + "'");
-        std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
-                                    std::istreambuf_iterator<char>());
+        auto all = path.read_all();
+        if (!all) return Result<HiddenDataReport>::err("StegoAnalyzer: cannot open '" + path.name() + "'");
+        std::vector<uint8_t> bytes = std::move(*all);
         std::size_t off = header_skip(bytes);
         chi_square_lsb(bytes, off, r);
         return Result<HiddenDataReport>::ok(std::move(r));
@@ -172,7 +186,7 @@ private:
     /// Run the engine's reader for `fmt` over the whole file. Returns an empty
     /// string when the body holds what the header promises, otherwise the
     /// reason. Fills width/height for the image formats that report them.
-    [[nodiscard]] static std::string body_problem(const std::string& path, MediaFormat fmt,
+    [[nodiscard]] static std::string body_problem(const crypto::detail::MediaIn& path, MediaFormat fmt,
                                                   std::size_t& w, std::size_t& h) {
         auto dims = [&](auto res) -> std::string {
             if (res.is_err()) return res.error().message;
@@ -205,10 +219,10 @@ private:
     /// A WAV must hold a fmt chunk and a data chunk whose declared length fits
     /// the bytes that follow it. The embed path clamps a short data chunk, so
     /// this check is stricter than embed on purpose.
-    [[nodiscard]] static std::string wav_problem(const std::string& path) {
-        std::ifstream f(path, std::ios::binary);
-        if (!f) return "WAV: cannot open '" + path + "'";
-        std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    [[nodiscard]] static std::string wav_problem(const crypto::detail::MediaIn& path) {
+        auto all = path.read_all();
+        if (!all) return "WAV: cannot open '" + path.name() + "'";
+        std::vector<uint8_t> b = std::move(*all);
         auto le32 = [&](std::size_t at) {
             return std::size_t(b[at]) | std::size_t(b[at + 1]) << 8
                  | std::size_t(b[at + 2]) << 16 | std::size_t(b[at + 3]) << 24;

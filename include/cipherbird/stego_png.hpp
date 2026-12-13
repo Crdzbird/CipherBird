@@ -13,6 +13,7 @@
 
 #include "stego_types.hpp"
 #include "stego_dct_qim.hpp"
+#include "detail/media_io.hpp"
 
 // stb headers — make all functions static to avoid duplicate symbols
 // when multiple TUs include this header (header-only library).
@@ -50,9 +51,9 @@ namespace crypto::stego {
 class PngSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&   cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&  output_path,
         int                      Q = 16,
         std::span<const uint8_t> key = {})
     {
@@ -74,7 +75,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                Q = 16,
         std::span<const uint8_t> key = {})
     {
@@ -90,7 +91,7 @@ public:
     /// Width and height of a PNG whose chunks fit the file and whose image
     /// data decodes in full.
     [[nodiscard]] static Result<std::pair<std::size_t, std::size_t>>
-    dimensions(const std::string& path) {
+    dimensions(const crypto::detail::MediaIn& path) {
         using Dims = std::pair<std::size_t, std::size_t>;
         auto img = load_image(path);
         if (img.is_err()) return Result<Dims>::err(img.error().message);
@@ -102,8 +103,8 @@ public:
     }
 
     [[nodiscard]] static double psnr(
-        const std::string& cover_path,
-        const std::string& stego_path)
+        const crypto::detail::MediaIn& cover_path,
+        const crypto::detail::MediaIn& stego_path)
     {
         auto a = load_image(cover_path);
         auto b = load_image(stego_path);
@@ -135,15 +136,12 @@ private:
         return saw_iend && pos <= buf.size();
     }
 
-    [[nodiscard]] static Result<RgbImage> load_image(const std::string& path) {
-        // Read file into memory
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        if (!f) return Result<RgbImage>::err("PNG: cannot open '" + path + "'");
-        auto sz = f.tellg();
-        if (sz <= 0) return Result<RgbImage>::err("PNG: empty or unreadable '" + path + "'");
-        f.seekg(0);
-        std::vector<uint8_t> buf(static_cast<std::size_t>(sz));
-        f.read(reinterpret_cast<char*>(buf.data()), sz);
+    [[nodiscard]] static Result<RgbImage> load_image(const crypto::detail::MediaIn& in) {
+        const std::string& path = in.name();
+        auto all = in.read_all();
+        if (!all) return Result<RgbImage>::err("PNG: cannot open '" + path + "'");
+        if (all->empty()) return Result<RgbImage>::err("PNG: empty or unreadable '" + path + "'");
+        std::vector<uint8_t> buf = std::move(*all);
 
         /* Only a PNG reaches the decoder, and only one whose header dims
          * pass the caps: the decoder allocates from the header, so the
@@ -185,7 +183,7 @@ private:
     }
 
     [[nodiscard]] static Result<void> save_png(
-        const std::string&          path,
+        const crypto::detail::MediaOut&     out,
         std::size_t                 w,
         std::size_t                 h,
         const std::vector<uint8_t>& pixels)
@@ -198,11 +196,8 @@ private:
 
         if (!ok) return Result<void>::err("PNG: stb_image_write encode failed");
 
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("PNG: cannot write '" + path + "'");
-        f.write(reinterpret_cast<const char*>(out_buf.data()),
-                static_cast<std::streamsize>(out_buf.size()));
-        if (!f) return Result<void>::err("PNG: write error");
+        if (!out.write_all(out_buf))
+            return Result<void>::err("PNG: cannot write '" + out.name() + "'");
         return Result<void>::ok();
     }
 };

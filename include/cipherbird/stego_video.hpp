@@ -8,6 +8,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_dct_qim.hpp"
 
 #include <cstdint>
@@ -31,7 +32,7 @@ public:
     };
 
     [[nodiscard]] static Result<void> write_crvf(
-        const std::string&                       path,
+        const crypto::detail::MediaOut&                       path,
         const CrvfHeader&                        hdr,
         const std::vector<std::vector<uint8_t>>& frames)
     {
@@ -44,8 +45,9 @@ public:
             if (fr.size() != frame_bytes)
                 return Result<void>::err("CRVF write: frame size mismatch");
 
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("CRVF: cannot write '" + path + "'");
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("CRVF: cannot write '" + path.name() + "'");
 
         write_crvf_header(f, hdr);
         for (const auto& fr : frames)
@@ -57,11 +59,12 @@ public:
     }
 
     [[nodiscard]] static Result<std::pair<CrvfHeader, std::vector<std::vector<uint8_t>>>>
-    read_crvf(const std::string& path)
+    read_crvf(const crypto::detail::MediaIn& path)
     {
-        std::ifstream f(path, std::ios::binary);
+        auto f_owner = path.open(std::ios::binary);
+        std::istream& f = *f_owner;
         if (!f) return Result<std::pair<CrvfHeader,std::vector<std::vector<uint8_t>>>>::err(
-            "CRVF: cannot open '" + path + "'");
+            "CRVF: cannot open '" + path.name() + "'");
 
         auto hdr_res = read_crvf_header(f);
         if (hdr_res.is_err())
@@ -77,12 +80,12 @@ public:
         auto frame_bytes_opt = checked_image_bytes(hdr.width, hdr.height);
         if (!frame_bytes_opt)
             return Result<std::pair<CrvfHeader,std::vector<std::vector<uint8_t>>>>::err(
-                "CRVF: frame dimensions out of range in '" + path + "'");
+                "CRVF: frame dimensions out of range in '" + path.name() + "'");
         const std::size_t frame_bytes = *frame_bytes_opt;
 
         if (hdr.frame_count > detail::MAX_FRAME_COUNT)
             return Result<std::pair<CrvfHeader,std::vector<std::vector<uint8_t>>>>::err(
-                "CRVF: frame_count out of range in '" + path + "'");
+                "CRVF: frame_count out of range in '" + path.name() + "'");
 
         // Cross-check the declared payload against the bytes actually present so
         // a lie in the header can't trigger an over-large allocation.
@@ -97,7 +100,7 @@ public:
         if (!detail::checked_mul(hdr.frame_count, frame_bytes, required)
             || required > remaining)
             return Result<std::pair<CrvfHeader,std::vector<std::vector<uint8_t>>>>::err(
-                "CRVF: truncated frame data in '" + path + "'");
+                "CRVF: truncated frame data in '" + path.name() + "'");
 
         std::vector<std::vector<uint8_t>> frames(hdr.frame_count,
                                                   std::vector<uint8_t>(frame_bytes));
@@ -106,7 +109,7 @@ public:
                    static_cast<std::streamsize>(frame_bytes));
             if (!f)
                 return Result<std::pair<CrvfHeader,std::vector<std::vector<uint8_t>>>>::err(
-                    "CRVF: truncated frame data in '" + path + "'");
+                    "CRVF: truncated frame data in '" + path.name() + "'");
         }
 
         return Result<std::pair<CrvfHeader,std::vector<std::vector<uint8_t>>>>::ok(
@@ -114,9 +117,9 @@ public:
     }
 
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         const StegoParams&       params = {})
     {
         auto vid_res = read_crvf(cover_path);
@@ -139,7 +142,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         const StegoParams& params = {})
     {
         auto vid_res = read_crvf(stego_path);
@@ -166,7 +169,7 @@ public:
     }
 
 private:
-    static void write_crvf_header(std::ofstream& f, const CrvfHeader& hdr) {
+    static void write_crvf_header(std::ostream& f, const CrvfHeader& hdr) {
         f.write("CRVF", 4);
         uint8_t ver = 1;
         f.write(reinterpret_cast<const char*>(&ver), 1);
@@ -178,7 +181,7 @@ private:
         write_u16(f, hdr.pixel_fmt);
     }
 
-    [[nodiscard]] static Result<CrvfHeader> read_crvf_header(std::ifstream& f) {
+    [[nodiscard]] static Result<CrvfHeader> read_crvf_header(std::istream& f) {
         char magic[4];
         f.read(magic, 4);
         if (std::string(magic, 4) != "CRVF")
@@ -204,19 +207,19 @@ private:
         return Result<CrvfHeader>::ok(hdr);
     }
 
-    static void write_u32(std::ofstream& f, uint32_t v) {
+    static void write_u32(std::ostream& f, uint32_t v) {
         uint8_t b[4] = {uint8_t(v), uint8_t(v>>8), uint8_t(v>>16), uint8_t(v>>24)};
         f.write(reinterpret_cast<char*>(b), 4);
     }
-    static void write_u16(std::ofstream& f, uint16_t v) {
+    static void write_u16(std::ostream& f, uint16_t v) {
         uint8_t b[2] = {uint8_t(v), uint8_t(v>>8)};
         f.write(reinterpret_cast<char*>(b), 2);
     }
-    static uint32_t read_u32(std::ifstream& f) {
+    static uint32_t read_u32(std::istream& f) {
         uint8_t b[4]; f.read(reinterpret_cast<char*>(b), 4);
         return uint32_t(b[0]) | uint32_t(b[1])<<8 | uint32_t(b[2])<<16 | uint32_t(b[3])<<24;
     }
-    static uint16_t read_u16(std::ifstream& f) {
+    static uint16_t read_u16(std::istream& f) {
         uint8_t b[2]; f.read(reinterpret_cast<char*>(b), 2);
         return uint16_t(b[0]) | uint16_t(b[1])<<8;
     }

@@ -15,6 +15,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_dct_qim.hpp"  // for DctQimEngine::psnr
 #include "stego_png.hpp"      // for stbi_load_from_memory (PSNR only)
 
@@ -30,9 +31,9 @@ namespace crypto::stego {
 class GifSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -55,7 +56,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -72,14 +73,14 @@ public:
     /// descriptor declares is present in a properly terminated LZW stream.
     /// Stricter than embed(), which pads a short stream with index 0.
     [[nodiscard]] static Result<std::pair<std::size_t, std::size_t>>
-    dimensions(const std::string& path) {
+    dimensions(const crypto::detail::MediaIn& path) {
         using Dims = std::pair<std::size_t, std::size_t>;
         auto gif = parse_gif(path);
         if (gif.is_err()) return Result<Dims>::err(gif.error().message);
         const auto& g = gif.value();
         if (!g.complete)
             return Result<Dims>::err("GIF: image data ends before all "
-                + std::to_string(std::size_t(g.width) * g.height) + " pixels in '" + path + "'");
+                + std::to_string(std::size_t(g.width) * g.height) + " pixels in '" + path.name() + "'");
         return Result<Dims>::ok({ g.width, g.height });
     }
 
@@ -90,16 +91,14 @@ public:
     }
 
     [[nodiscard]] static double psnr(
-        const std::string& cover_path,
-        const std::string& stego_path)
+        const crypto::detail::MediaIn& cover_path,
+        const crypto::detail::MediaIn& stego_path)
     {
         // Use stb_image for PSNR calculation (decodes both GIF formats)
-        auto load = [](const std::string& p) -> std::vector<uint8_t> {
-            std::ifstream f(p, std::ios::binary | std::ios::ate);
-            if (!f) return {};
-            auto sz = f.tellg(); f.seekg(0);
-            std::vector<uint8_t> buf(static_cast<std::size_t>(sz));
-            f.read(reinterpret_cast<char*>(buf.data()), sz);
+        auto load = [](const crypto::detail::MediaIn& p) -> std::vector<uint8_t> {
+            auto all = p.read_all();
+            if (!all) return {};
+            std::vector<uint8_t> buf = std::move(*all);
             int w, h, c;
             if (!stbi_info_from_memory(buf.data(), int(buf.size()), &w, &h, &c)) return {};
             const auto byte_count = (w > 0 && h > 0)
@@ -127,11 +126,12 @@ private:
 
     // ── GIF Parser ───────────────────────────────────────────────────────────
 
-    [[nodiscard]] static Result<GifData> parse_gif(const std::string& path) {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        if (!f) return Result<GifData>::err("GIF: cannot open '" + path + "'");
+    [[nodiscard]] static Result<GifData> parse_gif(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary | std::ios::ate);
+        std::istream& f = *f_owner;
+        if (!f) return Result<GifData>::err("GIF: cannot open '" + path.name() + "'");
         auto sz = f.tellg(); f.seekg(0);
-        if (sz <= 0) return Result<GifData>::err("GIF: empty or unreadable '" + path + "'");
+        if (sz <= 0) return Result<GifData>::err("GIF: empty or unreadable '" + path.name() + "'");
         Bytes data(static_cast<std::size_t>(sz));
         f.read(reinterpret_cast<char*>(data.data()), sz);
 
@@ -419,10 +419,11 @@ private:
     // ── GIF Writer ───────────────────────────────────────────────────────────
 
     [[nodiscard]] static Result<void> write_gif(
-        const std::string& path, const GifData& g)
+        const crypto::detail::MediaOut& path, const GifData& g)
     {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("GIF: cannot write '" + path + "'");
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("GIF: cannot write '" + path.name() + "'");
 
         auto wu16 = [&](uint16_t v) {
             uint8_t b[2] = {uint8_t(v), uint8_t(v >> 8)};

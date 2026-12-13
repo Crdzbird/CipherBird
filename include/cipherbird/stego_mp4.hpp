@@ -20,6 +20,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -32,9 +33,9 @@ namespace crypto::stego {
 class Mp4Steganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -66,7 +67,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -95,9 +96,10 @@ private:
         0x45, 0x47, 0x4F, 0x55, 0x55, 0x49, 0x44, 0x00
     };
 
-    [[nodiscard]] static Result<Bytes> read_file(const std::string& path) {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        if (!f) return Result<Bytes>::err("MP4: cannot open '" + path + "'");
+    [[nodiscard]] static Result<Bytes> read_file(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary | std::ios::ate);
+        std::istream& f = *f_owner;
+        if (!f) return Result<Bytes>::err("MP4: cannot open '" + path.name() + "'");
         auto sz = f.tellg();
         f.seekg(0);
         Bytes data(static_cast<std::size_t>(sz));
@@ -105,9 +107,10 @@ private:
         return Result<Bytes>::ok(std::move(data));
     }
 
-    [[nodiscard]] static Result<void> write_file(const std::string& path, const Bytes& data) {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("MP4: cannot write '" + path + "'");
+    [[nodiscard]] static Result<void> write_file(const crypto::detail::MediaOut& path, const Bytes& data) {
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("MP4: cannot write '" + path.name() + "'");
         f.write(reinterpret_cast<const char*>(data.data()),
                 static_cast<std::streamsize>(data.size()));
         if (!f) return Result<void>::err("MP4: write error");

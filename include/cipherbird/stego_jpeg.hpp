@@ -25,6 +25,7 @@
  */
 
 #include "stego_types.hpp"
+#include "detail/media_io.hpp"
 #include "stego_png.hpp"  // stb_image / stb_image_write (with STBI_ONLY_JPEG enabled)
 
 #include <algorithm>
@@ -41,9 +42,9 @@ namespace crypto::stego {
 class JpegSteganographer {
 public:
     [[nodiscard]] static Result<void> embed(
-        const std::string&       cover_path,
+        const crypto::detail::MediaIn&       cover_path,
         std::span<const uint8_t> payload,
-        const std::string&       output_path,
+        const crypto::detail::MediaOut&       output_path,
         int                      /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -66,7 +67,7 @@ public:
     }
 
     [[nodiscard]] static Result<Bytes> extract(
-        const std::string& stego_path,
+        const crypto::detail::MediaIn& stego_path,
         int                /*Q*/ = 16,
         std::span<const uint8_t> key = {})
     {
@@ -86,7 +87,7 @@ public:
         return parse_embed_stream(std::span<const uint8_t>(raw.value()), key);
     }
 
-    [[nodiscard]] static Result<std::size_t> capacity_from_file(const std::string& path) {
+    [[nodiscard]] static Result<std::size_t> capacity_from_file(const crypto::detail::MediaIn& path) {
         auto file_data = read_file(path);
         if (file_data.is_err()) return Result<std::size_t>::err(file_data.error().message);
 
@@ -102,11 +103,12 @@ public:
 private:
     // ── File I/O ──────────────────────────────────────────────────────────────
 
-    [[nodiscard]] static Result<Bytes> read_file(const std::string& path) {
-        std::ifstream f(path, std::ios::binary | std::ios::ate);
-        if (!f) return Result<Bytes>::err("JPEG: cannot open '" + path + "'");
+    [[nodiscard]] static Result<Bytes> read_file(const crypto::detail::MediaIn& path) {
+        auto f_owner = path.open(std::ios::binary | std::ios::ate);
+        std::istream& f = *f_owner;
+        if (!f) return Result<Bytes>::err("JPEG: cannot open '" + path.name() + "'");
         auto sz = f.tellg();
-        if (sz <= 0) return Result<Bytes>::err("JPEG: empty or unreadable '" + path + "'");
+        if (sz <= 0) return Result<Bytes>::err("JPEG: empty or unreadable '" + path.name() + "'");
         f.seekg(0);
         Bytes data(static_cast<std::size_t>(sz));
         f.read(reinterpret_cast<char*>(data.data()), sz);
@@ -114,9 +116,10 @@ private:
         return Result<Bytes>::ok(std::move(data));
     }
 
-    [[nodiscard]] static Result<void> write_file(const std::string& path, const Bytes& data) {
-        std::ofstream f(path, std::ios::binary);
-        if (!f) return Result<void>::err("JPEG: cannot write '" + path + "'");
+    [[nodiscard]] static Result<void> write_file(const crypto::detail::MediaOut& path, const Bytes& data) {
+        auto f_owner = path.open();
+        std::ostream& f = *f_owner;
+        if (!f) return Result<void>::err("JPEG: cannot write '" + path.name() + "'");
         f.write(reinterpret_cast<const char*>(data.data()),
                 static_cast<std::streamsize>(data.size()));
         if (!f) return Result<void>::err("JPEG: write error");
