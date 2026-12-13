@@ -34,7 +34,9 @@
 #include "hybrid_kem.hpp"
 #include "sntrup_x25519.hpp"
 #include "hybrid_sig.hpp"
+#ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 #include "media_entropy.hpp"
+#endif
 #include "keyring.hpp"
 #include "shamir.hpp"
 #include "keccak.hpp"
@@ -278,9 +280,14 @@ private:
 
     [[nodiscard]] static Result<SecureBuffer>
     master_from_file(const std::filesystem::path& p) {
+#ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
         auto e = entropy::MediaEntropy::from_file_deterministic(p);
         if (e.is_err()) return Result<SecureBuffer>::err(e.error().message);
         return Result<SecureBuffer>::ok(std::move(e.value().derive_all().vault_master_key));
+#else
+        (void)p;
+        return Result<SecureBuffer>::err("Suite: file-as-key needs media entropy, not available in this profile");
+#endif
     }
 
     // magic | ver | suite | kem_ct_len(4) | kem_ct | inner

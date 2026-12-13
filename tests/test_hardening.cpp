@@ -13,7 +13,7 @@
 
 #include "test_framework.hpp"
 
-#if defined(CIPHERBIRD_HAS_OPENSSL) && defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
+#if defined(CIPHERBIRD_HAS_OPENSSL) && defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
 #include <cipherbird/flagship.hpp>
 #include <cipherbird/suite.hpp>
 #endif
@@ -210,7 +210,7 @@ std::vector<uint8_t> huge_sig_inner() {
 }
 
 // Suite signed envelope: sig_len near 2^32 must not wrap the bounds check.
-#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
+#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
 TEST("hardening/suite/huge-sig-len-rejected") {
     auto rk = crypto::pq::HybridKem::generate_keypair();
     auto sk = crypto::pq::HybridSig::generate_keypair();
@@ -293,13 +293,13 @@ void run_tests_hardening() {
     RUN("hardening/asym-vault/short-sender-box-key-rejected-by-open");
     RUN("hardening/asym-vault/short-recipient-key-rejected-by-seal");
 #if defined(CIPHERBIRD_HAS_OPENSSL) && defined(CIPHERBIRD_HAS_PQ)
-#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
+#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
     RUN("hardening/suite/huge-sig-len-rejected");
 #endif
-#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
+#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
     RUN("hardening/suite/huge-kem-ct-len-rejected");
 #endif
-#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
+#if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
     RUN("hardening/flagship/huge-sig-len-rejected");
 #endif
 #endif

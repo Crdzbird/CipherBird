@@ -679,7 +679,7 @@ CRYPTO_API CryptoBufferResult cipherbird_molecular_open_with_key(
 #endif // CIPHERBIRD_HAS_OPENSSL
 
 // ── Suite — one-call advanced combinations ──────────────────────────────────
-#if defined(CIPHERBIRD_HAS_OPENSSL) && defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
+#if defined(CIPHERBIRD_HAS_OPENSSL) && defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
 namespace {
 // Serialise Shamir shares to a flat blob: each record = index(1) | ylen(4 LE) | y.
 CryptoBuffer serialise_shares(const std::vector<crypto::Shamir::Share>& shares) {
@@ -4655,6 +4655,10 @@ CRYPTO_API CryptoBufferResult cipherbird_fips_hpke_p256_open(
 CRYPTO_API const char* cipherbird_version(void) {
     return "3.0.0";
 }
+
+#ifdef CIPHERBIRD_PROFILE_CORE
+#include "cipherbird_core_stubs.inc"
+#endif
 
 } // extern "C"
 

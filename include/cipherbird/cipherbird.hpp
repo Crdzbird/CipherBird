@@ -167,7 +167,7 @@
 #include "molecular_vault.hpp"    // → max-assurance layered vault (cascade + Argon2id + committing)
 #include "session.hpp"        // → PQ forward-secret ratchet over the native combiner (v1)
 #include "flagship.hpp"        // → Flagship / Fortress sealed-messaging tiers (needs OpenSSL + PQ)
-#include "suite.hpp"             // → Suite v1: one-call combinations (needs OpenSSL, PQ, media entropy)
+#include "suite.hpp"             // Suite v1: one-call combinations (file-as-key needs media entropy)
 #endif
 #endif
 

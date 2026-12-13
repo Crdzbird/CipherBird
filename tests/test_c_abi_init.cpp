@@ -300,6 +300,28 @@ TEST("c-abi/contract/drbg-and-fortuna-in-every-sodium-profile") {
 }
 #endif
 
+#ifdef CIPHERBIRD_PROFILE_CORE
+/// The core profile exports every function of the header; the ones it
+/// compiles out fail with a clear message instead of a missing symbol.
+TEST("c-abi/core/excluded-functions-fail-cleanly") {
+    REQUIRE(cipherbird_init() == 0);
+    const uint8_t payload[] = { 1, 2, 3 };
+    auto r = cipherbird_stego_embed("in.ppm", payload, sizeof payload, "out.ppm");
+    CHECK(r.ok == 0);
+    REQUIRE(r.error != nullptr);
+    CHECK(std::string(r.error) == "not available in the core profile");
+    cipherbird_str_free(r.error);
+    char* err = nullptr;
+    CHECK(cipherbird_entropy_from_file("x.png", &err) == nullptr);
+    REQUIRE(err != nullptr);
+    cipherbird_str_free(err);
+    auto h = cipherbird_entropy_assess_file_health("x.png", 0);
+    REQUIRE(h.error != nullptr);
+    cipherbird_str_free(h.error);
+    CHECK(cipherbird_stego_capacity("x.png") == 0);
+}
+#endif
+
 void run_tests_c_abi_init() {
 #if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
     RUN("c-abi/threshold/share-length-near-u32-max-rejected");
@@ -309,6 +331,9 @@ void run_tests_c_abi_init() {
     RUN("c-abi/vault/create-rejects-short-master-key");
 #endif
     RUN("c-abi/init/success-returns-zero");
+#ifdef CIPHERBIRD_PROFILE_CORE
+    RUN("c-abi/core/excluded-functions-fail-cleanly");
+#endif
     RUN("c-abi/contract/null-pointer-with-length-is-an-error");
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
     RUN("c-abi/contract/empty-success-is-not-null");

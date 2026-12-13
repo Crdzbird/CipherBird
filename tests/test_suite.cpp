@@ -182,6 +182,7 @@ TEST("suite/rejects-unknown-suite-id") {
 }
 
 // ── File-as-key ─────────────────────────────────────────────────────────
+#ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 TEST("suite/file/roundtrip-and-wrong-file-fails") {
     ScratchFile a("cipherbird_suite_key_a.bin");
     auto pt = bytes("launch codes");
@@ -197,6 +198,12 @@ TEST("suite/file/roundtrip-and-wrong-file-fails") {
     CHECK_ERR(Suite::open_with_file(env.value().span(), b, aad));
     std::error_code ec; std::filesystem::remove(b, ec);
 }
+#else
+TEST("suite/file/unavailable-without-media-entropy") {
+    ScratchFile a("cipherbird_suite_key_a.bin");
+    CHECK_ERR(Suite::seal_with_file(bytes("launch codes"), a.p, aad));
+}
+#endif
 
 // ── Keyring-guarded ─────────────────────────────────────────────────────
 TEST("suite/keyring/either-slot-opens") {
@@ -284,7 +291,11 @@ void run_tests_suite() {
     RUN("suite/pq/sntrup-roundtrip");
     RUN("suite/signed-pq/sntrup-roundtrip");
     RUN("suite/pq/cross-kem-rejected");
+#ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
     RUN("suite/file/roundtrip-and-wrong-file-fails");
+#else
+    RUN("suite/file/unavailable-without-media-entropy");
+#endif
     RUN("suite/keyring/either-slot-opens");
     RUN("suite/keyring/wrong-factor-fails");
     RUN("suite/threshold/any-k-of-n-opens");

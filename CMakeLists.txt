@@ -60,10 +60,14 @@ endif()
 # keeps only operations the OpenSSL FIPS Provider performs in approved mode:
 # every libsodium-backed primitive is compiled out and libsodium remains
 # linked only for sodium_mlock and sodium_memzero.
-set(CIPHERBIRD_PROFILE "full" CACHE STRING "Build profile: full, bank or fips")
-set_property(CACHE CIPHERBIRD_PROFILE PROPERTY STRINGS full bank fips)
-if(NOT CIPHERBIRD_PROFILE MATCHES "^(full|bank|fips)$")
-    message(FATAL_ERROR "CIPHERBIRD_PROFILE must be full, bank or fips (got ${CIPHERBIRD_PROFILE})")
+# core is full without steganography and media entropy: a smaller engine for
+# apps that do not need them. It exports every function of the header; the
+# ones it lacks return a "not available in the core profile" error, so every
+# binding loads it unchanged.
+set(CIPHERBIRD_PROFILE "full" CACHE STRING "Build profile: full, core, bank or fips")
+set_property(CACHE CIPHERBIRD_PROFILE PROPERTY STRINGS full core bank fips)
+if(NOT CIPHERBIRD_PROFILE MATCHES "^(full|core|bank|fips)$")
+    message(FATAL_ERROR "CIPHERBIRD_PROFILE must be full, core, bank or fips (got ${CIPHERBIRD_PROFILE})")
 endif()
 message(STATUS "cipherbird: build profile ${CIPHERBIRD_PROFILE}")
 
@@ -167,6 +171,9 @@ endif()
 if(CIPHERBIRD_PROFILE STREQUAL "full")
     set(_CIPHERBIRD_PROFILE_DEFS CIPHERBIRD_HAS_SODIUM_CRYPTO=1
         CIPHERBIRD_HAS_STEGO=1 CIPHERBIRD_HAS_MEDIA_ENTROPY=1 CIPHERBIRD_HAS_NATIVE_COMBINERS=1)
+elseif(CIPHERBIRD_PROFILE STREQUAL "core")
+    set(_CIPHERBIRD_PROFILE_DEFS CIPHERBIRD_HAS_SODIUM_CRYPTO=1
+        CIPHERBIRD_HAS_NATIVE_COMBINERS=1 CIPHERBIRD_PROFILE_CORE=1)
 elseif(CIPHERBIRD_PROFILE STREQUAL "bank")
     set(_CIPHERBIRD_PROFILE_DEFS CIPHERBIRD_HAS_SODIUM_CRYPTO=1 CIPHERBIRD_PROFILE_BANK=1)
 else()
@@ -292,7 +299,9 @@ if(CIPHERBIRD_BUILD_TESTS)
     set(_MEDIA_TESTS media_entropy entropy_health entropy_live)
     set(_COMBINER_TESTS molecular_vault triple_hybrid_kem triple_sig sntrup_x25519 suite flagship hybrid session cb1_token)
     set(_EXCLUDED_TESTS "")
-    if(NOT CIPHERBIRD_PROFILE STREQUAL "full")
+    if(CIPHERBIRD_PROFILE STREQUAL "core")
+        list(APPEND _EXCLUDED_TESTS ${_STEGO_TESTS} ${_MEDIA_TESTS})
+    elseif(NOT CIPHERBIRD_PROFILE STREQUAL "full")
         list(APPEND _EXCLUDED_TESTS ${_STEGO_TESTS} ${_MEDIA_TESTS} ${_COMBINER_TESTS})
     endif()
     if(CIPHERBIRD_PROFILE STREQUAL "fips")
@@ -393,7 +402,11 @@ if(CIPHERBIRD_BUILD_BRIDGE)
             target_link_directories(cipherbird_c PRIVATE ${OPENSSL_LIBRARY_DIRS})
         endif()
     endif()
-    target_compile_options(cipherbird_c PRIVATE -Wall -Wextra -O2)
+    # -Os for the bridge: its own code is glue and parsing, and measured as
+    # fast at -Os as at -O2 while smaller (the crypto inside the dependency
+    # archives keeps their own flags). Per-function sections let the linker
+    # drop whatever the exported C ABI does not reach.
+    target_compile_options(cipherbird_c PRIVATE -Wall -Wextra -Os -ffunction-sections -fdata-sections)
 
     set_target_properties(cipherbird_c PROPERTIES
         OUTPUT_NAME cipherbird_c
@@ -463,11 +476,12 @@ if(CIPHERBIRD_BUILD_BRIDGE)
             # Export ONLY the cipherbird_* C ABI; hide all statically-linked
             # dependency symbols (liboqs/blst/…) → minimal surface.
             target_link_options(cipherbird_c PRIVATE
-                "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/bridge/exported_symbols.txt")
+                "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/bridge/exported_symbols.txt"
+                -Wl,-dead_strip -Wl,-x)
         else()
             # ELF: full RELRO, non-exec stack, and restrict exports to the C ABI.
             target_link_options(cipherbird_c PRIVATE
-                -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack
+                -Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack -Wl,--gc-sections
                 "-Wl,--version-script,${CMAKE_CURRENT_SOURCE_DIR}/bridge/version_script.map")
         endif()
     endif()
