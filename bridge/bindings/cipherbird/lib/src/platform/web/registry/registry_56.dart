@@ -1,88 +1,79 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry56 = {
-  'cipherbird_fips_p256_ecdh':
+  'cipherbird_fips_hkdf':
       (
-        Pointer<NativeType> privateKey,
-        int skLen,
-        Pointer<NativeType> peerPublic,
-        int pkLen,
+        int hash,
+        Pointer<NativeType> ikm,
+        int ikmLen,
+        Pointer<NativeType> salt,
+        int saltLen,
+        Pointer<NativeType> info,
+        int infoLen,
+        int outLen,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_p256_ecdh',
+        '_cbw_cipherbird_fips_hkdf',
         [
-          privateKey.address.toJS,
-          skLen.toJS,
-          peerPublic.address.toJS,
-          pkLen.toJS,
+          hash.toJS,
+          ikm.address.toJS,
+          ikmLen.toJS,
+          salt.address.toJS,
+          saltLen.toJS,
+          info.address.toJS,
+          infoLen.toJS,
+          outLen.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_fips_p256_sign':
+  'cipherbird_fips_pbkdf2':
       (
-        Pointer<NativeType> privateKey,
-        int skLen,
-        Pointer<NativeType> message,
-        int msgLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_p256_sign',
-        [
-          privateKey.address.toJS,
-          skLen.toJS,
-          message.address.toJS,
-          msgLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_fips_p256_verify':
-      (
-        Pointer<NativeType> publicKey,
-        int pkLen,
-        Pointer<NativeType> message,
-        int msgLen,
-        Pointer<NativeType> signature,
-        int sigLen,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_fips_p256_verify', [
-        publicKey.address.toJS,
-        pkLen.toJS,
-        message.address.toJS,
-        msgLen.toJS,
-        signature.address.toJS,
-        sigLen.toJS,
-      ]),
-  'cipherbird_fips_p256_public_key':
-      (Pointer<NativeType> privateKey, int skLen) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_fips_p256_public_key',
-            [privateKey.address.toJS, skLen.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_fips_envelope_create': (Pointer<NativeType> outError) =>
-      Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_fips_envelope_create', [
-          outError.address.toJS,
-        ]),
-      ),
-  'cipherbird_fips_envelope_deserialise':
-      (Pointer<NativeType> blob, int blobLen, Pointer<NativeType> outError) =>
-          Pointer<Void>._(
-            WebEngine.current.callInt(
-              '_cbw_cipherbird_fips_envelope_deserialise',
-              [blob.address.toJS, blobLen.toJS, outError.address.toJS],
-            ),
-          ),
-  'cipherbird_fips_envelope_add_passphrase_slot':
-      (
-        Pointer<NativeType> h,
-        Pointer<NativeType> passphrase,
-        int len,
+        int hash,
+        Pointer<NativeType> password,
+        int passwordLen,
+        Pointer<NativeType> salt,
+        int saltLen,
         int iterations,
+        int outLen,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_fips_envelope_add_passphrase_slot',
-        [h.address.toJS, passphrase.address.toJS, len.toJS, iterations.toJS],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
+        '_cbw_cipherbird_fips_pbkdf2',
+        [
+          hash.toJS,
+          password.address.toJS,
+          passwordLen.toJS,
+          salt.address.toJS,
+          saltLen.toJS,
+          iterations.toJS,
+          outLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fips_random': (int n) => WebEngine.current.callStruct(
+    '_cbw_cipherbird_fips_random',
+    [n.toJS],
+    CipherBirdBufferResult.size,
+    CipherBirdBufferResult._new,
+  ),
+  'cipherbird_fips_aes_gcm_encrypt':
+      (
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> pt,
+        int ptLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_fips_aes_gcm_encrypt',
+        [
+          key.address.toJS,
+          keyLen.toJS,
+          pt.address.toJS,
+          ptLen.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
       ),
 };

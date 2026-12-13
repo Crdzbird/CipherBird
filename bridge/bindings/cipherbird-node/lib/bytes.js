@@ -1,9 +1,10 @@
 /*
  * Steganography, the composed seals and media entropy on bytes instead of
- * files: the same engine entry points over a scratch file, so a carrier
- * held in memory works without the caller managing paths. The format names
- * the carrier's container; it is a MediaFormat name ('pngImage'), its wire
- * value, or a bare extension ('png').
+ * files. Steganography calls the engine's byte functions, so the carrier
+ * never reaches the disk; the composed seals and media entropy still run
+ * the path entry points over a scratch file. The format names the carrier's
+ * container; it is a MediaFormat name ('pngImage'), its wire value, or a
+ * bare extension ('png').
  */
 'use strict';
 const { withScratch } = require('./scratch');
@@ -28,35 +29,36 @@ module.exports = (api) => {
     throw new TypeError(`cipherbird: unknown media format ${String(format)}`);
   };
   const ext = MediaFormat.extensionOf;
-  const embedTo = (cover, format, write) => withScratch((s) => {
-    const out = s.reserve(ext(format));
-    write(s.put(ext(format), cover), out);
-    return s.take(out);
-  });
+  /** The wire value the engine's byte functions take for a format. */
+  MediaFormat.wireValueOf = (format) => {
+    if (typeof format === 'number') return MediaFormat[format] === undefined ? 0xff : format;
+    const e = ext(format) === 'jpeg' ? 'jpg' : ext(format);
+    const name = Object.keys(EXTENSIONS).find((k) => k !== 'unknown' && EXTENSIONS[k] === e);
+    return name === undefined ? 0xff : MediaFormat[name];
+  };
+  const wire = MediaFormat.wireValueOf;
+  const sb = api._stegoBytes;
 
   return {
     /** Embed `payload` into `cover` and return the carrier bytes. */
-    stegoEmbedBytes: (cover, format, payload) => embedTo(cover, format, (c, o) => api.stegoEmbed(c, payload, o)),
+    stegoEmbedBytes: (cover, format, payload) => sb.embed(cover, wire(format), payload),
     /** Extract the payload hidden in `stego`. */
-    stegoExtractBytes: (stego, format) => withScratch((s) => api.stegoExtract(s.put(ext(format), stego))),
+    stegoExtractBytes: (stego, format) => sb.extract(stego, wire(format)),
     /** The payload capacity of `cover` in bytes. */
-    stegoCapacityOf: (cover, format) => withScratch((s) => api.stegoCapacity(s.put(ext(format), cover))),
+    stegoCapacityOf: (cover, format) => sb.capacity(cover, wire(format)),
     /** Structural validity and true format of `bytes`. */
-    stegoInspectBytes: (bytes, format) => withScratch((s) => api.StegoAdvanced.inspect(s.put(ext(format), bytes))),
+    stegoInspectBytes: (bytes, format) => sb.inspect(bytes, wire(format)),
     /** Probe `bytes` for hidden data; see StegoAdvanced.detectHidden for the caveats. */
-    stegoDetectHiddenBytes: (bytes, format) => withScratch((s) => api.StegoAdvanced.detectHidden(s.put(ext(format), bytes))),
+    stegoDetectHiddenBytes: (bytes, format) => sb.detectHidden(bytes, wire(format)),
     /** Digest of the decoded content of `bytes`. */
-    stegoContentDigestOf: (bytes, format) => withScratch((s) => api.StegoAdvanced.contentDigest(s.put(ext(format), bytes))),
+    stegoContentDigestOf: (bytes, format) => { wire(format); return sb.contentDigest(bytes); },
     /** StegoAdvanced.embedKeyed on bytes: placement permuted under `key`. */
-    stegoEmbedKeyedBytes: (cover, format, payload, key) =>
-      embedTo(cover, format, (c, o) => api.StegoAdvanced.embedKeyed(c, payload, o, key)),
-    stegoExtractKeyedBytes: (stego, format, key) =>
-      withScratch((s) => api.StegoAdvanced.extractKeyed(s.put(ext(format), stego), key)),
+    stegoEmbedKeyedBytes: (cover, format, payload, key) => sb.embedKeyed(cover, wire(format), payload, key),
+    stegoExtractKeyedBytes: (stego, format, key) => sb.extractKeyed(stego, wire(format), key),
     /** StegoAdvanced.embedEncrypted on bytes: sealed under `masterKey`, then hidden. */
     stegoEmbedEncryptedBytes: (cover, format, plaintext, masterKey) =>
-      embedTo(cover, format, (c, o) => api.StegoAdvanced.embedEncrypted(c, plaintext, o, masterKey)),
-    stegoExtractDecryptBytes: (stego, format, masterKey) =>
-      withScratch((s) => api.StegoAdvanced.extractDecrypt(s.put(ext(format), stego), masterKey)),
+      sb.embedEncrypted(cover, wire(format), plaintext, masterKey),
+    stegoExtractDecryptBytes: (stego, format, masterKey) => sb.extractDecrypt(stego, wire(format), masterKey),
 
     /** Composed.physicalSeal on bytes; returns the carrier. */
     physicalSealBytes: ({ keyMedia, keyMediaFormat, plaintext, cover, coverFormat, aad = null }) => withScratch((s) => {

@@ -270,6 +270,8 @@ export type MediaFormatRef = MediaFormatName | number | string;
 export const MediaFormat: { [value: number]: MediaFormatName } & { [name in MediaFormatName]: number } & {
   extensions: { [name in MediaFormatName]: string };
   extensionOf(format: MediaFormatRef): string;
+  /** The wire value the engine's byte functions take; 255 for an unknown format. */
+  wireValueOf(format: MediaFormatRef): number;
 };
 export interface FileInspection {
   parses: boolean; format: MediaFormatName; extensionMatches: boolean; width: number; height: number; fileSize: number; detail: string;

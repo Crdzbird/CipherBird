@@ -193,8 +193,11 @@ console.log(verdict.summary);
 const envelope = cipherbird.recipe().withKeySource(new cipherbird.KeyBytesSource(photo)).seal(secret);
 ```
 
-Bytes pass through a private temporary directory that is overwritten and
-removed after each call.
+The steganography methods hand the bytes to the engine, which reads the
+carrier from memory and returns the carrier it writes, so nothing reaches
+a file. The composed seals and media entropy pass the bytes through a
+private temporary directory that is overwritten and removed after each
+call. `MediaFormat.wireValueOf` gives the wire value a format maps to.
 
 ## Live entropy
 

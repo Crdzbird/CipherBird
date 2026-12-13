@@ -1,94 +1,94 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry49 = {
-  'cipherbird_keyring_set_hardware_blob':
+  'cipherbird_drbg_instantiate':
       (
-        Pointer<NativeType> kr,
-        int index,
-        Pointer<NativeType> blob,
-        int blobLen,
-      ) => WebEngine.current.callInt(
-        '_cbw_cipherbird_keyring_set_hardware_blob',
-        [kr.address.toJS, index.toJS, blob.address.toJS, blobLen.toJS],
-      ),
-  'cipherbird_keyring_slot_type': (Pointer<NativeType> kr, int index) =>
-      WebEngine.current.callInt('_cbw_cipherbird_keyring_slot_type', [
-        kr.address.toJS,
-        index.toJS,
-      ]),
-  'cipherbird_keyring_hardware_slot':
-      (
-        Pointer<NativeType> kr,
-        int index,
-        Pointer<NativeType> outKeyId,
-        Pointer<NativeType> outBlob,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_keyring_hardware_slot', [
-        kr.address.toJS,
-        index.toJS,
-        outKeyId.address.toJS,
-        outBlob.address.toJS,
-      ]),
-  'cipherbird_keyring_unlock_with_hardware':
-      (
-        Pointer<NativeType> kr,
-        int index,
-        Pointer<NativeType> factor,
-        int factorLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_keyring_unlock_with_hardware',
-        [kr.address.toJS, index.toJS, factor.address.toJS, factorLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_keyring_unlock_with_passphrase':
-      (Pointer<NativeType> kr, Pointer<NativeType> passphrase) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_keyring_unlock_with_passphrase',
-            [kr.address.toJS, passphrase.address.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_keyring_free': (Pointer<NativeType> kr) => WebEngine.current
-      .callVoid('_cbw_cipherbird_keyring_free', [kr.address.toJS]),
-  'cipherbird_xwing_keygen': () => WebEngine.current.callStruct(
-    '_cbw_cipherbird_xwing_keygen',
-    [],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_xwing_keypair_from_seed':
-      (Pointer<NativeType> seed, int seedLen) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xwing_keypair_from_seed',
-        [seed.address.toJS, seedLen.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
-  'cipherbird_xwing_encapsulate':
-      (
-        Pointer<NativeType> publicKey,
-        int pkLen,
+        Pointer<NativeType> entropy,
+        int entropyLen,
+        Pointer<NativeType> nonce,
+        int nonceLen,
+        Pointer<NativeType> personalization,
+        int persoLen,
         Pointer<NativeType> outError,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xwing_encapsulate',
-        [publicKey.address.toJS, pkLen.toJS, outError.address.toJS],
-        CipherBirdKemEncapsResult.size,
-        CipherBirdKemEncapsResult._new,
+      ) => Pointer<Void>._(
+        WebEngine.current.callInt('_cbw_cipherbird_drbg_instantiate', [
+          entropy.address.toJS,
+          entropyLen.toJS,
+          nonce.address.toJS,
+          nonceLen.toJS,
+          personalization.address.toJS,
+          persoLen.toJS,
+          outError.address.toJS,
+        ]),
       ),
-  'cipherbird_xwing_decapsulate':
+  'cipherbird_drbg_generate':
       (
-        Pointer<NativeType> ciphertext,
-        int ctLen,
-        Pointer<NativeType> secretKey,
-        int skLen,
+        Pointer<NativeType> h,
+        int numBytes,
+        Pointer<NativeType> additional,
+        int additionalLen,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xwing_decapsulate',
+        '_cbw_cipherbird_drbg_generate',
         [
-          ciphertext.address.toJS,
-          ctLen.toJS,
-          secretKey.address.toJS,
-          skLen.toJS,
+          h.address.toJS,
+          numBytes.toJS,
+          additional.address.toJS,
+          additionalLen.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
+  'cipherbird_drbg_reseed':
+      (
+        Pointer<NativeType> h,
+        Pointer<NativeType> entropy,
+        int entropyLen,
+        Pointer<NativeType> additional,
+        int additionalLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_drbg_reseed',
+        [
+          h.address.toJS,
+          entropy.address.toJS,
+          entropyLen.toJS,
+          additional.address.toJS,
+          additionalLen.toJS,
+        ],
+        CipherBirdResult.size,
+        CipherBirdResult._new,
+      ),
+  'cipherbird_drbg_free': (Pointer<NativeType> h) =>
+      WebEngine.current.callVoid('_cbw_cipherbird_drbg_free', [h.address.toJS]),
+  'cipherbird_fortuna_new': () => Pointer<Void>._(
+    WebEngine.current.callInt('_cbw_cipherbird_fortuna_new', []),
+  ),
+  'cipherbird_fortuna_add_entropy':
+      (
+        Pointer<NativeType> h,
+        int sourceId,
+        Pointer<NativeType> data,
+        int len,
+      ) => WebEngine.current.callVoid('_cbw_cipherbird_fortuna_add_entropy', [
+        h.address.toJS,
+        sourceId.toJS,
+        data.address.toJS,
+        len.toJS,
+      ]),
+  'cipherbird_fortuna_generate': (Pointer<NativeType> h, int numBytes) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_fortuna_generate',
+        [h.address.toJS, numBytes.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fortuna_reseed': (Pointer<NativeType> h) => WebEngine.current
+      .callVoid('_cbw_cipherbird_fortuna_reseed', [h.address.toJS]),
+  'cipherbird_fortuna_reseed_count': (Pointer<NativeType> h) => WebEngine
+      .current
+      .callU64('_cbw_cipherbird_fortuna_reseed_count', [h.address.toJS]),
+  'cipherbird_fortuna_free': (Pointer<NativeType> h) => WebEngine.current
+      .callVoid('_cbw_cipherbird_fortuna_free', [h.address.toJS]),
+  'cipherbird_keyring_create': () => Pointer<Void>._(
+    WebEngine.current.callInt('_cbw_cipherbird_keyring_create', []),
+  ),
 };

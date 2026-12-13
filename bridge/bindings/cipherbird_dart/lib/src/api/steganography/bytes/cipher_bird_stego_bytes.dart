@@ -1,48 +1,56 @@
 part of '../../../cipher_bird.dart';
 
-/// Steganography on bytes instead of files: the same engine entry points
-/// over a scratch file, so a carrier picked in a browser or held in
-/// memory works everywhere. The format names the carrier's container.
+/// Steganography on bytes instead of files. The engine reads the carrier
+/// from memory and returns the carrier it writes, so neither the cover, the
+/// payload nor the result reaches the disk. The format names the carrier's
+/// container.
 extension CipherBirdStegoBytes on CipherBird {
   /// Embed [payload] into [cover] and return the carrier bytes.
   Uint8List stegoEmbedBytes(
     Uint8List cover,
     MediaFormat format,
     Uint8List payload,
-  ) => _withScratch((s) {
-    final out = s.reserve(format.extension);
-    stegoEmbed(s.put(format.extension, cover), payload, out);
-    return s.take(out);
-  });
+  ) => _withNativeBytes(
+    cover,
+    (c, cn) => _withNativeBytes(
+      payload,
+      (p, pn) => _checkBufResult(_stegoBytes.embed(c, cn, format.value, p, pn)),
+    ),
+  );
 
   /// Extract the payload hidden in [stego].
   Uint8List stegoExtractBytes(Uint8List stego, MediaFormat format) =>
-      _withScratch((s) => stegoExtract(s.put(format.extension, stego)));
+      _withNativeBytes(
+        stego,
+        (s, n) => _checkBufResult(_stegoBytes.extract(s, n, format.value)),
+      );
 
   /// The payload capacity of [cover] in bytes.
-  int stegoCapacityOf(Uint8List cover, MediaFormat format) =>
-      _withScratch((s) => stegoCapacity(s.put(format.extension, cover)));
+  int stegoCapacityOf(Uint8List cover, MediaFormat format) => _withNativeBytes(
+    cover,
+    (c, n) => _stegoBytes.capacity(c, n, format.value),
+  );
 
   /// Structural validity and true format of [bytes].
   StegoFileInspection stegoInspectBytes(Uint8List bytes, MediaFormat format) =>
-      _withScratch((s) => stegoInspect(s.put(format.extension, bytes)));
+      _withNativeBytes(
+        bytes,
+        (b, n) => _inspectionOf(_stegoBytes.inspect(b, n, format.value)),
+      );
 
   /// Probe [bytes] for hidden data; see [stegoDetectHidden] for the caveats.
   StegoHiddenDataReport stegoDetectHiddenBytes(
     Uint8List bytes,
     MediaFormat format,
-  ) => _withScratch((s) => stegoDetectHidden(s.put(format.extension, bytes)));
+  ) => _withNativeBytes(
+    bytes,
+    (b, n) => _hiddenReportOf(_stegoBytes.detectHidden(b, n, format.value)),
+  );
 
   /// Digest of the decoded content of [bytes].
   Uint8List stegoContentDigestOf(Uint8List bytes, MediaFormat format) =>
-      _withScratch((s) => stegoContentDigest(s.put(format.extension, bytes)));
-
-  R _withScratch<R>(R Function(MediaScratch s) op) {
-    final s = MediaScratch();
-    try {
-      return op(s);
-    } finally {
-      s.dispose();
-    }
-  }
+      _withNativeBytes(
+        bytes,
+        (b, n) => _checkBufResult(_stegoBytes.contentDigest(b, n)),
+      );
 }

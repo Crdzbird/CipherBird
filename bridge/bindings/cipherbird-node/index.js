@@ -389,6 +389,16 @@ function ensureLoaded() {
   stegoInspect: f('CryptoFileInspection cipherbird_stego_inspect(const char*)'),
   stegoDetectHidden: f('CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char*)'),
   stegoContentDigest: f('CryptoBufferResult cipherbird_stego_content_digest(const char*)'),
+  stegoEmbedBytes: f('CryptoBufferResult cipherbird_stego_embed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t)'),
+  stegoExtractBytes: f('CryptoBufferResult cipherbird_stego_extract_bytes(uint8_t*, size_t, uint8_t)'),
+  stegoCapacityBytes: f('size_t cipherbird_stego_capacity_bytes(uint8_t*, size_t, uint8_t)'),
+  stegoEmbedKeyedBytes: f('CryptoBufferResult cipherbird_stego_embed_keyed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  stegoExtractKeyedBytes: f('CryptoBufferResult cipherbird_stego_extract_keyed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t)'),
+  stegoEmbedEncryptedBytes: f('CryptoBufferResult cipherbird_stego_embed_encrypted_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  stegoExtractDecryptBytes: f('CryptoBufferResult cipherbird_stego_extract_decrypt_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t)'),
+  stegoInspectBytes: f('CryptoFileInspection cipherbird_stego_inspect_bytes(uint8_t*, size_t, uint8_t)'),
+  stegoContentDigestBytes: f('CryptoBufferResult cipherbird_stego_content_digest_bytes(uint8_t*, size_t)'),
+  stegoDetectHiddenBytes: f('CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(uint8_t*, size_t, uint8_t)'),
   assessFileHealth: f('CryptoHealthReport cipherbird_entropy_assess_file_health(const char*, size_t)'),
   fecEncode: f('CryptoBufferResult cipherbird_fec_encode(uint8_t*, size_t, int)'),
   fecDecode: f('CryptoBufferResult cipherbird_fec_decode(uint8_t*, size_t, int, size_t)'),
@@ -1269,21 +1279,48 @@ const StegoAdvanced = {
   /** Extract and decrypt. Fails closed on a wrong key or tampered carrier. */
   extractDecrypt: (stegoPath, masterKey) => consume(fn.stegoExtractDecrypt(stegoPath, u8(masterKey), u8(masterKey).length)),
   /** Structural validity and true format (not the extension). */
-  inspect(path) {
-    const r = fn.stegoInspect(path);
-    throwIfErr(r);
-    return { parses: r.parses === 1, format: MediaFormat[r.format] ?? 'unknown', extensionMatches: r.ext_matches === 1,
-             width: Number(r.width), height: Number(r.height), fileSize: Number(r.file_size), detail: takeStr(r.detail) };
-  },
+  inspect: (path) => inspectionOf(fn.stegoInspect(path)),
   /** Heuristic hidden-data probe. cipherbirdPayload true is conclusive; the statistics never prove absence. */
-  detectHidden(path) {
-    const r = fn.stegoDetectHidden(path);
-    throwIfErr(r);
-    return { cipherbirdPayload: r.cipherbird_payload === 1, lsbChiSquare: r.lsb_chi_square,
-             lsbEmbeddingLikelihood: r.lsb_embedding_likelihood, samplesAnalysed: Number(r.samples_analysed), note: takeStr(r.note) };
-  },
+  detectHidden: (path) => hiddenReportOf(fn.stegoDetectHidden(path)),
   /** Digest of decoded content rather than file bytes: stable across re-encoding. */
   contentDigest: (path) => consume(fn.stegoContentDigest(path)),
+};
+
+function inspectionOf(r) {
+  const detail = takeStr(r.detail);
+  throwIfErr(r);
+  return { parses: r.parses === 1, format: MediaFormat[r.format] ?? 'unknown', extensionMatches: r.ext_matches === 1,
+           width: Number(r.width), height: Number(r.height), fileSize: Number(r.file_size), detail };
+}
+
+function hiddenReportOf(r) {
+  const note = takeStr(r.note);
+  throwIfErr(r);
+  return { cipherbirdPayload: r.cipherbird_payload === 1, lsbChiSquare: r.lsb_chi_square,
+           lsbEmbeddingLikelihood: r.lsb_embedding_likelihood, samplesAnalysed: Number(r.samples_analysed), note };
+}
+
+/*
+ * Steganography on bytes: the engine reads the carrier from memory and
+ * returns the carrier it writes, so nothing reaches the disk. `format` is
+ * the MediaFormat wire value; lib/bytes.js maps names and extensions to it.
+ */
+const StegoBytes = {
+  embed: (cover, format, payload) =>
+    consume(fn.stegoEmbedBytes(u8(cover), u8(cover).length, format, u8(payload), u8(payload).length)),
+  extract: (stego, format) => consume(fn.stegoExtractBytes(u8(stego), u8(stego).length, format)),
+  capacity: (cover, format) => Number(fn.stegoCapacityBytes(u8(cover), u8(cover).length, format)),
+  embedKeyed: (cover, format, payload, key) => consume(fn.stegoEmbedKeyedBytes(
+    u8(cover), u8(cover).length, format, u8(payload), u8(payload).length, u8(key), u8(key).length)),
+  extractKeyed: (stego, format, key) =>
+    consume(fn.stegoExtractKeyedBytes(u8(stego), u8(stego).length, format, u8(key), u8(key).length)),
+  embedEncrypted: (cover, format, plaintext, masterKey) => consume(fn.stegoEmbedEncryptedBytes(
+    u8(cover), u8(cover).length, format, u8(plaintext), u8(plaintext).length, u8(masterKey), u8(masterKey).length)),
+  extractDecrypt: (stego, format, masterKey) => consume(fn.stegoExtractDecryptBytes(
+    u8(stego), u8(stego).length, format, u8(masterKey), u8(masterKey).length)),
+  inspect: (bytes, format) => inspectionOf(fn.stegoInspectBytes(u8(bytes), u8(bytes).length, format)),
+  contentDigest: (bytes) => consume(fn.stegoContentDigestBytes(u8(bytes), u8(bytes).length)),
+  detectHidden: (bytes, format) => hiddenReportOf(fn.stegoDetectHiddenBytes(u8(bytes), u8(bytes).length, format)),
 };
 
 /** SP 800-90B health assessment of a file's entropy: the calibrated report with every number behind the verdict and a summary. */
@@ -2733,6 +2770,7 @@ module.exports = {
 
   /* Escape hatch for advanced/raw use. */
   _fn: fn,
+  _stegoBytes: StegoBytes,
 };
 
 /*

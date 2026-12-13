@@ -340,28 +340,32 @@ func FecDecode(data []byte, scheme FecScheme, originalLen int) ([]byte, error) {
 func StegoInspect(path string) (FileInspection, error) {
 	cp := C.CString(path)
 	defer C.free(unsafe.Pointer(cp))
-	r := C.cipherbird_stego_inspect(cp)
+	return inspectionOf(C.cipherbird_stego_inspect(cp))
+}
+
+func inspectionOf(r C.CryptoFileInspection) (FileInspection, error) {
+	detail := takeCString(r.detail)
 	if r.error != nil {
-		msg := C.GoString(r.error)
-		C.cipherbird_str_free(r.error)
-		if r.detail != nil {
-			C.cipherbird_str_free(r.detail)
-		}
-		return FileInspection{}, errors.New(msg)
+		return FileInspection{}, errors.New(takeCString(r.error))
 	}
-	fi := FileInspection{
+	return FileInspection{
 		Parses:     r.parses != 0,
 		Format:     uint8(r.format),
 		ExtMatches: r.ext_matches != 0,
 		Width:      uint64(r.width),
 		Height:     uint64(r.height),
 		FileSize:   uint64(r.file_size),
-		Detail:     C.GoString(r.detail),
+		Detail:     detail,
+	}, nil
+}
+
+func takeCString(s *C.char) string {
+	if s == nil {
+		return ""
 	}
-	if r.detail != nil {
-		C.cipherbird_str_free(r.detail)
-	}
-	return fi, nil
+	v := C.GoString(s)
+	C.cipherbird_str_free(s)
+	return v
 }
 
 // StegoContentDigest returns the 32-byte BLAKE2b of the whole file. Store it and
@@ -377,26 +381,21 @@ func StegoContentDigest(path string) ([]byte, error) {
 func StegoDetectHidden(path string) (HiddenDataReport, error) {
 	cp := C.CString(path)
 	defer C.free(unsafe.Pointer(cp))
-	r := C.cipherbird_stego_detect_hidden(cp)
+	return hiddenReportOf(C.cipherbird_stego_detect_hidden(cp))
+}
+
+func hiddenReportOf(r C.CryptoHiddenDataReport) (HiddenDataReport, error) {
+	note := takeCString(r.note)
 	if r.error != nil {
-		msg := C.GoString(r.error)
-		C.cipherbird_str_free(r.error)
-		if r.note != nil {
-			C.cipherbird_str_free(r.note)
-		}
-		return HiddenDataReport{}, errors.New(msg)
+		return HiddenDataReport{}, errors.New(takeCString(r.error))
 	}
-	rep := HiddenDataReport{
+	return HiddenDataReport{
 		CipherbirdPayload:      r.cipherbird_payload != 0,
 		LsbChiSquare:           float64(r.lsb_chi_square),
 		LsbEmbeddingLikelihood: float64(r.lsb_embedding_likelihood),
 		SamplesAnalysed:        uint64(r.samples_analysed),
-		Note:                   C.GoString(r.note),
-	}
-	if r.note != nil {
-		C.cipherbird_str_free(r.note)
-	}
-	return rep, nil
+		Note:                   note,
+	}, nil
 }
 
 // AssessFileHealth runs the SP 800-90B health tests over a media file. maxBytes

@@ -39,6 +39,21 @@ ok('MediaFormat names, values and extensions line up', () => {
   assert.throws(() => c.MediaFormat.extensionOf({}), TypeError);
 });
 
+ok('formats map to the wire value the byte functions take', () => {
+  const v = c.MediaFormat.wireValueOf;
+  assert.strictEqual(v('pngImage'), 4);
+  assert.strictEqual(v('png'), 4);
+  assert.strictEqual(v('jpg'), 8);
+  assert.strictEqual(v('jpeg'), 8);
+  assert.strictEqual(v(10), 10);
+  assert.strictEqual(v(42), 0xff);
+  assert.strictEqual(v('bin'), 0xff);
+  assert.throws(() => v('not a format'), TypeError);
+  assert.throws(() => c.stegoExtractBytes(Buffer.from([1, 2, 3]), 'bin'), /unknown media format/);
+  assert.throws(() => c.stegoExtractBytes(Buffer.from([1, 2, 3]), ppm));
+  assert.strictEqual(c.stegoCapacityOf(Buffer.alloc(0), ppm), 0);
+});
+
 ok('plain, keyed and encrypted stego round trips on bytes', () => {
   assert.ok(c.stegoCapacityOf(cover, ppm) > secret.length);
   const hidden = c.stegoEmbedBytes(cover, ppm, secret);

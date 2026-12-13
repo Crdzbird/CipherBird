@@ -11,14 +11,14 @@ extension CipherBirdAsyncMediaKeyed on CipherBird {
     CipherBirdRunner runner = const CipherBirdIsolateRunner(),
   }) => runner.run(
     EngineCallJob(
-      symbol: 'cipherbird_stego_embed_encrypted',
+      symbol: 'cipherbird_stego_embed_encrypted_bytes',
       args: [
-        JobArg.file(format.extension, cover),
+        JobArg.bytes(cover),
+        JobArg.i32(format.value),
         JobArg.bytes(plaintext),
-        JobArg.out(format.extension),
         JobArg.bytes(masterKey),
       ],
-      returns: JobReturn.result,
+      returns: JobReturn.buffer,
       cost: cover.length,
       inline: () => CipherBird.instance.stegoEmbedEncryptedBytes(
         cover,
@@ -26,7 +26,7 @@ extension CipherBirdAsyncMediaKeyed on CipherBird {
         plaintext,
         masterKey,
       ),
-      decodeReply: (r) => r.files.first,
+      decodeReply: (r) => r.bytes,
     ),
   );
 
@@ -38,8 +38,12 @@ extension CipherBirdAsyncMediaKeyed on CipherBird {
     CipherBirdRunner runner = const CipherBirdIsolateRunner(),
   }) => runner.run(
     EngineCallJob(
-      symbol: 'cipherbird_stego_extract_decrypt',
-      args: [JobArg.file(format.extension, stego), JobArg.bytes(masterKey)],
+      symbol: 'cipherbird_stego_extract_decrypt_bytes',
+      args: [
+        JobArg.bytes(stego),
+        JobArg.i32(format.value),
+        JobArg.bytes(masterKey),
+      ],
       returns: JobReturn.buffer,
       cost: stego.length,
       inline: () => CipherBird.instance.stegoExtractDecryptBytes(

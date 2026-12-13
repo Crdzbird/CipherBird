@@ -591,8 +591,8 @@ What differs in the browser:
   Policy must allow (`worker-src blob:`).
 - The browser has no filesystem, so the methods that take a file path
   (media entropy from a file, key files, suite calls with a file,
-  steganography carriers on disk) have byte-based twins that work there
-  through the engine's in-memory file system; see "Media on bytes" below.
+  steganography carriers on disk) have byte-based twins that work there;
+  see "Media on bytes" below.
 - `DeviceFips` runs on WebCrypto, the browser's own crypto; `module()`
   states that it is not a validated module as exposed to pages.
 - AES-256-GCM uses OpenSSL's portable implementation because WebAssembly has
@@ -1058,10 +1058,12 @@ final carrier = lib.stegoEmbedEncryptedBytes(photo, MediaFormat.pngImage, secret
 final back = lib.stegoExtractDecryptBytes(carrier, MediaFormat.pngImage, key);
 ```
 
-In the browser the bytes pass through the engine's in-memory file system
-and are removed afterwards; natively they pass through a private temporary
-directory and are overwritten before removal. The path-taking methods
-stay as they were.
+The steganography methods hand the bytes to the engine, which reads the
+carrier from memory and returns the carrier it writes, so nothing reaches
+a file. The composed seals and media entropy still pass the bytes through
+a scratch file: in the browser the engine's in-memory file system,
+natively a private temporary directory, overwritten before removal. The
+path-taking methods stay as they were.
 
 ## Off the main thread
 

@@ -10,16 +10,16 @@ extension CipherBirdAsyncMedia on CipherBird {
     CipherBirdRunner runner = const CipherBirdIsolateRunner(),
   }) => runner.run(
     EngineCallJob(
-      symbol: 'cipherbird_stego_embed',
+      symbol: 'cipherbird_stego_embed_bytes',
       args: [
-        JobArg.file(format.extension, cover),
+        JobArg.bytes(cover),
+        JobArg.i32(format.value),
         JobArg.bytes(payload),
-        JobArg.out(format.extension),
       ],
-      returns: JobReturn.result,
+      returns: JobReturn.buffer,
       cost: cover.length,
       inline: () => CipherBird.instance.stegoEmbedBytes(cover, format, payload),
-      decodeReply: (r) => r.files.first,
+      decodeReply: (r) => r.bytes,
     ),
   );
 
@@ -30,8 +30,8 @@ extension CipherBirdAsyncMedia on CipherBird {
     CipherBirdRunner runner = const CipherBirdIsolateRunner(),
   }) => runner.run(
     EngineCallJob(
-      symbol: 'cipherbird_stego_extract',
-      args: [JobArg.file(format.extension, stego)],
+      symbol: 'cipherbird_stego_extract_bytes',
+      args: [JobArg.bytes(stego), JobArg.i32(format.value)],
       returns: JobReturn.buffer,
       cost: stego.length,
       inline: () => CipherBird.instance.stegoExtractBytes(stego, format),
