@@ -305,7 +305,14 @@ the original compositions (Vault, Keyring, hybrid KEM combiner, committing
 AEAD), zeroization audit, lives in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 **Build profiles.** `-DCIPHERBIRD_PROFILE=full` (default) builds everything.
-`bank` drops steganography, media entropy and the library-native combiners
+`core` is `full` without steganography and media entropy, about 15 percent
+smaller (3.2 MB instead of 4.0 MB on Android arm64, 2.7 MB instead of
+3.2 MB on iOS). It still exports every function of the header, so each
+binding loads it unchanged. The functions it leaves out fail with "not
+available in the core profile", and so does Suite's file-as-key mode. Every
+release attaches the core engines next to the full ones (`*-core-*` assets,
+attested by the same Engines run). On the platform scripts, set
+`CIPHERBIRD_PROFILE=core`. `bank` drops steganography, media entropy and the library-native combiners
 and makes X-Wing, HPKE with ML-KEM and the v2 envelopes (Suite v2, Session
 v2) the defaults; it is the audit target in [`docs/AUDIT_SCOPE.md`](docs/AUDIT_SCOPE.md).
 `fips` compiles only operations the OpenSSL FIPS Provider (CMVP #4985,

@@ -166,6 +166,32 @@ jobs:
           cd bridge/bindings/go && CGO_LDFLAGS="-L$GITHUB_WORKSPACE/build/bank -Wl,-rpath,$GITHUB_WORKSPACE/build/bank" \
             go test -count=1 -tags cipherbird_bank ./cipherbird/
 
+  core_profile:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: The core stubs match the header
+        run: python3 scripts/gen_core_stubs.py --check
+      - name: Install deps
+        run: |
+          brew install cmake ninja libsodium liboqs blake3 openssl@3 secp256k1
+      - name: Build blst from source (pinned)
+        run: bash scripts/ci/install_blst.sh /opt/homebrew
+      - name: Configure + build the core profile
+        run: |
+          cmake -S . -B build/core -G Ninja -DCMAKE_BUILD_TYPE=Release -DCIPHERBIRD_PROFILE=core \
+            -DCIPHERBIRD_BUILD_TESTS=ON -DCIPHERBIRD_BUILD_BRIDGE=ON
+          cmake --build build/core
+      - name: Run tests
+        run: ./build/core/cipherbird_tests
+      - name: The core library exports exactly the header
+        run: |
+          nm -gU build/core/libcipherbird_c.dylib | awk '$2 == "T" && $3 ~ /^_cipherbird_/ {print substr($3, 2)}' | sort > build/core/exports.txt
+          grep '^CRYPTO_API' bridge/cipherbird_c.h | grep -v _for_testing \
+            | sed -E 's/.*[^a-zA-Z0-9_](cipherbird_[a-zA-Z0-9_]+)[[:space:]]*\(.*/\1/' | sort -u > build/core/header.txt
+          diff build/core/header.txt build/core/exports.txt
+          echo "core exports: $(wc -l < build/core/exports.txt)"
+
   fips_profile:
     runs-on: macos-15
     steps:

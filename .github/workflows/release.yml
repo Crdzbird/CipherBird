@@ -7,7 +7,8 @@ name: Release
 # and Windows engines are not committed: they are taken from the Engines run
 # that bridge/bindings/cipherbird/desktop_engines.run names and attached only
 # when their SHA-256 equals desktop_engines.sha256, the pin the Flutter
-# plugin checks when it downloads them.
+# plugin checks when it downloads them. The core engines (no steganography or
+# media entropy) come from that same run, gated on their attestation.
 on:
   push:
     tags: ["v*"]
@@ -51,6 +52,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/desktop_engines.sh stage "$RUNNER_TEMP/desktop"
+      - name: Require the attested core engines of the same run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/core_engines.sh stage "$RUNNER_TEMP/core"
 
   publish:
     needs: [gate]
@@ -76,6 +81,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/desktop_engines.sh stage dist
+      - name: Stage the core engines under their asset names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/core_engines.sh stage dist
       - name: Checksums
         id: hash
         working-directory: dist
