@@ -540,6 +540,9 @@ private:
             std::string chunk = read_tag(); uint32_t sz = read_u32();
             if (chunk == "fmt ") {
                 read_u16(); channels = read_u16(); rate = read_u32();
+                if (channels == 0 || channels > 8)
+                    return Result<std::tuple<std::size_t,uint16_t,uint32_t>>::err(
+                        "WAV: channel count must be 1 to 8");
                 f.seekg(static_cast<std::streamoff>(sz - 8), std::ios::cur);
             } else if (chunk == "data") {
                 data_size = sz; break;

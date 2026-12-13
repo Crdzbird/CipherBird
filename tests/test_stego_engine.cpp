@@ -1,5 +1,6 @@
 #include "test_framework.hpp"
 #include <filesystem>
+#include <vector>
 using namespace test;
 
 using SE = crypto::stego::StegoEngine;
@@ -93,6 +94,19 @@ TEST("engine/capacity/unknown-extension") {
     CHECK_ERR(r);
 }
 
+TEST("engine/capacity/wav-channel-count") {
+    for (const uint8_t channels : {uint8_t{0}, uint8_t{9}}) {
+        std::vector<uint8_t> wav = {'R','I','F','F', 36,0,0,0, 'W','A','V','E',
+                                    'f','m','t',' ', 16,0,0,0, 1,0, channels,0,
+                                    0x44,0xAC,0,0, 0x88,0x58,1,0, 2,0, 16,0,
+                                    'd','a','t','a', 0,0,0,0};
+        auto r = SE::capacity(crypto::detail::MediaIn::of(std::span<const uint8_t>(wav)),
+                              crypto::stego::MediaFormat::WAV_AUDIO);
+        REQUIRE(r.is_err());
+        CHECK(r.error().message.find("channel count") != std::string::npos);
+    }
+}
+
 // ─── Quality ──────────────────────────────────────────────────────────────────
 
 TEST("engine/quality/image-psnr") {
@@ -143,6 +157,7 @@ void run_tests_stego_engine() {
     RUN("engine/capacity/audio");
     RUN("engine/capacity/video");
     RUN("engine/capacity/unknown-extension");
+    RUN("engine/capacity/wav-channel-count");
     RUN("engine/quality/image-psnr");
     RUN("engine/quality/audio-snr");
     RUN("engine/generator/ppm");
