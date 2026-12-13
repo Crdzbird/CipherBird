@@ -305,9 +305,9 @@ the original compositions (Vault, Keyring, hybrid KEM combiner, committing
 AEAD), zeroization audit, lives in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md).
 
 **Build profiles.** `-DCIPHERBIRD_PROFILE=full` (default) builds everything.
-`core` is `full` without steganography and media entropy, about 15 percent
-smaller (3.2 MB instead of 4.0 MB on Android arm64, 2.7 MB instead of
-3.2 MB on iOS). It still exports every function of the header, so each
+`core` is `full` without steganography and media entropy, 10 to 16 percent
+smaller (3.4 MB instead of 4.0 MB on Android arm64, 2.8 MB instead of
+3.1 MB on iOS, 2.4 MB instead of 2.9 MB of WebAssembly). It still exports every function of the header, so each
 binding loads it unchanged. The functions it leaves out fail with "not
 available in the core profile", and so does Suite's file-as-key mode. Every
 release attaches the core engines next to the full ones (`*-core-*` assets,
