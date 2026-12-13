@@ -419,6 +419,8 @@ private:
                 std::span<const uint8_t> extra_entropy = {}) const {
         if (salt.size() != KDF_SALT_BYTES)
             return Result<SecureBuffer>::err("KDF salt wrong size");
+        if (!kdf_params_.argon2)
+            return derive_keys_without_argon2(salt, extra_entropy);
 
         // Mix extra entropy into password material when provided.
         // We hash into a fixed 32-byte buffer so Argon2id always sees the same
@@ -466,6 +468,32 @@ private:
     SecureBuffer  master_key_;
     VaultKeyPair  keypair_;
     KdfParams     kdf_params_;
+
+    /// The no-Argon2 derivation: BLAKE2b-512 keyed with BLAKE2b-256 of the
+    /// master key (and the extra entropy), over the per-message salt, under
+    /// its own personalisation so it never yields an Argon2 mode key.
+    [[nodiscard]] Result<SecureBuffer>
+    derive_keys_without_argon2(std::span<const uint8_t> salt,
+                               std::span<const uint8_t> extra_entropy) const {
+        if (master_key_.size() < CIPHER_KEY_BYTES)
+            return Result<SecureBuffer>::err(
+                "SecureVault: without Argon2id the master key must be a random key of at least 32 bytes");
+        SecureBuffer ikm(CIPHER_KEY_BYTES);
+        crypto_generichash_state gh{};
+        crypto_generichash_init(&gh, nullptr, 0, CIPHER_KEY_BYTES);
+        crypto_generichash_update(&gh, master_key_.data(), master_key_.size());
+        if (!extra_entropy.empty())
+            crypto_generichash_update(&gh, extra_entropy.data(), extra_entropy.size());
+        crypto_generichash_final(&gh, ikm.data(), CIPHER_KEY_BYTES);
+        static constexpr uint8_t personal[crypto_generichash_blake2b_PERSONALBYTES] = {
+            'C','i','p','h','e','r','B','i','r','d','V','a','u','l','t','K' };
+        SecureBuffer material(DERIVED_MATERIAL);
+        if (crypto_generichash_blake2b_salt_personal(
+                material.data(), DERIVED_MATERIAL, salt.data(), salt.size(),
+                ikm.data(), ikm.size(), nullptr, personal) != 0)
+            return Result<SecureBuffer>::err("SecureVault: key derivation failed");
+        return Result<SecureBuffer>::ok(std::move(material));
+    }
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -1214,13 +1214,25 @@ CRYPTO_API CryptoBufferResult cipherbird_sealedbox_decrypt(
  * Vault
  * ═══════════════════════════════════════════════════════════════════════════ */
 
+namespace {
+/* The vault and keyring KDF presets of the C ABI. Returns false for an
+ * unknown preset. */
+bool vault_kdf_preset(int preset, crypto::KdfParams& out) {
+    switch (preset) {
+    case CIPHERBIRD_KDF_INTERACTIVE:    out = crypto::KdfParams::interactive(); return true;
+    case CIPHERBIRD_KDF_SENSITIVE:      out = crypto::KdfParams::sensitive(); return true;
+    case CIPHERBIRD_KDF_WITHOUT_ARGON2: out = crypto::KdfParams::without_argon2(); return true;
+    default: return false;
+    }
+}
+} // namespace
+
 CRYPTO_API CryptoVaultHandle cipherbird_vault_create(
     const uint8_t* master_key, size_t mk_len, int kdf_preset) try
 {
     if (!master_key || mk_len < 32) return nullptr;
-    auto params = kdf_preset == 1
-        ? crypto::KdfParams::sensitive()
-        : crypto::KdfParams::interactive();
+    crypto::KdfParams params{};
+    if (!vault_kdf_preset(kdf_preset, params)) return nullptr;
     auto kp = crypto::SecureVault::generate_keypair();
     auto* h = new VaultImpl{crypto::SecureVault(sp(master_key, mk_len), std::move(kp), params)};
     return static_cast<CryptoVaultHandle>(h);
@@ -1232,9 +1244,8 @@ CRYPTO_API CryptoVaultHandle cipherbird_vault_from_entropy(
 {
     if (!entropy) return nullptr;
     auto* me = static_cast<EntropyImpl*>(entropy);
-    auto params = kdf_preset == 1
-        ? crypto::KdfParams::sensitive()
-        : crypto::KdfParams::interactive();
+    crypto::KdfParams params{};
+    if (!vault_kdf_preset(kdf_preset, params)) return nullptr;
     auto r = me->me.make_vault(params);
     if (r.is_err()) return nullptr;
     auto* h = new VaultImpl{std::move(r.value())};
@@ -3678,8 +3689,8 @@ CRYPTO_API int cipherbird_keyring_add_device_slot(
 CRYPTO_API int cipherbird_keyring_add_passphrase_slot(
     CryptoKeyringHandle kr, const char* passphrase, int kdf_preset) try {
     if (!kr || !passphrase) return 0;
-    auto params = kdf_preset == 1 ? crypto::KdfParams::sensitive()
-                                  : crypto::KdfParams::interactive();
+    crypto::KdfParams params{};
+    if (!vault_kdf_preset(kdf_preset, params)) return 0;
     return static_cast<KeyringImpl*>(kr)->kr.add_passphrase_slot(passphrase, params).is_ok() ? 1 : 0;
 } CL_FAIL_INT
 

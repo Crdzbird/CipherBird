@@ -82,6 +82,15 @@ ok('hash, aead and asym namespaces', () => {
   assert.ok(c.asym.x25519SharedSecret(a.secretKey, b.publicKey).equals(c.asym.x25519SharedSecret(b.secretKey, a.publicKey)));
 });
 
+ok('vault without per-message Argon2id', () => {
+  const v = c.vault.vaultCreate(c.randomBytes(32), { kdfPreset: c.KdfPreset.WithoutArgon2 });
+  const pkt = c.vault.vaultSeal(v, B('fast'), 'aad');
+  assert.strictEqual(c.vault.vaultOpen(v, pkt, 'aad').toString(), 'fast');
+  assert.throws(() => c.vault.vaultOpen(v, pkt, 'other'));
+  c.vault.vaultFree(v);
+  assert.strictEqual(c.KdfPreset.WithoutArgon2, 2);
+});
+
 ok('vault, keyring, chain and suite namespaces', () => {
   const v = c.vault.vaultCreate(c.randomBytes(32));
   const pkt = c.vault.vaultSeal(v, B('vaulted'), 'aad');

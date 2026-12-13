@@ -80,6 +80,28 @@ define lets the await be dropped there too, see the package README. Each package
 
 - **Tokens.** PASETO v4.local, byte for byte the specification, and cb1, CipherBird's own tokens on BLAKE3 and the Ed25519 + ML-DSA-65 hybrid signature (`docs/CB1_TOKEN.md`), in C++, Go, Node and both Dart packages. One API reaches every format by its name (`v4.local`, `cb1.local`, `cb1.public`): list the formats, generate keys, issue, accept and peek, with the caller always naming the format it expects, so a new format is an engine change and nothing in the bindings (`docs/TOKEN_API.md`).
 
+### Vault: per-message Argon2id, on or off
+
+The Vault runs Argon2id on every seal and every open. That is what makes a
+guessed master key expensive to test, and it is also the vault's main cost on
+the device:
+
+| Preset | Per seal and per open | Use it for |
+|---|---|---|
+| `interactive` (default) | Argon2id, 64 MiB, about 0.07 s on an Apple M3 Max | keys derived from something guessable |
+| `sensitive` | Argon2id, 1 GiB, about 1.8 s on an Apple M3 Max | data at rest behind a guessable key |
+| `withoutArgon2` | keyed BLAKE2b, under a microsecond, no extra memory | a master key that is already a random key of at least 32 bytes |
+
+Phones are several times slower than these figures, and every call pays the
+cost again. Turning Argon2id off is safe only for a random master key (a
+device key, a keyring unlock, a KEM shared secret): it adds no work for an
+attacker guessing a password, so the vault refuses it for keys under 32 bytes
+and keyring passphrase slots refuse it outright. A packet opens only with the
+preset it was sealed with. The C ABI names the presets
+`CIPHERBIRD_KDF_INTERACTIVE`, `CIPHERBIRD_KDF_SENSITIVE` and
+`CIPHERBIRD_KDF_WITHOUT_ARGON2`; Go has `KdfWithoutArgon2`, Dart
+`KdfPreset.withoutArgon2`, Node `KdfPreset.WithoutArgon2`.
+
 ### MolecularVault, maximum-assurance layered encryption
 
 Composition of vetted primitives (no new cryptography) that raises the

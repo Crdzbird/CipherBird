@@ -648,6 +648,15 @@ function preload() {
  * drop-in messaging layer.
  */
 const SealedTier = Object.freeze({ Flagship: 0, Fortress: 1 });
+/**
+ * The kdf presets of vaultCreate and keyring passphrase slots. Argon2id makes
+ * every guess at the master key cost an attacker the memory and time it costs
+ * you on each seal and open: Interactive is 64 MiB (about 0.07 s on an Apple
+ * M3 Max), Sensitive 1 GiB (about 1.8 s). WithoutArgon2 uses keyed BLAKE2b,
+ * under a microsecond, and is only for a master key that is already a random
+ * key of at least 32 bytes; passphrase slots refuse it.
+ */
+const KdfPreset = Object.freeze({ Interactive: 0, Sensitive: 1, WithoutArgon2: 2 });
 
 const _optA = (o) => (o && o.aad ? u8(o.aad) : null);
 const _optAL = (o) => (o && o.aad ? u8(o.aad).length : 0);
@@ -2437,7 +2446,7 @@ function zstdDecompress(src, maxOutput, { oneFrame = false, requireContentSize =
 module.exports = {
   wipe, Secret,
   zstdDecompress, ZstdError, ZstdRefusal, ZstdFlags,
-  SealedTier, Identity, sealedInspect, sealedAddressedTo, Session, Frost, Hpke, Ecvrf, Bbs, Oprf, Opaque,
+  SealedTier, KdfPreset, Identity, sealedInspect, sealedAddressedTo, Session, Frost, Hpke, Ecvrf, Bbs, Oprf, Opaque,
   Rng, Drbg, Fortuna, StegoAdvanced, Composed, FecScheme, MediaFormat, assessFileHealth,
   Blake3Hasher, blake3Hasher, Noise, noise,
   SecurityProfile, ProtectionLayer, CascadeLayer, XChaCha20Layer, Aes256GcmLayer, CommittingLayer, MolecularLayer,

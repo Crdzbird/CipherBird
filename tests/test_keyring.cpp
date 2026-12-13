@@ -363,7 +363,15 @@ TEST("keyring/remove-slot/works-locked-by-design") {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+/// A passphrase is guessable, so its slot never runs without Argon2id.
+TEST("keyring/passphrase/refuses-without-argon2") {
+    auto kr = crypto::Keyring::create();
+    CHECK_ERR(kr.add_passphrase_slot("pw", crypto::KdfParams::without_argon2()));
+    CHECK(kr.slot_count() == 0);
+}
+
 void run_tests_keyring() {
+    RUN("keyring/passphrase/refuses-without-argon2");
     RUN("keyring/deserialise/kdf-params-outside-policy-rejected");
     RUN("keyring/hardware/round-trip-through-a-module");
     RUN("keyring/hardware/envelope-version-and-tamper");

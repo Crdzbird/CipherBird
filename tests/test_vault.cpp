@@ -344,7 +344,37 @@ TEST("vault/asym/entropy-boost/missing-boost-fails") {
 // ─────────────────────────────────────────────────────────────────────────────
 #endif
 
+/// Without Argon2id the vault still round-trips, binds the aad, and a packet
+/// from one KDF mode never opens under the other.
+TEST("vault/secure/without-argon2-round-trip") {
+    auto key  = crypto::random_bytes(32);
+    auto kp   = crypto::SecureVault::generate_keypair();
+    auto spub = crypto::SecureBuffer(kp.sign_public.data(), kp.sign_public.size());
+    auto fast = crypto::SecureVault(key.span(), std::move(kp), crypto::KdfParams::without_argon2());
+    auto pkt  = fast.seal("no per-message Argon2id", "ctx");
+    REQUIRE(pkt.is_ok());
+    auto pt = fast.open(pkt.value(), "ctx");
+    REQUIRE(pt.is_ok());
+    CHECK(pt.value().to_string() == "no per-message Argon2id");
+    CHECK_ERR(fast.open(pkt.value(), "other"));
+
+    auto again = crypto::SecureVault::keypair_from_seed(crypto::random_bytes(32).span());
+    REQUIRE(again.is_ok());
+    auto slow = crypto::SecureVault(key.span(), std::move(again.value()), crypto::KdfParams::interactive());
+    auto aad  = std::span<const uint8_t>{ reinterpret_cast<const uint8_t*>("ctx"), 3 };
+    CHECK_ERR(slow.open(pkt.value(), spub.span(), aad));
+}
+
+TEST("vault/secure/without-argon2-needs-a-32-byte-key") {
+    auto key   = crypto::random_bytes(16);
+    auto vault = crypto::SecureVault(key.span(), crypto::SecureVault::generate_keypair(),
+                                     crypto::KdfParams::without_argon2());
+    CHECK_ERR(vault.seal("short key", ""));
+}
+
 void run_tests_vault() {
+    RUN("vault/secure/without-argon2-round-trip");
+    RUN("vault/secure/without-argon2-needs-a-32-byte-key");
     RUN("vault/secure/round-trip");
     RUN("vault/secure/wrong-aad-rejected");
     RUN("vault/secure/wrong-key-rejected");

@@ -590,18 +590,32 @@ func X25519SharedSecret(ourSecret, theirPublic []byte) ([]byte, error) {
 // Vault — 4-layer pipeline
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// KDF presets.
-const (
-	KdfInteractive = 0
-	KdfSensitive   = 1
-)
-
 // Vault wraps a SecureVault handle.
 type Vault struct {
 	handle C.CryptoVaultHandle
 }
 
-// NewVault creates a vault from a 32-byte master key.
+// The kdf presets of NewVault and AddPassphraseSlot.
+//
+// Argon2id makes every guess at the master key cost an attacker the memory
+// and time it costs you on each seal and open. Keep it on whenever the key
+// comes from something guessable. KdfWithoutArgon2 is only for a master key
+// that is already a random key of at least 32 bytes; passphrase slots refuse
+// it. A packet opens only with the preset it was sealed with.
+const (
+	// KdfInteractive runs Argon2id with 64 MiB on every seal and open (about
+	// 0.07 s on an Apple M3 Max, several times longer on a phone).
+	KdfInteractive = 0
+	// KdfSensitive runs Argon2id with 1 GiB on every seal and open (about
+	// 1.8 s on an Apple M3 Max).
+	KdfSensitive = 1
+	// KdfWithoutArgon2 derives each message key with keyed BLAKE2b: under a
+	// microsecond and no extra memory, for random master keys only.
+	KdfWithoutArgon2 = 2
+)
+
+// NewVault creates a vault from a master key of at least 32 bytes and a kdf
+// preset (KdfInteractive, KdfSensitive or KdfWithoutArgon2).
 func NewVault(masterKey []byte, kdf int) (*Vault, error) {
 	h := C.cipherbird_vault_create(
 		u8(masterKey), C.size_t(len(masterKey)),
@@ -722,7 +736,7 @@ func (k *Keyring) AddDeviceSlot(factor []byte) bool {
 		u8(factor), C.size_t(len(factor))) == 1
 }
 
-// AddPassphraseSlot wraps the master key under Argon2id. kdf: 0=interactive, 1=sensitive.
+// AddPassphraseSlot wraps the master key under Argon2id. kdf: KdfInteractive or KdfSensitive.
 func (k *Keyring) AddPassphraseSlot(passphrase string, kdf int) bool {
 	defer runtime.KeepAlive(k)
 	cpw := cstrSecret(passphrase)

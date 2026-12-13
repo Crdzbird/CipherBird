@@ -322,6 +322,43 @@ TEST("c-abi/core/excluded-functions-fail-cleanly") {
 }
 #endif
 
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+/// The no-Argon2 preset round-trips, unknown presets are refused, and a
+/// passphrase slot refuses the no-Argon2 preset and unknown presets.
+TEST("c-abi/vault/kdf-presets") {
+    REQUIRE(cipherbird_init() == 0);
+    uint8_t key[32];
+    for (int i = 0; i < 32; ++i) key[i] = uint8_t(i * 7 + 1);
+    const uint8_t msg[] = { 'h', 'i' };
+    CryptoVaultHandle fast = cipherbird_vault_create(key, sizeof key, CIPHERBIRD_KDF_WITHOUT_ARGON2);
+    CryptoVaultHandle slow = cipherbird_vault_create(key, sizeof key, CIPHERBIRD_KDF_INTERACTIVE);
+    REQUIRE(fast != nullptr);
+    REQUIRE(slow != nullptr);
+    CHECK(cipherbird_vault_create(key, sizeof key, 3) == nullptr);
+    CHECK(cipherbird_vault_create(key, sizeof key, -1) == nullptr);
+    char* err = nullptr;
+    CryptoPacket pkt = cipherbird_vault_seal(fast, msg, sizeof msg, "ctx", &err);
+    REQUIRE(err == nullptr);
+    auto opened = cipherbird_vault_open(fast, &pkt, "ctx");
+    REQUIRE(opened.error == nullptr);
+    CHECK(opened.buf.len == sizeof msg);
+    cipherbird_buffer_free(&opened.buf);
+    auto cross = cipherbird_vault_open(slow, &pkt, "ctx");
+    CHECK(cross.error != nullptr);
+    if (cross.error) cipherbird_str_free(cross.error);
+    cipherbird_packet_free(&pkt);
+    cipherbird_vault_free(fast);
+    cipherbird_vault_free(slow);
+
+    CryptoKeyringHandle kr = cipherbird_keyring_create();
+    REQUIRE(kr != nullptr);
+    CHECK(cipherbird_keyring_add_passphrase_slot(kr, "pw", CIPHERBIRD_KDF_WITHOUT_ARGON2) == 0);
+    CHECK(cipherbird_keyring_add_passphrase_slot(kr, "pw", 7) == 0);
+    CHECK(cipherbird_keyring_slot_count(kr) == 0);
+    cipherbird_keyring_free(kr);
+}
+#endif
+
 void run_tests_c_abi_init() {
 #if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
     RUN("c-abi/threshold/share-length-near-u32-max-rejected");
@@ -335,6 +372,9 @@ void run_tests_c_abi_init() {
     RUN("c-abi/core/excluded-functions-fail-cleanly");
 #endif
     RUN("c-abi/contract/null-pointer-with-length-is-an-error");
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+    RUN("c-abi/vault/kdf-presets");
+#endif
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
     RUN("c-abi/contract/empty-success-is-not-null");
     RUN("c-abi/contract/drbg-and-fortuna-in-every-sodium-profile");

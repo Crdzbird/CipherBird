@@ -3156,7 +3156,7 @@
     }
    ],
    "section": "Vault",
-   "doc": "Create a vault from a master key of at least 32 bytes. kdf: 0=interactive, 1=sensitive. Returns NULL for a null or shorter key."
+   "doc": "Create a vault from a master key of at least 32 bytes and a kdf_preset (CIPHERBIRD_KDF_INTERACTIVE, CIPHERBIRD_KDF_SENSITIVE or CIPHERBIRD_KDF_WITHOUT_ARGON2). Returns NULL for a null or shorter key or an unknown preset."
   },
   {
    "name": "cipherbird_vault_from_entropy",
@@ -3175,7 +3175,7 @@
     }
    ],
    "section": "Vault",
-   "doc": "Create a vault from a media entropy handle (file = key)."
+   "doc": "Create a vault from a media entropy handle (file = key) and a kdf_preset (any CIPHERBIRD_KDF_ value). Returns NULL for an unknown preset."
   },
   {
    "name": "cipherbird_vault_seal",
@@ -8780,7 +8780,7 @@
     }
    ],
    "section": "Keyring",
-   "doc": "Add a passphrase slot. kdf_preset: 0=interactive, 1=sensitive. Returns 1 on success."
+   "doc": "Add a passphrase slot. kdf_preset: CIPHERBIRD_KDF_INTERACTIVE or CIPHERBIRD_KDF_SENSITIVE; CIPHERBIRD_KDF_WITHOUT_ARGON2 and unknown presets fail. Returns 1 on success."
   },
   {
    "name": "cipherbird_keyring_slot_count",

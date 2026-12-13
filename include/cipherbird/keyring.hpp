@@ -120,6 +120,8 @@ public:
             return Result<void>::err("Keyring: locked — create or unlock first");
         if (slots_.size() >= MAX_SLOTS)
             return Result<void>::err("Keyring: too many slots");
+        if (!params.argon2)
+            return Result<void>::err("Keyring: a passphrase slot needs Argon2id");
 
         Slot s;
         s.type = SlotType::Passphrase;

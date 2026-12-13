@@ -1,23 +1,18 @@
 #pragma once
 
 /**
- * ╔════════════════════════════════════════════════════════════════════════════╗
- * ║  crypto::EncryptedPacket  /  crypto::KdfParams                           ║
- * ║                                                                            ║
- * ║  Minimal types shared between vault.hpp and steganography.hpp.            ║
- * ║  Extracted to break the circular include chain so that vault.hpp can      ║
- * ║  include steganography.hpp (to add native stego methods) without          ║
- * ║  steganography.hpp needing to re-include vault.hpp.                       ║
- * ║                                                                            ║
- * ║  EncryptedPacket — the complete sealed output of any vault operation.     ║
- * ║    Fields:  ciphertext  (nonce + ciphertext + Poly1305 MAC)               ║
- * ║             signature   (Ed25519 over ciphertext, 64 bytes)               ║
- * ║             kdf_salt    (Argon2id salt, 16 bytes — not secret)            ║
- * ║                                                                            ║
- * ║  KdfParams — Argon2id memory-hardness tuning.                             ║
- * ║    INTERACTIVE: ~0.5s, 64 MiB   — file encryption, session keys          ║
- * ║    SENSITIVE  : ~2.0s, 256 MiB  — master key protection                  ║
- * ╚════════════════════════════════════════════════════════════════════════════╝
+ * crypto::EncryptedPacket and crypto::KdfParams, the types vault.hpp and
+ * steganography.hpp share. They live here so vault.hpp can include
+ * steganography.hpp without a circular include.
+ *
+ * EncryptedPacket is the sealed output of a vault: ciphertext (nonce,
+ * ciphertext and Poly1305 tag), signature (Ed25519 over the ciphertext, 64
+ * bytes) and kdf_salt (16 bytes, not secret).
+ *
+ * KdfParams is the vault's per-message key derivation: Argon2id interactive
+ * (64 MiB, about 0.07 s per call on an Apple M3 Max), Argon2id sensitive
+ * (1 GiB, about 1.8 s), or without_argon2 (keyed BLAKE2b, under a
+ * microsecond, for random master keys only).
  */
 
 #include "types.hpp"
@@ -96,12 +91,15 @@ struct EncryptedPacket {
     }
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// KdfParams — Argon2id memory-hardness tuning knobs.
-// ─────────────────────────────────────────────────────────────────────────────
+/// The vault's per-message key derivation: Argon2id cost, or none.
 struct KdfParams {
     unsigned long long opslimit;
     std::size_t        memlimit;
+    /// Whether SecureVault runs Argon2id on every seal and open. Turning it off
+    /// is safe only when the master key is already a uniformly random key of at
+    /// least 32 bytes (a device key, a KEM shared secret, a key from
+    /// MediaEntropy); a password or other guessable secret must keep it on.
+    bool               argon2 = true;
 
     static KdfParams interactive() {
         return { crypto_pwhash_OPSLIMIT_INTERACTIVE,
@@ -110,6 +108,15 @@ struct KdfParams {
     static KdfParams sensitive() {
         return { crypto_pwhash_OPSLIMIT_SENSITIVE,
                  crypto_pwhash_MEMLIMIT_SENSITIVE };
+    }
+    /// No per-message Argon2id: SecureVault derives each message key with
+    /// keyed BLAKE2b over the master key and the per-message salt. It costs
+    /// under a microsecond instead of tens of milliseconds to seconds and
+    /// 64 MiB to 1 GiB of memory per seal and per open, but it adds no work
+    /// for an attacker guessing the master key, so SecureVault refuses it for
+    /// master keys under 32 bytes and Keyring refuses it for passphrases.
+    static KdfParams without_argon2() {
+        return { 0, 0, false };
     }
     static KdfParams custom(unsigned long long ops, std::size_t mem) {
         // Enforce Argon2id minimums (libsodium rejects anything below these anyway,

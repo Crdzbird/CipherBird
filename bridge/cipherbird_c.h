@@ -812,12 +812,38 @@ CRYPTO_API CryptoBufferResult cipherbird_sealedbox_decrypt(
  * Vault — 4-layer pipeline (Argon2id → BLAKE2b → XChaCha20 → Ed25519)
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** Create a vault from a master key of at least 32 bytes. kdf: 0=interactive,
- *  1=sensitive. Returns NULL for a null or shorter key. */
+/** The kdf_preset values of the vault and keyring functions.
+ *
+ *  CIPHERBIRD_KDF_INTERACTIVE  Argon2id with 64 MiB on every seal and open
+ *                              (about 0.07 s on an Apple M3 Max, several
+ *                              times longer on a phone).
+ *  CIPHERBIRD_KDF_SENSITIVE    Argon2id with 1 GiB on every seal and open
+ *                              (about 1.8 s on an Apple M3 Max).
+ *  CIPHERBIRD_KDF_WITHOUT_ARGON2  no per-message Argon2id: keyed BLAKE2b,
+ *                              under a microsecond and no extra memory. Only
+ *                              for a master key that is already a random key
+ *                              of at least 32 bytes; it adds no work for an
+ *                              attacker guessing a password, so passphrase
+ *                              slots refuse it.
+ *
+ *  Argon2id makes every guess at the master key cost an attacker the same
+ *  memory and time, which matters when the master key comes from something
+ *  guessable. The price is that CPU time and memory on every call; leave it on
+ *  unless the master key is random. A packet opens only with the preset it
+ *  was sealed with. */
+#define CIPHERBIRD_KDF_INTERACTIVE     0
+#define CIPHERBIRD_KDF_SENSITIVE       1
+#define CIPHERBIRD_KDF_WITHOUT_ARGON2  2
+
+/** Create a vault from a master key of at least 32 bytes and a kdf_preset
+ *  (CIPHERBIRD_KDF_INTERACTIVE, CIPHERBIRD_KDF_SENSITIVE or
+ *  CIPHERBIRD_KDF_WITHOUT_ARGON2). Returns NULL for a null or shorter key or
+ *  an unknown preset. */
 CRYPTO_API CryptoVaultHandle cipherbird_vault_create(
     const uint8_t* master_key, size_t mk_len, int kdf_preset);
 
-/** Create a vault from a media entropy handle (file = key). */
+/** Create a vault from a media entropy handle (file = key) and a kdf_preset
+ *  (any CIPHERBIRD_KDF_ value). Returns NULL for an unknown preset. */
 CRYPTO_API CryptoVaultHandle cipherbird_vault_from_entropy(
     CryptoEntropyHandle entropy, int kdf_preset);
 
@@ -2232,7 +2258,9 @@ CRYPTO_API CryptoKeyringHandle cipherbird_keyring_create(void);
 CRYPTO_API int cipherbird_keyring_add_device_slot(
     CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len);
 
-/** Add a passphrase slot. kdf_preset: 0=interactive, 1=sensitive. Returns 1 on success. */
+/** Add a passphrase slot. kdf_preset: CIPHERBIRD_KDF_INTERACTIVE or
+ *  CIPHERBIRD_KDF_SENSITIVE; CIPHERBIRD_KDF_WITHOUT_ARGON2 and unknown presets
+ *  fail. Returns 1 on success. */
 CRYPTO_API int cipherbird_keyring_add_passphrase_slot(
     CryptoKeyringHandle kr, const char* passphrase, int kdf_preset);
 

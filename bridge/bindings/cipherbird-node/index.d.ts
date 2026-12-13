@@ -347,6 +347,9 @@ export function suite2Open(env: Bytes, recipientKemSecret: Bytes, recipientKemPu
 export function suite2SuiteOf(env: Bytes): number;
 
 export const SealedTier: { readonly Flagship: 0; readonly Fortress: 1 };
+/** Vault and keyring kdf presets. WithoutArgon2 skips the per-message Argon2id
+ *  cost and is only for a random master key of at least 32 bytes. */
+export const KdfPreset: { readonly Interactive: 0; readonly Sensitive: 1; readonly WithoutArgon2: 2 };
 export class SealedStreamSealer {
   preamble(): Buffer;
   push(chunk: Bytes): Buffer;
