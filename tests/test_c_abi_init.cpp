@@ -244,6 +244,57 @@ TEST("c-abi/vault/create-rejects-short-master-key") {
 }
 #endif
 
+/// A NULL pointer with a non-zero length is an argument error, not a read
+/// through NULL.
+TEST("c-abi/contract/null-pointer-with-length-is-an-error") {
+    REQUIRE(cipherbird_init() == 0);
+    auto r = cipherbird_sha256(nullptr, 5);
+    REQUIRE(r.error != nullptr);
+    CHECK(std::string(r.error).find("invalid argument") != std::string::npos);
+    CHECK(r.buf.data == nullptr && r.buf.len == 0);
+    cipherbird_str_free(r.error);
+    auto empty = cipherbird_sha256(nullptr, 0);
+    CHECK(empty.error == nullptr);
+    CHECK(empty.buf.len == 32);
+    cipherbird_buffer_free(&empty.buf);
+}
+
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+/// A successful empty result still carries a non-NULL buffer, so NULL data
+/// always means an error.
+TEST("c-abi/contract/empty-success-is-not-null") {
+    REQUIRE(cipherbird_init() == 0);
+    uint8_t key[32] = {};
+    auto box = cipherbird_xchacha20_encrypt(nullptr, 0, key, sizeof key, nullptr, 0);
+    REQUIRE(box.error == nullptr);
+    auto pt = cipherbird_xchacha20_decrypt(box.buf.data, box.buf.len, key, sizeof key, nullptr, 0);
+    REQUIRE(pt.error == nullptr);
+    CHECK(pt.buf.data != nullptr);
+    CHECK(pt.buf.len == 0);
+    cipherbird_buffer_free(&pt.buf);
+    cipherbird_buffer_free(&box.buf);
+}
+
+/// HMAC-DRBG and Fortuna are in every profile with libsodium, the bank
+/// profile included.
+TEST("c-abi/contract/drbg-and-fortuna-in-every-sodium-profile") {
+    REQUIRE(cipherbird_init() == 0);
+    uint8_t entropy[48] = {};
+    char* err = nullptr;
+    auto d = cipherbird_drbg_instantiate(entropy, sizeof entropy, nullptr, 0, nullptr, 0, &err);
+    REQUIRE(d != nullptr);
+    CHECK(err == nullptr);
+    auto out = cipherbird_drbg_generate(d, 16, nullptr, 0);
+    CHECK(out.error == nullptr && out.buf.len == 16);
+    cipherbird_buffer_free(&out.buf);
+    cipherbird_drbg_free(d);
+    auto f = cipherbird_fortuna_new();
+    REQUIRE(f != nullptr);
+    cipherbird_fortuna_add_entropy(f, 0, nullptr, 7);
+    cipherbird_fortuna_free(f);
+}
+#endif
+
 void run_tests_c_abi_init() {
 #if defined(CIPHERBIRD_HAS_NATIVE_COMBINERS) && defined(CIPHERBIRD_HAS_MEDIA_ENTROPY)
     RUN("c-abi/threshold/share-length-near-u32-max-rejected");
@@ -253,6 +304,11 @@ void run_tests_c_abi_init() {
     RUN("c-abi/vault/create-rejects-short-master-key");
 #endif
     RUN("c-abi/init/success-returns-zero");
+    RUN("c-abi/contract/null-pointer-with-length-is-an-error");
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+    RUN("c-abi/contract/empty-success-is-not-null");
+    RUN("c-abi/contract/drbg-and-fortuna-in-every-sodium-profile");
+#endif
 #if defined(CIPHERBIRD_HAS_SODIUM_CRYPTO) && defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_OPENSSL)
     RUN("c-abi/v2/xwing-suite2-session2-round-trips");
 #endif

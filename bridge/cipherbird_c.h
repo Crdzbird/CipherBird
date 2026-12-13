@@ -50,7 +50,12 @@ extern "C" {
  * Core types
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** Heap-allocated byte buffer returned by library functions. */
+/** Heap-allocated byte buffer returned by library functions. A successful
+ *  result always has non-NULL data, even when len is 0, so NULL data means an
+ *  error; release it with cipherbird_buffer_free(), which wipes it.
+ *  Arguments: a NULL pointer is accepted only with a length of 0; with any
+ *  other length the call fails with an "invalid argument" error. A failed
+ *  allocation is reported as "out of memory". */
 typedef struct {
     uint8_t* data;   /**< Pointer to bytes (malloc'd). NULL on error. */
     size_t   len;    /**< Byte count. 0 on error. */

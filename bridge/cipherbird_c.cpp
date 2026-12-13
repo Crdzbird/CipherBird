@@ -1,15 +1,16 @@
 /**
-#include <optional>
- * CipherBird C FFI Bridge — Implementation
+ * CipherBird C FFI bridge: wraps the C++20 header-only library into a flat C
+ * API, built as a shared library (libcipherbird_c.dylib, .so or .dll) or a
+ * static archive.
  *
- * Wraps the C++20 header-only library into a flat C API.
- * Compiles as a shared library (libcipherbird_c.dylib / .so / .dll).
- *
- * BOUNDARY CONTRACT: no C++ exception may cross the extern "C" boundary — that
- * is undefined behaviour in the host runtime (Dart/Go/Python/...). Every entry
- * point that can allocate is therefore a function-try-block whose catch returns
- * a safe failure value via the CL_FAIL_* macros below. The catch handlers only
- * use dup_err_cstr() (malloc-based, noexcept) so they cannot themselves throw.
+ * Boundary contract: no C++ exception may cross the extern "C" boundary,
+ * which is undefined behaviour in the host runtime (Dart, Go, Node, ...).
+ * Every entry point that can allocate is a function-try-block whose catch
+ * returns a safe failure value through the CL_FAIL_* macros below, and those
+ * handlers only call dup_err_cstr() (malloc based, noexcept), so they cannot
+ * throw. A NULL pointer with a non-zero length is reported as an argument
+ * error, a failed allocation as "out of memory", and a successful buffer
+ * result always has non-NULL data, so NULL data means an error.
  */
 
 /* A shared build exports the C ABI. The objects of a static archive are
@@ -21,9 +22,12 @@
 #include "cipherbird_c.h"
 #include <cipherbird/cipherbird.hpp>
 
+#include <array>
+#include <tuple>
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include <filesystem>
@@ -34,37 +38,39 @@
 
 namespace {
 
-/** Copy a SecureBuffer into a malloc'd CryptoBuffer. */
+/** Copy bytes into a malloc'd CryptoBuffer. Data is never NULL, even for an
+ *  empty result (one byte is allocated), so NULL always means an error; a
+ *  failed allocation throws std::bad_alloc, which every C ABI function turns
+ *  into an "out of memory" error instead of an empty success. */
+CryptoBuffer to_cbuf(std::span<const uint8_t> bytes) {
+    auto* p = static_cast<uint8_t*>(std::malloc(bytes.empty() ? 1 : bytes.size()));
+    if (!p) throw std::bad_alloc();
+    if (!bytes.empty()) std::memcpy(p, bytes.data(), bytes.size());
+    return { p, bytes.size() };
+}
+
 CryptoBuffer to_cbuf(const crypto::SecureBuffer& sb) {
-    CryptoBuffer cb;
-    cb.len = sb.size();
-    if (cb.len == 0) { cb.data = nullptr; return cb; }
-    cb.data = static_cast<uint8_t*>(std::malloc(cb.len));
-    if (!cb.data) { cb.len = 0; return cb; }   // keep len consistent on OOM
-    std::memcpy(cb.data, sb.data(), cb.len);
-    return cb;
+    return to_cbuf(std::span<const uint8_t>(sb.data(), sb.size()));
 }
 
-/** Copy a public buffer into a malloc'd CryptoBuffer. */
-CryptoBuffer to_cbuf(const crypto::PublicBuffer& sb) {
-    CryptoBuffer cb;
-    cb.len = sb.size();
-    if (cb.len == 0) { cb.data = nullptr; return cb; }
-    cb.data = static_cast<uint8_t*>(std::malloc(cb.len));
-    if (!cb.data) { cb.len = 0; return cb; }   // keep len consistent on OOM
-    std::memcpy(cb.data, sb.data(), cb.len);
-    return cb;
+CryptoBuffer to_cbuf(const crypto::PublicBuffer& pb) {
+    return to_cbuf(std::span<const uint8_t>(pb.data(), pb.size()));
 }
 
-/** Copy raw span into a malloc'd CryptoBuffer. */
-CryptoBuffer to_cbuf(std::span<const uint8_t> sp) {
-    CryptoBuffer cb;
-    cb.len = sp.size();
-    if (cb.len == 0) { cb.data = nullptr; return cb; }
-    cb.data = static_cast<uint8_t*>(std::malloc(cb.len));
-    if (!cb.data) { cb.len = 0; return cb; }   // keep len consistent on OOM
-    std::memcpy(cb.data, sp.data(), cb.len);
-    return cb;
+/** Builds a struct of C buffers from every source buffer, or none: when an
+ *  allocation fails, the copies already made are wiped and freed before
+ *  std::bad_alloc propagates, so no secret is left in a half-built result. */
+template <class T, class... B>
+T to_cbuf_all(const B&... bufs) {
+    std::array<CryptoBuffer, sizeof...(B)> c{};
+    std::size_t made = 0;
+    try {
+        ((c[made] = to_cbuf(bufs), ++made), ...);
+    } catch (...) {
+        for (std::size_t i = 0; i < made; ++i) cipherbird_buffer_free(&c[i]);
+        throw;
+    }
+    return std::apply([](auto&... b) { return T{ b... }; }, c);
 }
 
 /** Heap-duplicate a C++ string as a C string. */
@@ -89,16 +95,13 @@ CryptoBufferResult ok_buf(const crypto::SecureBuffer& sb) {
 
 /** Make a success CryptoBufferResult from a public buffer. */
 CryptoBufferResult ok_buf(const crypto::PublicBuffer& d) {
-    auto* p = static_cast<uint8_t*>(std::malloc(d.size() ? d.size() : 1));
-    if (!p) return { {nullptr, 0}, dup_err_cstr("out of memory") };
-    std::memcpy(p, d.data(), d.size());
-    return { {p, d.size()}, nullptr };
+    return { to_cbuf(d), nullptr };
 }
 
 /** A malloc'd output buffer of n bytes for a digest written in place. */
 CryptoBufferResult digest_buf(size_t n) {
     auto* p = static_cast<uint8_t*>(std::malloc(n ? n : 1));
-    if (!p) return { {nullptr, 0}, dup_err_cstr("out of memory") };
+    if (!p) throw std::bad_alloc();
     return { {p, n}, nullptr };
 }
 
@@ -107,12 +110,33 @@ CryptoBufferResult err_buf(const std::string& msg) {
     return { {nullptr, 0}, dup_str(msg) };
 }
 
+/** Make an error CryptoBufferResult from a literal; never throws, so the
+ *  stubs that have no function-try-block may call it. */
+CryptoBufferResult err_buf(const char* msg) noexcept {
+    return { {nullptr, 0}, dup_err_cstr(msg) };
+}
+
 /** Make a null CryptoBuffer. */
 CryptoBuffer null_buf() { return {nullptr, 0}; }
 
-/** span from raw pointer + len */
+/** A span over caller memory. A NULL pointer with a non-zero length throws
+ *  std::invalid_argument, which the C ABI functions report as an error
+ *  instead of reading through the NULL pointer. */
 std::span<const uint8_t> sp(const uint8_t* p, size_t n) {
+    if (!p && n != 0) throw std::invalid_argument("invalid argument: NULL pointer with a non-zero length");
     return {p, n};
+}
+
+/** A SecureBuffer copy of caller memory, checked like sp(). */
+crypto::SecureBuffer sbuf(const uint8_t* p, size_t n) {
+    const auto s = sp(p, n);
+    return crypto::SecureBuffer(s.data(), s.size());
+}
+
+/** A PublicBuffer copy of caller memory, checked like sp(). */
+crypto::PublicBuffer pbuf(const uint8_t* p, size_t n) {
+    const auto s = sp(p, n);
+    return crypto::PublicBuffer(s.data(), s.size());
 }
 
 const char* const kNotInProfile = "not available in this build profile";
@@ -177,19 +201,34 @@ crypto::SecureBuffer sb_from(const CryptoBuffer& cb) {
  * Used as the catch clause of each function-try-block.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-#define CL_FAIL_BUFRES catch (...) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr("internal error") }; }
+#define CL_FAIL_BUFRES \
+    catch (const std::bad_alloc&) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr("out of memory") }; } \
+    catch (const std::invalid_argument& e) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr(e.what()) }; } \
+    catch (...) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr("internal error") }; }
 #define CL_FAIL_BUF    catch (...) { return CryptoBuffer{nullptr, 0}; }
 #define CL_FAIL_INT    catch (...) { return 0; }
 #define CL_FAIL_PTR    catch (...) { return nullptr; }
 #define CL_FAIL_VOID   catch (...) { return; }
 #define CL_FAIL_KP     catch (...) { return CryptoKeyPair{}; }
-#define CL_FAIL_BUNDLE catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoAsymBundle{}; }
+#define CL_FAIL_BUNDLE \
+    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoAsymBundle{}; } \
+    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoAsymBundle{}; } \
+    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoAsymBundle{}; }
 #define CL_FAIL_BUNDLE_NOERR catch (...) { return CryptoAsymBundle{}; }
-#define CL_FAIL_PKT    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoPacket{}; }
+#define CL_FAIL_PKT \
+    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoPacket{}; } \
+    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoPacket{}; } \
+    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoPacket{}; }
 #define CL_FAIL_DERIVED catch (...) { return CryptoDerivedKeys{}; }
-#define CL_FAIL_KEM    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; }
+#define CL_FAIL_KEM \
+    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; } \
+    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; } \
+    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; }
 #define CL_FAIL_INFO   catch (...) { return CryptoEntropyInfo{nullptr, 0, 0, 0.0}; }
-#define CL_FAIL_RESULT catch (...) { return CryptoResult{0, dup_err_cstr("internal error")}; }
+#define CL_FAIL_RESULT \
+    catch (const std::bad_alloc&) { return CryptoResult{0, dup_err_cstr("out of memory")}; } \
+    catch (const std::invalid_argument& e) { return CryptoResult{0, dup_err_cstr(e.what())}; } \
+    catch (...) { return CryptoResult{0, dup_err_cstr("internal error")}; }
 #define CL_FAIL_SIZE   catch (...) { return 0; }
 #define CL_FAIL_PASETO catch (...) { if (out_len) *out_len = 0; return CIPHERBIRD_PASETO_ERR_INTERNAL; }
 
@@ -220,9 +259,7 @@ extern "C" {
 
 CRYPTO_API void cipherbird_buffer_free(CryptoBuffer* buf) {
     if (!buf || !buf->data) return;
-    // Secure zeroisation before free
-    volatile uint8_t* p = buf->data;
-    for (size_t i = 0; i < buf->len; ++i) p[i] = 0;
+    sodium_memzero(buf->data, buf->len);
     std::free(buf->data);
     buf->data = nullptr;
     buf->len = 0;
@@ -357,9 +394,10 @@ CRYPTO_API CryptoBufferResult cipherbird_blake2b(const uint8_t* msg, size_t msg_
         if (r.is_err()) return err_buf(r.error().message);
         return ok_buf(r.value());
     }
+    const auto in = sp(msg, msg_len);
     auto out = digest_buf(crypto::hash::Blake2b::DIGEST_BYTES);
     if (out.error) return out;
-    if (crypto_generichash(out.buf.data, out.buf.len, msg, msg_len, nullptr, 0) != 0) {
+    if (crypto_generichash(out.buf.data, out.buf.len, in.data(), in.size(), nullptr, 0) != 0) {
         std::free(out.buf.data);
         return err_buf("Blake2b: hashing failed");
     }
@@ -387,9 +425,10 @@ CRYPTO_API CryptoBufferResult cipherbird_blake2b_keyed(const uint8_t* msg, size_
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_sha256(const uint8_t* msg, size_t msg_len) try {
+    const auto in = sp(msg, msg_len);
     auto out = digest_buf(crypto::hash::Sha256::DIGEST_BYTES);
     if (out.error) return out;
-    if (crypto_hash_sha256(out.buf.data, msg, msg_len) != 0) {
+    if (crypto_hash_sha256(out.buf.data, in.data(), in.size()) != 0) {
         std::free(out.buf.data);
         return err_buf("SHA256: failed");
     }
@@ -397,9 +436,10 @@ CRYPTO_API CryptoBufferResult cipherbird_sha256(const uint8_t* msg, size_t msg_l
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_sha512(const uint8_t* msg, size_t msg_len) try {
+    const auto in = sp(msg, msg_len);
     auto out = digest_buf(crypto::hash::Sha512::DIGEST_BYTES);
     if (out.error) return out;
-    if (crypto_hash_sha512(out.buf.data, msg, msg_len) != 0) {
+    if (crypto_hash_sha512(out.buf.data, in.data(), in.size()) != 0) {
         std::free(out.buf.data);
         return err_buf("SHA512: failed");
     }
@@ -1329,10 +1369,7 @@ CRYPTO_API void cipherbird_vault_free(CryptoVaultHandle vault) {
 
 CRYPTO_API CryptoAsymBundle cipherbird_asym_bundle_generate(void) try {
     auto b = crypto::AsymmetricVault::generate_bundle();
-    return {
-        to_cbuf(b.box_public), to_cbuf(b.box_secret),
-        to_cbuf(b.sign_public), to_cbuf(b.sign_secret)
-    };
+    return to_cbuf_all<CryptoAsymBundle>(b.box_public, b.box_secret, b.sign_public, b.sign_secret);
 } CL_FAIL_BUNDLE_NOERR
 
 static crypto::AsymKeyBundle bundle_to_cpp(const CryptoAsymBundle* b) {
@@ -1448,14 +1485,8 @@ CRYPTO_API CryptoDerivedKeys cipherbird_entropy_derive_all(CryptoEntropyHandle h
     if (!h) return {};
     auto* impl = static_cast<EntropyImpl*>(h);
     auto dk = impl->me.derive_all();
-    return {
-        to_cbuf(dk.symmetric_key),
-        to_cbuf(dk.vault_master_key),
-        to_cbuf(dk.signing_seed),
-        to_cbuf(dk.box_seed),
-        to_cbuf(dk.stream_key),
-        to_cbuf(dk.raw_entropy)
-    };
+    return to_cbuf_all<CryptoDerivedKeys>(dk.symmetric_key, dk.vault_master_key, dk.signing_seed,
+                                          dk.box_seed, dk.stream_key, dk.raw_entropy);
 } CL_FAIL_DERIVED
 
 CRYPTO_API CryptoBufferResult cipherbird_entropy_symmetric_key(CryptoEntropyHandle h) try {
@@ -1502,10 +1533,8 @@ CRYPTO_API CryptoAsymBundle cipherbird_entropy_asym_bundle(
         return {};
     }
     if (out_error) *out_error = nullptr;
-    return {
-        to_cbuf(r.value().box_public), to_cbuf(r.value().box_secret),
-        to_cbuf(r.value().sign_public), to_cbuf(r.value().sign_secret)
-    };
+    const auto& b = r.value();
+    return to_cbuf_all<CryptoAsymBundle>(b.box_public, b.box_secret, b.sign_public, b.sign_secret);
 } CL_FAIL_BUNDLE
 
 CRYPTO_API void cipherbird_entropy_refresh(CryptoEntropyHandle h) try {
@@ -1566,11 +1595,12 @@ CRYPTO_API CryptoBufferResult cipherbird_open_from_file(
 CRYPTO_API CryptoBufferResult cipherbird_blake3(const uint8_t* msg, size_t msg_len,
                                                 size_t out_len) try {
 #ifdef CIPHERBIRD_HAS_BLAKE3
+    const auto in = sp(msg, msg_len);
     auto out = digest_buf(out_len == 0 ? 32 : out_len);
     if (out.error) return out;
     crypto::hash::blake3_hasher h;
     crypto::hash::blake3_hasher_init(&h);
-    crypto::hash::blake3_hasher_update(&h, msg, msg_len);
+    crypto::hash::blake3_hasher_update(&h, in.data(), in.size());
     crypto::hash::blake3_hasher_finalize(&h, out.buf.data, out.buf.len);
     sodium_memzero(&h, sizeof(h));
     return out;
@@ -2142,8 +2172,8 @@ CRYPTO_API CryptoSession cipherbird_session_accept(
     const uint8_t* prekey_secret, size_t sk_len, char** out_error) try {
     if (out_error) *out_error = nullptr;
     crypto::pq::HybridKem::KeyPair kp{
-        crypto::SecureBuffer(prekey_public, pk_len),
-        crypto::SecureBuffer(prekey_secret, sk_len) };
+        sbuf(prekey_public, pk_len),
+        sbuf(prekey_secret, sk_len) };
     auto r = crypto::Session::accept(sp(handshake, hs_len), kp);
     if (r.is_err()) { if (out_error) *out_error = dup_str(r.error().message); return nullptr; }
     return static_cast<CryptoSession>(new SessionImpl{ std::move(r.value()) });
@@ -2383,6 +2413,8 @@ CRYPTO_API int cipherbird_bls_aggregate_verify(
 static std::vector<crypto::Frost::Commitment>
 frost_commitments(const uint16_t* ids, const uint8_t* hidings,
                   const uint8_t* bindings, size_t count) {
+    if (count != 0 && (!ids || !hidings || !bindings))
+        throw std::invalid_argument("invalid argument: NULL commitment arrays with a non-zero count");
     std::vector<crypto::Frost::Commitment> cs;
     cs.reserve(count);
     for (size_t i = 0; i < count; ++i)
@@ -2393,10 +2425,12 @@ frost_commitments(const uint16_t* ids, const uint8_t* hidings,
     return cs;
 }
 
-#define CL_FAIL_FROST_KG catch (...) { \
-    CryptoFrostKeyGen o{}; o.error = dup_err_cstr("internal error"); return o; }
-#define CL_FAIL_FROST_COMMIT catch (...) { \
-    CryptoFrostCommit o{}; o.error = dup_err_cstr("internal error"); return o; }
+#define CL_FAIL_FROST_KG \
+    catch (const std::invalid_argument& e) { CryptoFrostKeyGen o{}; o.error = dup_err_cstr(e.what()); return o; } \
+    catch (...) { CryptoFrostKeyGen o{}; o.error = dup_err_cstr("internal error"); return o; }
+#define CL_FAIL_FROST_COMMIT \
+    catch (const std::invalid_argument& e) { CryptoFrostCommit o{}; o.error = dup_err_cstr(e.what()); return o; } \
+    catch (...) { CryptoFrostCommit o{}; o.error = dup_err_cstr("internal error"); return o; }
 
 CRYPTO_API void cipherbird_frost_keygen_free(CryptoFrostKeyGen* kg) {
     if (!kg) return;
@@ -2449,7 +2483,7 @@ static CryptoFrostCommit frost_commit_result(
 CRYPTO_API CryptoFrostCommit cipherbird_frost_commit(
     const uint8_t* share_secret, size_t sk_len, uint16_t identifier) try {
     crypto::Frost::SignerShare share{ identifier,
-        crypto::SecureBuffer(share_secret, sk_len) };
+        sbuf(share_secret, sk_len) };
     return frost_commit_result(crypto::Frost::commit(share));
 } CL_FAIL_FROST_COMMIT
 
@@ -2459,8 +2493,8 @@ CRYPTO_API CryptoFrostCommit cipherbird_frost_commit_with_nonces(
     const uint8_t* binding_nonce, size_t bn_len) try {
     return frost_commit_result(crypto::Frost::commit_with_nonces(
         identifier,
-        crypto::SecureBuffer(hiding_nonce, hn_len),
-        crypto::SecureBuffer(binding_nonce, bn_len)));
+        sbuf(hiding_nonce, hn_len),
+        sbuf(binding_nonce, bn_len)));
 } CL_FAIL_FROST_COMMIT
 
 CRYPTO_API CryptoBufferResult cipherbird_frost_sign(
@@ -2475,10 +2509,10 @@ CRYPTO_API CryptoBufferResult cipherbird_frost_sign(
     const uint8_t* binding_commits,
     size_t count) try {
     crypto::Frost::SignerShare share{ identifier,
-        crypto::SecureBuffer(share_secret, sk_len) };
+        sbuf(share_secret, sk_len) };
     crypto::Frost::Nonces nonces{
-        crypto::SecureBuffer(hiding_nonce, hn_len),
-        crypto::SecureBuffer(binding_nonce, bn_len) };
+        sbuf(hiding_nonce, hn_len),
+        sbuf(binding_nonce, bn_len) };
     auto cs = frost_commitments(ids, hiding_commits, binding_commits, count);
     auto r = crypto::Frost::sign(share, sp(group_public_key, gpk_len),
                                  nonces, sp(msg, msg_len), cs);
@@ -2527,8 +2561,8 @@ CRYPTO_API int cipherbird_frost_verify_share(
     size_t count) try {
     crypto::Frost::Commitment commitment{
         identifier,
-        crypto::SecureBuffer(commit_hiding, ch_len),
-        crypto::SecureBuffer(commit_binding, cb_len) };
+        sbuf(commit_hiding, ch_len),
+        sbuf(commit_binding, cb_len) };
     auto cs = frost_commitments(ids, hiding_commits, binding_commits, count);
     auto r = crypto::Frost::verify_share(
         identifier, sp(public_share, ps_len), sp(sig_share, ss_len),
@@ -3549,7 +3583,12 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open(
     return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
 } CL_FAIL_BUFRES
 
-// ── HMAC-DRBG handle (A3) ────────────────────────────────────────────────────
+#endif /* CIPHERBIRD_HAS_STEGO */
+
+/* HMAC-DRBG and Fortuna are in every profile that has libsodium (bank
+ * included, see docs/AUDIT_SCOPE.md), not only where steganography is. */
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+
 CRYPTO_API CryptoDrbgHandle cipherbird_drbg_instantiate(
     const uint8_t* entropy, size_t entropy_len,
     const uint8_t* nonce, size_t nonce_len,
@@ -3590,16 +3629,15 @@ CRYPTO_API void cipherbird_drbg_free(CryptoDrbgHandle h) {
     delete static_cast<DrbgImpl*>(h);
 }
 
-// ── Fortuna pool handle (A5) ─────────────────────────────────────────────────
 CRYPTO_API CryptoFortunaHandle cipherbird_fortuna_new(void) try {
     return static_cast<CryptoFortunaHandle>(new FortunaImpl{});
 } CL_FAIL_PTR
 
 CRYPTO_API void cipherbird_fortuna_add_entropy(
-    CryptoFortunaHandle h, uint8_t source_id, const uint8_t* data, size_t len) {
+    CryptoFortunaHandle h, uint8_t source_id, const uint8_t* data, size_t len) try {
     if (!h) return;
     static_cast<FortunaImpl*>(h)->p.add_entropy(source_id, sp(data, len));
-}
+} CL_FAIL_VOID
 
 CRYPTO_API CryptoBufferResult cipherbird_fortuna_generate(
     CryptoFortunaHandle h, size_t num_bytes) try
@@ -3622,7 +3660,7 @@ CRYPTO_API void cipherbird_fortuna_free(CryptoFortunaHandle h) {
     delete static_cast<FortunaImpl*>(h);
 }
 
-#endif // CIPHERBIRD_HAS_STEGO
+#endif /* CIPHERBIRD_HAS_SODIUM_CRYPTO */
 /* ═══════════════════════════════════════════════════════════════════════════
  * Keyring — envelope encryption with key-slots
  * ═══════════════════════════════════════════════════════════════════════════ */
@@ -4126,7 +4164,7 @@ CRYPTO_API int cipherbird_suite2_suite_of(const uint8_t* envelope, size_t env_le
 namespace {
 struct Session2Impl { crypto::SessionV2::Channel channel; crypto::PublicBuffer handshake; };
 crypto::pq::HybridSig::KeyPair sig_pair(const uint8_t* pk, size_t pk_len, const uint8_t* sk, size_t sk_len) {
-    return { crypto::SecureBuffer(pk, pk_len), crypto::SecureBuffer(sk, sk_len) };
+    return { sbuf(pk, pk_len), sbuf(sk, sk_len) };
 }
 }
 #endif
@@ -4207,7 +4245,7 @@ CRYPTO_API CryptoSession cipherbird_session2_accept(
 #ifdef CL_HAVE_V2
     auto pair = crypto::pq::XWing::keypair_from_seed(sp(prekey_secret, psk_len));
     if (pair.is_err()) { if (out_error) *out_error = dup_str(pair.error().message); return nullptr; }
-    crypto::SessionV2::Prekey prekey{ std::move(pair.value()), crypto::PublicBuffer(bundle, bundle_len) };
+    crypto::SessionV2::Prekey prekey{ std::move(pair.value()), pbuf(bundle, bundle_len) };
     auto id = sig_pair(responder_sig_public, rpk_len, responder_sig_secret, rsk_len);
     auto r = crypto::SessionV2::accept(sp(handshake, hs_len), prekey, id, sp(expected_initiator_sig_public, ipk_len));
     if (r.is_err()) { if (out_error) *out_error = dup_str(r.error().message); return nullptr; }

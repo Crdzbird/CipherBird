@@ -156,6 +156,9 @@ jobs:
           grep -q '_cipherbird_xwing_keygen' build/bank/exports.txt
           grep -q '_cipherbird_suite2_seal' build/bank/exports.txt
           grep -q '_cipherbird_session2_accept' build/bank/exports.txt
+          for f in drbg_instantiate drbg_generate drbg_reseed drbg_free fortuna_new fortuna_generate; do
+            grep -q "_cipherbird_$f\$" build/bank/exports.txt || { echo "bank profile lacks $f" >&2; exit 1; }
+          done
           echo "bank exports: $(wc -l < build/bank/exports.txt)"
       - name: Go binding links and passes against the bank library
         run: |
