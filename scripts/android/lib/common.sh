@@ -15,10 +15,10 @@ mkdir -p "$SRC_DIR" "$DEPS_ROOT" "$BUILD_ROOT"
 
 # Version pins (kept in sync with iOS scripts)
 LIBSODIUM_VERSION="1.0.22"
-BLAKE3_VERSION="1.5.4"
-OPENSSL_VERSION="3.5.9"
-LIBOQS_VERSION="0.15.0"
-SECP256K1_VERSION="0.7.1"
+BLAKE3_VERSION="1.8.9"
+OPENSSL_VERSION="3.5.10"
+LIBOQS_VERSION="0.17.0"
+SECP256K1_VERSION="0.8.0"
 
 # Minimum Android API we target. 24 = Android 7.0 Nougat (covers >99% of
 # devices in use as of 2025, per Google Play distribution stats).
@@ -96,8 +96,8 @@ abi_cxx() {
 abi_prefix() { echo "$DEPS_ROOT/$1"; }
 
 # ─── Idempotency ────────────────────────────────────────────────────────────
-is_built()    { [[ -f "$DEPS_ROOT/$1/.$2.built" ]]; }
-mark_built()  { mkdir -p "$DEPS_ROOT/$1"; touch "$DEPS_ROOT/$1/.$2.built"; }
+is_built()    { [[ -f "$DEPS_ROOT/$1/.$2.built" && "$(cat "$DEPS_ROOT/$1/.$2.built")" == "$(pinned_version "$2")" ]]; }
+mark_built()  { mkdir -p "$DEPS_ROOT/$1"; pinned_version "$2" > "$DEPS_ROOT/$1/.$2.built"; }
 
 # ─── Source fetch (shared with iOS) ─────────────────────────────────────────
 fetch_tarball() {

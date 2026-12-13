@@ -13,10 +13,10 @@ mkdir -p "$SRC_DIR" "$PREFIX/lib" "$PREFIX/include" "$BUILD_ROOT"
 source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
 
 LIBSODIUM_VERSION="1.0.22"
-BLAKE3_VERSION="1.5.4"
-OPENSSL_VERSION="3.5.9"
-LIBOQS_VERSION="0.15.0"
-SECP256K1_VERSION="0.7.1"
+BLAKE3_VERSION="1.8.9"
+OPENSSL_VERSION="3.5.10"
+LIBOQS_VERSION="0.17.0"
+SECP256K1_VERSION="0.8.0"
 JOBS="$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 
 log()  { printf "==> %s\n" "$*" >&2; }
@@ -26,8 +26,8 @@ die()  { printf "err %s\n" "$*" >&2; exit 1; }
 command -v emcc >/dev/null 2>&1 || die "emcc not found; install emscripten (brew install emscripten)"
 require_emscripten_version || die "pin EMSCRIPTEN_VERSION in scripts/lib/toolchain_pins.sh or install that release"
 
-is_built()   { [[ -f "$PREFIX/.$1.built" ]]; }
-mark_built() { touch "$PREFIX/.$1.built"; }
+is_built()   { [[ -f "$PREFIX/.$1.built" && "$(cat "$PREFIX/.$1.built")" == "$(pinned_version "$1")" ]]; }
+mark_built() { pinned_version "$1" > "$PREFIX/.$1.built"; }
 
 fetch_tarball() {
     local url="$1" name="$2"

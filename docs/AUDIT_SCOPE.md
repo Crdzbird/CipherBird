@@ -58,8 +58,8 @@ Priority for the reviewer, highest first:
   (MolecularVault, the triple hybrids, sntrup761 + X25519, the legacy Suite
   and Session, Flagship and Fortress, the cb1 tokens of `docs/CB1_TOKEN.md`). The bank profile compiles none of
   them; they remain in the full profile for other users.
-- The vetted upstreams themselves: libsodium 1.0.22, liboqs 0.15.0, OpenSSL
-  libcrypto, blst v0.3.17, BLAKE3, libsecp256k1. Their pins are in
+- The vetted upstreams themselves: libsodium 1.0.22, liboqs 0.17.0, OpenSSL
+  libcrypto 3.5.10, blst v0.3.17, BLAKE3, libsecp256k1. Their pins are in
   `scripts/lib/sources.sha256` and `scripts/lib/toolchain_pins.sh`.
 - The `fips` profile's cryptography: it is performed by the OpenSSL FIPS
   Provider (CMVP certificate #4985, FIPS 140-3, OpenSSL 3.1.2) and, through

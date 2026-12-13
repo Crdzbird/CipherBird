@@ -19,14 +19,14 @@ mkdir -p "$SRC_DIR" "$DEPS_ROOT" "$BUILD_ROOT"
 
 # Version pins — change here to upgrade a dependency
 LIBSODIUM_VERSION="1.0.22"
-BLAKE3_VERSION="1.5.4"
-OPENSSL_VERSION="3.5.9"
+BLAKE3_VERSION="1.8.9"
+OPENSSL_VERSION="3.5.10"
 # liboqs 0.13+ introduced the FIPS 203/204/205 naming (ML-KEM, ML-DSA, SLH-DSA)
 # that pq.hpp uses. 0.12 still uses the pre-standardization names.
-LIBOQS_VERSION="0.15.0"
+LIBOQS_VERSION="0.17.0"
 # secp256k1 (bitcoin-core) for EVM/BTC interop — keep in sync with the Homebrew
 # pin used on desktop so every platform ships the same ECDSA implementation.
-SECP256K1_VERSION="0.7.1"
+SECP256K1_VERSION="0.8.0"
 
 # ─── Console helpers ────────────────────────────────────────────────────────
 BOLD=$'\033[1m'
@@ -185,13 +185,13 @@ stamp_file() { echo "$DEPS_ROOT/$1/.${2}.built"; }
 
 is_built() {
     local slice="$1" name="$2"
-    [[ -f "$(stamp_file "$slice" "$name")" ]]
+    [[ -f "$(stamp_file "$slice" "$name")" && "$(cat "$(stamp_file "$slice" "$name")")" == "$(pinned_version "$name")" ]]
 }
 
 mark_built() {
     local slice="$1" name="$2"
     mkdir -p "$DEPS_ROOT/$slice"
-    touch "$(stamp_file "$slice" "$name")"
+    pinned_version "$name" > "$(stamp_file "$slice" "$name")"
 }
 
 # Per-slice install prefix (where headers and .a files end up)

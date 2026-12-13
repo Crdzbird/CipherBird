@@ -22,10 +22,10 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
 LIBSODIUM_VERSION="1.0.22"
-BLAKE3_VERSION="1.5.4"
-OPENSSL_VERSION="3.5.9"
-LIBOQS_VERSION="0.15.0"
-SECP256K1_VERSION="0.7.1"
+BLAKE3_VERSION="1.8.9"
+OPENSSL_VERSION="3.5.10"
+LIBOQS_VERSION="0.17.0"
+SECP256K1_VERSION="0.8.0"
 HOST="${MINGW_HOST:-x86_64-w64-mingw32}"
 case "$(uname -s)" in
     MINGW*|MSYS*) NATIVE=1 ;;
@@ -171,10 +171,11 @@ if [[ ! -f "$PREFIX/lib/libsecp256k1.a" ]]; then
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "secp256k1 failed"; }
 fi
 
-# liboqs declares its API __declspec(dllexport) on Windows, which would make
-# the dll re-export every OQS_* function. Its .drectve sections hold only
-# those -export directives, so a copy without them keeps the exports to the
-# cipherbird_* C ABI, as the version script does on Linux.
+# liboqs before 0.17.0 declared its API __declspec(dllexport) in static
+# builds too, which made the dll re-export every OQS_* function. 0.17.0 no
+# longer does; the copy without .drectve sections (which hold only -export
+# directives) stays as a guard, so the exports remain the cipherbird_* C ABI,
+# as the version script keeps them on Linux.
 OQS_LINK="$BUILD_ROOT/liboqs-noexport.a"
 "$OBJCOPY" --remove-section=.drectve "$PREFIX/lib/liboqs.a" "$OQS_LINK"
 

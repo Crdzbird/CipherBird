@@ -51,10 +51,10 @@ prefer *constructions* composed from existing primitives over new primitives.
 - **HQC (code-based KEM) — ⏸ DEFERRED (build-blocked).** NIST's 2025 code-based
   backup to ML-KEM — a genuinely different math family (codes, not lattices). An
   optional X25519+HQC hybrid (or a "quad" KEM) extends diversity beyond the two
-  lattice families. **Blocker:** the pinned Homebrew liboqs 0.15.0 is built with
-  `OQS_ENABLE_KEM_HQC` OFF (`OQS_KEM_new("HQC-*")` returns NULL), so it can't be
-  built or KAT-validated against the current dependency. Revisit once liboqs ships
-  HQC enabled (or via a vendored liboqs source build). Caveat: CVE-2024-54137 +
+  lattice families. **Blocker lifted:** liboqs 0.15.0 was built with `OQS_ENABLE_KEM_HQC` OFF.
+  liboqs 0.16.0 enables HQC by default and the pinned 0.17.0 ships HQC v5.1.0;
+  adding it means adding `KEM_hqc_*` to each engine's `OQS_MINIMAL_BUILD` list
+  and its KATs. Caveat: CVE-2024-54137 +
   side-channel history — ship as an opt-in hedge, not a default.
 
 ## Tier 3 — targeted capabilities (adopt when a use case calls)

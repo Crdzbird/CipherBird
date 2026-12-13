@@ -189,7 +189,7 @@ ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
     (`tests/test_kat.cpp`), HMAC-SHA256 RFC 4231 case 6, every case of the
     official BLAKE3 `test_vectors.json` (plain, keyed, derive_key, extended
     output and incremental), extracted at build time from the pinned
-    `third_party/android/src/blake3-1.5.4.tar.gz`, and the NIST ACVP
+    `third_party/android/src/blake3-1.8.9.tar.gz`, and the NIST ACVP
     ML-KEM-768 decapsulation and ML-DSA-65 verification vectors from
     `tests/vectors/pqc_kat_vectors.hpp`, read on the device from the asset
     packaged straight from `tests/vectors`;

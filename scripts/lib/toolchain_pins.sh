@@ -13,6 +13,20 @@ SOURCES_SHA256="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sources.sha256"
 SECTION_CFLAGS="-ffunction-sections -fdata-sections"
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/profile.sh"
 
+# The pinned version of a dependency, by the name its build stamp uses. A
+# stamp records this, so a dependency built from an older pin is rebuilt.
+pinned_version() {
+    case "$1" in
+        libsodium) printf '%s' "${LIBSODIUM_VERSION:-}" ;;
+        blake3) printf '%s' "${BLAKE3_VERSION:-}" ;;
+        openssl) printf '%s' "${OPENSSL_VERSION:-}" ;;
+        liboqs) printf '%s' "${LIBOQS_VERSION:-}" ;;
+        libsecp256k1 | secp256k1) printf '%s' "${SECP256K1_VERSION:-}" ;;
+        blst) printf '%s' "$BLST_COMMIT" ;;
+        *) printf 'unknown' ;;
+    esac
+}
+
 verify_source_sha256() {
     local archive="$1" name
     name="$(basename "$archive")"

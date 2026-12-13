@@ -22,8 +22,8 @@ DEPS="$ROOT/build/linux-deps"           # staged from-source deps (lib/ + includ
 HOST="$ROOT/build/host-deps"            # scratch build trees
 mkdir -p "$OUT" "$DEPS/lib" "$DEPS/include" "$HOST"
 
-LIBOQS_VERSION="${LIBOQS_VERSION:-0.15.0}"   # matches scripts/{android,ios}/lib/common.sh
-SECP_VERSION="${SECP_VERSION:-v0.6.0}"        # bitcoin-core/secp256k1 (cmake + recovery)
+LIBOQS_VERSION="${LIBOQS_VERSION:-0.17.0}"   # matches scripts/{android,ios}/lib/common.sh
+SECP_VERSION="${SECP_VERSION:-v0.8.0}"        # bitcoin-core/secp256k1 (cmake + recovery)
 
 PIC="-DCMAKE_POSITION_INDEPENDENT_CODE=ON"
 
