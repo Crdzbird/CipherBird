@@ -41,6 +41,7 @@ void run_tests_stego_image();
 void run_tests_stego_audio();
 void run_tests_stego_video();
 void run_tests_stego_engine();
+void run_tests_stego_bytes();
 void run_tests_stego_keyed();
 void run_tests_stego_keyed_formats();
 void run_tests_stego_fec();
@@ -158,6 +159,9 @@ int main(int argc, char** argv) {
 #endif
 #ifdef CIPHERBIRD_HAS_STEGO
     run_suite("stego_engine",   run_tests_stego_engine);
+#endif
+#ifdef CIPHERBIRD_HAS_STEGO
+    run_suite("stego_bytes",    run_tests_stego_bytes);
 #endif
 #ifdef CIPHERBIRD_HAS_STEGO
     run_suite("stego_keyed",    run_tests_stego_keyed);

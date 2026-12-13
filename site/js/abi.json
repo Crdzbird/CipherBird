@@ -8154,6 +8154,311 @@
    "doc": "Heuristic hidden-data probe (see caveats above)."
   },
   {
+   "name": "cipherbird_stego_embed_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    },
+    {
+     "name": "payload",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "payload_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_extract_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "stego",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "stego_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_capacity_bytes",
+   "ret": "size_t",
+   "retKind": "i32",
+   "params": [
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_embed_keyed_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    },
+    {
+     "name": "payload",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "payload_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "key",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "key_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_extract_keyed_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "stego",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "stego_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    },
+    {
+     "name": "key",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "key_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_embed_encrypted_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "cover",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "cover_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    },
+    {
+     "name": "plaintext",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "pt_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "master_key",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "key_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_extract_decrypt_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "stego",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "stego_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    },
+    {
+     "name": "master_key",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "key_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_inspect_bytes",
+   "ret": "CryptoFileInspection",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_content_digest_bytes",
+   "ret": "CryptoBufferResult",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
+   "name": "cipherbird_stego_detect_hidden_bytes",
+   "ret": "CryptoHiddenDataReport",
+   "retKind": "struct",
+   "params": [
+    {
+     "name": "media",
+     "ctype": "const uint8_t*",
+     "kind": "ptr"
+    },
+    {
+     "name": "media_len",
+     "ctype": "size_t",
+     "kind": "i32"
+    },
+    {
+     "name": "format",
+     "ctype": "uint8_t",
+     "kind": "i32"
+    }
+   ],
+   "section": "Steganography",
+   "doc": ""
+  },
+  {
    "name": "cipherbird_entropy_assess_file_health",
    "ret": "CryptoHealthReport",
    "retKind": "struct",

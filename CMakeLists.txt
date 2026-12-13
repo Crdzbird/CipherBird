@@ -295,7 +295,7 @@ if(CIPHERBIRD_BUILD_TESTS)
     file(GLOB TEST_SOURCES tests/test_*.cpp)
     set(_STEGO_TESTS stego_image stego_audio stego_video stego_engine stego_keyed stego_keyed_formats
         stego_fec stego_analysis stego_encrypted stego_fuzz physical_seal oprf_image_seal hpke_stego_seal
-        vault_stego entropy_stego asym_stego)
+        vault_stego entropy_stego asym_stego stego_bytes)
     set(_MEDIA_TESTS media_entropy entropy_health entropy_live)
     set(_COMBINER_TESTS molecular_vault triple_hybrid_kem triple_sig sntrup_x25519 suite flagship hybrid session cb1_token)
     set(_EXCLUDED_TESTS "")

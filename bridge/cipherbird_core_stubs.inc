@@ -236,6 +236,60 @@ CRYPTO_API CryptoBufferResult cipherbird_vault_open_boosted(CryptoVaultHandle va
     return err_buf(kNotInCore);
 }
 
+CRYPTO_API size_t cipherbird_stego_capacity_bytes(const uint8_t* cover, size_t cover_len, uint8_t format) {
+    (void)cover; (void)cover_len; (void)format;
+    return 0;
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest_bytes(const uint8_t* media, size_t media_len) {
+    (void)media; (void)media_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(const uint8_t* media, size_t media_len, uint8_t format) {
+    (void)media; (void)media_len; (void)format;
+    CryptoHiddenDataReport out{};
+    out.error = dup_err_cstr(kNotInCore);
+    return out;
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_bytes(const uint8_t* cover, size_t cover_len, uint8_t format, const uint8_t* payload, size_t payload_len) {
+    (void)cover; (void)cover_len; (void)format; (void)payload; (void)payload_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_encrypted_bytes(const uint8_t* cover, size_t cover_len, uint8_t format, const uint8_t* plaintext, size_t pt_len, const uint8_t* master_key, size_t key_len) {
+    (void)cover; (void)cover_len; (void)format; (void)plaintext; (void)pt_len; (void)master_key; (void)key_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_keyed_bytes(const uint8_t* cover, size_t cover_len, uint8_t format, const uint8_t* payload, size_t payload_len, const uint8_t* key, size_t key_len) {
+    (void)cover; (void)cover_len; (void)format; (void)payload; (void)payload_len; (void)key; (void)key_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_bytes(const uint8_t* stego, size_t stego_len, uint8_t format) {
+    (void)stego; (void)stego_len; (void)format;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt_bytes(const uint8_t* stego, size_t stego_len, uint8_t format, const uint8_t* master_key, size_t key_len) {
+    (void)stego; (void)stego_len; (void)format; (void)master_key; (void)key_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed_bytes(const uint8_t* stego, size_t stego_len, uint8_t format, const uint8_t* key, size_t key_len) {
+    (void)stego; (void)stego_len; (void)format; (void)key; (void)key_len;
+    return err_buf(kNotInCore);
+}
+
+CRYPTO_API CryptoFileInspection cipherbird_stego_inspect_bytes(const uint8_t* media, size_t media_len, uint8_t format) {
+    (void)media; (void)media_len; (void)format;
+    CryptoFileInspection out{};
+    out.error = dup_err_cstr(kNotInCore);
+    return out;
+}
+
 CRYPTO_API CryptoPacket cipherbird_vault_seal_boosted(CryptoVaultHandle vault, const uint8_t* plaintext, size_t pt_len, const char* aad, CryptoEntropyHandle boost, char** out_error) {
     (void)vault; (void)plaintext; (void)pt_len; (void)aad; (void)boost;
     if (out_error) *out_error = dup_err_cstr(kNotInCore);

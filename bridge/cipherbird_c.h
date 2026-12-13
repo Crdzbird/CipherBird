@@ -2037,6 +2037,52 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest(const char* path);
 /** Heuristic hidden-data probe (see caveats above). */
 CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char* path);
 
+/* Steganography on bytes. Each function below is the path function of the
+ * same name without the _bytes suffix, reading the carrier from memory and
+ * returning the carrier it writes instead of using files, so neither the
+ * cover, the payload nor the result reaches the disk. `format` is the
+ * carrier's MediaFormat (the values CryptoFileInspection.format reports);
+ * an unknown value is an error, or 0 for the capacity. As with files, a GIF
+ * cover yields a PNG carrier and a FLAC cover a WAV carrier. Free returned
+ * buffers with cipherbird_buffer_free. */
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* payload, size_t payload_len);
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format);
+
+CRYPTO_API size_t cipherbird_stego_capacity_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format);
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_keyed_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* payload, size_t payload_len,
+    const uint8_t* key, size_t key_len);
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format,
+    const uint8_t* key, size_t key_len);
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_encrypted_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* master_key, size_t key_len);
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format,
+    const uint8_t* master_key, size_t key_len);
+
+CRYPTO_API CryptoFileInspection cipherbird_stego_inspect_bytes(
+    const uint8_t* media, size_t media_len, uint8_t format);
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest_bytes(
+    const uint8_t* media, size_t media_len);
+
+CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(
+    const uint8_t* media, size_t media_len, uint8_t format);
+
 /** NIST SP 800-90B source-health report for a media file (A1). `min_entropy_per_byte`
  *  is the Most-Common-Value lower bound (0..8); `rct_passed`/`apt_passed` are the
  *  Repetition-Count / Adaptive-Proportion local tests. A source is "healthy" when

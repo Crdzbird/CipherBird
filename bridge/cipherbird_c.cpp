@@ -3481,8 +3481,9 @@ CRYPTO_API CryptoBufferResult cipherbird_fec_decode(
 } CL_FAIL_BUFRES
 
 // ── Carrier analysis ─────────────────────────────────────────────────────────
-CRYPTO_API CryptoFileInspection cipherbird_stego_inspect(const char* path) try {
-    auto r = crypto::stego::StegoAnalyzer::inspect(path ? path : "");
+namespace {
+
+CryptoFileInspection inspection_out(const crypto::Result<crypto::stego::FileInspection>& r) {
     if (r.is_err())
         return CryptoFileInspection{ 0, 0xFF, 0, 0, 0, 0, nullptr, dup_str(r.error().message) };
     const auto& v = r.value();
@@ -3495,6 +3496,25 @@ CRYPTO_API CryptoFileInspection cipherbird_stego_inspect(const char* path) try {
         static_cast<uint64_t>(v.file_size),
         dup_str(v.detail),
         nullptr };
+}
+
+CryptoHiddenDataReport hidden_out(const crypto::Result<crypto::stego::HiddenDataReport>& r) {
+    if (r.is_err())
+        return CryptoHiddenDataReport{ 0, 0.0, 0.0, 0, nullptr, dup_str(r.error().message) };
+    const auto& v = r.value();
+    return CryptoHiddenDataReport{
+        v.cipherbird_payload ? 1 : 0,
+        v.lsb_chi_square,
+        v.lsb_embedding_likelihood,
+        static_cast<uint64_t>(v.samples_analysed),
+        dup_str(v.note),
+        nullptr };
+}
+
+}
+
+CRYPTO_API CryptoFileInspection cipherbird_stego_inspect(const char* path) try {
+    return inspection_out(crypto::stego::StegoAnalyzer::inspect(path ? path : ""));
 } catch (...) {
     return CryptoFileInspection{ 0, 0xFF, 0, 0, 0, 0, nullptr, dup_err_cstr("internal error") };
 }
@@ -3506,17 +3526,151 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest(const char* path) 
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char* path) try {
-    auto r = crypto::stego::StegoAnalyzer::detect_hidden(path ? path : "");
-    if (r.is_err())
-        return CryptoHiddenDataReport{ 0, 0.0, 0.0, 0, nullptr, dup_str(r.error().message) };
-    const auto& v = r.value();
-    return CryptoHiddenDataReport{
-        v.cipherbird_payload ? 1 : 0,
-        v.lsb_chi_square,
-        v.lsb_embedding_likelihood,
-        static_cast<uint64_t>(v.samples_analysed),
-        dup_str(v.note),
-        nullptr };
+    return hidden_out(crypto::stego::StegoAnalyzer::detect_hidden(path ? path : ""));
+} catch (...) {
+    return CryptoHiddenDataReport{ 0, 0.0, 0.0, 0, nullptr, dup_err_cstr("internal error") };
+}
+
+namespace {
+
+using crypto::detail::MediaIn;
+using crypto::detail::MediaOut;
+using crypto::stego::MediaFormat;
+
+bool known_format(uint8_t format) {
+    return format <= static_cast<uint8_t>(MediaFormat::MP4_VIDEO);
+}
+
+MediaIn media_in(const uint8_t* media, size_t len) {
+    return MediaIn::of(sp(media, len));
+}
+
+CryptoBufferResult carrier_out(const crypto::Result<void>& r, const crypto::Bytes& carrier) {
+    if (r.is_err()) return err_buf(r.error().message);
+    return { to_cbuf(std::span<const uint8_t>(carrier)), nullptr };
+}
+
+CryptoBufferResult bytes_out(const crypto::Result<crypto::Bytes>& r) {
+    if (r.is_err()) return err_buf(r.error().message);
+    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+}
+
+constexpr const char* kUnknownFormat = "stego: unknown media format";
+
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* payload, size_t payload_len) try
+{
+    if (!known_format(format)) return err_buf(kUnknownFormat);
+    crypto::Bytes carrier;
+    auto r = crypto::stego::StegoEngine::embed(media_in(cover, cover_len), MediaFormat(format),
+                                               sp(payload, payload_len), MediaOut::into(carrier));
+    return carrier_out(r, carrier);
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format) try
+{
+    if (!known_format(format)) return err_buf(kUnknownFormat);
+    return bytes_out(crypto::stego::StegoEngine::extract(media_in(stego, stego_len), MediaFormat(format)));
+} CL_FAIL_BUFRES
+
+CRYPTO_API size_t cipherbird_stego_capacity_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format) try
+{
+    if (!known_format(format)) return 0;
+    auto r = crypto::stego::StegoEngine::capacity(media_in(cover, cover_len), MediaFormat(format));
+    if (r.is_err()) return 0;
+    return r.value().max_payload_bytes;
+} CL_FAIL_SIZE
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_keyed_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* payload, size_t payload_len,
+    const uint8_t* key, size_t key_len) try
+{
+    if (!known_format(format)) return err_buf(kUnknownFormat);
+    crypto::stego::StegoParams p;
+    const auto k = sp(key, key_len);
+    p.key.assign(k.begin(), k.end());
+    crypto::Bytes carrier;
+    auto r = crypto::stego::StegoEngine::embed(media_in(cover, cover_len), MediaFormat(format),
+                                               sp(payload, payload_len), MediaOut::into(carrier), p);
+    sodium_memzero(p.key.data(), p.key.size());
+    return carrier_out(r, carrier);
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format,
+    const uint8_t* key, size_t key_len) try
+{
+    if (!known_format(format)) return err_buf(kUnknownFormat);
+    crypto::stego::StegoParams p;
+    const auto k = sp(key, key_len);
+    p.key.assign(k.begin(), k.end());
+    auto r = crypto::stego::StegoEngine::extract(media_in(stego, stego_len), MediaFormat(format), p);
+    sodium_memzero(p.key.data(), p.key.size());
+    return bytes_out(r);
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_embed_encrypted_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* plaintext, size_t pt_len,
+    const uint8_t* master_key, size_t key_len) try
+{
+    if (!known_format(format)) return err_buf(kUnknownFormat);
+    crypto::Bytes carrier;
+    auto r = crypto::stego::StegoEngine::embed_encrypted(
+        media_in(cover, cover_len), MediaFormat(format), sp(plaintext, pt_len),
+        MediaOut::into(carrier), sp(master_key, key_len));
+    return carrier_out(r, carrier);
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format,
+    const uint8_t* master_key, size_t key_len) try
+{
+    if (!known_format(format)) return err_buf(kUnknownFormat);
+    auto r = crypto::stego::StegoEngine::extract_decrypt(
+        media_in(stego, stego_len), MediaFormat(format), sp(master_key, key_len));
+    if (r.is_err()) return err_buf(r.error().message);
+    auto out = CryptoBufferResult{ to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    sodium_memzero(r.value().data(), r.value().size());
+    return out;
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoFileInspection cipherbird_stego_inspect_bytes(
+    const uint8_t* media, size_t media_len, uint8_t format) try
+{
+    if (!known_format(format))
+        return CryptoFileInspection{ 0, 0xFF, 0, 0, 0, 0, nullptr, dup_err_cstr(kUnknownFormat) };
+    return inspection_out(crypto::stego::StegoAnalyzer::inspect(
+        media_in(media, media_len), MediaFormat(format)));
+} catch (const std::invalid_argument& e) {
+    return CryptoFileInspection{ 0, 0xFF, 0, 0, 0, 0, nullptr, dup_err_cstr(e.what()) };
+} catch (...) {
+    return CryptoFileInspection{ 0, 0xFF, 0, 0, 0, 0, nullptr, dup_err_cstr("internal error") };
+}
+
+CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest_bytes(
+    const uint8_t* media, size_t media_len) try
+{
+    auto r = crypto::stego::StegoAnalyzer::content_digest(media_in(media, media_len));
+    if (r.is_err()) return err_buf(r.error().message);
+    return { to_cbuf(std::span<const uint8_t>(r.value().data(), r.value().size())), nullptr };
+} CL_FAIL_BUFRES
+
+CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(
+    const uint8_t* media, size_t media_len, uint8_t format) try
+{
+    if (!known_format(format))
+        return CryptoHiddenDataReport{ 0, 0.0, 0.0, 0, nullptr, dup_err_cstr(kUnknownFormat) };
+    return hidden_out(crypto::stego::StegoAnalyzer::detect_hidden(
+        media_in(media, media_len), MediaFormat(format)));
+} catch (const std::invalid_argument& e) {
+    return CryptoHiddenDataReport{ 0, 0.0, 0.0, 0, nullptr, dup_err_cstr(e.what()) };
 } catch (...) {
     return CryptoHiddenDataReport{ 0, 0.0, 0.0, 0, nullptr, dup_err_cstr("internal error") };
 }

@@ -1,11 +1,14 @@
 /**
  * fuzz_stego.cpp — libFuzzer target for the steganography extract parsers.
  *
- * The format extractors take file paths, so each input is written to a temp
- * file and run through every format parser (BMP/PPM/PNG/GIF/JPEG/WAV/FLAC/AVI/
- * CRVF/MP3/MP4 via StegoEngine plus the direct format classes), the carrier
- * analyzer and the media entropy harvester. This exercises every reader of
- * untrusted media in the library.
+ * Each input runs through every format parser twice: from memory, through
+ * the in-memory reader the byte C ABI uses (StegoEngine and the analyzer for
+ * every MediaFormat), and from a temp file through the path entry points
+ * (BMP/PPM/PNG/GIF/JPEG/WAV/FLAC/AVI/CRVF/MP3/MP4 via StegoEngine plus the
+ * direct format classes, the carrier analyzer and the media entropy
+ * harvester). This exercises every reader of untrusted media in the library.
+ * Parse errors are expected; the target checks memory safety only, which
+ * ASan and UBSan enforce.
  *
  * Build with -DCIPHERBIRD_FUZZ=ON (clang), then:
  *   ./fuzz_stego -max_total_time=120 tests/fuzz/corpus/stego
@@ -32,8 +35,17 @@ void write_tmp(const char* path, const uint8_t* data, size_t size) {
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     using namespace crypto::stego;
 
-    // Each parser gets the same bytes via its own temp file. Errors are expected;
-    // we only care that nothing reads/writes out of bounds (ASan/UBSan enforce).
+    {
+        const auto in = crypto::detail::MediaIn::of(std::span<const uint8_t>(data, size));
+        for (uint8_t f = 0; f <= static_cast<uint8_t>(MediaFormat::MP4_VIDEO); ++f) {
+            const auto fmt = static_cast<MediaFormat>(f);
+            (void)StegoEngine::extract(in, fmt);
+            (void)StegoEngine::capacity(in, fmt);
+            (void)StegoAnalyzer::inspect(in, fmt);
+            (void)StegoAnalyzer::detect_hidden(in, fmt);
+        }
+        (void)StegoAnalyzer::content_digest(in);
+    }
     {
         const char* p = "/tmp/cipherbird_fuzz.bmp";
         write_tmp(p, data, size);
