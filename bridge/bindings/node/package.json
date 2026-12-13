@@ -4,6 +4,10 @@
   "private": true,
   "description": "Node.js FFI demo for CipherBird via koffi (also the React Native native-call path).",
   "main": "demo.js",
-  "scripts": { "start": "node demo.js" },
-  "dependencies": { "koffi": "^2.9.0" }
+  "scripts": {
+    "start": "node demo.js"
+  },
+  "dependencies": {
+    "koffi": "^3.5.0"
+  }
 }
