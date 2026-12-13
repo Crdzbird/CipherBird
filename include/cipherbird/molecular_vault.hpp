@@ -91,7 +91,8 @@ public:
         auto master = Argon2id::derive_key(passphrase, salt, 32, params.ops, params.mem);
         if (master.is_err()) return Result<PublicBuffer>::err(master.error().message);
 
-        return sealed(salt, params, plaintext, master.value().span(), aad);
+        const std::span<const uint8_t> parts[] = {plaintext};
+        return sealed({}, salt, params, parts, master.value().span(), aad);
     }
 
     /// Open a passphrase-sealed envelope. AAD must match exactly. The header
@@ -127,7 +128,24 @@ public:
         if (master_key.size() != 32)
             return Result<PublicBuffer>::err("MolecularVault: master key must be 32 bytes");
         std::array<uint8_t, SALT_BYTES> salt{}; // zero salt = raw-key marker
-        return sealed(salt, KdfParams{0, 0}, plaintext, master_key, aad);
+        const std::span<const uint8_t> parts[] = {plaintext};
+        return sealed({}, salt, KdfParams{0, 0}, parts, master_key, aad);
+    }
+
+    /// seal_with_key over the concatenation of `parts`, returned after a copy
+    /// of `lead`: lead | envelope, built in one allocation with every part
+    /// copied once, straight into place. Lets a protocol that frames the
+    /// envelope, or seals a plaintext behind a header of its own, skip the
+    /// intermediate buffers.
+    [[nodiscard]] static Result<PublicBuffer>
+    seal_parts_with_key(std::span<const uint8_t> lead,
+                        std::span<const std::span<const uint8_t>> parts,
+                        std::span<const uint8_t> master_key,
+                        std::span<const uint8_t> aad = {}) {
+        if (master_key.size() != 32)
+            return Result<PublicBuffer>::err("MolecularVault: master key must be 32 bytes");
+        std::array<uint8_t, SALT_BYTES> salt{};
+        return sealed(lead, salt, KdfParams{0, 0}, parts, master_key, aad);
     }
 
     [[nodiscard]] static Result<SecureBuffer>
@@ -195,22 +213,32 @@ private:
     static constexpr std::size_t TAIL =
         XChaCha20Poly1305::MAC_BYTES + Aes256GcmSiv::TAG_BYTES + XChaCha20Poly1305::MAC_BYTES;
 
-    /// The whole envelope in one allocation: the header, then the plaintext
-    /// copied once into place and sealed layer by layer where it lies. The
-    /// bytes are those the layer-by-layer cascade produces, and the buffer is
-    /// wiped before it is dropped if any layer fails.
+    /// `lead` and the whole envelope in one allocation: the header, then the
+    /// plaintext parts copied once into place and sealed layer by layer where
+    /// they lie. The bytes are those the layer-by-layer cascade produces, and
+    /// the buffer is wiped before it is dropped if any layer fails.
     [[nodiscard]] static Result<PublicBuffer>
-    sealed(const std::array<uint8_t, SALT_BYTES>& salt, KdfParams params,
-           std::span<const uint8_t> plaintext,
+    sealed(std::span<const uint8_t> lead,
+           const std::array<uint8_t, SALT_BYTES>& salt, KdfParams params,
+           std::span<const std::span<const uint8_t>> parts,
            std::span<const uint8_t> master,
            std::span<const uint8_t> aad) {
-        if (plaintext.size() > SIZE_MAX - HEADER_BYTES - LEAD - TAIL)
-            return Result<PublicBuffer>::err("MolecularVault: plaintext too large");
-        PublicBuffer out(HEADER_BYTES + LEAD + plaintext.size() + TAIL);
-        write_header(out.data(), salt, params);
-        if (!plaintext.empty())
-            std::memcpy(out.data() + HEADER_BYTES + LEAD, plaintext.data(), plaintext.size());
-        auto layered = seal_layers(out.span().subspan(HEADER_BYTES), master, aad);
+        std::size_t total = lead.size() + HEADER_BYTES + LEAD + TAIL;
+        for (const auto& part : parts) {
+            if (part.size() > SIZE_MAX - total)
+                return Result<PublicBuffer>::err("MolecularVault: plaintext too large");
+            total += part.size();
+        }
+        PublicBuffer out(total);
+        if (!lead.empty()) std::memcpy(out.data(), lead.data(), lead.size());
+        uint8_t* envelope = out.data() + lead.size();
+        write_header(envelope, salt, params);
+        uint8_t* at = envelope + HEADER_BYTES + LEAD;
+        for (const auto& part : parts) {
+            if (!part.empty()) std::memcpy(at, part.data(), part.size());
+            at += part.size();
+        }
+        auto layered = seal_layers(out.span().subspan(lead.size() + HEADER_BYTES), master, aad);
         if (layered.is_err()) {
             sodium_memzero(out.data(), out.size());
             return Result<PublicBuffer>::err(layered.error().message);

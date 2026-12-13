@@ -129,27 +129,16 @@ public:
         auto enc = Kem::encapsulate(recipient_public);
         if (enc.is_err()) return Result<PublicBuffer>::err(enc.error().message);
 
-        auto to_sign = sig_transcript(DS_SIG, recipient_public, purpose, plaintext);
-        auto sig = Sig::sign(to_sign, sender_secret);
+        auto sig = sign_transcript(recipient_public, purpose, plaintext, sender_secret);
         if (sig.is_err()) return Result<PublicBuffer>::err(sig.error().message);
 
-        // inner = sig_len | signature | plaintext
-        std::vector<uint8_t> inner;
-        inner.reserve(4 + sig.value().size() + plaintext.size());
-        put_lp(inner, sig.value().span());
-        inner.insert(inner.end(), plaintext.begin(), plaintext.end());
-
+        std::vector<uint8_t> signed_by;
+        put_lp(signed_by, sig.value().span());
         std::vector<uint8_t> head = build_head(MAGIC_ONESHOT, recipient_public, enc.value().ciphertext.span());
-        std::vector<uint8_t> vaad = concat(head, aad);   // bind framing into the AEAD
+        std::vector<uint8_t> vaad = concat(head, aad);
 
-        auto env = MolecularVault::seal_with_key(inner, enc.value().shared_secret.span(), vaad);
-        sodium_memzero(inner.data(), inner.size());
-        if (env.is_err()) return env;
-
-        PublicBuffer out(head.size() + env.value().size());
-        std::memcpy(out.data(), head.data(), head.size());
-        std::memcpy(out.data() + head.size(), env.value().data(), env.value().size());
-        return Result<PublicBuffer>::ok(std::move(out));
+        const std::span<const uint8_t> inner[] = {signed_by, plaintext};
+        return MolecularVault::seal_parts_with_key(head, inner, enc.value().shared_secret.span(), vaad);
     }
 
     // open: decrypt, then verify AUTH-FIRST. Needs the recipient's OWN public key
@@ -175,18 +164,20 @@ public:
         auto inner = MolecularVault::open_with_key(envelope.subspan(h.head_len), ss.value().span(), vaad);
         if (inner.is_err()) return inner;
 
-        auto s = inner.value().span();
+        SecureBuffer box = std::move(inner.value());
+        auto s = box.span();
         if (s.size() < 4) return Result<SecureBuffer>::err("Flagship: inner truncated");
         const std::size_t sig_len = get_u32(s.data());
         if (sig_len > s.size() - 4) return Result<SecureBuffer>::err("Flagship: inner truncated");
         auto sig = s.subspan(4, sig_len);
         auto pt  = s.subspan(4 + sig_len);
 
-        // AUTH-FIRST: recipient-bound signature must verify before returning plaintext.
-        auto to_sign = sig_transcript(DS_SIG, recipient_public, purpose, pt);
-        if (Sig::verify(to_sign, sig, sender_public).is_err())
+        if (!verify_transcript(recipient_public, purpose, pt, sig, sender_public))
             return Result<SecureBuffer>::err("Flagship: signature verification failed");
-        return Result<SecureBuffer>::ok(SecureBuffer(pt.data(), pt.size()));
+        const std::size_t length = pt.size();
+        if (length > 0) std::memmove(box.data(), pt.data(), length);
+        box.resize(length);
+        return Result<SecureBuffer>::ok(std::move(box));
     }
 
     // ── Streaming (large data / files) ───────────────────────────────────────
@@ -410,6 +401,30 @@ private:
         out.kem_ct  = env.subspan(HEAD_FIXED, ct_len);
         out.head_len = HEAD_FIXED + ct_len;
         return Result<void>::ok();
+    }
+
+    /// The sender's signature over the one-shot transcript of `plaintext`.
+    /// The transcript copy is dropped as soon as the signature is made, so it
+    /// is never alive alongside the envelope.
+    static Result<PublicBuffer>
+    sign_transcript(std::span<const uint8_t> recipient_public, std::span<const uint8_t> purpose,
+                    std::span<const uint8_t> plaintext, std::span<const uint8_t> sender_secret) {
+        auto to_sign = sig_transcript(DS_SIG, recipient_public, purpose, plaintext);
+        auto sig = Sig::sign(to_sign, sender_secret);
+        sodium_memzero(to_sign.data(), to_sign.size());
+        return sig;
+    }
+
+    /// Whether `sig` is the sender's signature over the one-shot transcript
+    /// of `plaintext`. The transcript copy is wiped before returning.
+    static bool
+    verify_transcript(std::span<const uint8_t> recipient_public, std::span<const uint8_t> purpose,
+                      std::span<const uint8_t> plaintext, std::span<const uint8_t> sig,
+                      std::span<const uint8_t> sender_public) {
+        auto to_sign = sig_transcript(DS_SIG, recipient_public, purpose, plaintext);
+        const bool ok = Sig::verify(to_sign, sig, sender_public).is_ok();
+        sodium_memzero(to_sign.data(), to_sign.size());
+        return ok;
     }
 
     // to_sign = ds ‖ suite ‖ lp(recipient_public) ‖ lp(purpose) ‖ payload

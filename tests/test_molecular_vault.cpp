@@ -5,6 +5,7 @@
 
 #include <cipherbird/molecular_vault.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -167,6 +168,22 @@ TEST("molecular/rawkey/header-must-be-the-zero-marker") {
     CHECK_OK(MolecularVault::open_with_key(good, key, bytes("h")));
 }
 
+TEST("molecular/rawkey/seal-parts-after-a-lead") {
+    const std::vector<uint8_t> key(32, 0x21), lead = {9, 8, 7}, a = {1, 2, 3, 4}, b(300, 0x5c), aad = {0xAA};
+    const std::span<const uint8_t> parts[] = {a, b};
+    auto sealed = MolecularVault::seal_parts_with_key(lead, parts, key, aad);
+    REQUIRE(sealed.is_ok());
+    const auto out = sealed.value().span();
+    REQUIRE(out.size() == lead.size() + a.size() + b.size() + 178);
+    CHECK(std::equal(lead.begin(), lead.end(), out.begin()));
+    auto opened = MolecularVault::open_with_key(out.subspan(lead.size()), key, aad);
+    REQUIRE(opened.is_ok());
+    std::vector<uint8_t> joined(a);
+    joined.insert(joined.end(), b.begin(), b.end());
+    CHECK(std::vector<uint8_t>(opened.value().span().begin(), opened.value().span().end()) == joined);
+    CHECK(MolecularVault::seal_parts_with_key(lead, parts, std::vector<uint8_t>(31, 1), aad).is_err());
+}
+
 void run_tests_molecular_vault() {
     // AES-256-GCM-SIV needs OpenSSL; skip the whole suite if unavailable.
     if (!MolecularVault::is_available()) {
@@ -188,4 +205,5 @@ void run_tests_molecular_vault() {
     RUN("molecular/rejects-kdf-params-outside-policy");
     RUN("molecular/rejects-non-kib-memory-cost");
     RUN("molecular/rawkey/header-must-be-the-zero-marker");
+    RUN("molecular/rawkey/seal-parts-after-a-lead");
 }
