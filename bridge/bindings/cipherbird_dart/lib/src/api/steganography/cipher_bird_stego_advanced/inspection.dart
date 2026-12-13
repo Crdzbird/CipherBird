@@ -7,10 +7,14 @@ extension CipherBirdStegoInspection on CipherBird {
     final p = path.toNativeUtf8();
     try {
       return _inspectionOf(
-        _lib.lookupFunction<
-          CipherBirdFileInspection Function(Pointer<Utf8>),
-          CipherBirdFileInspection Function(Pointer<Utf8>)
-        >('cipherbird_stego_inspect')(p),
+        _bind(
+          'cipherbird_stego_inspect',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdFileInspection Function(Pointer<Utf8>),
+                CipherBirdFileInspection Function(Pointer<Utf8>)
+              >(s),
+        )(p),
       );
     } finally {
       calloc.free(p);
@@ -26,10 +30,14 @@ extension CipherBirdStegoInspection on CipherBird {
     final p = path.toNativeUtf8();
     try {
       return _hiddenReportOf(
-        _lib.lookupFunction<
-          CipherBirdHiddenDataReport Function(Pointer<Utf8>),
-          CipherBirdHiddenDataReport Function(Pointer<Utf8>)
-        >('cipherbird_stego_detect_hidden')(p),
+        _bind(
+          'cipherbird_stego_detect_hidden',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdHiddenDataReport Function(Pointer<Utf8>),
+                CipherBirdHiddenDataReport Function(Pointer<Utf8>)
+              >(s),
+        )(p),
       );
     } finally {
       calloc.free(p);
@@ -44,10 +52,14 @@ extension CipherBirdStegoInspection on CipherBird {
     final p = path.toNativeUtf8();
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Utf8>),
-          CipherBirdBufferResult Function(Pointer<Utf8>)
-        >('cipherbird_stego_content_digest')(p),
+        _bind(
+          'cipherbird_stego_content_digest',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Utf8>),
+                CipherBirdBufferResult Function(Pointer<Utf8>)
+              >(s),
+        )(p),
       );
     } finally {
       calloc.free(p);

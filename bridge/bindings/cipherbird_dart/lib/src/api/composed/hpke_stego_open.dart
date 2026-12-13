@@ -18,30 +18,34 @@ extension CipherBirdComposedHpkeStegoOpen on CipherBird {
     final sp = stegoPath.toNativeUtf8();
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-          )
-        >('cipherbird_hpke_stego_open')(
+        _bind(
+          'cipherbird_hpke_stego_open',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                )
+              >(s),
+        )(
           sk,
           recipientSecret.length,
           e,

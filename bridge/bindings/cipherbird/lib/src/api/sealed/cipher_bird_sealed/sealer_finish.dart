@@ -10,25 +10,24 @@ extension CipherBirdSealedSealerFinish on CipherBird {
     final outTrailer = calloc<CipherBirdBuffer>();
     try {
       final ct = _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<CipherBirdBuffer>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            Pointer<CipherBirdBuffer>,
-          )
-        >('cipherbird_sealed_sealer_finalize')(
-          h,
-          pl,
-          last?.length ?? 0,
-          outTrailer,
-        ),
+        _bind(
+          'cipherbird_sealed_sealer_finalize',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<CipherBirdBuffer>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<CipherBirdBuffer>,
+                )
+              >(s),
+        )(h, pl, last?.length ?? 0, outTrailer),
       );
       return (ct, _copyBuf(outTrailer.ref));
     } finally {
@@ -37,9 +36,12 @@ extension CipherBirdSealedSealerFinish on CipherBird {
     }
   }
 
-  void _sealedSealerFree(Pointer<Void> h) =>
-      _lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_sealed_sealer_free')(h);
+  void _sealedSealerFree(Pointer<Void> h) => _bind(
+    'cipherbird_sealed_sealer_free',
+    (l, s) =>
+        l.lookupFunction<
+          Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)
+        >(s),
+  )(h);
 }

@@ -4,10 +4,14 @@ part of '../../cipher_bird.dart';
 extension CipherBirdSession on CipherBird {
   /// Responder: generate a prekey (hybrid-KEM keypair). Publish publicKey.
   KeyPairResult generateSessionPrekey() => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(),
-      CipherBirdKeyPair Function()
-    >('cipherbird_session_generate_prekey')(),
+    _bind(
+      'cipherbird_session_generate_prekey',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdKeyPair Function(),
+            CipherBirdKeyPair Function()
+          >(s),
+    )(),
   );
 
   /// Initiator: start a session to the responder's prekey public key.

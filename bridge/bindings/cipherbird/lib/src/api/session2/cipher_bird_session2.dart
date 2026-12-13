@@ -7,13 +7,14 @@ extension CipherBirdSession2 on CipherBird {
     final responderSigSecretPtr = _toNative(responderSigSecret);
     try {
       return _extractKeyPair(
-        _lib.lookupFunction<
-          CipherBirdKeyPair Function(Pointer<Uint8>, Size),
-          CipherBirdKeyPair Function(Pointer<Uint8>, int)
-        >('cipherbird_session2_generate_prekey')(
-          responderSigSecretPtr,
-          responderSigSecret.length,
-        ),
+        _bind(
+          'cipherbird_session2_generate_prekey',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdKeyPair Function(Pointer<Uint8>, Size),
+                CipherBirdKeyPair Function(Pointer<Uint8>, int)
+              >(s),
+        )(responderSigSecretPtr, responderSigSecret.length),
       );
     } finally {
       if (responderSigSecretPtr != nullptr) calloc.free(responderSigSecretPtr);
@@ -29,20 +30,24 @@ extension CipherBirdSession2 on CipherBird {
     final responderSigPublicPtr = _toNative(responderSigPublic);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_session2_verify_prekey')(
+        _bind(
+          'cipherbird_session2_verify_prekey',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(
           bundlePtr,
           bundle.length,
           responderSigPublicPtr,
@@ -60,13 +65,14 @@ extension CipherBirdSession2 on CipherBird {
     final handshakePtr = _toNative(handshake);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_session2_claimed_initiator')(
-          handshakePtr,
-          handshake.length,
-        ),
+        _bind(
+          'cipherbird_session2_claimed_initiator',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+              >(s),
+        )(handshakePtr, handshake.length),
       );
     } finally {
       if (handshakePtr != nullptr) calloc.free(handshakePtr);

@@ -13,26 +13,30 @@ extension CipherBirdFipsHmacVerify on CipherBird {
     final dataPtr = _toNative(data);
     final tagPtr = _toNative(tag);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Int32,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_fips_hmac_verify')(
+      return _bind(
+            'cipherbird_fips_hmac_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Int32,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(
             hash.value,
             keyPtr,
             key.length,

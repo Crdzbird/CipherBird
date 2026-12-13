@@ -19,31 +19,28 @@ extension CipherBirdStegoAdvanced on CipherBird {
     final kk = _toNative(key);
     try {
       _checkResult(
-        _lib.lookupFunction<
-          CipherBirdResult Function(
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdResult Function(
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_stego_embed_keyed')(
-          cc,
-          pp,
-          payload.length,
-          co,
-          kk,
-          key.length,
-        ),
+        _bind(
+          'cipherbird_stego_embed_keyed',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdResult Function(
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdResult Function(
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(cc, pp, payload.length, co, kk, key.length),
       );
     } finally {
       calloc.free(cc);
@@ -63,10 +60,22 @@ extension CipherBirdStegoAdvanced on CipherBird {
     final kk = _toNative(key);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Utf8>, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Utf8>, Pointer<Uint8>, int)
-        >('cipherbird_stego_extract_keyed')(sp, kk, key.length),
+        _bind(
+          'cipherbird_stego_extract_keyed',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(sp, kk, key.length),
       );
     } finally {
       calloc.free(sp);

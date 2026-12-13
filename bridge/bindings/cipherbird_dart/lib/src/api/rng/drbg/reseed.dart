@@ -7,28 +7,26 @@ extension DrbgReseed on Drbg {
     final add = _toNativeOrNull(additional);
     try {
       _lib._checkResult(
-        _lib._lib.lookupFunction<
-          CipherBirdResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_drbg_reseed')(
-          _h,
-          e,
-          entropy.length,
-          add,
-          additional?.length ?? 0,
-        ),
+        _lib._bind(
+          'cipherbird_drbg_reseed',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(_h, e, entropy.length, add, additional?.length ?? 0),
       );
     } finally {
       if (e != nullptr) {

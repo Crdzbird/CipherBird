@@ -5,10 +5,14 @@ extension CipherBirdXWing on CipherBird {
   /// Fresh X-Wing key pair: public key 1216 bytes, secret key the 32-byte seed.
   KeyPairResult xwingKeygen() {
     return _extractKeyPair(
-      _lib.lookupFunction<
-        CipherBirdKeyPair Function(),
-        CipherBirdKeyPair Function()
-      >('cipherbird_xwing_keygen')(),
+      _bind(
+        'cipherbird_xwing_keygen',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdKeyPair Function(),
+              CipherBirdKeyPair Function()
+            >(s),
+      )(),
     );
   }
 
@@ -23,10 +27,14 @@ extension CipherBirdXWing on CipherBird {
     try {
       return _requireKeyPair(
         _extractKeyPair(
-          _lib.lookupFunction<
-            CipherBirdKeyPair Function(Pointer<Uint8>, Size),
-            CipherBirdKeyPair Function(Pointer<Uint8>, int)
-          >('cipherbird_xwing_keypair_from_seed')(seedPtr, seed.length),
+          _bind(
+            'cipherbird_xwing_keypair_from_seed',
+            (l, s) =>
+                l.lookupFunction<
+                  CipherBirdKeyPair Function(Pointer<Uint8>, Size),
+                  CipherBirdKeyPair Function(Pointer<Uint8>, int)
+                >(s),
+          )(seedPtr, seed.length),
         ),
         'X-Wing',
       );
@@ -41,25 +49,24 @@ extension CipherBirdXWing on CipherBird {
     final secretKeyPtr = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_xwing_decapsulate')(
-          ciphertextPtr,
-          ciphertext.length,
-          secretKeyPtr,
-          secretKey.length,
-        ),
+        _bind(
+          'cipherbird_xwing_decapsulate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(ciphertextPtr, ciphertext.length, secretKeyPtr, secretKey.length),
       );
     } finally {
       if (ciphertextPtr != nullptr) calloc.free(ciphertextPtr);

@@ -14,26 +14,30 @@ extension CipherBirdFipsPbkdf2 on CipherBird {
     final saltPtr = _toNative(salt);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Int32,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Uint32,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-            int,
-          )
-        >('cipherbird_fips_pbkdf2')(
+        _bind(
+          'cipherbird_fips_pbkdf2',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Int32,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Uint32,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                  int,
+                )
+              >(s),
+        )(
           hash.value,
           passwordPtr,
           password.length,
@@ -52,10 +56,14 @@ extension CipherBirdFipsPbkdf2 on CipherBird {
   /// Bytes from the module DRBG.
   Uint8List fipsRandom(int n) {
     return _checkBufResult(
-      _lib.lookupFunction<
-        CipherBirdBufferResult Function(Size),
-        CipherBirdBufferResult Function(int)
-      >('cipherbird_fips_random')(n),
+      _bind(
+        'cipherbird_fips_random',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdBufferResult Function(Size),
+              CipherBirdBufferResult Function(int)
+            >(s),
+      )(n),
     );
   }
 }

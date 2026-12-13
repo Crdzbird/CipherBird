@@ -13,8 +13,9 @@ typedef _P256Buf = CipherBirdBufferResult Function(Pointer<Uint8>, int);
 /// other calls throw; on those devices the platform's own P-256 is reached
 /// through `DeviceFips`.
 extension CipherBirdP256 on CipherBird {
-  int _p256Mode() => _lib.lookupFunction<Int32 Function(), int Function()>(
+  int _p256Mode() => _bind(
     'cipherbird_p256_available',
+    (l, s) => l.lookupFunction<Int32 Function(), int Function()>(s),
   )();
 
   /// Whether the loaded engine carries P-256.
@@ -27,10 +28,14 @@ extension CipherBirdP256 on CipherBird {
   /// A fresh key pair: a 32-byte secret key and its 65-byte public key.
   KeyPairResult p256GenerateKey() {
     final pair = _extractKeyPair(
-      _lib.lookupFunction<
-        CipherBirdKeyPair Function(),
-        CipherBirdKeyPair Function()
-      >('cipherbird_p256_keygen')(),
+      _bind(
+        'cipherbird_p256_keygen',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdKeyPair Function(),
+              CipherBirdKeyPair Function()
+            >(s),
+      )(),
     );
     if (pair.secretKey.length != 32) {
       throw Exception('p256 not enabled in this build');
@@ -47,7 +52,10 @@ extension CipherBirdP256 on CipherBird {
     final p = _toNative(input);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<_P256BufNative, _P256Buf>(symbol)(p, input.length),
+        _bind(symbol, (l, s) => l.lookupFunction<_P256BufNative, _P256Buf>(s))(
+          p,
+          input.length,
+        ),
       );
     } finally {
       if (p != nullptr) calloc.free(p);

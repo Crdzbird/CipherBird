@@ -24,32 +24,36 @@ extension CipherBirdComposedHpkeStegoSeal on CipherBird {
     final out = outputPath.toNativeUtf8();
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-            Pointer<Utf8>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-            Pointer<Utf8>,
-          )
-        >('cipherbird_hpke_stego_seal')(
+        _bind(
+          'cipherbird_hpke_stego_seal',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                  Pointer<Utf8>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                  Pointer<Utf8>,
+                )
+              >(s),
+        )(
           pk,
           recipientPublic.length,
           pt,

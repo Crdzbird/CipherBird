@@ -4,10 +4,14 @@ part of '../../cipher_bird.dart';
 extension CipherBirdHpke on CipherBird {
   /// Fresh X25519 key pair for HPKE.
   KeyPairResult hpkeKeygen() => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(),
-      CipherBirdKeyPair Function()
-    >('cipherbird_hpke_keygen')(),
+    _bind(
+      'cipherbird_hpke_keygen',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdKeyPair Function(),
+            CipherBirdKeyPair Function()
+          >(s),
+    )(),
   );
 
   /// Deterministic DHKEM(X25519).DeriveKeyPair from input keying material.
@@ -15,10 +19,14 @@ extension CipherBirdHpke on CipherBird {
     final p = _toNative(ikm);
     try {
       return _extractKeyPair(
-        _lib.lookupFunction<
-          CipherBirdKeyPair Function(Pointer<Uint8>, Size),
-          CipherBirdKeyPair Function(Pointer<Uint8>, int)
-        >('cipherbird_hpke_derive_keypair')(p, ikm.length),
+        _bind(
+          'cipherbird_hpke_derive_keypair',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdKeyPair Function(Pointer<Uint8>, Size),
+                CipherBirdKeyPair Function(Pointer<Uint8>, int)
+              >(s),
+        )(p, ikm.length),
       );
     } finally {
       if (p != nullptr) calloc.free(p);

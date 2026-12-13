@@ -34,8 +34,9 @@ typedef _TokenKeygen =
 extension CipherBirdTokens on CipherBird {
   /// Every format the engine knows, available in this build or not.
   List<TokenFormat> tokenFormats() {
-    final f = _lib.lookupFunction<_TokenFormatsNative, _TokenFormats>(
+    final f = _bind(
       'cipherbird_token_formats',
+      (l, s) => l.lookupFunction<_TokenFormatsNative, _TokenFormats>(s),
     );
     final n = f(nullptr, 0);
     final out = calloc<Uint8>(n == 0 ? 1 : n);
@@ -55,8 +56,9 @@ extension CipherBirdTokens on CipherBird {
   /// A fresh key for [format]: the shared key of a local format from the
   /// engine's CSPRNG, or both halves of a public format's pair.
   TokenKeys tokenKeygen(String format) {
-    final f = _lib.lookupFunction<_TokenKeygenNative, _TokenKeygen>(
+    final f = _bind(
       'cipherbird_token_keygen',
+      (l, s) => l.lookupFunction<_TokenKeygenNative, _TokenKeygen>(s),
     );
     const secretCap = 4096;
     const publicCap = 1984;

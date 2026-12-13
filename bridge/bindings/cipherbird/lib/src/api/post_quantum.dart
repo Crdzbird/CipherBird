@@ -3,10 +3,14 @@ part of '../cipher_bird.dart';
 /// PostQuantum operations.
 extension CipherBirdPostQuantum on CipherBird {
   KeyPairResult mlKemKeygen(MlKemLevel level) => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(Int32),
-      CipherBirdKeyPair Function(int)
-    >('cipherbird_ml_kem_keygen')(level.value),
+    _bind(
+      'cipherbird_ml_kem_keygen',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdKeyPair Function(Int32),
+            CipherBirdKeyPair Function(int)
+          >(s),
+    )(level.value),
   );
 
   /// Returns (ciphertext, sharedSecret).
@@ -54,28 +58,26 @@ extension CipherBirdPostQuantum on CipherBird {
     final cp = _toNative(ciphertext), sp = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Int32,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_ml_kem_decapsulate')(
-          cp,
-          ciphertext.length,
-          sp,
-          secretKey.length,
-          level.value,
-        ),
+        _bind(
+          'cipherbird_ml_kem_decapsulate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Int32,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(cp, ciphertext.length, sp, secretKey.length, level.value),
       );
     } finally {
       if (cp != nullptr) calloc.free(cp);
@@ -84,9 +86,13 @@ extension CipherBirdPostQuantum on CipherBird {
   }
 
   KeyPairResult hybridKemKeygen() => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(),
-      CipherBirdKeyPair Function()
-    >('cipherbird_hybrid_kem_keygen')(),
+    _bind(
+      'cipherbird_hybrid_kem_keygen',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdKeyPair Function(),
+            CipherBirdKeyPair Function()
+          >(s),
+    )(),
   );
 }

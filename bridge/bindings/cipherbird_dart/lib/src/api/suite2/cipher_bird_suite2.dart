@@ -16,30 +16,34 @@ extension CipherBirdSuite2 on CipherBird {
     final aadPtr = aad == null ? nullptr : _toNative(aad);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Int32,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_suite2_seal')(
+        _bind(
+          'cipherbird_suite2_seal',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Int32,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(
           plaintextPtr,
           plaintext.length,
           recipientKemPublicPtr,
@@ -63,10 +67,14 @@ extension CipherBirdSuite2 on CipherBird {
   int suite2SuiteOf(Uint8List envelope) {
     final envelopePtr = _toNative(envelope);
     try {
-      return _lib.lookupFunction<
-        Int32 Function(Pointer<Uint8>, Size),
-        int Function(Pointer<Uint8>, int)
-      >('cipherbird_suite2_suite_of')(envelopePtr, envelope.length);
+      return _bind(
+        'cipherbird_suite2_suite_of',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(Pointer<Uint8>, Size),
+              int Function(Pointer<Uint8>, int)
+            >(s),
+      )(envelopePtr, envelope.length);
     } finally {
       if (envelopePtr != nullptr) calloc.free(envelopePtr);
     }

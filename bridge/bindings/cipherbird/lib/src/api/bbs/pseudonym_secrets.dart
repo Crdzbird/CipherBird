@@ -12,28 +12,26 @@ extension CipherBirdBbsPseudonymSecrets on CipherBird {
     final e = _toNative(signerNymEntropy);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_bbs_finalize_nym_secrets')(
-          pm,
-          pl,
-          proverNyms.length,
-          e,
-          signerNymEntropy.length,
-        ),
+        _bind(
+          'cipherbird_bbs_finalize_nym_secrets',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(pm, pl, proverNyms.length, e, signerNymEntropy.length),
       );
     } finally {
       _freeNativeList(pm, pl, proverNyms.length);
@@ -53,28 +51,26 @@ extension CipherBirdBbsPseudonymSecrets on CipherBird {
     final (nm, nl) = _toNativeList(nymSecrets);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-          )
-        >('cipherbird_bbs_calculate_pseudonym')(
-          c,
-          contextId.length,
-          nm,
-          nl,
-          nymSecrets.length,
-        ),
+        _bind(
+          'cipherbird_bbs_calculate_pseudonym',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                )
+              >(s),
+        )(c, contextId.length, nm, nl, nymSecrets.length),
       );
     } finally {
       if (c != nullptr) {

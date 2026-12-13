@@ -21,38 +21,42 @@ extension CipherBirdSealedOpen on CipherBird {
         : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Int32,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_sealed_open')(
+        _bind(
+          'cipherbird_sealed_open',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Int32,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(
           tier.value,
           pe,
           envelope.length,

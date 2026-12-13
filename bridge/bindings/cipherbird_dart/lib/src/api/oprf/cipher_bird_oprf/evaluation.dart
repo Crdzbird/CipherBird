@@ -7,25 +7,24 @@ extension CipherBirdOprfEvaluation on CipherBird {
     final s = _toNative(secretKey), b = _toNative(blindedElement);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_oprf_blind_evaluate')(
-          s,
-          secretKey.length,
-          b,
-          blindedElement.length,
-        ),
+        _bind(
+          'cipherbird_oprf_blind_evaluate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(s, secretKey.length, b, blindedElement.length),
       );
     } finally {
       if (s != nullptr) calloc.free(s);
@@ -44,31 +43,28 @@ extension CipherBirdOprfEvaluation on CipherBird {
         e = _toNative(evaluatedElement);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_oprf_finalize')(
-          p,
-          input.length,
-          b,
-          blind.length,
-          e,
-          evaluatedElement.length,
-        ),
+        _bind(
+          'cipherbird_oprf_finalize',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(p, input.length, b, blind.length, e, evaluatedElement.length),
       );
     } finally {
       if (p != nullptr) calloc.free(p);

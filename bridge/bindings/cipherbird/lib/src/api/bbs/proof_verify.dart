@@ -18,38 +18,42 @@ extension CipherBirdBbsProofVerify on CipherBird {
     final (mp, ml) = _toNativeList(disclosedMessages);
     final idx = _bbsU64(disclosedIndexes);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              Size,
-              Pointer<Uint64>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              int,
-              Pointer<Uint64>,
-              int,
-            )
-          >('cipherbird_bbs_proof_verify')(
+      return _bind(
+            'cipherbird_bbs_proof_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Size,
+                    Pointer<Uint64>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    int,
+                    Pointer<Uint64>,
+                    int,
+                  )
+                >(s),
+          )(
             pk,
             publicKey.length,
             pr,

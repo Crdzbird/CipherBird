@@ -8,20 +8,24 @@ extension CipherBirdBbs on CipherBird {
     final ki = keyInfo != null ? _toNative(keyInfo) : nullptr;
     try {
       final r = _extractKeyPair(
-        _lib.lookupFunction<
-          CipherBirdKeyPair Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdKeyPair Function(Pointer<Uint8>, int, Pointer<Uint8>, int)
-        >('cipherbird_bbs_keygen')(
-          km,
-          keyMaterial.length,
-          ki,
-          keyInfo?.length ?? 0,
-        ),
+        _bind(
+          'cipherbird_bbs_keygen',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdKeyPair Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdKeyPair Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(km, keyMaterial.length, ki, keyInfo?.length ?? 0),
       );
       if (r.publicKey.isEmpty) {
         throw Exception(
@@ -40,10 +44,14 @@ extension CipherBirdBbs on CipherBird {
     final p = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_bbs_sk_to_pk')(p, secretKey.length),
+        _bind(
+          'cipherbird_bbs_sk_to_pk',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+              >(s),
+        )(p, secretKey.length),
       );
     } finally {
       if (p != nullptr) calloc.free(p);

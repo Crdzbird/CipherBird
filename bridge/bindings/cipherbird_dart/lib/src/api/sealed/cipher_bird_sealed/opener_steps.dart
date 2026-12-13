@@ -7,20 +7,24 @@ extension CipherBirdSealedOpenerSteps on CipherBird {
     final outFinal = calloc<Int32>();
     try {
       final pt = _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Int32>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Int32>,
-          )
-        >('cipherbird_sealed_opener_pull')(h, pc, ct.length, outFinal),
+        _bind(
+          'cipherbird_sealed_opener_pull',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Int32>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Int32>,
+                )
+              >(s),
+        )(h, pc, ct.length, outFinal),
       );
       return (pt, outFinal.value == 1);
     } finally {
@@ -33,19 +37,34 @@ extension CipherBirdSealedOpenerSteps on CipherBird {
     final pt = _toNative(trailer);
     try {
       _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, int)
-        >('cipherbird_sealed_opener_finalize')(h, pt, trailer.length),
+        _bind(
+          'cipherbird_sealed_opener_finalize',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(h, pt, trailer.length),
       );
     } finally {
       if (pt != nullptr) calloc.free(pt);
     }
   }
 
-  void _sealedOpenerFree(Pointer<Void> h) =>
-      _lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_sealed_opener_free')(h);
+  void _sealedOpenerFree(Pointer<Void> h) => _bind(
+    'cipherbird_sealed_opener_free',
+    (l, s) =>
+        l.lookupFunction<
+          Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)
+        >(s),
+  )(h);
 }

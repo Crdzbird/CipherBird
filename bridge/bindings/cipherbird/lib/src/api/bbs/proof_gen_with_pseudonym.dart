@@ -31,8 +31,10 @@ extension CipherBirdBbsProofGenWithPseudonym on CipherBird {
     final nymOut = calloc<CipherBirdBuffer>();
     try {
       final proof = _checkBufResult(
-        _lib.lookupFunction<_BbsProofGenWithNymC, _BbsProofGenWithNymDart>(
+        _bind(
           'cipherbird_bbs_proof_gen_with_pseudonym',
+          (l, s) => l
+              .lookupFunction<_BbsProofGenWithNymC, _BbsProofGenWithNymDart>(s),
         )(
           pk,
           publicKey.length,

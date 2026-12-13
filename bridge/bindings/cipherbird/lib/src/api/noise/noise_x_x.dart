@@ -18,22 +18,10 @@ final class NoiseXX {
     final pb = (b == null || b.isEmpty) ? nullptr : _lib._toNative(b);
     try {
       return _lib._checkBufResult(
-        _lib._lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >(sym)(_h, pa, a.length, pb, b?.length ?? 0),
+        _lib._bind(
+          sym,
+          (l, s) => l.lookupFunction<_NoiseXX1Native, _NoiseXX1Call>(s),
+        )(_h, pa, a.length, pb, b?.length ?? 0),
       );
     } finally {
       if (pa != nullptr) {
@@ -49,10 +37,10 @@ final class NoiseXX {
     final p = (data == null || data.isEmpty) ? nullptr : _lib._toNative(data);
     try {
       return _lib._checkBufResult(
-        _lib._lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, int)
-        >(sym)(_h, p, data?.length ?? 0),
+        _lib._bind(
+          sym,
+          (l, s) => l.lookupFunction<_NoiseXX2Native, _NoiseXX2Call>(s),
+        )(_h, p, data?.length ?? 0),
       );
     } finally {
       if (p != nullptr) {
@@ -71,26 +59,34 @@ final class NoiseXX {
 
   /// True once all three handshake messages are processed.
   bool get handshakeFinished =>
-      _lib._lib.lookupFunction<
-        Int32 Function(Pointer<Void>),
-        int Function(Pointer<Void>)
-      >('cipherbird_noise_handshake_finished')(_h) ==
+      _lib._bind(
+        'cipherbird_noise_handshake_finished',
+        (l, s) =>
+            l.lookupFunction<
+              _NoiseHandshakeFinishedNative,
+              _NoiseHandshakeFinishedCall
+            >(s),
+      )(_h) ==
       1;
 
   /// 32-byte channel-binding value both sides agree on after the handshake.
   Uint8List get handshakeHash => _lib._checkBufResult(
-    _lib._lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>),
-      CipherBirdBufferResult Function(Pointer<Void>)
-    >('cipherbird_noise_handshake_hash')(_h),
+    _lib._bind(
+      'cipherbird_noise_handshake_hash',
+      (l, s) =>
+          l.lookupFunction<_NoiseHandshakeHashNative, _NoiseHandshakeHashCall>(
+            s,
+          ),
+    )(_h),
   );
 
   /// The peer's static X25519 public key learned in the handshake - pin it to
   /// stop an active MITM.
   Uint8List get remoteStatic => _lib._checkBufResult(
-    _lib._lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>),
-      CipherBirdBufferResult Function(Pointer<Void>)
-    >('cipherbird_noise_remote_static')(_h),
+    _lib._bind(
+      'cipherbird_noise_remote_static',
+      (l, s) =>
+          l.lookupFunction<_NoiseRemoteStaticNative, _NoiseRemoteStaticCall>(s),
+    )(_h),
   );
 }

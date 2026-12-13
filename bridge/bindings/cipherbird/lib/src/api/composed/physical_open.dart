@@ -14,20 +14,24 @@ extension CipherBirdComposedPhysicalOpen on CipherBird {
     final sp = stegoPath.toNativeUtf8();
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-          )
-        >('cipherbird_physical_open')(km, a, aad?.length ?? 0, sp),
+        _bind(
+          'cipherbird_physical_open',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                )
+              >(s),
+        )(km, a, aad?.length ?? 0, sp),
       );
     } finally {
       calloc.free(km);

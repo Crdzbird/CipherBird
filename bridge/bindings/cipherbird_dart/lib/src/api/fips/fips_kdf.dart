@@ -15,28 +15,32 @@ extension CipherBirdFipsKdf on CipherBird {
     final infoPtr = info == null ? nullptr : _toNative(info);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Int32,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_fips_hkdf')(
+        _bind(
+          'cipherbird_fips_hkdf',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Int32,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(
           hash.value,
           ikmPtr,
           ikm.length,

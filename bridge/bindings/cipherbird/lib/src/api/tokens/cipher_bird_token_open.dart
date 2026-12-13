@@ -17,9 +17,10 @@ extension CipherBirdTokenOpen on CipherBird {
     Uint8List? implicit,
   ) {
     final text = Uint8List.fromList(utf8.encode(token));
-    final cap = _lib.lookupFunction<_TokenCapNative, _TokenCap>(capSymbol)(
-      text.length,
-    );
+    final cap = _bind(
+      capSymbol,
+      (l, s) => l.lookupFunction<_TokenCapNative, _TokenCap>(s),
+    )(text.length);
     if (cap == 0) {
       throw TokenException(TokenStatus.invalid, format);
     }
@@ -30,19 +31,23 @@ extension CipherBirdTokenOpen on CipherBird {
     final pf = expectedFooter == null ? nullptr : _toNative(expectedFooter);
     final pi = implicit == null ? nullptr : _toNative(implicit);
     try {
-      final rc = _lib.lookupFunction<_TokenCallNative, _TokenCall>(openSymbol)(
-        out,
-        cap,
-        outLen,
-        pt,
-        text.length,
-        pk,
-        key.length,
-        pf,
-        expectedFooter?.length ?? 0,
-        pi,
-        implicit?.length ?? 0,
-      );
+      final rc =
+          _bind(
+            openSymbol,
+            (l, s) => l.lookupFunction<_TokenCallNative, _TokenCall>(s),
+          )(
+            out,
+            cap,
+            outLen,
+            pt,
+            text.length,
+            pk,
+            key.length,
+            pf,
+            expectedFooter?.length ?? 0,
+            pi,
+            implicit?.length ?? 0,
+          );
       if (rc != 0) {
         throw TokenException(TokenStatus.fromCode(rc), format);
       }

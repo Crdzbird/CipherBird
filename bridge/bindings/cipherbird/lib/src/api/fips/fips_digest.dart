@@ -7,10 +7,14 @@ extension CipherBirdFipsDigest on CipherBird {
     final dataPtr = _toNative(data);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Int32, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(int, Pointer<Uint8>, int)
-        >('cipherbird_fips_digest')(hash.value, dataPtr, data.length),
+        _bind(
+          'cipherbird_fips_digest',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Int32, Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(int, Pointer<Uint8>, int)
+              >(s),
+        )(hash.value, dataPtr, data.length),
       );
     } finally {
       if (dataPtr != nullptr) calloc.free(dataPtr);
@@ -23,28 +27,26 @@ extension CipherBirdFipsDigest on CipherBird {
     final dataPtr = _toNative(data);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Int32,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_fips_hmac')(
-          hash.value,
-          keyPtr,
-          key.length,
-          dataPtr,
-          data.length,
-        ),
+        _bind(
+          'cipherbird_fips_hmac',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Int32,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(hash.value, keyPtr, key.length, dataPtr, data.length),
       );
     } finally {
       if (keyPtr != nullptr) calloc.free(keyPtr);

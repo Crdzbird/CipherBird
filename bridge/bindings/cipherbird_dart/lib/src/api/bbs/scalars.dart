@@ -9,20 +9,24 @@ extension CipherBirdBbsScalars on CipherBird {
     final m = _toNative(msg), d = _toNative(dst);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_bbs_hash_to_scalar')(m, msg.length, d, dst.length),
+        _bind(
+          'cipherbird_bbs_hash_to_scalar',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(m, msg.length, d, dst.length),
       );
     } finally {
       if (m != nullptr) {
@@ -37,10 +41,14 @@ extension CipherBirdBbsScalars on CipherBird {
   /// A fresh cryptographically-random canonical scalar in [0, r) (32 bytes BE).
   Uint8List bbsRandomScalar() {
     return _checkBufResult(
-      _lib.lookupFunction<
-        CipherBirdBufferResult Function(),
-        CipherBirdBufferResult Function()
-      >('cipherbird_bbs_random_scalar')(),
+      _bind(
+        'cipherbird_bbs_random_scalar',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdBufferResult Function(),
+              CipherBirdBufferResult Function()
+            >(s),
+      )(),
     );
   }
 }

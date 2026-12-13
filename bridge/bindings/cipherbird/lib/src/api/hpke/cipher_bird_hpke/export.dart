@@ -11,20 +11,24 @@ extension CipherBirdHpkeExport on CipherBird {
         : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_hpke_export')(h, pc, exporterContext.length, length),
+        _bind(
+          'cipherbird_hpke_export',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(h, pc, exporterContext.length, length),
       );
     } finally {
       if (pc != nullptr) calloc.free(pc);

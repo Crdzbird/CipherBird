@@ -6,31 +6,28 @@ extension CipherBirdHmacSha256 on CipherBird {
   bool hmacSha256Verify(Uint8List msg, Uint8List mac, Uint8List key) {
     final pm = _toNative(msg), pmac = _toNative(mac), pk = _toNative(key);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_hmac_sha256_verify')(
-            pm,
-            msg.length,
-            pmac,
-            mac.length,
-            pk,
-            key.length,
-          ) ==
+      return _bind(
+            'cipherbird_hmac_sha256_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(pm, msg.length, pmac, mac.length, pk, key.length) ==
           1;
     } finally {
       if (pm != nullptr) {
@@ -50,20 +47,24 @@ extension CipherBirdHmacSha256 on CipherBird {
     final pm = _toNative(msg), pk = _toNative(key);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_hmac_sha256')(pm, msg.length, pk, key.length),
+        _bind(
+          'cipherbird_hmac_sha256',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(pm, msg.length, pk, key.length),
       );
     } finally {
       if (pm != nullptr) {

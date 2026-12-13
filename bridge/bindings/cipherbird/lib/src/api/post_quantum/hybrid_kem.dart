@@ -36,25 +36,24 @@ extension CipherBirdHybridKem on CipherBird {
     final cp = _toNative(ciphertext), sp = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_hybrid_kem_decapsulate')(
-          cp,
-          ciphertext.length,
-          sp,
-          secretKey.length,
-        ),
+        _bind(
+          'cipherbird_hybrid_kem_decapsulate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(cp, ciphertext.length, sp, secretKey.length),
       );
     } finally {
       if (cp != nullptr) calloc.free(cp);

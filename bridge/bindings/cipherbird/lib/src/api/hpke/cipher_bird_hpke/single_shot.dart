@@ -47,22 +47,26 @@ extension CipherBirdHpkeSingleShot on CipherBird {
     final pd = _toNative(data);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >(symbol)(h, pa, aad?.length ?? 0, pd, data.length),
+        _bind(
+          symbol,
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(h, pa, aad?.length ?? 0, pd, data.length),
       );
     } finally {
       if (pa != nullptr) calloc.free(pa);

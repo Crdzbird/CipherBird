@@ -18,32 +18,36 @@ extension CipherBirdOpaqueClientFinish on CipherBird {
     final ci = clientIdentity != null ? _toNative(clientIdentity) : nullptr;
     try {
       final r =
-          _lib.lookupFunction<
-            CipherBirdOpaqueKe3 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            CipherBirdOpaqueKe3 Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_opaque_client_finish')(
+          _bind(
+            'cipherbird_opaque_client_finish',
+            (l, s) =>
+                l.lookupFunction<
+                  CipherBirdOpaqueKe3 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  CipherBirdOpaqueKe3 Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(
             a,
             clientState.length,
             b,

@@ -19,8 +19,9 @@ extension CipherBirdTokenPeek on CipherBird {
   String tokenPeekFormat(String token) {
     if (token.isEmpty) return '';
     final text = Uint8List.fromList(utf8.encode(token));
-    final f = _lib.lookupFunction<_TokenPeekFormatNative, _TokenPeekFormat>(
+    final f = _bind(
       'cipherbird_token_peek_format',
+      (l, s) => l.lookupFunction<_TokenPeekFormatNative, _TokenPeekFormat>(s),
     );
     final pt = _toNative(text);
     try {
@@ -45,8 +46,9 @@ extension CipherBirdTokenPeek on CipherBird {
   /// caller's expected footer, never the one read here.
   Uint8List? tokenPeekFooter(String token) {
     final text = Uint8List.fromList(utf8.encode(token));
-    final f = _lib.lookupFunction<_TokenPeekFooterNative, _TokenPeekFooter>(
+    final f = _bind(
       'cipherbird_token_peek_footer',
+      (l, s) => l.lookupFunction<_TokenPeekFooterNative, _TokenPeekFooter>(s),
     );
     final cap = text.isEmpty ? 1 : text.length;
     final pt = _toNative(text);

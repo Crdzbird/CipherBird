@@ -7,8 +7,9 @@ part of '../../cipher_bird.dart';
 extension CipherBirdFips on CipherBird {
   /// Whether the loaded native library is the fips profile.
   bool get fipsAvailable =>
-      _lib.lookupFunction<Int32 Function(), int Function()>(
+      _bind(
         'cipherbird_fips_available',
+        (l, s) => l.lookupFunction<Int32 Function(), int Function()>(s),
       )() ==
       1;
 
@@ -20,10 +21,14 @@ extension CipherBirdFips on CipherBird {
     final pc = configFile == null ? nullptr : configFile.toNativeUtf8();
     try {
       _checkResult(
-        _lib.lookupFunction<
-          CipherBirdResult Function(Pointer<Utf8>, Pointer<Utf8>),
-          CipherBirdResult Function(Pointer<Utf8>, Pointer<Utf8>)
-        >('cipherbird_fips_init')(pm, pc),
+        _bind(
+          'cipherbird_fips_init',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdResult Function(Pointer<Utf8>, Pointer<Utf8>),
+                CipherBirdResult Function(Pointer<Utf8>, Pointer<Utf8>)
+              >(s),
+        )(pm, pc),
       );
     } finally {
       if (pm != nullptr) calloc.free(pm);

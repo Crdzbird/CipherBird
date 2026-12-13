@@ -14,30 +14,34 @@ extension CipherBirdBbsVerify on CipherBird {
         h = _toNative(header);
     final (mp, ml) = _toNativeList(messages);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              int,
-            )
-          >('cipherbird_bbs_verify')(
+      return _bind(
+            'cipherbird_bbs_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    int,
+                  )
+                >(s),
+          )(
             pk,
             publicKey.length,
             s,

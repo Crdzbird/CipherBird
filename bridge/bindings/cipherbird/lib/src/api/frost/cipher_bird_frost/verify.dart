@@ -8,31 +8,28 @@ extension CipherBirdFrostVerify on CipherBird {
         psig = _toNative(sig),
         pg = _toNative(groupPublicKey);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_frost_verify')(
-            pm,
-            msg.length,
-            psig,
-            sig.length,
-            pg,
-            groupPublicKey.length,
-          ) ==
+      return _bind(
+            'cipherbird_frost_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(pm, msg.length, psig, sig.length, pg, groupPublicKey.length) ==
           1;
     } finally {
       if (pm != nullptr) {

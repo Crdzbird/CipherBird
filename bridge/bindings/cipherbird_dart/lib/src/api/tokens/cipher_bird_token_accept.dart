@@ -22,8 +22,9 @@ extension CipherBirdTokenAccept on CipherBird {
   }) {
     final text = Uint8List.fromList(utf8.encode(token));
     final name = format.toNativeUtf8();
-    final cap = _lib.lookupFunction<_TokenAcceptCapNative, _TokenAcceptCap>(
+    final cap = _bind(
       'cipherbird_token_accept_cap',
+      (l, s) => l.lookupFunction<_TokenAcceptCapNative, _TokenAcceptCap>(s),
     )(name, text.length);
     final out = calloc<Uint8>(cap == 0 ? 1 : cap);
     final outLen = calloc<Size>();
@@ -33,8 +34,10 @@ extension CipherBirdTokenAccept on CipherBird {
     final pi = implicit == null ? nullptr : _toNative(implicit);
     try {
       final rc =
-          _lib.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(
+          _bind(
             'cipherbird_token_accept',
+            (l, s) =>
+                l.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(s),
           )(
             name,
             out,

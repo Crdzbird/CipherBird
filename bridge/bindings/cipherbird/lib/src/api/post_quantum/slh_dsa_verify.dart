@@ -10,28 +10,32 @@ extension CipherBirdSlhDsaVerify on CipherBird {
   ) {
     final mp = _toNative(msg), sgp = _toNative(sig), pp = _toNative(publicKey);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Int32,
-              Int32,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              int,
-              int,
-            )
-          >('cipherbird_slh_dsa_verify')(
+      return _bind(
+            'cipherbird_slh_dsa_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Int32,
+                    Int32,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    int,
+                    int,
+                  )
+                >(s),
+          )(
             mp,
             msg.length,
             sgp,

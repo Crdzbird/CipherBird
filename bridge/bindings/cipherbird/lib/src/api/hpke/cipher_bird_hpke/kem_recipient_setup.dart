@@ -23,46 +23,11 @@ extension CipherBirdHpkeKemRecipientSetup on CipherBird {
     final errPtr = calloc<Pointer<Utf8>>();
     try {
       final h =
-          _lib.lookupFunction<
-            Pointer<Void> Function(
-              Int32,
-              Int32,
-              Int32,
-              Int32,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(
-              int,
-              int,
-              int,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Utf8>>,
-            )
-          >('cipherbird_hpke_setup_r_kem')(
+          _bind(
+            'cipherbird_hpke_setup_r_kem',
+            (l, s) =>
+                l.lookupFunction<_HpkeSetupRKemNative, _HpkeSetupRKemCall>(s),
+          )(
             kem.value,
             kdf.value,
             aead.value,

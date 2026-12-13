@@ -14,26 +14,30 @@ extension CipherBirdSessionAccept on CipherBird {
     final errPtr = calloc<Pointer<Utf8>>();
     try {
       final h =
-          _lib.lookupFunction<
-            Pointer<Void> Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Utf8>>,
-            )
-          >('cipherbird_session_accept')(
+          _bind(
+            'cipherbird_session_accept',
+            (l, s) =>
+                l.lookupFunction<
+                  Pointer<Void> Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Pointer<Utf8>>,
+                  ),
+                  Pointer<Void> Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Pointer<Utf8>>,
+                  )
+                >(s),
+          )(
             ph,
             handshake.length,
             pub,
@@ -66,9 +70,13 @@ extension CipherBirdSessionAccept on CipherBird {
   }
 
   Uint8List _sessionHandshake(Pointer<Void> h) => _checkBufResult(
-    _lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>),
-      CipherBirdBufferResult Function(Pointer<Void>)
-    >('cipherbird_session_handshake')(h),
+    _bind(
+      'cipherbird_session_handshake',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdBufferResult Function(Pointer<Void>),
+            CipherBirdBufferResult Function(Pointer<Void>)
+          >(s),
+    )(h),
   );
 }

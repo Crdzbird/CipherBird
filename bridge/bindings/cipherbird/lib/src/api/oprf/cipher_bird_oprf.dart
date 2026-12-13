@@ -8,20 +8,24 @@ extension CipherBirdOprf on CipherBird {
     final i = info != null ? _toNative(info) : nullptr;
     try {
       final r = _extractKeyPair(
-        _lib.lookupFunction<
-          CipherBirdKeyPair Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdKeyPair Function(Pointer<Uint8>, int, Pointer<Uint8>, int)
-        >('cipherbird_oprf_derive_keypair')(
-          s,
-          seed.length,
-          i,
-          info?.length ?? 0,
-        ),
+        _bind(
+          'cipherbird_oprf_derive_keypair',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdKeyPair Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdKeyPair Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(s, seed.length, i, info?.length ?? 0),
       );
       if (r.publicKey.isEmpty) {
         throw Exception('cipherbird: oprf derive_keypair failed');
@@ -69,10 +73,14 @@ extension CipherBirdOprf on CipherBird {
     p.ref.blindedElement.data = c.blindedElement.data;
     p.ref.blindedElement.len = c.blindedElement.len;
     p.ref.error = c.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdOprfBlind>),
-      void Function(Pointer<CipherBirdOprfBlind>)
-    >('cipherbird_oprf_blind_free')(p);
+    _bind(
+      'cipherbird_oprf_blind_free',
+      (l, s) =>
+          l.lookupFunction<
+            Void Function(Pointer<CipherBirdOprfBlind>),
+            void Function(Pointer<CipherBirdOprfBlind>)
+          >(s),
+    )(p);
     calloc.free(p);
   }
 }

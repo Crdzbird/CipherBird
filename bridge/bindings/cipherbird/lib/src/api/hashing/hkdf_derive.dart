@@ -14,34 +14,30 @@ extension CipherBirdHkdfDerive on CipherBird {
     final pi = (info != null && info.isNotEmpty) ? _toNative(info) : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_hkdf_derive')(
-          pk,
-          ikm.length,
-          ps,
-          salt?.length ?? 0,
-          pi,
-          info?.length ?? 0,
-          outLen,
-        ),
+        _bind(
+          'cipherbird_hkdf_derive',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(pk, ikm.length, ps, salt?.length ?? 0, pi, info?.length ?? 0, outLen),
       );
     } finally {
       if (pk != nullptr) {

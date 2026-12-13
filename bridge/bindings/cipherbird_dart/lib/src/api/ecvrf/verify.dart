@@ -9,31 +9,28 @@ extension CipherBirdEcvrfVerify on CipherBird {
         pi = _toNative(proof);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_ecvrf_verify')(
-          pk,
-          publicKey.length,
-          pa,
-          alpha.length,
-          pi,
-          proof.length,
-        ),
+        _bind(
+          'cipherbird_ecvrf_verify',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(pk, publicKey.length, pa, alpha.length, pi, proof.length),
       );
     } finally {
       if (pk != nullptr) {

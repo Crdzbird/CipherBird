@@ -20,40 +20,44 @@ extension CipherBirdBbsBlindSignWithNym on CipherBird {
     final (mp, ml) = _toNativeList(messages);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Uint64,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_bbs_blind_sign_with_nym')(
+        _bind(
+          'cipherbird_bbs_blind_sign_with_nym',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Uint64,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(
           sk,
           secretKey.length,
           pk,

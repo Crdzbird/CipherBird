@@ -16,26 +16,30 @@ extension CipherBirdRng on CipherBird {
     final errPtr = calloc<Pointer<Utf8>>();
     try {
       final h =
-          _lib.lookupFunction<
-            Pointer<Void> Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Utf8>>,
-            )
-          >('cipherbird_drbg_instantiate')(
+          _bind(
+            'cipherbird_drbg_instantiate',
+            (l, s) =>
+                l.lookupFunction<
+                  Pointer<Void> Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Pointer<Utf8>>,
+                  ),
+                  Pointer<Void> Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Pointer<Utf8>>,
+                  )
+                >(s),
+          )(
             e,
             entropy.length,
             n,

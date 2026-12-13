@@ -17,32 +17,36 @@ extension CipherBirdOpaqueClientSteps on CipherBird {
     final ci = clientIdentity != null ? _toNative(clientIdentity) : nullptr;
     try {
       final r =
-          _lib.lookupFunction<
-            CipherBirdOpaqueRecord Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            CipherBirdOpaqueRecord Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_opaque_finalize_request')(
+          _bind(
+            'cipherbird_opaque_finalize_request',
+            (l, s) =>
+                l.lookupFunction<
+                  CipherBirdOpaqueRecord Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  CipherBirdOpaqueRecord Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(
             a,
             password.length,
             b,

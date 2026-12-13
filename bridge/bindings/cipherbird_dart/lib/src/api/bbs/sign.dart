@@ -15,30 +15,34 @@ extension CipherBirdBbsSign on CipherBird {
     final (mp, ml) = _toNativeList(messages);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-          )
-        >('cipherbird_bbs_sign')(
+        _bind(
+          'cipherbird_bbs_sign',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                )
+              >(s),
+        )(
           sk,
           secretKey.length,
           pk,

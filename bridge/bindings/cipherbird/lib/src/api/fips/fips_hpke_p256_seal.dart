@@ -15,30 +15,34 @@ extension CipherBirdFipsHpkeP256Seal on CipherBird {
     final encOut = calloc<CipherBirdBuffer>();
     try {
       final ct = _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<CipherBirdBuffer>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<CipherBirdBuffer>,
-          )
-        >('cipherbird_fips_hpke_p256_seal')(
+        _bind(
+          'cipherbird_fips_hpke_p256_seal',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<CipherBirdBuffer>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<CipherBirdBuffer>,
+                )
+              >(s),
+        )(
           pk,
           recipientPublic.length,
           pi,

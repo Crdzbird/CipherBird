@@ -9,20 +9,11 @@ extension CipherBirdBbsBlindIssuance on CipherBird {
     final spb = calloc<CipherBirdBuffer>();
     try {
       final cwp = _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-            Pointer<CipherBirdBuffer>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-            Pointer<CipherBirdBuffer>,
-          )
-        >('cipherbird_bbs_blind_commit')(cm, cl, committedMessages.length, spb),
+        _bind(
+          'cipherbird_bbs_blind_commit',
+          (l, s) =>
+              l.lookupFunction<_BbsBlindCommitNative, _BbsBlindCommitCall>(s),
+        )(cm, cl, committedMessages.length, spb),
       );
       return (cwp, _copyBuf(spb.ref));
     } finally {
@@ -46,34 +37,10 @@ extension CipherBirdBbsBlindIssuance on CipherBird {
     final (mp, ml) = _toNativeList(messages);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-          )
-        >('cipherbird_bbs_blind_sign')(
+        _bind(
+          'cipherbird_bbs_blind_sign',
+          (l, s) => l.lookupFunction<_BbsBlindSignNative, _BbsBlindSignCall>(s),
+        )(
           sk,
           secretKey.length,
           pk,

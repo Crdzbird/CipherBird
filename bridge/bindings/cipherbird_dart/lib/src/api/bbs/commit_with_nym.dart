@@ -13,34 +13,30 @@ extension CipherBirdBbsCommitWithNym on CipherBird {
     final spb = calloc<CipherBirdBuffer>();
     try {
       final cwp = _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-            Pointer<CipherBirdBuffer>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-            Pointer<CipherBirdBuffer>,
-          )
-        >('cipherbird_bbs_commit_with_nym')(
-          cm,
-          cl,
-          committedMessages.length,
-          pm,
-          pl,
-          proverNyms.length,
-          spb,
-        ),
+        _bind(
+          'cipherbird_bbs_commit_with_nym',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                  Pointer<CipherBirdBuffer>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                  Pointer<CipherBirdBuffer>,
+                )
+              >(s),
+        )(cm, cl, committedMessages.length, pm, pl, proverNyms.length, spb),
       );
       return (cwp, _copyBuf(spb.ref));
     } finally {

@@ -11,20 +11,24 @@ extension CipherBirdP256Sign on CipherBird {
     final msg = _toNative(message);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_p256_sign')(sk, secretKey.length, msg, message.length),
+        _bind(
+          'cipherbird_p256_sign',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(sk, secretKey.length, msg, message.length),
       );
     } finally {
       if (sk != nullptr) calloc.free(sk);
@@ -41,31 +45,28 @@ extension CipherBirdP256Sign on CipherBird {
     final msg = _toNative(message);
     final sig = _toNative(signature);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_p256_verify')(
-            pk,
-            publicKey.length,
-            msg,
-            message.length,
-            sig,
-            signature.length,
-          ) ==
+      return _bind(
+            'cipherbird_p256_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(pk, publicKey.length, msg, message.length, sig, signature.length) ==
           1;
     } finally {
       if (pk != nullptr) calloc.free(pk);

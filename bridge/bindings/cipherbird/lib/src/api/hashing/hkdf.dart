@@ -9,28 +9,26 @@ extension CipherBirdHkdf on CipherBird {
     final pi = (info != null && info.isNotEmpty) ? _toNative(info) : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_hkdf_expand')(
-          pp,
-          prk.length,
-          pi,
-          info?.length ?? 0,
-          outLen,
-        ),
+        _bind(
+          'cipherbird_hkdf_expand',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(pp, prk.length, pi, info?.length ?? 0, outLen),
       );
     } finally {
       if (pp != nullptr) {
@@ -49,20 +47,24 @@ extension CipherBirdHkdf on CipherBird {
     final pk = _toNative(ikm);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_hkdf_extract')(ps, salt?.length ?? 0, pk, ikm.length),
+        _bind(
+          'cipherbird_hkdf_extract',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(ps, salt?.length ?? 0, pk, ikm.length),
       );
     } finally {
       if (ps != nullptr) {

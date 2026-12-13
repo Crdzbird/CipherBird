@@ -17,29 +17,26 @@ extension CipherBirdEntropyPolicy on CipherBird {
     final cp = path.toNativeUtf8();
     final errPtr = calloc<Pointer<Utf8>>();
     try {
-      final h =
-          _lib.lookupFunction<
-            Pointer<Void> Function(
-              Pointer<Utf8>,
-              Int32,
-              Double,
-              Int32,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(
-              Pointer<Utf8>,
-              int,
-              double,
-              int,
-              Pointer<Pointer<Utf8>>,
-            )
-          >('cipherbird_entropy_from_file_with_policy')(
-            cp,
-            deterministic ? 1 : 0,
-            minBitsPerByte,
-            requireRct ? 1 : 0,
-            errPtr,
-          );
+      final h = _bind(
+        'cipherbird_entropy_from_file_with_policy',
+        (l, s) =>
+            l.lookupFunction<
+              Pointer<Void> Function(
+                Pointer<Utf8>,
+                Int32,
+                Double,
+                Int32,
+                Pointer<Pointer<Utf8>>,
+              ),
+              Pointer<Void> Function(
+                Pointer<Utf8>,
+                int,
+                double,
+                int,
+                Pointer<Pointer<Utf8>>,
+              )
+            >(s),
+      )(cp, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0, errPtr);
       if (errPtr.value != nullptr) {
         final msg = errPtr.value.toDartString();
         _core.strFree(errPtr.value);

@@ -20,38 +20,11 @@ extension CipherBirdSession2Accept on CipherBird {
     final errPtr = calloc<Pointer<Utf8>>();
     try {
       final h =
-          _lib.lookupFunction<
-            Pointer<Void> Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Utf8>>,
-            )
-          >('cipherbird_session2_accept')(
+          _bind(
+            'cipherbird_session2_accept',
+            (l, s) =>
+                l.lookupFunction<_Session2AcceptNative, _Session2AcceptCall>(s),
+          )(
             handshakePtr,
             handshake.length,
             bundlePtr,

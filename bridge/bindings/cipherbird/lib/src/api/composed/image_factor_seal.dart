@@ -23,30 +23,34 @@ extension CipherBirdComposedImageFactorSeal on CipherBird {
     final out = outputPath.toNativeUtf8();
     try {
       _checkResult(
-        _lib.lookupFunction<
-          CipherBirdResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-            Pointer<Utf8>,
-          ),
-          CipherBirdResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-            Pointer<Utf8>,
-          )
-        >('cipherbird_image_factor_seal')(
+        _bind(
+          'cipherbird_image_factor_seal',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                  Pointer<Utf8>,
+                ),
+                CipherBirdResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                  Pointer<Utf8>,
+                )
+              >(s),
+        )(
           seed,
           oprfSecretSeed.length,
           ref,

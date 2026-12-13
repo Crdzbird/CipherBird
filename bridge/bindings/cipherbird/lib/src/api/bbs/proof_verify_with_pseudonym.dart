@@ -24,50 +24,14 @@ extension CipherBirdBbsProofVerifyWithPseudonym on CipherBird {
     final (mp, ml) = _toNativeList(disclosedMessages);
     final idx = _bbsU64(disclosedIndexes);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Uint64,
-              Uint64,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              Size,
-              Pointer<Uint64>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              int,
-              int,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              int,
-              Pointer<Uint64>,
-              int,
-            )
-          >('cipherbird_bbs_proof_verify_with_pseudonym')(
+      return _bind(
+            'cipherbird_bbs_proof_verify_with_pseudonym',
+            (l, s) =>
+                l.lookupFunction<
+                  _BbsProofVerifyWithPseudonymNative,
+                  _BbsProofVerifyWithPseudonymCall
+                >(s),
+          )(
             pk,
             publicKey.length,
             pr,

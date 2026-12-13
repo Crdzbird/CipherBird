@@ -14,24 +14,28 @@ extension CipherBirdSuiteTwoBufferCall on CipherBird {
     final pad = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >(symbol)(pa, a.length, pb, b.length, pad, aad?.length ?? 0),
+        _bind(
+          symbol,
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(pa, a.length, pb, b.length, pad, aad?.length ?? 0),
       );
     } finally {
       if (pa != nullptr) {

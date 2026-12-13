@@ -15,28 +15,14 @@ extension CipherBirdSealedSealer on CipherBird {
     final errPtr = calloc<Pointer<Utf8>>();
     try {
       final h =
-          _lib.lookupFunction<
-            Pointer<Void> Function(
-              Int32,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Pointer<Utf8>>,
-            )
-          >('cipherbird_sealed_sealer_begin')(
+          _bind(
+            'cipherbird_sealed_sealer_begin',
+            (l, s) =>
+                l.lookupFunction<
+                  _SealedSealerBeginNative,
+                  _SealedSealerBeginCall
+                >(s),
+          )(
             tier.value,
             pr,
             recipientPublic.length,
@@ -70,20 +56,27 @@ extension CipherBirdSealedSealer on CipherBird {
   }
 
   Uint8List _sealedSealerPreamble(Pointer<Void> h) => _checkBufResult(
-    _lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>),
-      CipherBirdBufferResult Function(Pointer<Void>)
-    >('cipherbird_sealed_sealer_preamble')(h),
+    _bind(
+      'cipherbird_sealed_sealer_preamble',
+      (l, s) =>
+          l.lookupFunction<
+            _SealedSealerPreambleNative,
+            _SealedSealerPreambleCall
+          >(s),
+    )(h),
   );
 
   Uint8List _sealedSealerPush(Pointer<Void> h, Uint8List chunk) {
     final pc = _toNative(chunk);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, int)
-        >('cipherbird_sealed_sealer_push')(h, pc, chunk.length),
+        _bind(
+          'cipherbird_sealed_sealer_push',
+          (l, s) =>
+              l.lookupFunction<_SealedSealerPushNative, _SealedSealerPushCall>(
+                s,
+              ),
+        )(h, pc, chunk.length),
       );
     } finally {
       if (pc != nullptr) calloc.free(pc);

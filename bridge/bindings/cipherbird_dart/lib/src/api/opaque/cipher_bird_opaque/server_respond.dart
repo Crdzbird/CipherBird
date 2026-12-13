@@ -27,8 +27,13 @@ extension CipherBirdOpaqueServerRespond on CipherBird {
     final ci = clientIdentity != null ? _toNative(clientIdentity) : nullptr;
     try {
       final r =
-          _lib.lookupFunction<_OpaqueServerRespondC, _OpaqueServerRespondDart>(
+          _bind(
             'cipherbird_opaque_server_respond',
+            (l, s) =>
+                l.lookupFunction<
+                  _OpaqueServerRespondC,
+                  _OpaqueServerRespondDart
+                >(s),
           )(
             ptrs[0],
             context.length,

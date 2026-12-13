@@ -44,27 +44,39 @@ final class LiveEntropy {
 
   /// Draw [numBytes] (at most 65536). Throws until the first seed is earned.
   Uint8List generate(int numBytes) => _lib._checkBufResult(
-    _lib._lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>, Size),
-      CipherBirdBufferResult Function(Pointer<Void>, int)
-    >('cipherbird_live_entropy_generate')(_h, numBytes),
+    _lib._bind(
+      'cipherbird_live_entropy_generate',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdBufferResult Function(Pointer<Void>, Size),
+            CipherBirdBufferResult Function(Pointer<Void>, int)
+          >(s),
+    )(_h, numBytes),
   );
 
   /// Counters, credit and the last verdict.
   LiveStatus status() => _lib._liveStatus(
-    _lib._lib.lookupFunction<
-      CipherBirdLiveStatus Function(Pointer<Void>),
-      CipherBirdLiveStatus Function(Pointer<Void>)
-    >('cipherbird_live_entropy_status')(_h),
+    _lib._bind(
+      'cipherbird_live_entropy_status',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdLiveStatus Function(Pointer<Void>),
+            CipherBirdLiveStatus Function(Pointer<Void>)
+          >(s),
+    )(_h),
   );
 
   /// Release the native handle. Idempotent.
   void close() {
     if (_h != nullptr) {
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_live_entropy_free')(_h);
+      _lib._bind(
+        'cipherbird_live_entropy_free',
+        (l, s) =>
+            l.lookupFunction<
+              Void Function(Pointer<Void>),
+              void Function(Pointer<Void>)
+            >(s),
+      )(_h);
       _h = nullptr;
     }
   }

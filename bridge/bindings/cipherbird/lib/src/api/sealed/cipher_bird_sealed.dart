@@ -5,16 +5,24 @@ extension CipherBirdSealed on CipherBird {
   /// Generate a party's recipient (KEM) + sender (signature) keypairs.
   Identity newIdentity(SealedTier tier) {
     final r = _extractKeyPair(
-      _lib.lookupFunction<
-        CipherBirdKeyPair Function(Int32),
-        CipherBirdKeyPair Function(int)
-      >('cipherbird_sealed_generate_recipient')(tier.value),
+      _bind(
+        'cipherbird_sealed_generate_recipient',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdKeyPair Function(Int32),
+              CipherBirdKeyPair Function(int)
+            >(s),
+      )(tier.value),
     );
     final s = _extractKeyPair(
-      _lib.lookupFunction<
-        CipherBirdKeyPair Function(Int32),
-        CipherBirdKeyPair Function(int)
-      >('cipherbird_sealed_generate_sender')(tier.value),
+      _bind(
+        'cipherbird_sealed_generate_sender',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdKeyPair Function(Int32),
+              CipherBirdKeyPair Function(int)
+            >(s),
+      )(tier.value),
     );
     return Identity(
       this,
@@ -60,15 +68,14 @@ extension CipherBirdSealed on CipherBird {
   bool sealedAddressedTo(Uint8List envelope, Uint8List recipientPublic) {
     final pe = _toNative(envelope), pr = _toNative(recipientPublic);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size),
-            int Function(Pointer<Uint8>, int, Pointer<Uint8>, int)
-          >('cipherbird_sealed_addressed_to')(
-            pe,
-            envelope.length,
-            pr,
-            recipientPublic.length,
-          ) ==
+      return _bind(
+            'cipherbird_sealed_addressed_to',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size),
+                  int Function(Pointer<Uint8>, int, Pointer<Uint8>, int)
+                >(s),
+          )(pe, envelope.length, pr, recipientPublic.length) ==
           1;
     } finally {
       if (pe != nullptr) {

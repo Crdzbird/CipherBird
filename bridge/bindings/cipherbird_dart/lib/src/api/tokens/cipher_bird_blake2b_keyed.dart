@@ -23,28 +23,26 @@ extension CipherBirdBlake2bKeyed on CipherBird {
     final pk = key == null ? nullptr : _toNative(key);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_blake2b_keyed')(
-          pm,
-          msg.length,
-          pk,
-          key?.length ?? 0,
-          outLen,
-        ),
+        _bind(
+          'cipherbird_blake2b_keyed',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                )
+              >(s),
+        )(pm, msg.length, pk, key?.length ?? 0, outLen),
       );
     } finally {
       if (pm != nullptr) calloc.free(pm);
@@ -60,8 +58,9 @@ extension CipherBirdBlake2bKeyed on CipherBird {
     final pm = _toNative(msg);
     final pk = key == null ? nullptr : _toNative(key);
     try {
-      final rc = _lib.lookupFunction<_Blake2bIntoNative, _Blake2bInto>(
+      final rc = _bind(
         'cipherbird_blake2b_keyed_into',
+        (l, s) => l.lookupFunction<_Blake2bIntoNative, _Blake2bInto>(s),
       )(po, out.length, pm, msg.length, pk, key?.length ?? 0);
       if (rc != 0) {
         throw TokenException(TokenStatus.fromCode(rc), 'BLAKE2b');

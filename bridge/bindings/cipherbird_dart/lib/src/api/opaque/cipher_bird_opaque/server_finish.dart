@@ -7,25 +7,14 @@ extension CipherBirdOpaqueServerFinish on CipherBird {
     final a = _toNative(serverState), b = _toNative(ke3);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_opaque_server_finish')(
-          a,
-          serverState.length,
-          b,
-          ke3.length,
-        ),
+        _bind(
+          'cipherbird_opaque_server_finish',
+          (l, s) =>
+              l.lookupFunction<
+                _OpaqueServerFinishNative,
+                _OpaqueServerFinishCall
+              >(s),
+        )(a, serverState.length, b, ke3.length),
       );
     } finally {
       if (a != nullptr) calloc.free(a);
@@ -40,10 +29,11 @@ extension CipherBirdOpaqueServerFinish on CipherBird {
     p.ref.exportKey.data = r.exportKey.data;
     p.ref.exportKey.len = r.exportKey.len;
     p.ref.error = r.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdOpaqueRecord>),
-      void Function(Pointer<CipherBirdOpaqueRecord>)
-    >('cipherbird_opaque_record_free')(p);
+    _bind(
+      'cipherbird_opaque_record_free',
+      (l, s) =>
+          l.lookupFunction<_OpaqueRecordFreeNative, _OpaqueRecordFreeCall>(s),
+    )(p);
     calloc.free(p);
   }
 
@@ -54,10 +44,10 @@ extension CipherBirdOpaqueServerFinish on CipherBird {
     p.ref.clientState.data = r.clientState.data;
     p.ref.clientState.len = r.clientState.len;
     p.ref.error = r.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdOpaqueKe1>),
-      void Function(Pointer<CipherBirdOpaqueKe1>)
-    >('cipherbird_opaque_ke1_free')(p);
+    _bind(
+      'cipherbird_opaque_ke1_free',
+      (l, s) => l.lookupFunction<_OpaqueKe1FreeNative, _OpaqueKe1FreeCall>(s),
+    )(p);
     calloc.free(p);
   }
 
@@ -68,10 +58,10 @@ extension CipherBirdOpaqueServerFinish on CipherBird {
     p.ref.serverState.data = r.serverState.data;
     p.ref.serverState.len = r.serverState.len;
     p.ref.error = r.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdOpaqueKe2>),
-      void Function(Pointer<CipherBirdOpaqueKe2>)
-    >('cipherbird_opaque_ke2_free')(p);
+    _bind(
+      'cipherbird_opaque_ke2_free',
+      (l, s) => l.lookupFunction<_OpaqueKe2FreeNative, _OpaqueKe2FreeCall>(s),
+    )(p);
     calloc.free(p);
   }
 
@@ -84,10 +74,10 @@ extension CipherBirdOpaqueServerFinish on CipherBird {
     p.ref.exportKey.data = r.exportKey.data;
     p.ref.exportKey.len = r.exportKey.len;
     p.ref.error = r.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdOpaqueKe3>),
-      void Function(Pointer<CipherBirdOpaqueKe3>)
-    >('cipherbird_opaque_ke3_free')(p);
+    _bind(
+      'cipherbird_opaque_ke3_free',
+      (l, s) => l.lookupFunction<_OpaqueKe3FreeNative, _OpaqueKe3FreeCall>(s),
+    )(p);
     calloc.free(p);
   }
 }

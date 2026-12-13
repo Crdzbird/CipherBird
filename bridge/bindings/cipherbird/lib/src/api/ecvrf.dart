@@ -4,10 +4,14 @@ part of '../cipher_bird.dart';
 extension CipherBirdEcvrf on CipherBird {
   /// ECVRF key pair (pk 32 B, sk = 32-byte seed).
   KeyPairResult ecvrfKeygen() => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(),
-      CipherBirdKeyPair Function()
-    >('cipherbird_ecvrf_keygen')(),
+    _bind(
+      'cipherbird_ecvrf_keygen',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdKeyPair Function(),
+            CipherBirdKeyPair Function()
+          >(s),
+    )(),
   );
 
   /// Derive the public key Y = x,B from a 32-byte secret seed.
@@ -15,10 +19,14 @@ extension CipherBirdEcvrf on CipherBird {
     final p = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_ecvrf_public_key')(p, secretKey.length),
+        _bind(
+          'cipherbird_ecvrf_public_key',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+              >(s),
+        )(p, secretKey.length),
       );
     } finally {
       if (p != nullptr) calloc.free(p);
@@ -30,20 +38,24 @@ extension CipherBirdEcvrf on CipherBird {
     final ps = _toNative(secretKey), pa = _toNative(alpha);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_ecvrf_prove')(ps, secretKey.length, pa, alpha.length),
+        _bind(
+          'cipherbird_ecvrf_prove',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(ps, secretKey.length, pa, alpha.length),
       );
     } finally {
       if (ps != nullptr) calloc.free(ps);
@@ -56,10 +68,14 @@ extension CipherBirdEcvrf on CipherBird {
     final p = _toNative(proof);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_ecvrf_proof_to_hash')(p, proof.length),
+        _bind(
+          'cipherbird_ecvrf_proof_to_hash',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+              >(s),
+        )(p, proof.length),
       );
     } finally {
       if (p != nullptr) calloc.free(p);

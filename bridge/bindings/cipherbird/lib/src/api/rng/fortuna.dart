@@ -18,10 +18,14 @@ final class Fortuna {
   void addEntropy(int sourceId, Uint8List data) {
     final d = _lib._toNative(data);
     try {
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>, Uint8, Pointer<Uint8>, Size),
-        void Function(Pointer<Void>, int, Pointer<Uint8>, int)
-      >('cipherbird_fortuna_add_entropy')(_h, sourceId, d, data.length);
+      _lib._bind(
+        'cipherbird_fortuna_add_entropy',
+        (l, s) =>
+            l.lookupFunction<
+              Void Function(Pointer<Void>, Uint8, Pointer<Uint8>, Size),
+              void Function(Pointer<Void>, int, Pointer<Uint8>, int)
+            >(s),
+      )(_h, sourceId, d, data.length);
     } finally {
       if (d != nullptr) {
         calloc.free(d);
@@ -31,34 +35,48 @@ final class Fortuna {
 
   /// Generate [numBytes]. Throws if the pool has never reseeded.
   Uint8List generate(int numBytes) => _lib._checkBufResult(
-    _lib._lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>, Size),
-      CipherBirdBufferResult Function(Pointer<Void>, int)
-    >('cipherbird_fortuna_generate')(_h, numBytes),
+    _lib._bind(
+      'cipherbird_fortuna_generate',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdBufferResult Function(Pointer<Void>, Size),
+            CipherBirdBufferResult Function(Pointer<Void>, int)
+          >(s),
+    )(_h, numBytes),
   );
 
   /// Force a reseed now, without waiting for the accumulation threshold.
-  void reseed() =>
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_fortuna_reseed')(_h);
+  void reseed() => _lib._bind(
+    'cipherbird_fortuna_reseed',
+    (l, s) =>
+        l.lookupFunction<
+          Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)
+        >(s),
+  )(_h);
 
   /// How many times the pool has reseeded. `0` means never seeded, so
   /// [generate] would throw.
-  int reseedCount() =>
-      _lib._lib.lookupFunction<
-        Uint64 Function(Pointer<Void>),
-        int Function(Pointer<Void>)
-      >('cipherbird_fortuna_reseed_count')(_h);
+  int reseedCount() => _lib._bind(
+    'cipherbird_fortuna_reseed_count',
+    (l, s) =>
+        l.lookupFunction<
+          Uint64 Function(Pointer<Void>),
+          int Function(Pointer<Void>)
+        >(s),
+  )(_h);
 
   /// Release the native handle. Idempotent; safe to call more than once.
   void close() {
     if (_h != nullptr) {
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_fortuna_free')(_h);
+      _lib._bind(
+        'cipherbird_fortuna_free',
+        (l, s) =>
+            l.lookupFunction<
+              Void Function(Pointer<Void>),
+              void Function(Pointer<Void>)
+            >(s),
+      )(_h);
       _h = nullptr;
     }
   }

@@ -51,8 +51,9 @@ extension CipherBirdTokenIssue on CipherBird {
     Uint8List? implicit,
   }) {
     final name = format.toNativeUtf8();
-    final len = _lib.lookupFunction<_TokenIssueLenNative, _TokenIssueLen>(
+    final len = _bind(
       'cipherbird_token_issue_len',
+      (l, s) => l.lookupFunction<_TokenIssueLenNative, _TokenIssueLen>(s),
     )(name, payload.length, footer?.length ?? 0);
     final out = calloc<Uint8>(len == 0 ? 1 : len);
     final outLen = calloc<Size>();
@@ -62,8 +63,10 @@ extension CipherBirdTokenIssue on CipherBird {
     final pi = implicit == null ? nullptr : _toNative(implicit);
     try {
       final rc =
-          _lib.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(
+          _bind(
             'cipherbird_token_issue',
+            (l, s) =>
+                l.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(s),
           )(
             name,
             out,

@@ -8,10 +8,14 @@ extension CipherBirdComposed on CipherBird {
     final d = _toNative(data);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size, Int32),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int, int)
-        >('cipherbird_fec_encode')(d, data.length, scheme.value),
+        _bind(
+          'cipherbird_fec_encode',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size, Int32),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int, int)
+              >(s),
+        )(d, data.length, scheme.value),
       );
     } finally {
       if (d != nullptr) {
@@ -26,15 +30,19 @@ extension CipherBirdComposed on CipherBird {
     final d = _toNative(data);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size, Int32, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int, int, int)
-        >('cipherbird_fec_decode')(
-          d,
-          data.length,
-          scheme.value,
-          originalLength,
-        ),
+        _bind(
+          'cipherbird_fec_decode',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Int32,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int, int, int)
+              >(s),
+        )(d, data.length, scheme.value, originalLength),
       );
     } finally {
       if (d != nullptr) {

@@ -42,31 +42,28 @@ extension NoiseXXTransport on NoiseXX {
     final pa = (ad == null || ad.isEmpty) ? nullptr : _lib._toNative(ad);
     try {
       return _lib._checkBufResult(
-        _lib._lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Uint64,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_noise_decrypt_at')(
-          _h,
-          nonceCounter,
-          pc,
-          ciphertext.length,
-          pa,
-          ad?.length ?? 0,
-        ),
+        _lib._bind(
+          'cipherbird_noise_decrypt_at',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Uint64,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(_h, nonceCounter, pc, ciphertext.length, pa, ad?.length ?? 0),
       );
     } finally {
       if (pc != nullptr) {
@@ -81,10 +78,14 @@ extension NoiseXXTransport on NoiseXX {
   /// Release the native handle. Idempotent.
   void close() {
     if (_h != nullptr) {
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_noise_free')(_h);
+      _lib._bind(
+        'cipherbird_noise_free',
+        (l, s) =>
+            l.lookupFunction<
+              Void Function(Pointer<Void>),
+              void Function(Pointer<Void>)
+            >(s),
+      )(_h);
       _h = nullptr;
     }
   }

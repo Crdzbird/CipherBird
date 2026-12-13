@@ -11,20 +11,24 @@ extension CipherBirdKeyringHardwareSlotsRead on CipherBird {
     final outBlob = calloc<CipherBirdBuffer>();
     try {
       final ok =
-          _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Void>,
-              Size,
-              Pointer<CipherBirdBuffer>,
-              Pointer<CipherBirdBuffer>,
-            ),
-            int Function(
-              Pointer<Void>,
-              int,
-              Pointer<CipherBirdBuffer>,
-              Pointer<CipherBirdBuffer>,
-            )
-          >('cipherbird_keyring_hardware_slot')(kr, index, outId, outBlob) ==
+          _bind(
+            'cipherbird_keyring_hardware_slot',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Void>,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Void>,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(kr, index, outId, outBlob) ==
           1;
       if (!ok) {
         throw StateError('cipherbird: slot $index is not a hardware slot');
@@ -46,25 +50,24 @@ extension CipherBirdKeyringHardwareSlotsRead on CipherBird {
     final pf = _toNative(factor);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_keyring_unlock_with_hardware')(
-          kr,
-          index,
-          pf,
-          factor.length,
-        ),
+        _bind(
+          'cipherbird_keyring_unlock_with_hardware',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(kr, index, pf, factor.length),
       );
     } finally {
       if (pf != nullptr) {

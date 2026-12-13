@@ -39,10 +39,14 @@ extension CipherBirdFrost on CipherBird {
     p.ref.publicShares.len = kg.publicShares.len;
     p.ref.count = kg.count;
     p.ref.error = kg.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdFrostKeyGen>),
-      void Function(Pointer<CipherBirdFrostKeyGen>)
-    >('cipherbird_frost_keygen_free')(p);
+    _bind(
+      'cipherbird_frost_keygen_free',
+      (l, s) =>
+          l.lookupFunction<
+            Void Function(Pointer<CipherBirdFrostKeyGen>),
+            void Function(Pointer<CipherBirdFrostKeyGen>)
+          >(s),
+    )(p);
     calloc.free(p);
   }
 

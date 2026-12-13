@@ -18,25 +18,24 @@ final class Drbg {
     final add = _toNativeOrNull(additional);
     try {
       return _lib._checkBufResult(
-        _lib._lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_drbg_generate')(
-          _h,
-          numBytes,
-          add,
-          additional?.length ?? 0,
-        ),
+        _lib._bind(
+          'cipherbird_drbg_generate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(_h, numBytes, add, additional?.length ?? 0),
       );
     } finally {
       if (add != nullptr) {
@@ -48,10 +47,14 @@ final class Drbg {
   /// Release the native handle. Idempotent; safe to call more than once.
   void close() {
     if (_h != nullptr) {
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_drbg_free')(_h);
+      _lib._bind(
+        'cipherbird_drbg_free',
+        (l, s) =>
+            l.lookupFunction<
+              Void Function(Pointer<Void>),
+              void Function(Pointer<Void>)
+            >(s),
+      )(_h);
       _h = nullptr;
     }
   }

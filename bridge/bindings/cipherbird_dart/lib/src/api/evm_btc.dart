@@ -8,10 +8,10 @@ extension CipherBirdEvmBtc on CipherBird {
     final pm = _toNative(msg);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_keccak256')(pm, msg.length),
+        _bind(
+          'cipherbird_keccak256',
+          (l, s) => l.lookupFunction<_Keccak256Native, _Keccak256Call>(s),
+        )(pm, msg.length),
       );
     } finally {
       if (pm != nullptr) calloc.free(pm);
@@ -23,10 +23,10 @@ extension CipherBirdEvmBtc on CipherBird {
     final pm = _toNative(msg);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_ripemd160')(pm, msg.length),
+        _bind(
+          'cipherbird_ripemd160',
+          (l, s) => l.lookupFunction<_Ripemd160Native, _Ripemd160Call>(s),
+        )(pm, msg.length),
       );
     } finally {
       if (pm != nullptr) calloc.free(pm);
@@ -35,10 +35,11 @@ extension CipherBirdEvmBtc on CipherBird {
 
   /// secp256k1 keypair: secretKey(32) + publicKey(65 uncompressed, 0x04‖X‖Y).
   KeyPairResult secp256k1Keygen() => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(),
-      CipherBirdKeyPair Function()
-    >('cipherbird_secp256k1_keygen')(),
+    _bind(
+      'cipherbird_secp256k1_keygen',
+      (l, s) =>
+          l.lookupFunction<_Secp256k1KeygenNative, _Secp256k1KeygenCall>(s),
+    )(),
   );
 
   /// Derive the public key from a 32-byte secret key.
@@ -47,14 +48,11 @@ extension CipherBirdEvmBtc on CipherBird {
     final sp = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size, Int32),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int, int)
-        >('cipherbird_secp256k1_pubkey')(
-          sp,
-          secretKey.length,
-          compressed ? 1 : 0,
-        ),
+        _bind(
+          'cipherbird_secp256k1_pubkey',
+          (l, s) =>
+              l.lookupFunction<_Secp256k1PubkeyNative, _Secp256k1PubkeyCall>(s),
+        )(sp, secretKey.length, compressed ? 1 : 0),
       );
     } finally {
       if (sp != nullptr) calloc.free(sp);
@@ -73,10 +71,11 @@ extension CipherBirdEvmBtc on CipherBird {
     final dp = _toNative(digest), sp = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>, int)
-        >('cipherbird_secp256k1_sign')(dp, sp, secretKey.length),
+        _bind(
+          'cipherbird_secp256k1_sign',
+          (l, s) =>
+              l.lookupFunction<_Secp256k1SignNative, _Secp256k1SignCall>(s),
+        )(dp, sp, secretKey.length),
       );
     } finally {
       if (dp != nullptr) calloc.free(dp);

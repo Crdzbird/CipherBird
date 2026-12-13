@@ -12,22 +12,26 @@ extension CipherBirdSessionMessaging on CipherBird {
     final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Void>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >(symbol)(h, pd, data.length, pa, aad?.length ?? 0),
+        _bind(
+          symbol,
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Void>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(h, pd, data.length, pa, aad?.length ?? 0),
       );
     } finally {
       if (pd != nullptr) calloc.free(pd);
@@ -35,9 +39,12 @@ extension CipherBirdSessionMessaging on CipherBird {
     }
   }
 
-  void _sessionFree(Pointer<Void> h) =>
-      _lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_session_free')(h);
+  void _sessionFree(Pointer<Void> h) => _bind(
+    'cipherbird_session_free',
+    (l, s) =>
+        l.lookupFunction<
+          Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)
+        >(s),
+  )(h);
 }

@@ -13,24 +13,28 @@ extension CipherBirdFipsAesGcm on CipherBird {
     final aadPtr = aad == null ? nullptr : _toNative(aad);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_fips_aes_gcm_encrypt')(
+        _bind(
+          'cipherbird_fips_aes_gcm_encrypt',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(
           keyPtr,
           key.length,
           plaintextPtr,
@@ -53,31 +57,28 @@ extension CipherBirdFipsAesGcm on CipherBird {
     final aadPtr = aad == null ? nullptr : _toNative(aad);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_fips_aes_gcm_decrypt')(
-          keyPtr,
-          key.length,
-          wirePtr,
-          wire.length,
-          aadPtr,
-          aad?.length ?? 0,
-        ),
+        _bind(
+          'cipherbird_fips_aes_gcm_decrypt',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(keyPtr, key.length, wirePtr, wire.length, aadPtr, aad?.length ?? 0),
       );
     } finally {
       if (keyPtr != nullptr) calloc.free(keyPtr);

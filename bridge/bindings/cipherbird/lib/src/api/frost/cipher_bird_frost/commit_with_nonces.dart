@@ -69,10 +69,11 @@ extension CipherBirdFrostCommitWithNonces on CipherBird {
     p.ref.bindingCommit.data = c.bindingCommit.data;
     p.ref.bindingCommit.len = c.bindingCommit.len;
     p.ref.error = c.error;
-    _lib.lookupFunction<
-      Void Function(Pointer<CipherBirdFrostCommit>),
-      void Function(Pointer<CipherBirdFrostCommit>)
-    >('cipherbird_frost_commit_free')(p);
+    _bind(
+      'cipherbird_frost_commit_free',
+      (l, s) =>
+          l.lookupFunction<_FrostCommitFreeNative, _FrostCommitFreeCall>(s),
+    )(p);
     calloc.free(p);
   }
 

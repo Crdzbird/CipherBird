@@ -13,31 +13,28 @@ extension CipherBirdSymmetricCommittingDecrypt on CipherBird {
     final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_committing_decrypt')(
-          pc,
-          ciphertext.length,
-          pk,
-          key.length,
-          pa,
-          aad?.length ?? 0,
-        ),
+        _bind(
+          'cipherbird_committing_decrypt',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(pc, ciphertext.length, pk, key.length, pa, aad?.length ?? 0),
       );
     } finally {
       if (pc != nullptr) {

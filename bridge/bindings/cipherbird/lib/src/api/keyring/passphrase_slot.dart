@@ -10,10 +10,14 @@ extension CipherBirdKeyringPassphraseSlot on CipherBird {
   ) {
     final cpw = _toNativeZ(passphrase);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32),
-            int Function(Pointer<Void>, Pointer<Utf8>, int)
-          >('cipherbird_keyring_add_passphrase_slot')(kr, cpw, kdf.value) ==
+      return _bind(
+            'cipherbird_keyring_add_passphrase_slot',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(Pointer<Void>, Pointer<Utf8>, Int32),
+                  int Function(Pointer<Void>, Pointer<Utf8>, int)
+                >(s),
+          )(kr, cpw, kdf.value) ==
           1;
     } finally {
       malloc.free(cpw);

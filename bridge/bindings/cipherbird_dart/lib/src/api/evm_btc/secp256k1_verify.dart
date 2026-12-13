@@ -12,28 +12,26 @@ extension CipherBirdSecp256k1Verify on CipherBird {
         sgp = _toNative(sig),
         pp = _toNative(publicKey);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_secp256k1_verify')(
-            dp,
-            sgp,
-            sig.length,
-            pp,
-            publicKey.length,
-          ) ==
+      return _bind(
+            'cipherbird_secp256k1_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(dp, sgp, sig.length, pp, publicKey.length) ==
           1;
     } finally {
       if (dp != nullptr) {
@@ -62,10 +60,14 @@ extension CipherBirdSecp256k1Verify on CipherBird {
     final dp = _toNative(digest), sp = _toNative(sig65);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>),
-          CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>)
-        >('cipherbird_secp256k1_recover')(dp, sp),
+        _bind(
+          'cipherbird_secp256k1_recover',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>),
+                CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>)
+              >(s),
+        )(dp, sp),
       );
     } finally {
       if (dp != nullptr) calloc.free(dp);

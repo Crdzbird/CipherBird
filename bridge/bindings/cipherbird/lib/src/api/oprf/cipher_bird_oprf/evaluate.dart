@@ -6,20 +6,24 @@ extension CipherBirdOprfEvaluate on CipherBird {
     final s = _toNative(secretKey), p = _toNative(input);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_oprf_evaluate')(s, secretKey.length, p, input.length),
+        _bind(
+          'cipherbird_oprf_evaluate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(s, secretKey.length, p, input.length),
       );
     } finally {
       if (s != nullptr) calloc.free(s);

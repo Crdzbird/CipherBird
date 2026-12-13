@@ -8,25 +8,24 @@ extension CipherBirdFipsP256Sign on CipherBird {
     final messagePtr = _toNative(message);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_fips_p256_sign')(
-          privateKeyPtr,
-          privateKey.length,
-          messagePtr,
-          message.length,
-        ),
+        _bind(
+          'cipherbird_fips_p256_sign',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(privateKeyPtr, privateKey.length, messagePtr, message.length),
       );
     } finally {
       if (privateKeyPtr != nullptr) calloc.free(privateKeyPtr);
@@ -44,24 +43,28 @@ extension CipherBirdFipsP256Sign on CipherBird {
     final messagePtr = _toNative(message);
     final signaturePtr = _toNative(signature);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_fips_p256_verify')(
+      return _bind(
+            'cipherbird_fips_p256_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(
             publicKeyPtr,
             publicKey.length,
             messagePtr,

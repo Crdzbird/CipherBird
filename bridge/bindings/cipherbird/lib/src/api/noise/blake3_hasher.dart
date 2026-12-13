@@ -31,19 +31,27 @@ final class Blake3Hasher {
   /// Produce the digest; [outLen] 0 means 32 bytes, larger uses extendable
   /// output. The hasher accepts no further updates afterwards.
   Uint8List finalize({int outLen = 0}) => _lib._checkBufResult(
-    _lib._lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>, Size),
-      CipherBirdBufferResult Function(Pointer<Void>, int)
-    >('cipherbird_blake3_hasher_finalize')(_h, outLen),
+    _lib._bind(
+      'cipherbird_blake3_hasher_finalize',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdBufferResult Function(Pointer<Void>, Size),
+            CipherBirdBufferResult Function(Pointer<Void>, int)
+          >(s),
+    )(_h, outLen),
   );
 
   /// Release the native handle. Idempotent.
   void close() {
     if (_h != nullptr) {
-      _lib._lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_blake3_hasher_free')(_h);
+      _lib._bind(
+        'cipherbird_blake3_hasher_free',
+        (l, s) =>
+            l.lookupFunction<
+              Void Function(Pointer<Void>),
+              void Function(Pointer<Void>)
+            >(s),
+      )(_h);
       _h = nullptr;
     }
   }

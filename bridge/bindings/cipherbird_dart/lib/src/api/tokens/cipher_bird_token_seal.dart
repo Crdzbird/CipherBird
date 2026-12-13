@@ -43,10 +43,10 @@ extension CipherBirdTokenSeal on CipherBird {
     Uint8List? footer,
     Uint8List? implicit,
   ) {
-    final len = _lib.lookupFunction<_TokenLenNative, _TokenLen>(lenSymbol)(
-      message.length,
-      footer?.length ?? 0,
-    );
+    final len = _bind(
+      lenSymbol,
+      (l, s) => l.lookupFunction<_TokenLenNative, _TokenLen>(s),
+    )(message.length, footer?.length ?? 0);
     if (len == 0) {
       throw TokenException(TokenStatus.argument, format);
     }
@@ -57,19 +57,23 @@ extension CipherBirdTokenSeal on CipherBird {
     final pf = footer == null ? nullptr : _toNative(footer);
     final pi = implicit == null ? nullptr : _toNative(implicit);
     try {
-      final rc = _lib.lookupFunction<_TokenCallNative, _TokenCall>(sealSymbol)(
-        out,
-        len,
-        outLen,
-        pk,
-        key.length,
-        pm,
-        message.length,
-        pf,
-        footer?.length ?? 0,
-        pi,
-        implicit?.length ?? 0,
-      );
+      final rc =
+          _bind(
+            sealSymbol,
+            (l, s) => l.lookupFunction<_TokenCallNative, _TokenCall>(s),
+          )(
+            out,
+            len,
+            outLen,
+            pk,
+            key.length,
+            pm,
+            message.length,
+            pf,
+            footer?.length ?? 0,
+            pi,
+            implicit?.length ?? 0,
+          );
       if (rc != 0) {
         throw TokenException(TokenStatus.fromCode(rc), format);
       }

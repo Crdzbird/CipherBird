@@ -6,25 +6,24 @@ extension CipherBirdSntrupX25519 on CipherBird {
     final cp = _toNative(ciphertext), sp = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_sntrup_x25519_decapsulate')(
-          cp,
-          ciphertext.length,
-          sp,
-          secretKey.length,
-        ),
+        _bind(
+          'cipherbird_sntrup_x25519_decapsulate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(cp, ciphertext.length, sp, secretKey.length),
       );
     } finally {
       if (cp != nullptr) calloc.free(cp);
@@ -33,10 +32,14 @@ extension CipherBirdSntrupX25519 on CipherBird {
   }
 
   KeyPairResult sntrupX25519Keygen() => _extractKeyPair(
-    _lib.lookupFunction<
-      CipherBirdKeyPair Function(),
-      CipherBirdKeyPair Function()
-    >('cipherbird_sntrup_x25519_keygen')(),
+    _bind(
+      'cipherbird_sntrup_x25519_keygen',
+      (l, s) =>
+          l.lookupFunction<
+            CipherBirdKeyPair Function(),
+            CipherBirdKeyPair Function()
+          >(s),
+    )(),
   );
 
   /// Returns (ciphertext, sharedSecret).

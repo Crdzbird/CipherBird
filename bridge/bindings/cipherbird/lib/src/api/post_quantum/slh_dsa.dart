@@ -4,10 +4,14 @@ part of '../../cipher_bird.dart';
 extension CipherBirdSlhDsa on CipherBird {
   KeyPairResult slhDsaKeygen(SlhDsaLevel level, SlhDsaHash hash) =>
       _extractKeyPair(
-        _lib.lookupFunction<
-          CipherBirdKeyPair Function(Int32, Int32),
-          CipherBirdKeyPair Function(int, int)
-        >('cipherbird_slh_dsa_keygen')(level.value, hash.value),
+        _bind(
+          'cipherbird_slh_dsa_keygen',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdKeyPair Function(Int32, Int32),
+                CipherBirdKeyPair Function(int, int)
+              >(s),
+        )(level.value, hash.value),
       );
 
   Uint8List slhDsaSign(
@@ -19,31 +23,28 @@ extension CipherBirdSlhDsa on CipherBird {
     final mp = _toNative(msg), sp = _toNative(secretKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Int32,
-            Int32,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-            int,
-          )
-        >('cipherbird_slh_dsa_sign')(
-          mp,
-          msg.length,
-          sp,
-          secretKey.length,
-          level.value,
-          hash.value,
-        ),
+        _bind(
+          'cipherbird_slh_dsa_sign',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Int32,
+                  Int32,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                  int,
+                )
+              >(s),
+        )(mp, msg.length, sp, secretKey.length, level.value, hash.value),
       );
     } finally {
       if (mp != nullptr) calloc.free(mp);

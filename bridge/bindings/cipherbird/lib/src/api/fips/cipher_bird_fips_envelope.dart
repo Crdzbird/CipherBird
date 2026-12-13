@@ -53,9 +53,12 @@ extension CipherBirdFipsEnvelope on CipherBird {
     return FipsEnvelope(this, h);
   }
 
-  void _fipsEnvelopeFree(Pointer<Void> h) =>
-      _lib.lookupFunction<
-        Void Function(Pointer<Void>),
-        void Function(Pointer<Void>)
-      >('cipherbird_fips_envelope_free')(h);
+  void _fipsEnvelopeFree(Pointer<Void> h) => _bind(
+    'cipherbird_fips_envelope_free',
+    (l, s) =>
+        l.lookupFunction<
+          Void Function(Pointer<Void>),
+          void Function(Pointer<Void>)
+        >(s),
+  )(h);
 }

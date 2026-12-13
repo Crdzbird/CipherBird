@@ -5,10 +5,14 @@ extension CipherBirdFipsP256 on CipherBird {
   /// Key pair from the module.
   KeyPairResult fipsP256Keygen() {
     return _extractKeyPair(
-      _lib.lookupFunction<
-        CipherBirdKeyPair Function(),
-        CipherBirdKeyPair Function()
-      >('cipherbird_fips_p256_keygen')(),
+      _bind(
+        'cipherbird_fips_p256_keygen',
+        (l, s) =>
+            l.lookupFunction<
+              CipherBirdKeyPair Function(),
+              CipherBirdKeyPair Function()
+            >(s),
+      )(),
     );
   }
 
@@ -18,25 +22,24 @@ extension CipherBirdFipsP256 on CipherBird {
     final peerPublicPtr = _toNative(peerPublic);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-          )
-        >('cipherbird_fips_p256_ecdh')(
-          privateKeyPtr,
-          privateKey.length,
-          peerPublicPtr,
-          peerPublic.length,
-        ),
+        _bind(
+          'cipherbird_fips_p256_ecdh',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                )
+              >(s),
+        )(privateKeyPtr, privateKey.length, peerPublicPtr, peerPublic.length),
       );
     } finally {
       if (privateKeyPtr != nullptr) calloc.free(privateKeyPtr);
@@ -49,10 +52,14 @@ extension CipherBirdFipsP256 on CipherBird {
     final privateKeyPtr = _toNative(privateKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_fips_p256_public_key')(privateKeyPtr, privateKey.length),
+        _bind(
+          'cipherbird_fips_p256_public_key',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+              >(s),
+        )(privateKeyPtr, privateKey.length),
       );
     } finally {
       if (privateKeyPtr != nullptr) calloc.free(privateKeyPtr);

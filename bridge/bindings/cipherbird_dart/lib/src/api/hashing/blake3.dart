@@ -13,22 +13,10 @@ extension CipherBirdBlake3 on CipherBird {
     final pk = _toNative(key);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_blake3_keyed')(pm, msg.length, pk, key.length, outLen),
+        _bind(
+          'cipherbird_blake3_keyed',
+          (l, s) => l.lookupFunction<_Blake3KeyedNative, _Blake3KeyedCall>(s),
+        )(pm, msg.length, pk, key.length, outLen),
       );
     } finally {
       if (pm != nullptr) {
@@ -48,20 +36,11 @@ extension CipherBirdBlake3 on CipherBird {
     final pk = _toNative(ikm);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            Size,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            int,
-            int,
-          )
-        >('cipherbird_blake3_derive_key')(cc, pk, ikm.length, outLen),
+        _bind(
+          'cipherbird_blake3_derive_key',
+          (l, s) =>
+              l.lookupFunction<_Blake3DeriveKeyNative, _Blake3DeriveKeyCall>(s),
+        )(cc, pk, ikm.length, outLen),
       );
     } finally {
       calloc.free(cc);
@@ -77,10 +56,10 @@ extension CipherBirdBlake3 on CipherBird {
     final pm = _toNative(msg);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int, int)
-        >('cipherbird_blake3')(pm, msg.length, outLen),
+        _bind(
+          'cipherbird_blake3',
+          (l, s) => l.lookupFunction<_Blake3Native, _Blake3Call>(s),
+        )(pm, msg.length, outLen),
       );
     } finally {
       if (pm != nullptr) {

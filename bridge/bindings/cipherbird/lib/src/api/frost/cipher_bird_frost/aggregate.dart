@@ -18,30 +18,34 @@ extension CipherBirdFrostAggregate on CipherBird {
     final pf = _toNative(flat);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint16>,
-            Pointer<Uint8>,
-            Pointer<Uint8>,
-            Size,
-            Pointer<Uint8>,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint16>,
-            Pointer<Uint8>,
-            Pointer<Uint8>,
-            int,
-            Pointer<Uint8>,
-          )
-        >('cipherbird_frost_aggregate')(
+        _bind(
+          'cipherbird_frost_aggregate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint16>,
+                  Pointer<Uint8>,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Uint8>,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint16>,
+                  Pointer<Uint8>,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Uint8>,
+                )
+              >(s),
+        )(
           pg,
           groupPublicKey.length,
           pm,

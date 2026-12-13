@@ -3,20 +3,24 @@ part of '../cipher_bird.dart';
 /// Keyring operations.
 extension CipherBirdKeyring on CipherBird {
   /// New keyring with a fresh random master key.
-  Pointer<Void> keyringCreate() =>
-      _lib.lookupFunction<Pointer<Void> Function(), Pointer<Void> Function()>(
-        'cipherbird_keyring_create',
-      )();
+  Pointer<Void> keyringCreate() => _bind(
+    'cipherbird_keyring_create',
+    (l, s) => l.lookupFunction<_KeyringCreateNative, _KeyringCreateCall>(s),
+  )();
 
   /// Wrap the master key under a >=32-byte hardware factor key.
   bool keyringAddDeviceSlot(Pointer<Void> kr, Uint8List factor) {
     final p = malloc<Uint8>(factor.length);
     p.asTypedList(factor.length).setAll(0, factor);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size),
-            int Function(Pointer<Void>, Pointer<Uint8>, int)
-          >('cipherbird_keyring_add_device_slot')(kr, p, factor.length) ==
+      return _bind(
+            'cipherbird_keyring_add_device_slot',
+            (l, s) =>
+                l.lookupFunction<
+                  _KeyringAddDeviceSlotNative,
+                  _KeyringAddDeviceSlotCall
+                >(s),
+          )(kr, p, factor.length) ==
           1;
     } finally {
       malloc.free(p);
@@ -38,18 +42,19 @@ extension CipherBirdKeyring on CipherBird {
   }
 
   /// Number of slots.
-  int keyringSlotCount(Pointer<Void> kr) =>
-      _lib.lookupFunction<
-        Size Function(Pointer<Void>),
-        int Function(Pointer<Void>)
-      >('cipherbird_keyring_slot_count')(kr);
+  int keyringSlotCount(Pointer<Void> kr) => _bind(
+    'cipherbird_keyring_slot_count',
+    (l, s) =>
+        l.lookupFunction<_KeyringSlotCountNative, _KeyringSlotCountCall>(s),
+  )(kr);
 
   /// Serialise the envelope blob (no plaintext key).
   Uint8List keyringSerialise(Pointer<Void> kr) => _checkBufResult(
-    _lib.lookupFunction<
-      CipherBirdBufferResult Function(Pointer<Void>),
-      CipherBirdBufferResult Function(Pointer<Void>)
-    >('cipherbird_keyring_serialise')(kr),
+    _bind(
+      'cipherbird_keyring_serialise',
+      (l, s) =>
+          l.lookupFunction<_KeyringSerialiseNative, _KeyringSerialiseCall>(s),
+    )(kr),
   );
 
   /// Parse an envelope blob into a (locked) keyring handle (nullptr on error).
@@ -58,10 +63,13 @@ extension CipherBirdKeyring on CipherBird {
     p.asTypedList(blob.length).setAll(0, blob);
     final errPtr = malloc<Pointer<Utf8>>()..value = nullptr;
     try {
-      return _lib.lookupFunction<
-        Pointer<Void> Function(Pointer<Uint8>, Size, Pointer<Pointer<Utf8>>),
-        Pointer<Void> Function(Pointer<Uint8>, int, Pointer<Pointer<Utf8>>)
-      >('cipherbird_keyring_deserialise')(p, blob.length, errPtr);
+      return _bind(
+        'cipherbird_keyring_deserialise',
+        (l, s) => l
+            .lookupFunction<_KeyringDeserialiseNative, _KeyringDeserialiseCall>(
+              s,
+            ),
+      )(p, blob.length, errPtr);
     } finally {
       malloc.free(p);
       malloc.free(errPtr);
@@ -74,10 +82,14 @@ extension CipherBirdKeyring on CipherBird {
     p.asTypedList(factor.length).setAll(0, factor);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, int)
-        >('cipherbird_keyring_unlock_with_device')(kr, p, factor.length),
+        _bind(
+          'cipherbird_keyring_unlock_with_device',
+          (l, s) =>
+              l.lookupFunction<
+                _KeyringUnlockWithDeviceNative,
+                _KeyringUnlockWithDeviceCall
+              >(s),
+        )(kr, p, factor.length),
       );
     } finally {
       malloc.free(p);

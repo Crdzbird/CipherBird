@@ -68,10 +68,14 @@ extension CipherBirdSuiteKeyring on CipherBird {
     final pk = _toNative(secp256k1PublicKey);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-          CipherBirdBufferResult Function(Pointer<Uint8>, int)
-        >('cipherbird_suite_evm_address')(pk, secp256k1PublicKey.length),
+        _bind(
+          'cipherbird_suite_evm_address',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
+                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+              >(s),
+        )(pk, secp256k1PublicKey.length),
       );
     } finally {
       if (pk != nullptr) {

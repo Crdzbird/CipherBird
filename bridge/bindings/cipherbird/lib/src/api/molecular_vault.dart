@@ -39,34 +39,30 @@ extension CipherBirdMolecular on CipherBird {
     final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            Size,
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            Size,
-            Uint64,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Uint8>,
-            int,
-            Pointer<Utf8>,
-            Pointer<Uint8>,
-            int,
-            int,
-            int,
-          )
-        >('cipherbird_molecular_seal')(
-          pp,
-          plaintext.length,
-          cpw,
-          pa,
-          aad?.length ?? 0,
-          ops,
-          mem,
-        ),
+        _bind(
+          'cipherbird_molecular_seal',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  Size,
+                  Uint64,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<Utf8>,
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                  int,
+                )
+              >(s),
+        )(pp, plaintext.length, cpw, pa, aad?.length ?? 0, ops, mem),
       );
     } finally {
       if (pp != nullptr) {

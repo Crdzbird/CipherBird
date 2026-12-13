@@ -11,18 +11,22 @@ extension CipherBirdBlsAggregate on CipherBird {
     final (ptrs, lens) = _toNativeList(sigs);
     try {
       return _checkBufResult(
-        _lib.lookupFunction<
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            Size,
-          ),
-          CipherBirdBufferResult Function(
-            Pointer<Pointer<Uint8>>,
-            Pointer<Size>,
-            int,
-          )
-        >('cipherbird_bls_aggregate')(ptrs, lens, sigs.length),
+        _bind(
+          'cipherbird_bls_aggregate',
+          (l, s) =>
+              l.lookupFunction<
+                CipherBirdBufferResult Function(
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  Size,
+                ),
+                CipherBirdBufferResult Function(
+                  Pointer<Pointer<Uint8>>,
+                  Pointer<Size>,
+                  int,
+                )
+              >(s),
+        )(ptrs, lens, sigs.length),
       );
     } finally {
       _freeNativeList(ptrs, lens, sigs.length);
@@ -51,34 +55,30 @@ extension CipherBirdBlsAggregate on CipherBird {
     final (pPtrs, pLens) = _toNativeList(publicKeys);
     final ap = _toNative(aggSig);
     try {
-      return _lib.lookupFunction<
-            Int32 Function(
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            int Function(
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              Pointer<Pointer<Uint8>>,
-              Pointer<Size>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >('cipherbird_bls_aggregate_verify')(
-            mPtrs,
-            mLens,
-            pPtrs,
-            pLens,
-            count,
-            ap,
-            aggSig.length,
-          ) ==
+      return _bind(
+            'cipherbird_bls_aggregate_verify',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                  ),
+                  int Function(
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                  )
+                >(s),
+          )(mPtrs, mLens, pPtrs, pLens, count, ap, aggSig.length) ==
           1;
     } finally {
       _freeNativeList(mPtrs, mLens, count);

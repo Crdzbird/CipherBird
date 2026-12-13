@@ -35,8 +35,9 @@ extension CipherBirdZstd on CipherBird {
     final ps = _toNative(src);
     final out = calloc<CipherBirdBuffer>();
     try {
-      final rc = _lib.lookupFunction<_ZstdNative, _Zstd>(
+      final rc = _bind(
         'cipherbird_zstd_decompress',
+        (l, s) => l.lookupFunction<_ZstdNative, _Zstd>(s),
       )(ps, src.length, _sizeBound(maxOutput), flags, out);
       if (rc != 0) {
         throw _zstdFailure(rc);
