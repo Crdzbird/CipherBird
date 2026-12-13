@@ -2,6 +2,8 @@
 
 #include <sodium.h>
 
+#include "detail/secret_pool.hpp"
+
 #include <climits>
 #include <cstdint>
 #include <cstring>
@@ -73,31 +75,24 @@ namespace detail {
 }
 } // namespace detail
 
+/// A secret: wiped whenever its storage is released, and kept in locked
+/// memory (detail::SecretPool) so it is not written to swap.
 class SecureBuffer {
 public:
-    SecureBuffer() = default;
-    explicit SecureBuffer(std::size_t n) : data_(n, 0) { lock_mem(); }
-    SecureBuffer(const uint8_t* p, std::size_t n) : data_(p, p + n) { lock_mem(); }
-    explicit SecureBuffer(std::vector<uint8_t> v) : data_(std::move(v)) { lock_mem(); }
+    using Storage = std::vector<uint8_t, detail::SecretAllocator<uint8_t>>;
 
-    ~SecureBuffer() { unlock_mem(); }  // sodium_munlock zeroes then unlocks
+    SecureBuffer() = default;
+    explicit SecureBuffer(std::size_t n) : data_(n, 0) {}
+    SecureBuffer(const uint8_t* p, std::size_t n) : data_(p, p + n) {}
+    /// Copies the bytes into locked memory and wipes the vector passed in.
+    explicit SecureBuffer(std::vector<uint8_t> v) : data_(v.begin(), v.end()) {
+        if (!v.empty()) sodium_memzero(v.data(), v.size());
+    }
 
     SecureBuffer(const SecureBuffer&)            = delete;
     SecureBuffer& operator=(const SecureBuffer&) = delete;
-    SecureBuffer(SecureBuffer&& o) noexcept
-        : data_(std::move(o.data_)), locked_len_(o.locked_len_) {
-        o.locked_len_ = 0;  // ownership of the locked pages transfers to *this
-    }
-
-    SecureBuffer& operator=(SecureBuffer&& o) noexcept {
-        if (this != &o) {
-            unlock_mem();  // wipe + unlock current contents before old alloc is freed
-            data_ = std::move(o.data_);
-            locked_len_ = o.locked_len_;
-            o.locked_len_ = 0;
-        }
-        return *this;
-    }
+    SecureBuffer(SecureBuffer&&) noexcept            = default;
+    SecureBuffer& operator=(SecureBuffer&&) noexcept = default;
 
     [[nodiscard]] uint8_t*       data()        noexcept { return data_.data(); }
     [[nodiscard]] const uint8_t* data()  const noexcept { return data_.data(); }
@@ -107,31 +102,12 @@ public:
     [[nodiscard]] std::span<uint8_t>       span()       noexcept { return data_; }
     [[nodiscard]] std::span<const uint8_t> span() const noexcept { return data_; }
 
+    /// Growing past the capacity moves the bytes to a new allocation and
+    /// wipes the old one; shrinking wipes the bytes it drops.
     void resize(std::size_t n) {
-        if (n <= data_.size()) {
-            // Shrinking: zero the bytes being dropped before they become inaccessible.
-            // No reallocation, so the existing lock still covers the buffer.
-            if (n < data_.size())
-                sodium_memzero(data_.data() + n, data_.size() - n);
-            data_.resize(n);
-        } else if (n > data_.capacity()) {
-            // Growing past capacity: reallocation would free old memory unzeroed.
-            // Lock the new buffer, copy, then wipe+unlock the old before it frees.
-            std::vector<uint8_t> new_buf(n, 0);
-            sodium_mlock(new_buf.data(), new_buf.size());
-            if (!data_.empty()) {
-                std::memcpy(new_buf.data(), data_.data(), data_.size());
-                unlock_mem();  // wipe + unlock old allocation
-            }
-            data_ = std::move(new_buf);
-            locked_len_ = data_.size();
-        } else {
-            // Growing within existing capacity: no reallocation. Re-lock so the
-            // grown region is covered and locked_len_ tracks the live size.
-            data_.resize(n, 0);
-            sodium_mlock(data_.data(), data_.size());
-            locked_len_ = data_.size();
-        }
+        if (n < data_.size())
+            sodium_memzero(data_.data() + n, data_.size() - n);
+        data_.resize(n, 0);
     }
 
     void zeroize() noexcept {
@@ -151,28 +127,7 @@ public:
 #endif
 
 private:
-    // Best-effort page locking so secret bytes are not written to swap.
-    // sodium_mlock also marks the region MADV_DONTDUMP. Failures (e.g.
-    // RLIMIT_MEMLOCK) are tolerated: zeroization on destruction still happens
-    // via sodium_munlock, which wipes before unlocking even if mlock never
-    // succeeded. PERF: this adds a syscall per allocation — acceptable for a
-    // secret container, but note SecureBuffer is also used for non-secret
-    // outputs (e.g. hash digests) in this library.
-    void lock_mem() noexcept {
-        if (!data_.empty()) {
-            sodium_mlock(data_.data(), data_.size());
-            locked_len_ = data_.size();
-        }
-    }
-    void unlock_mem() noexcept {
-        if (!data_.empty())
-            sodium_munlock(data_.data(),
-                           locked_len_ ? locked_len_ : data_.size());
-        locked_len_ = 0;
-    }
-
-    std::vector<uint8_t> data_;
-    std::size_t          locked_len_ = 0;  // bytes passed to sodium_mlock
+    Storage data_;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

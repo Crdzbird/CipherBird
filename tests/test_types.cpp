@@ -1,4 +1,9 @@
 #include "test_framework.hpp"
+
+#include <atomic>
+#include <cstring>
+#include <thread>
+#include <vector>
 using namespace test;
 
 // ─── SecureBuffer ─────────────────────────────────────────────────────────────
@@ -54,6 +59,66 @@ TEST("types/securebuffer/span") {
     auto sp = b.span();
     CHECK(sp.size() == 8);
     CHECK(sp[0] == 42);
+}
+
+TEST("types/securebuffer/pool-block-is-wiped-on-release") {
+    crypto::detail::SecretAllocator<uint8_t> alloc;
+    uint8_t* p = alloc.allocate(32);
+    std::memset(p, 0xAA, 32);
+    alloc.deallocate(p, 32);
+    uint8_t* q = alloc.allocate(32);
+    REQUIRE(q == p);
+    bool zero = true;
+    for (std::size_t i = 0; i < 32; ++i) zero = zero && q[i] == 0;
+    CHECK(zero);
+    alloc.deallocate(q, 32);
+}
+
+TEST("types/securebuffer/resize-across-the-pool-limit") {
+    crypto::SecureBuffer b(16);
+    for (std::size_t i = 0; i < 16; ++i) b.data()[i] = static_cast<uint8_t>(i + 1);
+    b.resize(crypto::detail::SecretPool::MAX_BLOCK + 1);
+    CHECK(b.size() == crypto::detail::SecretPool::MAX_BLOCK + 1);
+    bool kept = true;
+    for (std::size_t i = 0; i < 16; ++i) kept = kept && b.data()[i] == i + 1;
+    CHECK(kept);
+    CHECK(b.data()[16] == 0);
+    b.resize(4);
+    CHECK(b.size() == 4);
+    CHECK(b.data()[3] == 4);
+}
+
+TEST("types/securebuffer/large-buffer") {
+    crypto::SecureBuffer b(1 << 20);
+    b.data()[(1 << 20) - 1] = 7;
+    crypto::SecureBuffer moved(std::move(b));
+    CHECK(moved.size() == (1u << 20));
+    CHECK(moved.data()[(1 << 20) - 1] == 7);
+}
+
+TEST("types/securebuffer/from-vector") {
+    crypto::SecureBuffer b(std::vector<uint8_t>{9, 8, 7});
+    CHECK(b.size() == 3);
+    CHECK(b.data()[0] == 9);
+    CHECK(b.data()[2] == 7);
+}
+
+TEST("types/securebuffer/many-threads") {
+    std::atomic<int> bad{0};
+    std::vector<std::thread> threads;
+    for (int t = 0; t < 8; ++t) {
+        threads.emplace_back([t, &bad] {
+            for (int i = 0; i < 4000; ++i) {
+                const std::size_t n = 1 + static_cast<std::size_t>((i * 37 + t * 11) % 20000);
+                crypto::SecureBuffer b(n);
+                std::memset(b.data(), t + 1, n);
+                crypto::SecureBuffer c(b.data(), n);
+                if (c.data()[0] != t + 1 || c.data()[n - 1] != t + 1) bad.fetch_add(1);
+            }
+        });
+    }
+    for (auto& th : threads) th.join();
+    CHECK(bad.load() == 0);
 }
 
 // ─── Result<T> ────────────────────────────────────────────────────────────────
@@ -142,6 +207,11 @@ void run_tests_types() {
     RUN("types/securebuffer/to-string");
     RUN("types/securebuffer/to-hex");
     RUN("types/securebuffer/span");
+    RUN("types/securebuffer/pool-block-is-wiped-on-release");
+    RUN("types/securebuffer/resize-across-the-pool-limit");
+    RUN("types/securebuffer/large-buffer");
+    RUN("types/securebuffer/from-vector");
+    RUN("types/securebuffer/many-threads");
     RUN("types/result/ok");
     RUN("types/result/err");
     RUN("types/result/void-ok");
