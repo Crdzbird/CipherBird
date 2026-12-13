@@ -249,6 +249,12 @@ jobs:
         with:
           name: ${{ matrix.engine }}
           path: ${{ runner.temp }}/engine
+      # flutter-action unpacks the SDK with unzip, which the windows-2025
+      # image no longer ships.
+      - name: unzip for the Flutter setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip --no-progress -y
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         if: runner.os != 'Linux' || runner.arch != 'ARM64'
         with:
@@ -361,6 +367,12 @@ jobs:
           if [ "${{ runner.os }}" = Windows ]; then dir="/$(cygpath -m "$dir")"; fi
           echo "CIPHERBIRD_ENGINE=download" >> "$GITHUB_ENV"
           echo "CIPHERBIRD_ENGINE_BASE_URL=file://$dir" >> "$GITHUB_ENV"
+      # flutter-action unpacks the SDK with unzip, which the windows-2025
+      # image no longer ships.
+      - name: unzip for the Flutter setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip --no-progress -y
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         if: runner.os != 'Linux' || runner.arch != 'ARM64'
         with:
