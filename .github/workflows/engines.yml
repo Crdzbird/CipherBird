@@ -162,7 +162,7 @@ jobs:
       - name: Pinned Emscripten
         uses: mymindstorm/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984
         with:
-          version: 6.0.9
+          version: 7.0.5
       - name: Build the WebAssembly engine
         run: bash scripts/web/build_all.sh
       - name: Collect

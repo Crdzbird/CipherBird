@@ -7,7 +7,7 @@ source "$_SDIR/../lib/common.sh"
 OPTIONS=(linux-generic32 no-asm no-threads no-shared no-dso no-hw no-engine
     no-tests no-apps no-docs no-sock no-zlib no-ssl3 no-ssl3-method no-weak-ssl-ciphers
     no-stdio no-ui-console -DOPENSSL_AES_CONST_TIME $(bash "$REPO_ROOT/scripts/lib/openssl_trim.sh" device))
-RECORD="openssl-$OPENSSL_VERSION ${OPTIONS[*]}"
+RECORD="openssl-$OPENSSL_VERSION emscripten-$EMSCRIPTEN_VERSION ${OPTIONS[*]}"
 if [[ -f "$PREFIX/.openssl.built" && "$(cat "$PREFIX/.openssl.built")" == "$RECORD" ]]; then ok "openssl already built"; exit 0; fi
 log "Building OpenSSL $OPENSSL_VERSION libcrypto for wasm32 (no sockets, no threads, no dso)"
 ARCHIVE="$(fetch_tarball "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz" "openssl-${OPENSSL_VERSION}.tar.gz")"

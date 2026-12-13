@@ -96,8 +96,9 @@ abi_cxx() {
 abi_prefix() { echo "$DEPS_ROOT/$1"; }
 
 # ─── Idempotency ────────────────────────────────────────────────────────────
-is_built()    { [[ -f "$DEPS_ROOT/$1/.$2.built" && "$(cat "$DEPS_ROOT/$1/.$2.built")" == "$(pinned_version "$2")" ]]; }
-mark_built()  { mkdir -p "$DEPS_ROOT/$1"; pinned_version "$2" > "$DEPS_ROOT/$1/.$2.built"; }
+built_record() { echo "$(pinned_version "$1") ndk-$ANDROID_NDK_VERSION"; }
+is_built()    { [[ -f "$DEPS_ROOT/$1/.$2.built" && "$(cat "$DEPS_ROOT/$1/.$2.built")" == "$(built_record "$2")" ]]; }
+mark_built()  { mkdir -p "$DEPS_ROOT/$1"; built_record "$2" > "$DEPS_ROOT/$1/.$2.built"; }
 
 # ─── Source fetch (shared with iOS) ─────────────────────────────────────────
 fetch_tarball() {

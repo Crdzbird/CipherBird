@@ -26,8 +26,9 @@ die()  { printf "err %s\n" "$*" >&2; exit 1; }
 command -v emcc >/dev/null 2>&1 || die "emcc not found; install emscripten (brew install emscripten)"
 require_emscripten_version || die "pin EMSCRIPTEN_VERSION in scripts/lib/toolchain_pins.sh or install that release"
 
-is_built()   { [[ -f "$PREFIX/.$1.built" && "$(cat "$PREFIX/.$1.built")" == "$(pinned_version "$1")" ]]; }
-mark_built() { pinned_version "$1" > "$PREFIX/.$1.built"; }
+built_record() { echo "$(pinned_version "$1") emscripten-$EMSCRIPTEN_VERSION"; }
+is_built()   { [[ -f "$PREFIX/.$1.built" && "$(cat "$PREFIX/.$1.built")" == "$(built_record "$1")" ]]; }
+mark_built() { built_record "$1" > "$PREFIX/.$1.built"; }
 
 fetch_tarball() {
     local url="$1" name="$2"
