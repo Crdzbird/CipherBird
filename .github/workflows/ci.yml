@@ -198,7 +198,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install deps
         run: brew install cmake ninja libsodium
-      - name: Build OpenSSL 3.1.2 with the FIPS provider (hash-pinned, CMVP #4985)
+      - name: Build OpenSSL 3.5.9 with the FIPS provider (hash-pinned, CMVP #5586)
         run: bash scripts/ci/install_openssl_fips.sh "$HOME/openssl-fips"
       - name: Configure + build the fips profile
         run: |
@@ -212,7 +212,7 @@ jobs:
           export CIPHERBIRD_FIPS_CONFIG="$HOME/openssl-fips/ssl/openssl-fips.cnf"
           ./build/fips/cipherbird_tests
           ./build/fips/cipherbird_showcase_fips
-      - name: The fips library references no libsodium primitive and links the 3.1.2 libcrypto
+      - name: The fips library references no libsodium primitive and links the 3.5.9 libcrypto
         run: |
           nm -u build/fips/libcipherbird_c.dylib | grep -E '_sodium_|_crypto_|_randombytes' | sort > build/fips/sodium_refs.txt
           cat build/fips/sodium_refs.txt

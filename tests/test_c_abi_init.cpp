@@ -185,7 +185,7 @@ TEST("c-abi/fips/init-digest-gcm-envelope") {
     CHECK(st.loaded == 1 && st.self_tests_passed == 1 && st.approved_mode == 1);
     std::string pname(st.provider_name ? st.provider_name : "");
     CHECK(pname.find("fips") != std::string::npos || pname.find("FIPS") != std::string::npos);
-    CHECK(std::string(st.provider_version ? st.provider_version : "") == "3.1.2");
+    CHECK(std::string(st.provider_version ? st.provider_version : "") == "3.5.9");
     cipherbird_fips_status_free(&st);
     auto abc = txt("abc");
     auto d = take_ok(cipherbird_fips_digest(0, abc.data(), abc.size()));

@@ -11,7 +11,7 @@ final class NativeFipsInfo {
     return FipsModuleInfo(
       module:
           '${s.providerName} ${s.providerVersion} '
-          '(OpenSSL FIPS Provider, CMVP #4985)',
+          '(OpenSSL FIPS Provider, CMVP #5586)',
       platform: s.moduleDirectory,
     );
   }

@@ -527,7 +527,7 @@ attestation, and `backing` reports `HardwareBacking.browser`.
 the module the platform already validated, so a regulated app keeps them in a
 CMVP boundary on every platform it ships to: Apple corecrypto behind
 CryptoKit on iOS and macOS, the Android platform providers on Android, and
-the OpenSSL FIPS Provider (certificate #4985) when the engine was built as
+the OpenSSL FIPS Provider (certificate #5586) when the engine was built as
 the fips profile.
 
 ```dart

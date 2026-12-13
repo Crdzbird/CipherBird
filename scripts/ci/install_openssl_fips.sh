@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Build OpenSSL 3.1.2 with its FIPS provider from the hash-pinned tarball and
+# Build OpenSSL 3.5.9 with its FIPS provider from the hash-pinned tarball and
 # install it under <prefix>, then run fipsinstall so fipsmodule.cnf carries the
-# module's integrity MAC. 3.1.2 is the exact source the CMVP validated as the
-# OpenSSL FIPS Provider, certificate #4985 (FIPS 140-3); any other release of
-# libcrypto may load that provider, but the provider itself must be this one.
+# module's integrity MAC. 3.5.9 is the exact source the CMVP validated as the
+# OpenSSL FIPS Provider, certificate #5586 (FIPS 140-3, active until
+# 2031-11-12); any other release of libcrypto may load that provider, but the
+# provider itself must be this one.
 #
 # Usage: scripts/ci/install_openssl_fips.sh [prefix]   (default: $HOME/openssl-fips)
 # Afterwards:
@@ -11,7 +12,7 @@
 #   CIPHERBIRD_FIPS_CONFIG=<prefix>/ssl/openssl-fips.cnf
 set -euo pipefail
 
-VERSION="3.1.2"
+VERSION="3.5.9"
 TARBALL="openssl-${VERSION}.tar.gz"
 URL="https://github.com/openssl/openssl/releases/download/openssl-${VERSION}/${TARBALL}"
 PREFIX="${1:-$HOME/openssl-fips}"

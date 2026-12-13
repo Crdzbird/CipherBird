@@ -9,7 +9,7 @@ import 'package:cipherbird/src/hardware/fips/fips_module_info.dart';
 /// Approved operations routed through the validated module of the platform
 /// the app runs on: Apple corecrypto (CryptoKit) on iOS and macOS, the
 /// Android platform providers (Conscrypt, BoringCrypto) on Android, and the
-/// OpenSSL FIPS Provider (CMVP #4985) when the engine is the fips profile.
+/// OpenSSL FIPS Provider (CMVP #5586) when the engine is the fips profile.
 /// Every call may throw a `FipsException`; [module] says what served it.
 final class DeviceFips {
   const DeviceFips._(this._backend);

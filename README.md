@@ -337,8 +337,8 @@ attested by the same Engines run). On the platform scripts, set
 `CIPHERBIRD_PROFILE=core`. `bank` drops steganography, media entropy and the library-native combiners
 and makes X-Wing, HPKE with ML-KEM and the v2 envelopes (Suite v2, Session
 v2) the defaults; it is the audit target in [`docs/AUDIT_SCOPE.md`](docs/AUDIT_SCOPE.md).
-`fips` compiles only operations the OpenSSL FIPS Provider (CMVP #4985,
-OpenSSL 3.1.2) performs in approved mode and references no libsodium
+`fips` compiles only operations the OpenSSL FIPS Provider (CMVP #5586,
+OpenSSL 3.5.9) performs in approved mode and references no libsodium
 primitive; see the `bank_profile` and `fips_profile` CI jobs.
 
 **Validated modules on devices.** `package:cipherbird/cipherbird_fips.dart`

@@ -1,7 +1,7 @@
 /**
  * FIPS profile showcase: builds only with CIPHERBIRD_PROFILE=fips and runs
  * every approved operation the profile offers through the OpenSSL FIPS
- * Provider (certificate #4985). Point CIPHERBIRD_FIPS_MODULE_DIR at the
+ * Provider (certificate #5586). Point CIPHERBIRD_FIPS_MODULE_DIR at the
  * directory holding fips.dylib or fips.so and CIPHERBIRD_FIPS_CONFIG at the
  * OpenSSL config that includes fipsmodule.cnf, then run it. Exit status is
  * non-zero if the provider does not load or any check fails.

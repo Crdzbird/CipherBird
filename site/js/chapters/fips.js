@@ -31,7 +31,7 @@ const notHere = 'This engine is not the fips profile, so the call reports that a
 export default {
   id: 'fips',
   title: 'FIPS profile',
-  lead: 'The fips build routes every operation through the OpenSSL FIPS Provider (CMVP certificate #4985, OpenSSL 3.1.2) and compiles nothing libsodium-backed. This page asks the engine in your browser what it is, and shows what it does when it is not that build.',
+  lead: 'The fips build routes every operation through the OpenSSL FIPS Provider (CMVP certificate #5586, OpenSSL 3.5.9) and compiles nothing libsodium-backed. This page asks the engine in your browser what it is, and shows what it does when it is not that build.',
   demos: [
     {
       id: 'status',

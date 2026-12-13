@@ -4,7 +4,7 @@
  * cryptography in the fips profile (assessment r2, C3).
  *
  * The validated module is the provider binary built and installed per its
- * security policy (OpenSSL FIPS Provider 3.1.2, CMVP certificate 4985,
+ * security policy (OpenSSL FIPS Provider 3.5.9, CMVP certificate 5586,
  * FIPS 140-3 level 1), not this library. init() loads that module into the
  * default library context, runs its power-on self-tests, and switches the
  * default property query to fips=yes so every later fetch resolves inside

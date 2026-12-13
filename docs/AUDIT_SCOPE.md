@@ -62,7 +62,7 @@ Priority for the reviewer, highest first:
   libcrypto 3.5.10, blst v0.3.17, BLAKE3, libsecp256k1. Their pins are in
   `scripts/lib/sources.sha256` and `scripts/lib/toolchain_pins.sh`.
 - The `fips` profile's cryptography: it is performed by the OpenSSL FIPS
-  Provider (CMVP certificate #4985, FIPS 140-3, OpenSSL 3.1.2) and, through
+  Provider (CMVP certificate #5586, FIPS 140-3, OpenSSL 3.5.9) and, through
   `DeviceFips`, by the platform modules on devices: Apple corecrypto
   (certificates #5184 user space and #5387 kernel for iOS 18; #5216 and
   #5263 for iOS 17) and Google BoringCrypto (#5296) inside Conscrypt on
@@ -94,7 +94,7 @@ frozen commit:
 | Finding | State | Where |
 |---|---|---|
 | C1 attested engines | FIXED | `scripts/release/import_engines.sh`, Engines workflow; every committed binary carries an attestation |
-| C3 validated cryptography | FIXED | `fips` profile against certificate #4985 on servers; `DeviceFips` routes the approved operations through Apple corecrypto (CryptoKit) on iOS and macOS and the Android platform providers on Android, with the serving module reported per call; device integration tests in `bridge/bindings/cipherbird/example/integration_test/fips_test.dart` |
+| C3 validated cryptography | FIXED | `fips` profile against certificate #5586 on servers; `DeviceFips` routes the approved operations through Apple corecrypto (CryptoKit) on iOS and macOS and the Android platform providers on Android, with the serving module reported per call; device integration tests in `bridge/bindings/cipherbird/example/integration_test/fips_test.dart` |
 | N1-N5 release hygiene | FIXED | Phases 1 and 2 |
 | H3 secret wiping at every edge | FIXED | Phase 2, all bindings |
 | H4 hardware-backed keys | FIXED | Secure Enclave verified on macOS with the Team ID signed example; StrongBox on Android |

@@ -1,7 +1,7 @@
 part of '../../cipher_bird.dart';
 
 /// FIPS profile control on CipherBird. Everything in the fips* family runs
-/// inside the OpenSSL FIPS Provider (CMVP #4985) when the native library was
+/// inside the OpenSSL FIPS Provider (CMVP #5586) when the native library was
 /// built with CIPHERBIRD_PROFILE=fips; otherwise [fipsAvailable] is false and
 /// every call throws.
 extension CipherBirdFips on CipherBird {

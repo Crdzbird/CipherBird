@@ -2436,7 +2436,7 @@ CRYPTO_API void cipherbird_session2_free(CryptoSession h);
 /* ═══════════════════════════════════════════════════════════════════════════
  * FIPS profile (assessment r2: C3)
  *   Built with -DCIPHERBIRD_PROFILE=fips, every operation below runs inside the
- *   OpenSSL FIPS Provider (CMVP certificate #4985, OpenSSL 3.1.2) fetched with
+ *   OpenSSL FIPS Provider (CMVP certificate #5586, OpenSSL 3.5.9) fetched with
  *   "fips=yes"; nothing libsodium-backed is compiled in. In the other profiles
  *   cipherbird_fips_available() returns 0 and every call fails. The provider
  *   must be initialised once with cipherbird_fips_init before any other call.

@@ -3,7 +3,7 @@
 /// performed by the module the platform already validated, so a regulated
 /// app keeps them inside a CMVP boundary on every platform it ships to.
 /// Apple corecrypto behind CryptoKit on iOS and macOS, the Android platform
-/// providers on Android, and the OpenSSL FIPS Provider (certificate #4985)
+/// providers on Android, and the OpenSSL FIPS Provider (certificate #5586)
 /// when the engine is built as the fips profile. Flutter only; the browser
 /// has no validated module.
 ///
