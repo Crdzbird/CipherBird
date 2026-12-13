@@ -95,6 +95,45 @@ public:
         return XChaCha20Poly1305::decrypt(wire.subspan(COMMIT_BYTES), k_enc, aad);
     }
 
+    /// Encrypts in place. `box` is laid out as encrypt() returns it, K_com(32)
+    /// | nonce | plaintext | tag, with the plaintext already written; it ends
+    /// up exactly as encrypt() would return it.
+    [[nodiscard]] static Result<void>
+    encrypt_in_place(std::span<uint8_t> box,
+                     std::span<const uint8_t> key,
+                     std::span<const uint8_t> aad = {}) {
+        if (key.size() != KEY_BYTES)
+            return Result<void>::err("CommittingAead: key must be 32 bytes");
+        if (box.size() < COMMIT_BYTES)
+            return Result<void>::err("CommittingAead: buffer too short");
+        auto okm = derive(key, aad);
+        if (okm.is_err()) return Result<void>::err(okm.error().message);
+        std::memcpy(box.data(), okm.value().data() + 32, COMMIT_BYTES);
+        return XChaCha20Poly1305::encrypt_in_place(box.subspan(COMMIT_BYTES),
+                                                   okm.value().span().subspan(0, 32), aad);
+    }
+
+    /// Decrypts in place a `box` laid out as encrypt() returns it. On success
+    /// the plaintext is the XChaCha20-Poly1305 body after K_com and the nonce.
+    /// Fails closed, indistinguishably, on a commitment or tag mismatch.
+    [[nodiscard]] static Result<void>
+    decrypt_in_place(std::span<uint8_t> box,
+                     std::span<const uint8_t> key,
+                     std::span<const uint8_t> aad = {}) {
+        if (key.size() != KEY_BYTES)
+            return Result<void>::err("CommittingAead: key must be 32 bytes");
+        if (box.size() < COMMIT_BYTES)
+            return Result<void>::err("CommittingAead: ciphertext too short");
+        auto okm = derive(key, aad);
+        if (okm.is_err()) return Result<void>::err(okm.error().message);
+        const int verdict = sodium_memcmp(box.data(), okm.value().data() + 32, COMMIT_BYTES);
+        detail::ct_declassify(&verdict, sizeof verdict);
+        if (verdict != 0)
+            return Result<void>::err("CommittingAead: authentication failed");
+        return XChaCha20Poly1305::decrypt_in_place(box.subspan(COMMIT_BYTES),
+                                                   okm.value().span().subspan(0, 32), aad);
+    }
+
     // string_view conveniences
     [[nodiscard]] static Result<PublicBuffer>
     encrypt(std::string_view plaintext, std::span<const uint8_t> key, std::string_view aad = {}) {

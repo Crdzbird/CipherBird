@@ -98,6 +98,52 @@ public:
         out.resize(static_cast<std::size_t>(pt_len));
         return Result<SecureBuffer>::ok(std::move(out));
     }
+
+    /// Encrypts in place. `box` is laid out as encrypt() returns it,
+    /// nonce(24) | plaintext | tag(16), with the plaintext already written:
+    /// a fresh nonce is drawn, the plaintext becomes ciphertext and the tag
+    /// is filled, so `box` ends up exactly as encrypt() would return it.
+    [[nodiscard]] static Result<void>
+    encrypt_in_place(std::span<uint8_t> box,
+                     std::span<const uint8_t> key,
+                     std::span<const uint8_t> aad = {}) {
+        if (key.size() != KEY_BYTES)
+            return Result<void>::err("XChaCha20: invalid key");
+        if (box.size() < NONCE_BYTES + MAC_BYTES)
+            return Result<void>::err("XChaCha20: buffer too short");
+        const std::size_t n = box.size() - NONCE_BYTES - MAC_BYTES;
+        uint8_t* body = box.data() + NONCE_BYTES;
+        randombytes_buf(box.data(), NONCE_BYTES);
+        if (crypto_aead_xchacha20poly1305_ietf_encrypt_detached(
+                body, body + n, nullptr, body, n,
+                aad.empty() ? nullptr : aad.data(), aad.size(),
+                nullptr, box.data(), key.data()) != 0)
+            return Result<void>::err("XChaCha20: encryption failed");
+        return Result<void>::ok();
+    }
+
+    /// Decrypts in place a `box` laid out as encrypt() returns it. On success
+    /// the plaintext is box[NONCE_BYTES, box.size() - MAC_BYTES). On failure
+    /// the body holds no plaintext.
+    [[nodiscard]] static Result<void>
+    decrypt_in_place(std::span<uint8_t> box,
+                     std::span<const uint8_t> key,
+                     std::span<const uint8_t> aad = {}) {
+        if (key.size() != KEY_BYTES)
+            return Result<void>::err("XChaCha20: invalid key");
+        if (box.size() < NONCE_BYTES + MAC_BYTES)
+            return Result<void>::err("XChaCha20: ciphertext too short");
+        const std::size_t n = box.size() - NONCE_BYTES - MAC_BYTES;
+        uint8_t* body = box.data() + NONCE_BYTES;
+        const int verdict = crypto_aead_xchacha20poly1305_ietf_decrypt_detached(
+                body, nullptr, body, n, body + n,
+                aad.empty() ? nullptr : aad.data(), aad.size(),
+                box.data(), key.data());
+        detail::ct_declassify(&verdict, sizeof verdict);
+        if (verdict != 0)
+            return Result<void>::err("XChaCha20: decryption failed (tampered?)");
+        return Result<void>::ok();
+    }
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

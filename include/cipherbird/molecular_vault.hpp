@@ -91,10 +91,7 @@ public:
         auto master = Argon2id::derive_key(passphrase, salt, 32, params.ops, params.mem);
         if (master.is_err()) return Result<PublicBuffer>::err(master.error().message);
 
-        auto inner = seal_with_master(plaintext, master.value().span(), aad);
-        if (inner.is_err()) return inner;
-
-        return frame(salt, params, inner.value().span());
+        return sealed(salt, params, plaintext, master.value().span(), aad);
     }
 
     /// Open a passphrase-sealed envelope. AAD must match exactly. The header
@@ -130,9 +127,7 @@ public:
         if (master_key.size() != 32)
             return Result<PublicBuffer>::err("MolecularVault: master key must be 32 bytes");
         std::array<uint8_t, SALT_BYTES> salt{}; // zero salt = raw-key marker
-        auto inner = seal_with_master(plaintext, master_key, aad);
-        if (inner.is_err()) return inner;
-        return frame(salt, KdfParams{0, 0}, inner.value().span());
+        return sealed(salt, KdfParams{0, 0}, plaintext, master_key, aad);
     }
 
     [[nodiscard]] static Result<SecureBuffer>
@@ -192,26 +187,61 @@ private:
             std::make_pair(std::move(k1.value()), std::move(k2.value())));
     }
 
-    // Cascade: XChaCha20-Poly1305 (inner) → AES-256-GCM-SIV (middle) →
-    // key-committing AEAD (outer). Each layer authenticates the same AAD, so
-    // tampering at any level fails closed. Independent keys mean a break of one
-    // cipher does not expose the plaintext.
-    [[nodiscard]] static Result<PublicBuffer>
-    seal_with_master(std::span<const uint8_t> plaintext,
-                     std::span<const uint8_t> master,
-                     std::span<const uint8_t> aad) {
-        auto keys = split_keys(master);
-        if (keys.is_err()) return Result<PublicBuffer>::err(keys.error().message);
-        const auto& [k1, k2] = keys.value();
+    static constexpr std::size_t HEADER_BYTES = 4 + 1 + 1 + 8 + 8 + SALT_BYTES;
+    static constexpr std::size_t OUTER_LEAD =
+        CommittingAead::COMMIT_BYTES + XChaCha20Poly1305::NONCE_BYTES;
+    static constexpr std::size_t LEAD =
+        OUTER_LEAD + Aes256GcmSiv::NONCE_BYTES + XChaCha20Poly1305::NONCE_BYTES;
+    static constexpr std::size_t TAIL =
+        XChaCha20Poly1305::MAC_BYTES + Aes256GcmSiv::TAG_BYTES + XChaCha20Poly1305::MAC_BYTES;
 
-        auto l1 = XChaCha20Poly1305::encrypt(plaintext, k1.span(), aad);
-        if (l1.is_err()) return l1;
-        auto l2 = Aes256GcmSiv::encrypt(l1.value().span(), k2.span(), aad);
-        if (l2.is_err()) return l2;
-        // Outer committing layer keyed by the master itself (binds ciphertext to key).
-        return CommittingAead::encrypt(l2.value().span(), master, aad);
+    /// The whole envelope in one allocation: the header, then the plaintext
+    /// copied once into place and sealed layer by layer where it lies. The
+    /// bytes are those the layer-by-layer cascade produces, and the buffer is
+    /// wiped before it is dropped if any layer fails.
+    [[nodiscard]] static Result<PublicBuffer>
+    sealed(const std::array<uint8_t, SALT_BYTES>& salt, KdfParams params,
+           std::span<const uint8_t> plaintext,
+           std::span<const uint8_t> master,
+           std::span<const uint8_t> aad) {
+        if (plaintext.size() > SIZE_MAX - HEADER_BYTES - LEAD - TAIL)
+            return Result<PublicBuffer>::err("MolecularVault: plaintext too large");
+        PublicBuffer out(HEADER_BYTES + LEAD + plaintext.size() + TAIL);
+        write_header(out.data(), salt, params);
+        if (!plaintext.empty())
+            std::memcpy(out.data() + HEADER_BYTES + LEAD, plaintext.data(), plaintext.size());
+        auto layered = seal_layers(out.span().subspan(HEADER_BYTES), master, aad);
+        if (layered.is_err()) {
+            sodium_memzero(out.data(), out.size());
+            return Result<PublicBuffer>::err(layered.error().message);
+        }
+        return Result<PublicBuffer>::ok(std::move(out));
     }
 
+    /// The cascade: XChaCha20-Poly1305 inside AES-256-GCM-SIV inside the
+    /// key-committing AEAD. Each layer authenticates the same AAD, so tampering
+    /// at any level fails closed, and independent keys mean a break of one
+    /// cipher does not expose the plaintext. `inner` holds the plaintext at
+    /// offset LEAD and room for every nonce and tag around it.
+    [[nodiscard]] static Result<void>
+    seal_layers(std::span<uint8_t> inner,
+                std::span<const uint8_t> master,
+                std::span<const uint8_t> aad) {
+        auto keys = split_keys(master);
+        if (keys.is_err()) return Result<void>::err(keys.error().message);
+        const auto& [k1, k2] = keys.value();
+
+        auto middle = inner.subspan(OUTER_LEAD, inner.size() - OUTER_LEAD - XChaCha20Poly1305::MAC_BYTES);
+        auto core = middle.subspan(Aes256GcmSiv::NONCE_BYTES,
+                                   middle.size() - Aes256GcmSiv::NONCE_BYTES - Aes256GcmSiv::TAG_BYTES);
+        if (auto r = XChaCha20Poly1305::encrypt_in_place(core, k1.span(), aad); r.is_err()) return r;
+        if (auto r = Aes256GcmSiv::encrypt_in_place(middle, k2.span(), aad); r.is_err()) return r;
+        return CommittingAead::encrypt_in_place(inner, master, aad);
+    }
+
+    /// Opens the cascade in one copy of `inner`, peeling each layer in place
+    /// once the layer around it has authenticated, then moves the plaintext
+    /// to the front. A failed layer drops the copy, which wipes it.
     [[nodiscard]] static Result<SecureBuffer>
     open_with_master(std::span<const uint8_t> inner,
                      std::span<const uint8_t> master,
@@ -220,16 +250,27 @@ private:
         if (keys.is_err()) return Result<SecureBuffer>::err(keys.error().message);
         const auto& [k1, k2] = keys.value();
 
-        auto o = CommittingAead::decrypt(inner, master, aad);
-        if (o.is_err()) return o;
-        auto m = Aes256GcmSiv::decrypt(o.value().span(), k2.span(), aad);
-        if (m.is_err()) return m;
-        return XChaCha20Poly1305::decrypt(m.value().span(), k1.span(), aad);
+        SecureBuffer box(inner.data(), inner.size());
+        auto all = box.span();
+        if (auto r = CommittingAead::decrypt_in_place(all, master, aad); r.is_err())
+            return Result<SecureBuffer>::err(r.error().message);
+        auto middle = all.subspan(OUTER_LEAD, all.size() - OUTER_LEAD - XChaCha20Poly1305::MAC_BYTES);
+        if (auto r = Aes256GcmSiv::decrypt_in_place(middle, k2.span(), aad); r.is_err())
+            return Result<SecureBuffer>::err(r.error().message);
+        auto core = middle.subspan(Aes256GcmSiv::NONCE_BYTES,
+                                   middle.size() - Aes256GcmSiv::NONCE_BYTES - Aes256GcmSiv::TAG_BYTES);
+        if (auto r = XChaCha20Poly1305::decrypt_in_place(core, k1.span(), aad); r.is_err())
+            return Result<SecureBuffer>::err(r.error().message);
+        const std::size_t length = core.size() - XChaCha20Poly1305::NONCE_BYTES - XChaCha20Poly1305::MAC_BYTES;
+        if (length > 0)
+            std::memmove(box.data(), core.data() + XChaCha20Poly1305::NONCE_BYTES, length);
+        box.resize(length);
+        return Result<SecureBuffer>::ok(std::move(box));
     }
 
     // ── Framing ─────────────────────────────────────────────────────────────
-    static void put_u64_le(std::vector<uint8_t>& v, uint64_t x) {
-        for (int i = 0; i < 8; ++i) v.push_back(static_cast<uint8_t>((x >> (8 * i)) & 0xff));
+    static void put_u64_le(uint8_t* p, uint64_t x) {
+        for (int i = 0; i < 8; ++i) p[i] = static_cast<uint8_t>((x >> (8 * i)) & 0xff);
     }
     static uint64_t get_u64_le(const uint8_t* p) {
         uint64_t x = 0;
@@ -237,26 +278,20 @@ private:
         return x;
     }
 
-    [[nodiscard]] static Result<PublicBuffer>
-    frame(const std::array<uint8_t, SALT_BYTES>& salt,
-          KdfParams params, std::span<const uint8_t> inner) {
-        std::vector<uint8_t> out;
-        out.reserve(4 + 1 + 1 + 8 + 8 + SALT_BYTES + inner.size());
-        out.insert(out.end(), MAGIC.begin(), MAGIC.end());
-        out.push_back(VERSION);
-        out.push_back(0); // reserved mode byte
-        put_u64_le(out, params.ops);
-        put_u64_le(out, static_cast<uint64_t>(params.mem));
-        out.insert(out.end(), salt.begin(), salt.end());
-        out.insert(out.end(), inner.begin(), inner.end());
-        return Result<PublicBuffer>::ok(PublicBuffer(std::move(out)));
+    static void write_header(uint8_t* out, const std::array<uint8_t, SALT_BYTES>& salt, KdfParams params) {
+        std::memcpy(out, MAGIC.data(), MAGIC.size());
+        out[4] = VERSION;
+        out[5] = 0;
+        put_u64_le(out + 6, params.ops);
+        put_u64_le(out + 14, static_cast<uint64_t>(params.mem));
+        std::memcpy(out + 22, salt.data(), SALT_BYTES);
     }
 
     [[nodiscard]] static Result<void>
     unframe(std::span<const uint8_t> env,
             std::array<uint8_t, SALT_BYTES>& salt,
             KdfParams& params, std::span<const uint8_t>& inner) {
-        constexpr std::size_t HDR = 4 + 1 + 1 + 8 + 8 + SALT_BYTES;
+        constexpr std::size_t HDR = HEADER_BYTES;
         if (env.size() < HDR)
             return Result<void>::err("MolecularVault: envelope too short");
         if (std::memcmp(env.data(), MAGIC.data(), MAGIC.size()) != 0)
