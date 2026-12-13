@@ -58,7 +58,7 @@ winpath() {
 SRC_DIR="$REPO_ROOT/third_party/windows/src"
 PREFIX="$REPO_ROOT/third_party/windows/x86_64"
 BUILD_ROOT="$REPO_ROOT/build/windows-deps"
-OUT="$REPO_ROOT/build/windows/x64"
+OUT="$REPO_ROOT/build/windows$PROFILE_SUFFIX/x64"
 JOBS="$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)"
 mkdir -p "$SRC_DIR" "$PREFIX/lib" "$PREFIX/include" "$BUILD_ROOT" "$OUT"
 
@@ -107,7 +107,7 @@ if [[ ! -f "$PREFIX/lib/libsodium.a" ]]; then
     log "libsodium $LIBSODIUM_VERSION"
     A="$(fetch_tarball "https://download.libsodium.org/libsodium/releases/libsodium-${LIBSODIUM_VERSION}.tar.gz" "libsodium-${LIBSODIUM_VERSION}.tar.gz")"
     W="$BUILD_ROOT/libsodium"; unpack "$A" "$W"
-    (cd "$W/src" && CFLAGS="-O2" ./configure --host="$HOST" --prefix="$PREFIX" --disable-shared --enable-static \
+    (cd "$W/src" && CFLAGS="-O2 $SECTION_CFLAGS" ./configure --host="$HOST" --prefix="$PREFIX" --disable-shared --enable-static \
         --disable-ssp > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -40 "$W"/*.log; die "libsodium failed"; }
 fi
@@ -116,7 +116,7 @@ if [[ ! -f "$PREFIX/lib/libblake3.a" ]]; then
     log "blake3 $BLAKE3_VERSION"
     A="$(fetch_tarball "https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/${BLAKE3_VERSION}.tar.gz" "blake3-${BLAKE3_VERSION}.tar.gz")"
     W="$BUILD_ROOT/blake3"; unpack "$A" "$W"
-    cmake -S "$W/src/c" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(winpath "$TOOLCHAIN")" -DCMAKE_BUILD_TYPE=Release \
+    CFLAGS="$SECTION_CFLAGS" cmake -S "$W/src/c" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(winpath "$TOOLCHAIN")" -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_PREFIX="$(winpath "$PREFIX")" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
         && cmake --build "$W/build" --target install -j"$JOBS" > "$W/build.log" 2>&1 || { tail -40 "$W"/*.log; die "blake3 failed"; }
 fi
@@ -127,7 +127,7 @@ if [[ ! -f "$PREFIX/lib/libcrypto.a" ]]; then
     W="$BUILD_ROOT/openssl"; unpack "$A" "$W"
     CROSS=()
     [[ "$NATIVE" == 0 ]] && CROSS=(--cross-compile-prefix="$HOST-")
-    (cd "$W/src" && ./Configure mingw64 ${CROSS[@]+"${CROSS[@]}"} no-shared no-dso no-hw no-engine no-tests \
+    (cd "$W/src" && ./Configure mingw64 ${CROSS[@]+"${CROSS[@]}"} $SECTION_CFLAGS no-shared no-dso no-hw no-engine no-tests \
         no-apps no-docs no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib $(bash "$REPO_ROOT/scripts/lib/openssl_trim.sh" desktop) \
         --prefix="$W/install" --libdir=lib > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" build_libs > "$W/make.log" 2>&1 && make install_dev > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "openssl failed"; }
@@ -143,7 +143,7 @@ if [[ ! -f "$PREFIX/lib/liboqs.a" ]]; then
     for hash in sha2 shake; do
         for lvl in 128s 128f 192s 192f 256s 256f; do ALGS+=";SIG_slh_dsa_pure_${hash}_${lvl}"; done
     done
-    cmake -S "$W/src" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(winpath "$TOOLCHAIN")" -DCMAKE_BUILD_TYPE=Release \
+    CFLAGS="$SECTION_CFLAGS" cmake -S "$W/src" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$(winpath "$TOOLCHAIN")" -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF -DOQS_BUILD_ONLY_LIB=ON -DOQS_USE_OPENSSL=ON \
         -DOPENSSL_ROOT_DIR="$(winpath "$PREFIX")" -DOPENSSL_CRYPTO_LIBRARY="$(winpath "$PREFIX/lib/libcrypto.a")" -DOPENSSL_INCLUDE_DIR="$(winpath "$PREFIX/include")" \
         -DOQS_DIST_BUILD=ON -DOQS_MINIMAL_BUILD="$ALGS" -DCMAKE_INSTALL_PREFIX="$(winpath "$PREFIX")" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
@@ -156,8 +156,8 @@ if [[ ! -f "$PREFIX/lib/libblst.a" ]]; then
     fetch_blst_pinned "$BLST_SRC" || die "could not fetch blst $BLST_TAG"
     W="$BUILD_ROOT/blst"; rm -rf "$W"; mkdir -p "$W" "$PREFIX/include/blst"
     cp "$BLST_SRC/bindings/blst.h" "$BLST_SRC/bindings/blst_aux.h" "$PREFIX/include/blst/"
-    "$CC" -O2 -fno-builtin -D__BLST_PORTABLE__ -c "$BLST_SRC/build/assembly.S" -o "$W/assembly.o"
-    "$CC" -O2 -fno-builtin -D__BLST_PORTABLE__ -I"$BLST_SRC/bindings" -c "$BLST_SRC/src/server.c" -o "$W/server.o"
+    "$CC" -O2 -fno-builtin -D__BLST_PORTABLE__ $SECTION_CFLAGS -c "$BLST_SRC/build/assembly.S" -o "$W/assembly.o"
+    "$CC" -O2 -fno-builtin -D__BLST_PORTABLE__ $SECTION_CFLAGS -I"$BLST_SRC/bindings" -c "$BLST_SRC/src/server.c" -o "$W/server.o"
     "$AR" rcs "$PREFIX/lib/libblst.a" "$W/assembly.o" "$W/server.o"
 fi
 
@@ -165,7 +165,7 @@ if [[ ! -f "$PREFIX/lib/libsecp256k1.a" ]]; then
     log "secp256k1 $SECP256K1_VERSION"
     A="$(fetch_tarball "https://github.com/bitcoin-core/secp256k1/archive/refs/tags/v${SECP256K1_VERSION}.tar.gz" "secp256k1-${SECP256K1_VERSION}.tar.gz")"
     W="$BUILD_ROOT/secp256k1"; unpack "$A" "$W"
-    (cd "$W/src" && ./autogen.sh > "$W/autogen.log" 2>&1 && CFLAGS="-O2" ./configure --host="$HOST" --prefix="$PREFIX" \
+    (cd "$W/src" && ./autogen.sh > "$W/autogen.log" 2>&1 && CFLAGS="-O2 $SECTION_CFLAGS" ./configure --host="$HOST" --prefix="$PREFIX" \
         --disable-shared --enable-static --enable-module-recovery --with-ecmult-window=12 --with-ecmult-gen-kb=22 \
         --disable-benchmark --disable-tests --disable-exhaustive-tests > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "secp256k1 failed"; }
@@ -178,16 +178,18 @@ fi
 OQS_LINK="$BUILD_ROOT/liboqs-noexport.a"
 "$OBJCOPY" --remove-section=.drectve "$PREFIX/lib/liboqs.a" "$OQS_LINK"
 
+# The bridge stays at -O2 here: at -Os mingw-w64 GCC leaves libstdc++'s
+# std::string move constructor undefined in a -static link. Per-function
+# sections with --gc-sections still drop what the C ABI does not reach.
 DLL="$OUT/cipherbird.dll"
 log "Linking cipherbird.dll against the pinned Windows dependency set"
-"$CXX" -std=c++20 -O2 -shared \
-    -DCIPHERBIRD_HAS_BLAKE3=1 -DCIPHERBIRD_HAS_PQ=1 -DCIPHERBIRD_HAS_SODIUM_CRYPTO=1 -DCIPHERBIRD_HAS_STEGO=1 -DCIPHERBIRD_HAS_MEDIA_ENTROPY=1 -DCIPHERBIRD_HAS_NATIVE_COMBINERS=1 -DCIPHERBIRD_HAS_BLS=1 \
-    -DCIPHERBIRD_HAS_OPENSSL=1 -DCIPHERBIRD_HAS_SECP256K1=1 -DCIPHERBIRD_BUILD_SHARED -DSODIUM_STATIC -DSECP256K1_STATIC \
+"$CXX" -std=c++20 -O2 -shared $SECTION_CFLAGS \
+    $FEATURE_DEFS -DCIPHERBIRD_BUILD_SHARED -DSODIUM_STATIC -DSECP256K1_STATIC \
     -I "$REPO_ROOT/include" -I "$PREFIX/include" \
     "$REPO_ROOT/bridge/cipherbird_c.cpp" \
     "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$OQS_LINK" \
     "$PREFIX/lib/libcrypto.a" "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a" \
-    -static -static-libgcc -static-libstdc++ -Wl,--no-insert-timestamp -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 \
+    -static -static-libgcc -static-libstdc++ -Wl,--no-insert-timestamp -Wl,--gc-sections -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 \
     -o "$DLL" > "$OUT/link.log" 2>&1 \
     || { cat "$OUT/link.log"; die "cipherbird.dll link failed"; }
 "$STRIP" --strip-unneeded "$DLL"
@@ -207,9 +209,8 @@ echo "Built $DLL ($SYMS exports, $(du -h "$DLL" | cut -f1))"
 [[ "${1:-}" == "--with-static" ]] || exit 0
 OBJ="$OUT/cipherbird_c.o"
 ARCHIVE="$OUT/libcipherbird_c.a"
-"$CXX" -std=c++20 -O2 -c \
-    -DCIPHERBIRD_HAS_BLAKE3=1 -DCIPHERBIRD_HAS_PQ=1 -DCIPHERBIRD_HAS_SODIUM_CRYPTO=1 -DCIPHERBIRD_HAS_STEGO=1 -DCIPHERBIRD_HAS_MEDIA_ENTROPY=1 -DCIPHERBIRD_HAS_NATIVE_COMBINERS=1 -DCIPHERBIRD_HAS_BLS=1 \
-    -DCIPHERBIRD_HAS_OPENSSL=1 -DCIPHERBIRD_HAS_SECP256K1=1 -DCIPHERBIRD_STATIC -DSODIUM_STATIC -DSECP256K1_STATIC \
+"$CXX" -std=c++20 -O2 -c $SECTION_CFLAGS \
+    $FEATURE_DEFS -DCIPHERBIRD_STATIC -DSODIUM_STATIC -DSECP256K1_STATIC \
     -I "$REPO_ROOT/include" -I "$PREFIX/include" \
     "$REPO_ROOT/bridge/cipherbird_c.cpp" -o "$OBJ" > "$OUT/static.log" 2>&1 \
     || { cat "$OUT/static.log"; die "compiling the static archive object failed"; }

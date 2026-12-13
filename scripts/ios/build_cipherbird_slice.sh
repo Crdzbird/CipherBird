@@ -16,7 +16,7 @@ source "$SCRIPT_DIR/lib/common.sh"
 SLICE="${1:-}"
 [[ -z "$SLICE" ]] && die "Usage: $0 <iphoneos|iphonesimulator|macosx|watchos|watchsimulator>"
 
-BUILD="$BUILD_ROOT/$SLICE"
+BUILD="$BUILD_ROOT$PROFILE_SUFFIX/$SLICE"
 PLATFORM="$(slice_cmake_platform "$SLICE")"
 
 # build_arch <arch> <deps prefix> <cmake dir> <merged archive>
@@ -46,6 +46,7 @@ build_arch() {
         -DCMAKE_C_FLAGS="-Werror=asm-operand-widths" \
         -DCMAKE_CXX_FLAGS="-Werror=asm-operand-widths" \
         -DCIPHERBIRD_DEPS_ROOT="$DEPS" \
+        -DCIPHERBIRD_PROFILE="$CIPHERBIRD_PROFILE" \
         -DCIPHERBIRD_BUILD_EXAMPLE=OFF \
         -DCIPHERBIRD_BUILD_TESTS=OFF \
         > "$BUILD/cmake.log" 2>&1 || { tail -60 "$BUILD/cmake.log"; die "cipherbird configure failed"; }

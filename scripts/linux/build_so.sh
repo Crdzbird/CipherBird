@@ -18,19 +18,20 @@
 # Output: build/linux/<x64|arm64>/libcipherbird.so (and libcipherbird_c.a)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+source "$REPO_ROOT/scripts/lib/profile.sh"
 case "$(uname -m)" in
     x86_64) ARCH=x86_64; SLOT=x64 ;;
     aarch64|arm64) ARCH=aarch64; SLOT=arm64 ;;
     *) echo "ERROR: unsupported Linux architecture $(uname -m)" >&2; exit 1 ;;
 esac
 DEPS="$REPO_ROOT/third_party/linux/$ARCH"
-BUILD="$REPO_ROOT/build/linux/$SLOT"
+BUILD="$REPO_ROOT/build/linux$PROFILE_SUFFIX/$SLOT"
 JOBS="$(nproc 2>/dev/null || echo 4)"
 
 bash "$REPO_ROOT/scripts/linux/build_deps.sh" > /dev/null
 rm -rf "$BUILD/cmake"; mkdir -p "$BUILD"
 cmake -S "$REPO_ROOT" -B "$BUILD/cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCIPHERBIRD_DEPS_ROOT="$DEPS" -DCIPHERBIRD_BUILD_EXAMPLE=OFF -DCIPHERBIRD_BUILD_TESTS=OFF \
+    -DCIPHERBIRD_DEPS_ROOT="$DEPS" -DCIPHERBIRD_PROFILE="$CIPHERBIRD_PROFILE" -DCIPHERBIRD_BUILD_EXAMPLE=OFF -DCIPHERBIRD_BUILD_TESTS=OFF \
     -DCIPHERBIRD_BUILD_SHOWCASES=OFF \
     "-DCMAKE_SHARED_LINKER_FLAGS=-static-libstdc++ -static-libgcc" \
     > "$BUILD/cmake.log" 2>&1 || { tail -60 "$BUILD/cmake.log"; exit 1; }
@@ -54,7 +55,7 @@ echo "Built $SO ($SYMS exports, $(du -h "$SO" | cut -f1))"
 
 [[ "${1:-}" == "--with-static" ]] || exit 0
 cmake -S "$REPO_ROOT" -B "$BUILD/cmake-static" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DCIPHERBIRD_DEPS_ROOT="$DEPS" -DCIPHERBIRD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DCIPHERBIRD_DEPS_ROOT="$DEPS" -DCIPHERBIRD_PROFILE="$CIPHERBIRD_PROFILE" -DCIPHERBIRD_STATIC=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DCIPHERBIRD_BUILD_EXAMPLE=OFF -DCIPHERBIRD_BUILD_TESTS=OFF -DCIPHERBIRD_BUILD_SHOWCASES=OFF \
     > "$BUILD/cmake-static.log" 2>&1 || { tail -60 "$BUILD/cmake-static.log"; exit 1; }
 cmake --build "$BUILD/cmake-static" --target cipherbird_c -j"$JOBS" > "$BUILD/build-static.log" 2>&1 \

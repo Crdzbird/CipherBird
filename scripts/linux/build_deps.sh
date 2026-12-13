@@ -53,7 +53,7 @@ if [[ ! -f "$PREFIX/lib/libsodium.a" ]]; then
     log "libsodium $LIBSODIUM_VERSION"
     A="$(fetch_tarball "https://download.libsodium.org/libsodium/releases/libsodium-${LIBSODIUM_VERSION}.tar.gz" "libsodium-${LIBSODIUM_VERSION}.tar.gz")"
     W="$BUILD_ROOT/libsodium"; unpack "$A" "$W"
-    (cd "$W/src" && CFLAGS="-O2 -fPIC" ./configure --prefix="$PREFIX" --disable-shared --enable-static > "$W/configure.log" 2>&1 \
+    (cd "$W/src" && CFLAGS="-O2 -fPIC $SECTION_CFLAGS" ./configure --prefix="$PREFIX" --disable-shared --enable-static > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -40 "$W"/*.log; die "libsodium failed"; }
 fi
 
@@ -61,7 +61,7 @@ if [[ ! -f "$PREFIX/lib/libblake3.a" ]]; then
     log "blake3 $BLAKE3_VERSION"
     A="$(fetch_tarball "https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/${BLAKE3_VERSION}.tar.gz" "blake3-${BLAKE3_VERSION}.tar.gz")"
     W="$BUILD_ROOT/blake3"; unpack "$A" "$W"
-    cmake -S "$W/src/c" -B "$W/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    CFLAGS="$SECTION_CFLAGS" cmake -S "$W/src/c" -B "$W/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
         && cmake --build "$W/build" --target install -j"$JOBS" > "$W/build.log" 2>&1 || { tail -40 "$W"/*.log; die "blake3 failed"; }
 fi
@@ -70,7 +70,7 @@ if [[ ! -f "$PREFIX/lib/libcrypto.a" ]]; then
     log "openssl $OPENSSL_VERSION (libcrypto only)"
     A="$(fetch_tarball "https://www.openssl.org/source/openssl-${OPENSSL_VERSION}.tar.gz" "openssl-${OPENSSL_VERSION}.tar.gz")"
     W="$BUILD_ROOT/openssl"; unpack "$A" "$W"
-    (cd "$W/src" && ./Configure "$OPENSSL_TARGET" no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
+    (cd "$W/src" && ./Configure "$OPENSSL_TARGET" $SECTION_CFLAGS no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
         no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib $(bash "$REPO_ROOT/scripts/lib/openssl_trim.sh" desktop) \
         --prefix="$W/install" --libdir=lib > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" build_libs > "$W/make.log" 2>&1 && make install_dev > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "openssl failed"; }
@@ -86,7 +86,7 @@ if [[ ! -f "$PREFIX/lib/liboqs.a" ]]; then
     for hash in sha2 shake; do
         for lvl in 128s 128f 192s 192f 256s 256f; do ALGS+=";SIG_slh_dsa_pure_${hash}_${lvl}"; done
     done
-    cmake -S "$W/src" -B "$W/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    CFLAGS="$SECTION_CFLAGS" cmake -S "$W/src" -B "$W/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DOQS_BUILD_ONLY_LIB=ON -DOQS_USE_OPENSSL=ON \
         -DOPENSSL_ROOT_DIR="$PREFIX" -DOPENSSL_CRYPTO_LIBRARY="$PREFIX/lib/libcrypto.a" -DOPENSSL_INCLUDE_DIR="$PREFIX/include" \
         -DOQS_DIST_BUILD=ON -DOQS_MINIMAL_BUILD="$ALGS" -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib > "$W/cmake.log" 2>&1 \
@@ -99,8 +99,8 @@ if [[ ! -f "$PREFIX/lib/libblst.a" ]]; then
     fetch_blst_pinned "$BLST_SRC" || die "could not fetch blst $BLST_TAG"
     W="$BUILD_ROOT/blst"; rm -rf "$W"; mkdir -p "$W" "$PREFIX/include/blst"
     cp "$BLST_SRC/bindings/blst.h" "$BLST_SRC/bindings/blst_aux.h" "$PREFIX/include/blst/"
-    cc -O2 -fPIC -fno-builtin -D__BLST_PORTABLE__ -c "$BLST_SRC/build/assembly.S" -o "$W/assembly.o"
-    cc -O2 -fPIC -fno-builtin -D__BLST_PORTABLE__ -I"$BLST_SRC/bindings" -c "$BLST_SRC/src/server.c" -o "$W/server.o"
+    cc -O2 -fPIC -fno-builtin -D__BLST_PORTABLE__ $SECTION_CFLAGS -c "$BLST_SRC/build/assembly.S" -o "$W/assembly.o"
+    cc -O2 -fPIC -fno-builtin -D__BLST_PORTABLE__ $SECTION_CFLAGS -I"$BLST_SRC/bindings" -c "$BLST_SRC/src/server.c" -o "$W/server.o"
     ar rcs "$PREFIX/lib/libblst.a" "$W/assembly.o" "$W/server.o"
 fi
 
@@ -108,7 +108,7 @@ if [[ ! -f "$PREFIX/lib/libsecp256k1.a" ]]; then
     log "secp256k1 $SECP256K1_VERSION"
     A="$(fetch_tarball "https://github.com/bitcoin-core/secp256k1/archive/refs/tags/v${SECP256K1_VERSION}.tar.gz" "secp256k1-${SECP256K1_VERSION}.tar.gz")"
     W="$BUILD_ROOT/secp256k1"; unpack "$A" "$W"
-    (cd "$W/src" && ./autogen.sh > "$W/autogen.log" 2>&1 && CFLAGS="-O2 -fPIC" ./configure --prefix="$PREFIX" \
+    (cd "$W/src" && ./autogen.sh > "$W/autogen.log" 2>&1 && CFLAGS="-O2 -fPIC $SECTION_CFLAGS" ./configure --prefix="$PREFIX" \
         --disable-shared --enable-static --enable-module-recovery --with-ecmult-window=12 --with-ecmult-gen-kb=22 \
         --disable-benchmark --disable-tests --disable-exhaustive-tests --with-pic > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -60 "$W"/*.log; die "secp256k1 failed"; }

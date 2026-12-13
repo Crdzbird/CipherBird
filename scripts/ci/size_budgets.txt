@@ -1,0 +1,14 @@
+# Size budget of each shipped engine, in bytes: the size measured when the
+# budget was set, plus about 5 percent. scripts/ci/check_size.sh fails the
+# Engines run when a file grows past its budget. Raise a budget only with a
+# reason in the commit message.
+#
+# asset                                   max bytes
+libcipherbird-android-arm64-v8a.so        4210000
+libcipherbird-core-android-arm64-v8a.so   3510000
+CipherBird-ios-arm64                      3350000
+CipherBird-core-ios-arm64                 2890000
+libcipherbird-darwin-arm64.dylib          3910000
+libcipherbird-core-darwin-arm64.dylib     3550000
+cipherbird-windows-x64.dll                8080000
+cipherbird-core-windows-x64.dll           6520000

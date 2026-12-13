@@ -29,7 +29,7 @@ extract_to "$ARCHIVE" "$WORK/src"
     export AR="$NDK_TOOLCHAIN/bin/llvm-ar"
     export RANLIB="$NDK_TOOLCHAIN/bin/llvm-ranlib"
     export STRIP="$NDK_TOOLCHAIN/bin/llvm-strip"
-    export CFLAGS="-O2 -fPIC -DANDROID"
+    export CFLAGS="-O2 -fPIC -DANDROID $SECTION_CFLAGS"
     export LDFLAGS=""
 
     ./configure \

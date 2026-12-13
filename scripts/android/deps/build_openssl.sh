@@ -35,7 +35,7 @@ openssl_target() {
     export PATH="$NDK_TOOLCHAIN/bin:$PATH"
 
     ./Configure "$(openssl_target "$ABI")" \
-        -D__ANDROID_API__="$ANDROID_API" \
+        -D__ANDROID_API__="$ANDROID_API" $SECTION_CFLAGS \
         no-shared no-dso no-hw no-engine no-tests no-apps no-docs \
         no-ssl3 no-ssl3-method no-weak-ssl-ciphers no-zlib \
         $(bash "$_SDIR/../../lib/openssl_trim.sh" device) \

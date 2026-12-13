@@ -19,7 +19,7 @@ rm -rf "$WORK"; mkdir -p "$WORK" "$PREFIX/include/blst"
 cp "$BLST_SRC/bindings/blst.h" "$BLST_SRC/bindings/blst_aux.h" "$PREFIX/include/blst/"
 
 CC_CMD="$(abi_cc "$ABI")"
-CFLAGS_COMMON="-O2 -fPIC -fno-builtin -D__BLST_PORTABLE__"
+CFLAGS_COMMON="-O2 -fPIC -fno-builtin -D__BLST_PORTABLE__ $SECTION_CFLAGS"
 
 cd "$WORK"
 $CC_CMD $CFLAGS_COMMON -c "$BLST_SRC/build/assembly.S" -o "$WORK/assembly.o" \

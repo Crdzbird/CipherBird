@@ -6,6 +6,12 @@ BLST_COMMIT="54e6e55674722fc2797ebb4bbb71b26d881eb4b8"
 ANDROID_NDK_VERSION="30.0.16248370"
 EMSCRIPTEN_VERSION="6.0.9"
 SOURCES_SHA256="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sources.sha256"
+# Every dependency built for an ELF or PE engine (Android, Linux, Windows)
+# puts each function and object in its own section, so --gc-sections can drop
+# the code the exported C ABI never reaches. Mach-O (dead_strip) and
+# wasm-ld already remove unused code per symbol without it.
+SECTION_CFLAGS="-ffunction-sections -fdata-sections"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/profile.sh"
 
 verify_source_sha256() {
     local archive="$1" name

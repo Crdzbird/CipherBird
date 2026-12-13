@@ -30,5 +30,5 @@ done
 
 printf "\n%s✓ Android build done%s\n" "$BOLD$GRN" "$RST"
 for abi in "${ABIS[@]}"; do
-    echo "  $BUILD_ROOT/$abi/libcipherbird_c.so"
+    echo "  $BUILD_ROOT$PROFILE_SUFFIX/$abi/libcipherbird_c.so"
 done

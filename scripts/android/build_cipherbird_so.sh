@@ -8,7 +8,7 @@ source "$_SDIR/lib/common.sh"
 ABI="${1:?Usage: $0 <abi>}"
 
 DEPS="$(abi_prefix "$ABI")"
-BUILD="$BUILD_ROOT/$ABI"
+BUILD="$BUILD_ROOT$PROFILE_SUFFIX/$ABI"
 
 for dep in libsodium libblake3 liboqs libcrypto libblst libsecp256k1; do
     [[ -f "$DEPS/lib/${dep}.a" ]] \
@@ -24,6 +24,7 @@ cmake -B "$BUILD/cmake" -S "$REPO_ROOT" -G Ninja \
     -DANDROID_PLATFORM="android-$ANDROID_API" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCIPHERBIRD_DEPS_ROOT="$DEPS" \
+    -DCIPHERBIRD_PROFILE="$CIPHERBIRD_PROFILE" \
     -DCIPHERBIRD_BUILD_EXAMPLE=OFF \
     -DCIPHERBIRD_BUILD_TESTS=OFF \
     > "$BUILD/cmake.log" 2>&1 || { tail -60 "$BUILD/cmake.log"; die "cmake failed"; }

@@ -17,7 +17,7 @@ WORK="$BUILD_ROOT/deps/blake3/$ABI"
 rm -rf "$WORK"; mkdir -p "$WORK/src"
 extract_to "$ARCHIVE" "$WORK/src"
 
-cmake -S "$WORK/src/c" -B "$WORK/build" -G Ninja \
+CFLAGS="$SECTION_CFLAGS" cmake -S "$WORK/src/c" -B "$WORK/build" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM="android-$ANDROID_API" \

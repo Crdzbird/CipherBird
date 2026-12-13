@@ -83,9 +83,11 @@ EOF
 # force-loaded into the dylib every C-ABI symbol is present and exported, so
 # DynamicLibrary.process() resolves them at runtime. The dylib is self-contained
 # (libsodium / liboqs / blst / OpenSSL / secp256k1 / BLAKE3 statically inside).
+# Only the C ABI is exported (bridge/exported_symbols.txt), and dead_strip then
+# drops every dependency function the C ABI does not reach.
 make_static_framework() {
     local slice="$1" archive="$2"
-    local fwdir="$BUILD_ROOT/$slice/${FW_NAME}.framework"
+    local fwdir="$BUILD_ROOT$PROFILE_SUFFIX/$slice/${FW_NAME}.framework"
     rm -rf "$fwdir"
 
     local cc
@@ -105,10 +107,11 @@ make_static_framework() {
         $cc -dynamiclib \
             -Wl,-force_load,"$archive" \
             -framework Security -framework Foundation -lc++ \
+            -Wl,-exported_symbols_list,"$REPO_ROOT/bridge/exported_symbols.txt" -Wl,-dead_strip -Wl,-x \
             -install_name "@rpath/${FW_NAME}.framework/Versions/A/${FW_NAME}" \
             -o "$vdir/${FW_NAME}" \
-            2>"$BUILD_ROOT/$slice/dylink.log" \
-            || { cat "$BUILD_ROOT/$slice/dylink.log"; die "dynamic framework link failed for $slice"; }
+            2>"$BUILD_ROOT$PROFILE_SUFFIX/$slice/dylink.log" \
+            || { cat "$BUILD_ROOT$PROFILE_SUFFIX/$slice/dylink.log"; die "dynamic framework link failed for $slice"; }
         cp "$REPO_ROOT/bridge/cipherbird_c.h" "$vdir/Headers/cipherbird_c.h"
         printf '%s\n' "$modulemap" > "$vdir/Modules/module.modulemap"
         _framework_info_plist "$slice" "$vdir/Resources/Info.plist"
@@ -124,10 +127,11 @@ make_static_framework() {
         $cc -dynamiclib \
             -Wl,-force_load,"$archive" \
             -framework Security -framework Foundation -lc++ \
+            -Wl,-exported_symbols_list,"$REPO_ROOT/bridge/exported_symbols.txt" -Wl,-dead_strip -Wl,-x \
             -install_name "@rpath/${FW_NAME}.framework/${FW_NAME}" \
             -o "$fwdir/${FW_NAME}" \
-            2>"$BUILD_ROOT/$slice/dylink.log" \
-            || { cat "$BUILD_ROOT/$slice/dylink.log"; die "dynamic framework link failed for $slice"; }
+            2>"$BUILD_ROOT$PROFILE_SUFFIX/$slice/dylink.log" \
+            || { cat "$BUILD_ROOT$PROFILE_SUFFIX/$slice/dylink.log"; die "dynamic framework link failed for $slice"; }
         cp "$REPO_ROOT/bridge/cipherbird_c.h" "$fwdir/Headers/cipherbird_c.h"
         printf '%s\n' "$modulemap" > "$fwdir/Modules/module.modulemap"
         _framework_info_plist "$slice" "$fwdir/Info.plist"
@@ -139,7 +143,7 @@ make_static_framework() {
 XCFW_ARGS=()
 FOUND_ANY=0
 for slice in "${SLICES[@]}"; do
-    archive="$BUILD_ROOT/$slice/libcipherbird_c_merged.a"
+    archive="$BUILD_ROOT$PROFILE_SUFFIX/$slice/libcipherbird_c_merged.a"
     if [[ -f "$archive" ]]; then
         fw="$(make_static_framework "$slice" "$archive")"
         XCFW_ARGS+=(-framework "$fw")
@@ -152,7 +156,7 @@ done
 
 [[ "$FOUND_ANY" -eq 1 ]] || die "No slice archives found — run build_all.sh first"
 
-OUTPUT="$REPO_ROOT/CipherBird.xcframework"
+OUTPUT="$REPO_ROOT/CipherBird${PROFILE_SUFFIX}.xcframework"
 log "Assembling $OUTPUT"
 rm -rf "$OUTPUT"
 
