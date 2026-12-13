@@ -37,7 +37,7 @@ internal object HandleReaper {
                 continue
             }
             live -= watch
-            runCatching { watch.handle.close() }
+            val _ = runCatching { watch.handle.close() }
         }
     }
 }
