@@ -497,34 +497,39 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
 
 ### Swift (Swift Package Manager)
 
+The repository root is a Swift package. Its one product, `CipherBird`, is a
+binary target: the attested `CipherBird.xcframework.zip` of the release that
+names the version, with iOS 15+ (device and Apple-silicon simulator) and
+macOS 14+ (arm64) slices, checked by SwiftPM against the SHA-256 in
+`Package.swift`.
+
 1. **Add the package.** In your app's `Package.swift`:
    ```swift
    dependencies: [
-     .package(path: "../path/to/bridge/bindings/swift"),
-     // After tagging a release with a hosted xcframework:
-     // .package(url: "https://github.com/<org>/cipherbird", from: "3.0.0"),
+     .package(url: "https://github.com/Crdzbird/CipherBird", from: "1.7.1"),
    ],
    targets: [
      .target(name: "YourApp", dependencies: [
-       .product(name: "CipherBirdC", package: "CipherBird"),
+       .product(name: "CipherBird", package: "CipherBird"),
      ]),
    ]
    ```
-2. **Build.** SPM embeds the `binaryTarget` xcframework automatically, no
-   `pod install`, no manual Xcode steps. For a watchOS 10+ target, build the
-   xcframework with the watchOS slices first:
-   `./scripts/ios/build_all.sh iphoneos iphonesimulator macosx watchos watchsimulator`
-   (see PUBLISHING.md, "watchOS slices").
-3. **Use.**
+   In Xcode: File, Add Package Dependencies, and the same URL.
+2. **Build.** The framework is dynamic; an app target embeds it with no
+   further steps.
+3. **Use.** The module is the C ABI of `cipherbird_c.h`.
    ```swift
-   import CipherBirdC
+   import CipherBird
    guard cipherbird_init() == 0 else { exit(1) }
-   let v = String(cString: cipherbird_version())                            // "3.1.0"
+   let v = String(cString: cipherbird_version())
    let kp = cipherbird_hybrid_kem_keygen()
    var err: UnsafeMutablePointer<CChar>? = nil
    let enc = cipherbird_hybrid_kem_encapsulate(kp.public_key.data, kp.public_key.len, &err)
-   // ... decapsulate, compare
    ```
+
+`bridge/bindings/swift` holds a macOS SwiftUI demo over a locally built
+`CipherBird.xcframework` (`./scripts/ios/build_all.sh`), which can also add
+watchOS slices.
 
 ### .NET (NuGet)
 

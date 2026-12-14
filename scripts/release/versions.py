@@ -24,6 +24,7 @@ PATTERNS = [
     (f'{B}/cipherbird-jvm/gradle.properties', r'^cipherbird\.version=(\S+)$'),
     (f'{B}/cipherbird/android/build.gradle.kts', r'^version = "([^"]+)"$'),
     (f'{B}/cipherbird-dotnet/CipherBird/CipherBird.csproj', r'<Version>([^<]+)</Version>'),
+    ('Package.swift', r'^let version = "([^"]+)"$'),
     ('README.md', r'^ +cipherbird: \^(\S+)$'),
     ('README.md', r'io\.github\.crdzbird:cipherbird-android:([0-9][^`\s]*)'),
     ('README.md', r'io\.github\.crdzbird:cipherbird-jvm:([0-9][^`\s]*)'),

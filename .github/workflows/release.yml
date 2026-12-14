@@ -57,6 +57,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/desktop_engines.sh stage "$RUNNER_TEMP/desktop"
+      - name: Require the Swift package's zip to match Package.swift and be attested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/apple_package.sh stage "$RUNNER_TEMP/apple"
       - name: Require the attested core engines of the same run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,6 +91,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/desktop_engines.sh stage dist
+      - name: Stage the Swift package's xcframework zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/release/apple_package.sh stage dist
       - name: Stage the core engines under their asset names
         env:
           GH_TOKEN: ${{ github.token }}

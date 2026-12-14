@@ -278,6 +278,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      - name: Swift package manifest and framework
+        run: bash scripts/ci/swift_package_test.sh
       - name: cipherbird-jvm checks
         working-directory: bridge/bindings/cipherbird-jvm
         run: CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" ./gradlew --no-daemon check
