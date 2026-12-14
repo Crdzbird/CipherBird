@@ -3,7 +3,7 @@ package cipherbird;
 /**
  * Forward-error-correction scheme applied to a finished envelope.
  *
- * <p>Trades carrier capacity for tolerance of bounded bit errors — useful when a
+ * <p>Trades carrier capacity for tolerance of bounded bit errors; useful when a
  * carrier may be recompressed or resampled in transit. Classic codes, no new
  * cryptography.
  */

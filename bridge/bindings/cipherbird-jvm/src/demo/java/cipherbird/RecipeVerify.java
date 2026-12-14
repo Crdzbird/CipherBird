@@ -13,7 +13,7 @@ import java.util.List;
  *   java ... cipherbird.RecipeVerify seal|open <dir> # interop mode
  */
 public final class RecipeVerify {
-    // Fixed inputs so every language derives identical keys.
+    /* Fixed inputs so every language derives identical keys. */
     private static final String KEY_HEX = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
     private static final String SK_HEX = "d463cb8e5a1b8f2e6c4a90f37d215e08b9c6a4713f2085dcae6b19347c50f2a6";
     private static final String PASSPHRASE = "interop passphrase";
@@ -93,11 +93,11 @@ public final class RecipeVerify {
                 System.exit(failures == 0 ? 0 : 1);
             }
 
-            System.out.println("CipherBird " + lib.version() + " — security profiles + recipes (Java)");
+            System.out.println("CipherBird " + lib.version() + "; security profiles + recipes (Java)");
             Path dir = Files.createTempDirectory("cl_sec_");
             byte[] secret = "the treaty text nobody may read".getBytes(StandardCharsets.UTF_8);
 
-            // Profiles
+            /* Profiles */
             var max = SecurityProfile.MAXIMUM;
             ck("maximum picks the strongest options",
                     max.mlKemLevel() == 2 && max.mlDsaLevel() == 2 && max.slhDsaHash() == 1
@@ -108,7 +108,7 @@ public final class RecipeVerify {
             ck("profiles are ordered",
                     SecurityProfile.BALANCED.argon2Memory() < max.argon2Memory());
 
-            // Round-trips
+            /* Round-trips */
             byte[] key = lib.randomBytes(32);
             Recipe r = lib.recipe(SecurityProfile.HIGH).withKey(key);
             ck("raw key round-trip", Arrays_equals(r.open(r.seal(secret)), secret));
@@ -122,7 +122,7 @@ public final class RecipeVerify {
             ck("key file reproducible across recipe objects", Arrays_equals(
                     lib.recipe(SecurityProfile.BALANCED).withKeyFile(keyFile.toString()).open(byFile), secret));
 
-            // Composition
+            /* Composition */
             Recipe mol = lib.recipe(SecurityProfile.BALANCED).withKey(key)
                     .withLayers(List.of(ProtectionLayer.MOLECULAR));
             ck("MolecularVault as one layer", Arrays_equals(mol.open(mol.seal(secret)), secret));
@@ -151,7 +151,7 @@ public final class RecipeVerify {
             ck("signed envelope refuses to open unverified", throwsErr(() ->
                     lib.recipe(SecurityProfile.HIGH).withKey(key).open(senv)));
 
-            // FEC + carrier
+            /* FEC + carrier */
             Recipe fr = lib.recipe(SecurityProfile.BALANCED).withKey(key).withFec(FecScheme.REPETITION3);
             byte[] fenv = fr.seal(secret);
             fenv[fenv.length / 2] ^= 1;
@@ -164,7 +164,7 @@ public final class RecipeVerify {
             ck("pipeline hides itself in a carrier",
                     Arrays_equals(cr.openFromCarrier(carrier.toString()), secret));
 
-            // Fails closed
+            /* Fails closed */
             byte[] tenv = r.seal(secret); tenv[tenv.length - 1] ^= 1;
             ck("flipped ciphertext byte rejected", throwsErr(() -> r.open(tenv)));
             byte[] henv = r.seal(secret); henv[7] = 1;
@@ -181,7 +181,7 @@ public final class RecipeVerify {
             ck("empty layer list refused", throwsErr(() ->
                     lib.recipe(SecurityProfile.BALANCED).withLayers(List.of())));
 
-            // Extension points
+            /* Extension points */
             ck("built-in ids pinned",
                     ProtectionLayer.XCHACHA20_POLY1305.id() == 1 && ProtectionLayer.AES256_GCM.id() == 2
                             && ProtectionLayer.COMMITTING.id() == 3 && ProtectionLayer.MOLECULAR.id() == 4
@@ -255,13 +255,13 @@ public final class RecipeVerify {
             ck("describe names custom parts", d.contains("token") && d.contains("belt-and-braces"));
 
             deleteTree(dir);
-            System.out.println("\n" + pass + " passed, " + fail + " failed — recipes "
+            System.out.println("\n" + pass + " passed, " + fail + " failed; recipes "
                     + (fail == 0 ? "OK" : "FAILED"));
             System.exit(fail == 0 ? 0 : 1);
         }
     }
 
-    // ── custom parts used by the extension-point checks ─────────────────────
+    /* custom parts used by the extension-point checks */
 
     static final class MyLayer implements ProtectionLayer {
         public int id() { return 200; }

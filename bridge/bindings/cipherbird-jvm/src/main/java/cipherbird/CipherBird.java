@@ -59,13 +59,13 @@ public final class CipherBird implements AutoCloseable {
     static final GroupLayout RES = MemoryLayout.structLayout(BUF.withName("buf"), ADDRESS.withName("error"));
     static final GroupLayout KP  = MemoryLayout.structLayout(BUF.withName("pub"), BUF.withName("sec"));
     static final GroupLayout KEM = MemoryLayout.structLayout(BUF.withName("ct"), BUF.withName("ss"));
-    /** CryptoResult { int ok; char* error; } — the int needs explicit padding before the pointer. */
+    /** CryptoResult { int ok; char* error; }; the int needs explicit padding before the pointer. */
     static final GroupLayout CRES = MemoryLayout.structLayout(
             JAVA_INT.withName("ok"), MemoryLayout.paddingLayout(4), ADDRESS.withName("error"));
     static final long B = BUF.byteSize();
 
-    private final MethodHandle init, version, random, sha256, hyKg, hyEn, hyDe, bufFree, kpFree, kemFree, strFree;
-    // Primitives the composable Recipe pipeline is built from.
+    private final MethodHandle init, version, abiVersion, features, random, sha256, hyKg, hyEn, hyDe, bufFree, kpFree, kemFree, strFree;
+    /* Primitives the composable Recipe pipeline is built from. */
     private final MethodHandle argon2idDerive, hkdfDerive,
             xEnc, xDec, aesEnc, aesDec, cmtEnc, cmtDec, molSeal, molOpen,
             edKg, edKgSeed, edSign, edVerify, hySigKg, hySigSign, hySigVerify,
@@ -75,6 +75,8 @@ public final class CipherBird implements AutoCloseable {
         lib = SymbolLookup.libraryLookup(NativeLoader.extract(), arena);
         init    = h("cipherbird_init", FunctionDescriptor.of(JAVA_INT));
         version = h("cipherbird_version", FunctionDescriptor.of(ADDRESS));
+        abiVersion = h("cipherbird_abi_version", FunctionDescriptor.of(JAVA_INT));
+        features = h("cipherbird_features", FunctionDescriptor.of(JAVA_INT));
         random  = h("cipherbird_random_bytes", FunctionDescriptor.of(RES, JAVA_LONG));
         sha256  = h("cipherbird_sha256", FunctionDescriptor.of(RES, ADDRESS, JAVA_LONG));
         hyKg    = h("cipherbird_hybrid_kem_keygen", FunctionDescriptor.of(KP));
@@ -116,7 +118,7 @@ public final class CipherBird implements AutoCloseable {
         fecDec = h("cipherbird_fec_decode", FunctionDescriptor.of(RES, ADDRESS, JAVA_LONG, JAVA_INT, JAVA_LONG));
     }
 
-    // ── Primitives used by Recipe ─────────────────────────────────────────────
+    /* Primitives used by Recipe */
 
     /**
      * Stretch a passphrase into a key with Argon2id. The UTF-8 copy and the
@@ -216,7 +218,7 @@ public final class CipherBird implements AutoCloseable {
     }
 
     /**
-     * Derive a 32-byte key deterministically from a media file — "the file is the
+     * Derive a 32-byte key deterministically from a media file; "the file is the
      * key". Reproducible on any machine; nothing is stored.
      *
      * <p>Uses the deterministic entropy path deliberately: {@code key_from_file}
@@ -283,7 +285,7 @@ public final class CipherBird implements AutoCloseable {
                 new IllegalStateException("symbol not found: " + name)), fd);
     }
 
-    // Read a CryptoBuffer (at struct offset off) into a byte[].
+    /* Read a CryptoBuffer (at struct offset off) into a byte[]. */
     private byte[] readBuf(MemorySegment structByVal, long off) {
         MemorySegment data = structByVal.get(ADDRESS, off);
         long len = structByVal.get(JAVA_LONG, off + ADDRESS.byteSize());
@@ -291,7 +293,7 @@ public final class CipherBird implements AutoCloseable {
         return data.reinterpret(len).toArray(JAVA_BYTE);
     }
 
-    // Consume a CryptoBufferResult: throw on error, else copy + free the buffer.
+    /* Consume a CryptoBufferResult: throw on error, else copy + free the buffer. */
     private byte[] consume(Scratch sc, MemorySegment res) {
         byte[] out = readBuf(res, 0);
         MemorySegment err = res.get(ADDRESS, RES.byteOffset(MemoryLayout.PathElement.groupElement("error")));
@@ -316,6 +318,29 @@ public final class CipherBird implements AutoCloseable {
     public String version() {
         try { return ((MemorySegment) version.invoke()).reinterpret(Long.MAX_VALUE).getString(0); }
         catch (Throwable t) { throw new RuntimeException(t); }
+    }
+
+    /** The engine's C ABI version, (major &lt;&lt; 16) | minor, as an unsigned value. */
+    public long abiVersion() {
+        try { return Integer.toUnsignedLong((int) abiVersion.invoke()); }
+        catch (Throwable t) { throw new RuntimeException(t); }
+    }
+
+    /** The algorithm families the loaded engine was built with. */
+    public java.util.Set<EngineFeature> features() {
+        int bits;
+        try { bits = (int) features.invoke(); }
+        catch (Throwable t) { throw new RuntimeException(t); }
+        java.util.EnumSet<EngineFeature> out = java.util.EnumSet.noneOf(EngineFeature.class);
+        for (EngineFeature f : EngineFeature.values()) {
+            if ((bits & f.bit()) != 0) out.add(f);
+        }
+        return out;
+    }
+
+    /** True when the loaded engine was built with the given family. */
+    public boolean has(EngineFeature feature) {
+        return features().contains(feature);
     }
 
     public byte[] randomBytes(long n) {

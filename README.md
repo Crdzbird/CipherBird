@@ -446,28 +446,33 @@ for the full guide, the comparison with other Dart packages and benchmarks.
 
 ### JVM (Java / Kotlin)
 
-JDK 22+ (uses the Foreign Function & Memory API). The JAR embeds the native
-library and extracts it at startup.
+JDK 22 or later (the binding uses the Foreign Function and Memory API). The
+jar packs the engines for macOS arm64, Linux x64 and arm64, and Windows x64
+under `native/`, and extracts the one for the machine at startup;
+`CIPHERBIRD_LIBRARY` points at another build instead.
 
-1. **Build the JAR** (from source, until Maven Central publication):
+1. **Build and publish the jar** to a local Maven repository (until Maven
+   Central publication):
    ```bash
-   cd bridge/bindings/cipherbird-jvm
-   javac -d out src/cipherbird/*.java
-   mkdir -p out/native && cp -R native/* out/native/
-   jar cfe cipherbird-jvm.jar cipherbird.Main -C out .
+   bash scripts/release/stage_desktop.sh jvm bridge/bindings/cipherbird-jvm
+   cd bridge/bindings/cipherbird-jvm && ./gradlew publishAllPublicationsToLocalRepository
    ```
-2. **Add it to your project** and call:
+   `CIPHERBIRD_STAGE_HOST_ONLY=1` stages only the macOS engine, with no
+   network access.
+2. **Depend on it** from `bridge/bindings/cipherbird-jvm/build/maven` as
+   `io.github.crdzbird:cipherbird-jvm:1.7.1`, and call:
    ```java
    try (var c = new cipherbird.CipherBird()) {
        c.init();
-       System.out.println(c.version());                                    // 3.1.0
+       System.out.println(c.version());
        var kp  = c.hybridKemKeygen();
        var enc = c.hybridKemEncapsulate(kp.publicKey());
        byte[] dec = c.hybridKemDecapsulate(enc.ciphertext(), kp.secretKey());
        assert java.util.Arrays.equals(enc.sharedSecret(), dec);
    }
    ```
-3. **Run.** `java --enable-native-access=ALL-UNNAMED -jar cipherbird-jvm.jar`.
+3. **Run** with `--enable-native-access=ALL-UNNAMED`, which lets the binding
+   call the engine without a warning.
 
 ### Android and Wear OS (Kotlin, JNI)
 

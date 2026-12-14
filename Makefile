@@ -25,6 +25,7 @@
 ROOT      := $(CURDIR)
 LIBDIR    := $(ROOT)/build/release
 DYLIB     := $(LIBDIR)/libcipherbird_c.dylib
+JVMJAR    := $(ROOT)/bridge/bindings/cipherbird-jvm/build/libs/cipherbird-jvm-$(shell cat $(ROOT)/VERSION).jar
 CMAKE     ?= cmake
 GENERATOR ?= Ninja
 
@@ -245,17 +246,15 @@ dart-noise: lib
 java-security: lib
 	$(call hdr,Java security profiles + recipes)
 	@if command -v javac >/dev/null 2>&1; then \
-		cd bridge/bindings/cipherbird-jvm && javac -d out src/cipherbird/*.java && \
-		mkdir -p out/native && cp -R native/* out/native/ 2>/dev/null; \
-		java --enable-native-access=ALL-UNNAMED -cp out cipherbird.RecipeVerify | tail -3; \
-	else echo "javac not found — skipping"; fi
+		cd bridge/bindings/cipherbird-jvm && CIPHERBIRD_LIBRARY=$(DYLIB) ./gradlew --no-daemon -q jar demoClasses recipes | tail -3; \
+	else echo "javac not found, skipping"; fi
 
 .PHONY: kotlin-security
 kotlin-security: java-security
 	$(call hdr,Kotlin security profiles + recipes)
 	@if command -v kotlinc >/dev/null 2>&1; then \
-		cd bridge/bindings/kotlin && kotlinc RecipeDemo.kt -cp ../cipherbird-jvm/out -include-runtime -d recipe.jar 2>/dev/null && \
-		java --enable-native-access=ALL-UNNAMED -cp recipe.jar:../cipherbird-jvm/out RecipeDemoKt | tail -3; \
+		cd bridge/bindings/kotlin && kotlinc RecipeDemo.kt -cp $(JVMJAR) -include-runtime -d recipe.jar 2>/dev/null && \
+		CIPHERBIRD_LIBRARY=$(DYLIB) java --enable-native-access=ALL-UNNAMED -cp recipe.jar:$(JVMJAR) RecipeDemoKt | tail -3; \
 	else echo "kotlinc not found — skipping"; fi
 
 .PHONY: python-security

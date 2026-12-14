@@ -437,6 +437,24 @@ jobs:
           mkdir -p "$pkg/$(dirname "$native")"
           cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "$pkg/$native"
           bash scripts/ci/dotnet_package_test.sh
+      # The jar as it is published: the engine under /native/<os>-<arch>/,
+      # extracted by NativeLoader with no override.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: The jar loads the engine packed under native/
+        working-directory: ${{ github.workspace }}
+        run: |
+          case "${{ matrix.engine }}" in
+            engine-linux-x64) native=native/linux-x64/libcipherbird.so ;;
+            engine-linux-arm64) native=native/linux-arm64/libcipherbird.so ;;
+            engine-windows-x64) native=native/windows-x64/libcipherbird.dll ;;
+          esac
+          jvm=bridge/bindings/cipherbird-jvm
+          mkdir -p "$jvm/$(dirname "$native")"
+          cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "$jvm/$native"
+          bash scripts/ci/jvm_package_test.sh
 
   # The example app as a user builds it: flutter build linux or flutter build
   # windows with nothing prepared by hand. It depends on the plugin by path,

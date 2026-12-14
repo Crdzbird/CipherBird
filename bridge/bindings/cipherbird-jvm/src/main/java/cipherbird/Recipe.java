@@ -13,7 +13,7 @@ import java.util.List;
  *
  * <p>Describe what you want once, then {@link #seal} and {@link #open} with the
  * same recipe. The envelope carries its own descriptor, so opening does not
- * depend on remembering which layers were used — only on holding the key.
+ * depend on remembering which layers were used; only on holding the key.
  *
  * <pre>{@code
  * var recipe = lib.maximumSecurity()
@@ -25,7 +25,7 @@ import java.util.List;
  * byte[] back = recipe.open(envelope);
  * }</pre>
  *
- * <p>Composition only — every step is an existing, vetted operation. What the
+ * <p>Composition only; every step is an existing, vetted operation. What the
  * recipe adds is the plumbing that is easy to get wrong by hand:
  *
  * <ul>
@@ -33,8 +33,8 @@ import java.util.List;
  *       string. A key is never reused across two layers.
  *   <li>The header describing the recipe is authenticated as AAD by <b>every</b>
  *       layer, so the descriptor cannot be altered without every layer failing.
- *   <li>Order is fixed and not caller-selectable: sign → encrypt (inner to
- *       outer) → error-correct → conceal. Opening reverses it exactly.
+ *   <li>Order is fixed and not caller-selectable: sign then encrypt (inner to
+ *       outer) then error-correct then conceal. Opening reverses it exactly.
  *   <li>Everything fails closed.
  * </ul>
  *
@@ -70,9 +70,9 @@ public final class Recipe {
         this.argonMemory = profile.argon2Memory();
     }
 
-    // ── Key source (exactly one) ─────────────────────────────────────────────
+    /* Key source (exactly one) */
 
-    /** Use any {@link KeySource} — a built-in or your own implementation. */
+    /** Use any {@link KeySource}; a built-in or your own implementation. */
     public Recipe withKeySource(KeySource source) {
         Builtin.requireValidId(source, source.id(), "key source");
         this.source = source;
@@ -83,19 +83,19 @@ public final class Recipe {
     public Recipe withPassphrase(String passphrase) { return withKeySource(new PassphraseKeySource(passphrase)); }
 
     /**
-     * Use a 32-byte key directly — from a KEM shared secret, a keyring unlock, a
+     * Use a 32-byte key directly; from a KEM shared secret, a keyring unlock, a
      * hardware token, anywhere. Nothing is stretched; the key must already be
      * full-entropy.
      */
     public Recipe withKey(byte[] key) { return withKeySource(new RawKeySource(key)); }
 
     /**
-     * Derive the root key deterministically from a media file — "the file is the
+     * Derive the root key deterministically from a media file; "the file is the
      * key". The same file always yields the same key on any machine.
      */
     public Recipe withKeyFile(String path) { return withKeySource(new KeyFileSource(path)); }
 
-    // ── Layers ───────────────────────────────────────────────────────────────
+    /* Layers */
 
     /** Replace the cascade with exactly these layers, innermost first. */
     public Recipe withLayers(List<ProtectionLayer> layers) {
@@ -119,9 +119,9 @@ public final class Recipe {
         return this;
     }
 
-    // ── Authenticity ─────────────────────────────────────────────────────────
+    /* Authenticity */
 
-    /** Sign with any {@link SignatureScheme} — a built-in or your own implementation. */
+    /** Sign with any {@link SignatureScheme}; a built-in or your own implementation. */
     public Recipe signedWith(SignatureScheme scheme) {
         Builtin.requireValidId(scheme, scheme.id(), "signature scheme");
         this.signer = scheme;
@@ -151,7 +151,7 @@ public final class Recipe {
 
     /**
      * The public key {@link #open} must verify the embedded signature against.
-     * Works for either built-in scheme — the envelope records which one. A
+     * Works for either built-in scheme; the envelope records which one. A
      * custom {@link SignatureScheme} must be supplied through {@link #verifiedWith}.
      *
      * <p>Required whenever the envelope is signed: without it there would be a
@@ -170,7 +170,7 @@ public final class Recipe {
         return this;
     }
 
-    // ── Seal / open ──────────────────────────────────────────────────────────
+    /* Seal / open */
 
     /** Protect {@code plaintext} and return the envelope. */
     public byte[] seal(byte[] plaintext) {
@@ -210,10 +210,10 @@ public final class Recipe {
         if (v == null) {
             if (verifierKey != null) {
                 throw new IllegalStateException("cipherbird: envelope was signed with scheme id " + h.signatureId
-                        + ", which is not a built-in — supply that SignatureScheme with verifiedWith()");
+                        + ", which is not a built-in; supply that SignatureScheme with verifiedWith()");
             }
             throw new IllegalStateException(
-                    "cipherbird: envelope is signed but no verifier was supplied — "
+                    "cipherbird: envelope is signed but no verifier was supplied; "
                     + "call verifiedBy/verifiedWith so the signature is actually checked");
         }
         if (v.id() != h.signatureId) {
@@ -227,7 +227,7 @@ public final class Recipe {
     /**
      * Seal {@code plaintext} and hide the envelope inside {@code coverPath}.
      *
-     * <p>Concealment is defence-in-depth, never the confidentiality boundary —
+     * <p>Concealment is defence-in-depth, never the confidentiality boundary ; 
      * the envelope is already authenticated-encrypted before it is embedded.
      */
     public void sealIntoCarrier(byte[] plaintext, String coverPath, String outputPath) {
@@ -238,7 +238,7 @@ public final class Recipe {
     public byte[] openFromCarrier(String stegoPath) { return open(lib.stegoExtract(stegoPath)); }
 
     /**
-     * A human-readable summary of what this recipe will do — handy in logs and
+     * A human-readable summary of what this recipe will do; handy in logs and
      * code review, where a silently-weak configuration is the thing to catch.
      */
     public String describe() {
@@ -246,7 +246,7 @@ public final class Recipe {
         b.append("  key      : ").append(source == null ? "(unset)" : source.label()).append('\n');
         StringBuilder names = new StringBuilder();
         for (int i = 0; i < layers.size(); i++) {
-            if (i > 0) names.append(" → ");
+            if (i > 0) names.append(" then ");
             names.append(layers.get(i).wireName());
         }
         b.append("  layers   : ").append(names).append('\n');
@@ -259,11 +259,11 @@ public final class Recipe {
         return b.toString();
     }
 
-    // ── Internals ────────────────────────────────────────────────────────────
+    /* Internals */
 
     private KeySource requireSource() {
         if (source == null) {
-            throw new IllegalStateException("cipherbird: no key set — call withKey/withPassphrase/withKeyFile/withKeySource");
+            throw new IllegalStateException("cipherbird: no key set; call withKey/withPassphrase/withKeyFile/withKeySource");
         }
         return source;
     }

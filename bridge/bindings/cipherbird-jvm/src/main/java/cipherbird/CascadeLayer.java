@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * A layer that is itself a mixture of layers — the way to compose several
+ * A layer that is itself a mixture of layers; the way to compose several
  * encryptions into one custom type. Extend it, or instantiate it directly:
  *
  * <pre>{@code

@@ -22,7 +22,7 @@ public final class NativeLoader {
         String ext = osTag.equals("darwin") ? "dylib" : osTag.equals("windows") ? "dll" : "so";
         String resource = "/native/" + osTag + "-" + archTag + "/libcipherbird." + ext;
 
-        // Dev override: an explicit path wins (useful for local builds).
+        /* Dev override: an explicit path wins (useful for local builds). */
         String env = System.getenv("CIPHERBIRD_LIBRARY");
         if (env == null || env.isEmpty()) env = System.getenv("CRYPTOLIB_DYLIB");
         String override = System.getProperty("cipherbird.path", env);

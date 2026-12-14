@@ -76,17 +76,5 @@ if [ "$OS" = darwin ]; then
   done < <(find "$B" -path '*node_modules*' -prune -o -path "*macos-$ARCH/*libcipherbird_c_merged.a" -print 2>/dev/null)
 fi
 
-# The JVM package is a JAR (a snapshot), so rebuild it to embed the refreshed
-# native/ — otherwise `make bundle` updates the dylib but the JAR stays stale.
-if command -v javac >/dev/null 2>&1 && command -v jar >/dev/null 2>&1; then
-  echo "== rebuilding JVM jar (embeds refreshed native/) =="
-  ( cd "$B/cipherbird-jvm"
-    rm -rf out/jar && mkdir -p out/jar
-    javac -d out/jar src/cipherbird/*.java
-    cp -R native out/jar/native
-    ( cd out/jar && jar --create --file ../../cipherbird-jvm.jar . )
-    echo "   → ${B#"$ROOT"/}/cipherbird-jvm.jar" )
-fi
-
 echo "== done. Verify a bundle: (cd $B/cipherbird-node && node -e 'require(\"./index.js\").init()')"
 echo "   Cross-platform slots are filled by CI / make ios / make android — see PUBLISHING.md."

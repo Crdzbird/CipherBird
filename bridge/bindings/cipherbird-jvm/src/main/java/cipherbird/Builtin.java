@@ -15,7 +15,7 @@ interface Builtin {
         if (part instanceof Builtin) return;
         if (id < CUSTOM_ID_MIN || id > CUSTOM_ID_MAX) {
             throw new IllegalArgumentException("cipherbird: custom " + what + " ids must be in "
-                    + CUSTOM_ID_MIN + ".." + CUSTOM_ID_MAX + " (0–127 are reserved), got " + id);
+                    + CUSTOM_ID_MIN + ".." + CUSTOM_ID_MAX + " (0-127 are reserved), got " + id);
         }
     }
 }

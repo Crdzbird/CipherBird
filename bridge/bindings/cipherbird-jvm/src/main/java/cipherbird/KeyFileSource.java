@@ -1,7 +1,7 @@
 package cipherbird;
 
 /**
- * The key derived deterministically from a media file — "the file is the key".
+ * The key derived deterministically from a media file; "the file is the key".
  *
  * <p>Uses the reproducible entropy path: {@code keyFromFile} mixes in fresh
  * system entropy and so could never reopen its own envelope.

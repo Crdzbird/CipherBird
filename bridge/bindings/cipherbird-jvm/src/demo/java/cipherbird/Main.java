@@ -8,7 +8,7 @@ import java.util.HexFormat;
 public final class Main {
     static int pass = 0, fail = 0;
     static void ck(String label, boolean ok) {
-        System.out.println("  " + (ok ? "✓" : "✗") + " " + label);
+        System.out.println("  " + (ok ? "ok" : "FAIL") + " " + label);
         if (ok) pass++; else fail++;
     }
 
@@ -16,6 +16,10 @@ public final class Main {
         try (CipherBird c = new CipherBird()) {
             c.init();
             ck("version is MAJOR.MINOR.PATCH", c.version().matches("\\d+\\.\\d+\\.\\d+"));
+            ck("abi version names engine major 3", c.abiVersion() >> 16 == 3);
+            ck("engine reports the classic and post-quantum families",
+               c.has(EngineFeature.CLASSIC) && c.has(EngineFeature.POST_QUANTUM));
+            ck("shipped engine has no test hooks", !c.has(EngineFeature.TEST_HOOKS));
 
             String sha = HexFormat.of().formatHex(c.sha256("abc".getBytes(StandardCharsets.US_ASCII)));
             ck("SHA-256(\"abc\") KAT",

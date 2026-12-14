@@ -7,9 +7,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * One authenticated-encryption layer in a {@link Recipe} cascade.
  *
  * <p>Implement it to add your own layer, then {@link #register} it (on the
- * opening side too — the envelope stores only the id). Contract: {@link #seal}
+ * opening side too; the envelope stores only the id). Contract: {@link #seal}
  * must be authenticated encryption that binds {@code aad}, and {@link #open}
- * must throw on any modification. The key is fresh per layer per envelope —
+ * must throw on any modification. The key is fresh per layer per envelope ; 
  * never reuse it. To compose several ciphers into one layer, extend
  * {@link CascadeLayer}.
  *
@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * ProtectionLayer.register(new MyLayer());
  * }</pre>
  *
- * <p>Ids 0–127 are reserved for the library; custom layers must use 128–255.
+ * <p>Ids 0-127 are reserved for the library; custom layers must use 128-255.
  * Since {@link #wireName} feeds the key derivation, an implementation that
  * disagrees with the sealer fails the AEAD tag rather than yielding garbage.
  */
@@ -49,7 +49,7 @@ public interface ProtectionLayer {
         public byte[] open(CipherBird l, byte[] k, byte[] a, byte[] c) { return l.molecularOpenWithKey(c, k, a); }
     };
 
-    /** Identifier recorded in the envelope header. Built-ins use 1–4; custom 128–255. */
+    /** Identifier recorded in the envelope header. Built-ins use 1-4; custom 128-255. */
     int id();
 
     /**
@@ -83,7 +83,7 @@ public interface ProtectionLayer {
         ProtectionLayer l = Registry.LAYERS.get(id);
         if (l == null) {
             throw new IllegalArgumentException("cipherbird: unknown protection layer id " + id
-                    + " — ProtectionLayer.register() it before opening");
+                    + "; ProtectionLayer.register() it before opening");
         }
         return l;
     }

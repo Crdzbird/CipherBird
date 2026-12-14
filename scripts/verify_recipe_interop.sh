@@ -16,7 +16,7 @@ seal() { # $1 = language, $2 = dir
     go)    (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run ./recipeinterop seal "$2") ;;
     node)  (cd bridge/bindings/cipherbird-node && CIPHERBIRD_LIBRARY="$DY" node recipe_interop.js seal "$2") ;;
     swift) DYLD_LIBRARY_PATH="$ROOT/build/release" ./build/swift_security seal "$2" ;;
-    java)  (cd bridge/bindings/cipherbird-jvm && java --enable-native-access=ALL-UNNAMED -cp out cipherbird.RecipeVerify seal "$2") ;;
+    java)  (cd bridge/bindings/cipherbird-jvm && CIPHERBIRD_LIBRARY="$DY" ./gradlew --no-daemon -q recipes -PdemoArgs="seal $2") ;;
     python) (cd bridge/bindings/cipherbird-python && CIPHERBIRD_LIBRARY="$DY" python3 tests/test_recipe.py seal "$2") ;;
     ruby)  (cd bridge/bindings/cipherbird-ruby && CIPHERBIRD_LIBRARY="$DY" ruby -Ilib test/recipe.rb seal "$2") ;;
     rust)  (cd bridge/bindings/cipherbird-rust && DYLD_LIBRARY_PATH="$ROOT/build/release" cargo run --quiet --example recipe seal "$2") ;;
@@ -29,7 +29,7 @@ open_() {
     go)    (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run ./recipeinterop open "$2") ;;
     node)  (cd bridge/bindings/cipherbird-node && CIPHERBIRD_LIBRARY="$DY" node recipe_interop.js open "$2") ;;
     swift) DYLD_LIBRARY_PATH="$ROOT/build/release" ./build/swift_security open "$2" ;;
-    java)  (cd bridge/bindings/cipherbird-jvm && java --enable-native-access=ALL-UNNAMED -cp out cipherbird.RecipeVerify open "$2") ;;
+    java)  (cd bridge/bindings/cipherbird-jvm && CIPHERBIRD_LIBRARY="$DY" ./gradlew --no-daemon -q recipes -PdemoArgs="open $2") ;;
     python) (cd bridge/bindings/cipherbird-python && CIPHERBIRD_LIBRARY="$DY" python3 tests/test_recipe.py open "$2") ;;
     ruby)  (cd bridge/bindings/cipherbird-ruby && CIPHERBIRD_LIBRARY="$DY" ruby -Ilib test/recipe.rb open "$2") ;;
     rust)  (cd bridge/bindings/cipherbird-rust && DYLD_LIBRARY_PATH="$ROOT/build/release" cargo run --quiet --example recipe open "$2") ;;

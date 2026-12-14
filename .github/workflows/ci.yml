@@ -274,6 +274,17 @@ jobs:
         run: |
           CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh dotnet bridge/bindings/cipherbird-dotnet/CipherBird
           bash scripts/ci/dotnet_package_test.sh
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: cipherbird-jvm checks
+        working-directory: bridge/bindings/cipherbird-jvm
+        run: CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" ./gradlew --no-daemon check
+      - name: cipherbird-jvm jar loads its packed engine
+        run: |
+          CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh jvm bridge/bindings/cipherbird-jvm
+          bash scripts/ci/jvm_package_test.sh
 
   web:
     runs-on: ubuntu-latest
