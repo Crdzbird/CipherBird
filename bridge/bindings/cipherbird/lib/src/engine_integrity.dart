@@ -8,11 +8,11 @@ final class EngineIntegrity {
 
   /// Digest of `cipherbird.js`.
   static const String engine =
-      'sha384-jLFUrM2vfxlWwthiBHN+r/inmc69S1mlf0jt1iikifASmz6giPIy3WMXOPlxiXP3';
+      'sha384-ag+9rHsSlvBA+dhT3caxdJUmTfmi+zCW17gISgKNmXojF4Wm5ZbFYFIf90cx9ss0';
 
   /// Digest of `cipherbird.wasm`.
   static const String wasm =
-      'sha384-s1V4bGHno1Cn9Bc8VbbhC4Kv37YhHccGjDJscNtjG5ncd+Gu4vUbNlkeop8fZ6cX';
+      'sha384-Iv9vAWoQbErSZhn7poRF5Z9ZGdosLJIrUUC8bb37Ij7vTOJ1v/ORSaGIIAPdCOLc';
 
   /// Digest of `cipherbird_worker.js`.
   static const String worker =
