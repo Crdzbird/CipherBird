@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Linux x64, Linux arm64 and Windows x64 engines are bundled under
+  `prebuilds/`, next to the macOS one. They are the pinned, attested desktop
+  engines, staged by `scripts/release/node_prebuilds.sh` before publishing,
+  and the Engines workflow runs this package's suite against each of them.
+
 ## 1.7.1
 
 - Fixed: the Windows static archive (`libcipherbird_c-windows-x64-mingw.a`)

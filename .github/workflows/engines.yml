@@ -405,6 +405,21 @@ jobs:
           go test -tags cipherbird_static -c -o "$RUNNER_TEMP/cb.test" ./cipherbird/
           ldd "$RUNNER_TEMP/cb.test" | tee "$RUNNER_TEMP/ldd.txt"
           ! grep -q cipherbird "$RUNNER_TEMP/ldd.txt"
+      # The npm package as it is published: the engine under prebuilds/, found
+      # by the loader with no CIPHERBIRD_LIBRARY (scripts/release/node_prebuilds.sh
+      # stages these same engines before npm publish).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - name: npm suite against the engine in prebuilds/
+        working-directory: bridge/bindings/cipherbird-node
+        run: |
+          triple="$(node -p 'process.platform + "-" + process.arch')"
+          ext=so; [ "$RUNNER_OS" = Windows ] && ext=dll
+          mkdir -p "prebuilds/$triple"
+          cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "prebuilds/$triple/libcipherbird.$ext"
+          npm ci
+          npm test
 
   # The example app as a user builds it: flutter build linux or flutter build
   # windows with nothing prepared by hand. It depends on the plugin by path,
