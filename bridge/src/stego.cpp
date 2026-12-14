@@ -54,7 +54,7 @@ CRYPTO_API size_t cipherbird_stego_capacity(const char* cover_path) try {
     return r.value().max_payload_bytes;
 } CL_FAIL_SIZE
 
-// ── Keyed steganography ──────────────────────────────────────────────────────
+/* Keyed steganography */
 CRYPTO_API CryptoResult cipherbird_stego_embed_keyed(
     const char* cover_path,
     const uint8_t* payload, size_t payload_len,
@@ -77,7 +77,7 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ── Always-encrypt stego (AEAD-then-hide) ────────────────────────────────────
+/* Always-encrypt stego (AEAD-then-hide) */
 CRYPTO_API CryptoResult cipherbird_stego_embed_encrypted(
     const char* cover_path,
     const uint8_t* plaintext, size_t pt_len,
@@ -97,7 +97,7 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ── PhysicalSeal — two-factor media-entropy seal ─────────────────────────────
+/* PhysicalSeal: two-factor media-entropy seal */
 CRYPTO_API CryptoResult cipherbird_physical_seal(
     const char* key_media_path,
     const uint8_t* plaintext, size_t pt_len,
@@ -124,7 +124,7 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_open(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ── Forward error correction ─────────────────────────────────────────────────
+/* Forward error correction */
 CRYPTO_API CryptoBufferResult cipherbird_fec_encode(
     const uint8_t* data, size_t len, int scheme) try
 {
@@ -143,7 +143,7 @@ CRYPTO_API CryptoBufferResult cipherbird_fec_decode(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ── Carrier analysis ─────────────────────────────────────────────────────────
+/* Carrier analysis */
 namespace {
 
 CryptoFileInspection inspection_out(const crypto::Result<crypto::stego::FileInspection>& r) {
@@ -354,7 +354,7 @@ CRYPTO_API CryptoHealthReport cipherbird_entropy_assess_file_health(
     return CryptoHealthReport{ 0.0, 0, 0, 0, 0, dup_err_cstr("internal error") };
 }
 
-// ── ImageFactorSeal (C2) ─────────────────────────────────────────────────────
+/* ImageFactorSeal (C2) */
 CRYPTO_API CryptoResult cipherbird_image_factor_seal(
     const uint8_t* oprf_seed, size_t seed_len, const char* ref_img,
     const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len,
@@ -377,7 +377,7 @@ CRYPTO_API CryptoBufferResult cipherbird_image_factor_open(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ── HpkeStegoSeal (C3) ───────────────────────────────────────────────────────
+/* HpkeStegoSeal (C3) */
 CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal(
     const uint8_t* pkR, size_t pkR_len, const uint8_t* pt, size_t pt_len,
     const uint8_t* aad, size_t aad_len, const uint8_t* info, size_t info_len,
@@ -389,7 +389,7 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal(
         opt_sp(info, info_len),
         cover ? cover : "", out ? out : "");
     if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());   // the public KEM encapsulation `enc`
+    return ok_buf(r.value());
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open(

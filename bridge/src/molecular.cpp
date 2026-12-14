@@ -16,7 +16,7 @@ CRYPTO_API CryptoBufferResult cipherbird_molecular_seal(
     uint64_t ops, size_t mem) try
 {
     crypto::MolecularVault::KdfParams p;
-    if (ops != 0) p.ops = ops;   // 0 → keep the SENSITIVE default
+    if (ops != 0) p.ops = ops;   /* 0 keeps the SENSITIVE default */
     if (mem != 0) p.mem = mem;
     auto r = crypto::MolecularVault::seal(
         sp(plaintext, pt_len), passphrase ? passphrase : "",
@@ -56,9 +56,9 @@ CRYPTO_API CryptoBufferResult cipherbird_molecular_open_with_key(
         opt_sp(aad, aad_len));
     return buf_result(r);
 } CL_FAIL_BUFRES
-#else  // stubs when the native combiners or GCM-SIV are unavailable
+#else /* stubs when the native combiners or GCM-SIV are unavailable */
 static CryptoBufferResult molecular_unavailable() {
-    return err_buf("MolecularVault requires OpenSSL (AES-256-GCM-SIV) — not compiled in");
+    return err_buf("MolecularVault requires OpenSSL (AES-256-GCM-SIV), not compiled in");
 }
 CRYPTO_API CryptoBufferResult cipherbird_molecular_seal(
     const uint8_t*, size_t, const char*, const uint8_t*, size_t, uint64_t, size_t) {
@@ -76,7 +76,7 @@ CRYPTO_API CryptoBufferResult cipherbird_molecular_open_with_key(
     const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) {
     return molecular_unavailable();
 }
-#endif // CIPHERBIRD_HAS_OPENSSL
+#endif /* CIPHERBIRD_HAS_OPENSSL */
 
 }
 #endif

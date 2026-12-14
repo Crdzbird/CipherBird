@@ -133,8 +133,7 @@ CRYPTO_API void cipherbird_entropy_free(CryptoEntropyHandle h) {
     delete h;
 }
 
-/* ─── Entropy convenience functions ───────────────────────────────────────── */
-
+/* Entropy convenience functions */
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 CRYPTO_API CryptoBufferResult cipherbird_key_from_file(const char* path) try {
     auto r = crypto::entropy::key_from_file(path);
@@ -215,7 +214,7 @@ CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(
 } CL_FAIL_BUFRES
 #endif
 
-#endif // CIPHERBIRD_HAS_MEDIA_ENTROPY
+#endif /* CIPHERBIRD_HAS_MEDIA_ENTROPY */
 
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file_with_policy(
@@ -247,7 +246,7 @@ CryptoLiveFeedReport feed_error(const char* msg) {
 CryptoLiveStatus status_error(const char* msg) {
     return CryptoLiveStatus{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, nullptr, dup_err_cstr(msg) };
 }
-} // namespace
+} /* namespace */
 
 CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_file_health_v2(
     const char* path, size_t max_bytes, double floor_bits_per_byte) try

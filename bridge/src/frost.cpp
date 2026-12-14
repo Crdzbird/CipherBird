@@ -8,7 +8,7 @@
 
 extern "C" {
 
-// Rebuild the commitment list from the three parallel wire arrays.
+/* Rebuild the commitment list from the three parallel wire arrays. */
 static std::vector<crypto::Frost::Commitment>
 frost_commitments(const uint16_t* ids, const uint8_t* hidings,
                   const uint8_t* bindings, size_t count) {

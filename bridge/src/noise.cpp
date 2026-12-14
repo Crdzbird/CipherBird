@@ -52,7 +52,7 @@ CRYPTO_API CryptoBufferResult cipherbird_noise_read_message(
 
 CRYPTO_API int cipherbird_noise_handshake_finished(CryptoNoiseHandle h) try {
     if (!h) return 0;
-    if (!h->hs) return 1;  // split already happened, so it finished
+    if (!h->hs) return 1;
     return h->hs->handshake_finished() ? 1 : 0;
 } CL_FAIL_INT
 
@@ -80,9 +80,9 @@ CRYPTO_API int cipherbird_noise_split(CryptoNoiseHandle h) try {
     if (!h->hs || h->session) return 0;
     auto r = h->hs->into_session();
     if (r.is_err()) return 0;
-    // Preserve the handshake state for hash queries but keep the session
-    // authoritative for records; hs is retained (hash/remote_static stay
-    // readable), further handshake calls are rejected by finished checks.
+    /* Preserve the handshake state for hash queries but keep the session
+     * authoritative for records; hs is retained (hash/remote_static stay
+     * readable), further handshake calls are rejected by finished checks. */
     h->session.emplace(std::move(r.value()));
     return 1;
 } CL_FAIL_INT
@@ -107,9 +107,9 @@ CRYPTO_API CryptoBufferResult cipherbird_noise_decrypt(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ABI-SAFE: CL_FAIL_BUFRES keeps any C++ exception from crossing the boundary.
-// Re-entrant: reads the recv key, mutates nothing — see the header for the
-// ordering and single-use duties this hands to the caller.
+/* CL_FAIL_BUFRES keeps any C++ exception from crossing the boundary.
+ * Re-entrant: reads the recv key and mutates nothing; see the header for the
+ * ordering and single-use duties this hands to the caller. */
 CRYPTO_API CryptoBufferResult cipherbird_noise_decrypt_at(
     CryptoNoiseHandle h, uint64_t nonce_counter,
     const uint8_t* ciphertext, size_t ct_len,

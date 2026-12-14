@@ -183,8 +183,7 @@ CRYPTO_API int cipherbird_aes256gcm_available(void) try {
     return crypto::symmetric::Aes256Gcm::is_available() ? 1 : 0;
 } CL_FAIL_INT
 
-/* ─── SecretStream ────────────────────────────────────────────────────────── */
-
+/* SecretStream */
 CRYPTO_API CryptoStreamEncHandle cipherbird_stream_enc_create(const uint8_t* key) try {
     auto* h = new cipherbird_stream_enc_s{crypto::symmetric::SecretStream::Encryptor(sp(key, 32))};
     return h;

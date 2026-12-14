@@ -63,7 +63,7 @@ CRYPTO_API CryptoBufferResult cipherbird_sealed_open(
 
 CRYPTO_API CryptoSealedInfo cipherbird_sealed_inspect(const uint8_t* env, size_t env_len) try {
     CryptoSealedInfo out{};
-    auto info = crypto::Flagship::inspect(sp(env, env_len)); // header parse is tier-agnostic
+    auto info = crypto::Flagship::inspect(sp(env, env_len));
     if (info.is_err()) return out;
     out.ok = 1;
     out.version = info.value().version;
@@ -178,10 +178,10 @@ CRYPTO_API void cipherbird_sealed_opener_free(CryptoSealedOpener h) {
     delete h;
 }
 
-#else  // Suite requires OpenSSL + PQ — ABI-stable stubs otherwise
+#else /* Suite requires OpenSSL + PQ, ABI-stable stubs otherwise */
 
 static CryptoBufferResult sealed_unavailable() {
-    return err_buf("Suite requires OpenSSL + post-quantum support — not compiled in");
+    return err_buf("Suite requires OpenSSL + post-quantum support, not compiled in");
 }
 
 CRYPTO_API CryptoKeyPair cipherbird_sealed_generate_recipient(int) { return CryptoKeyPair{}; }
@@ -190,16 +190,16 @@ CRYPTO_API CryptoBufferResult cipherbird_sealed_seal(int, const uint8_t*, size_t
 CRYPTO_API CryptoBufferResult cipherbird_sealed_open(int, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return sealed_unavailable(); }
 CRYPTO_API CryptoSealedInfo cipherbird_sealed_inspect(const uint8_t*, size_t) { return CryptoSealedInfo{}; }
 CRYPTO_API int cipherbird_sealed_addressed_to(const uint8_t*, size_t, const uint8_t*, size_t) { return 0; }
-CRYPTO_API CryptoSealedSealer cipherbird_sealed_sealer_begin(int, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, char** e) { if (e) *e = dup_err_cstr("Suite requires OpenSSL + post-quantum support — not compiled in"); return nullptr; }
+CRYPTO_API CryptoSealedSealer cipherbird_sealed_sealer_begin(int, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, char** e) { if (e) *e = dup_err_cstr("Suite requires OpenSSL + post-quantum support, not compiled in"); return nullptr; }
 CRYPTO_API CryptoBufferResult cipherbird_sealed_sealer_preamble(CryptoSealedSealer) { return sealed_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_sealed_sealer_push(CryptoSealedSealer, const uint8_t*, size_t) { return sealed_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_sealed_sealer_finalize(CryptoSealedSealer, const uint8_t*, size_t, CryptoBuffer* t) { if (t) *t = CryptoBuffer{nullptr, 0}; return sealed_unavailable(); }
 CRYPTO_API void cipherbird_sealed_sealer_free(CryptoSealedSealer) {}
-CRYPTO_API CryptoSealedOpener cipherbird_sealed_opener_begin(int, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, char** e) { if (e) *e = dup_err_cstr("Suite requires OpenSSL + post-quantum support — not compiled in"); return nullptr; }
+CRYPTO_API CryptoSealedOpener cipherbird_sealed_opener_begin(int, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t, char** e) { if (e) *e = dup_err_cstr("Suite requires OpenSSL + post-quantum support, not compiled in"); return nullptr; }
 CRYPTO_API CryptoBufferResult cipherbird_sealed_opener_pull(CryptoSealedOpener, const uint8_t*, size_t, int* f) { if (f) *f = 0; return sealed_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_sealed_opener_finalize(CryptoSealedOpener, const uint8_t*, size_t) { return sealed_unavailable(); }
 CRYPTO_API void cipherbird_sealed_opener_free(CryptoSealedOpener) {}
-#endif // CIPHERBIRD_HAS_OPENSSL && CIPHERBIRD_HAS_PQ
+#endif /* CIPHERBIRD_HAS_OPENSSL && CIPHERBIRD_HAS_PQ */
 
 }
 #endif

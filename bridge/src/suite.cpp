@@ -11,7 +11,7 @@ extern "C" {
 
 #if defined(CIPHERBIRD_HAS_OPENSSL) && defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
 namespace {
-// Serialise Shamir shares to a flat blob: each record = index(1) | ylen(4 LE) | y.
+/* Serialise Shamir shares to a flat blob: each record = index(1) | ylen(4 LE) | y. */
 CryptoBuffer serialise_shares(const std::vector<crypto::Shamir::Share>& shares) {
     std::vector<uint8_t> out;
     for (const auto& s : shares) {
@@ -24,7 +24,7 @@ CryptoBuffer serialise_shares(const std::vector<crypto::Shamir::Share>& shares) 
     sodium_memzero(out.data(), out.size());
     return cb;
 }
-// Parse a concatenation of those records back into shares.
+/* Parse a concatenation of those records back into shares. */
 bool parse_shares(std::span<const uint8_t> blob, std::vector<crypto::Shamir::Share>& out) {
     size_t off = 0;
     while (off < blob.size()) {
@@ -43,7 +43,7 @@ bool parse_shares(std::span<const uint8_t> blob, std::vector<crypto::Shamir::Sha
 crypto::Keyring* kr_of(CryptoKeyringHandle kr) {
     return kr ? &kr->kr : nullptr;
 }
-} // namespace
+} /* namespace */
 
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_pq(
     const uint8_t* pt, size_t pt_len, const uint8_t* kem_pub, size_t kem_pub_len,
@@ -62,7 +62,7 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_seal_pq_sntrup(
 CRYPTO_API CryptoBufferResult cipherbird_suite_open_pq(
     const uint8_t* env, size_t env_len, const uint8_t* kem_sec, size_t kem_sec_len,
     const uint8_t* aad, size_t aad_len) try {
-    // Auto-detects ML-KEM vs sntrup761 from the envelope's suite id.
+    /* Auto-detects ML-KEM vs sntrup761 from the envelope's suite id. */
     auto r = crypto::Suite::open_pq(sp(env, env_len), sp(kem_sec, kem_sec_len), opt_sp(aad, aad_len));
     return buf_result(r);
 } CL_FAIL_BUFRES
@@ -86,7 +86,7 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_seal_signed_pq_sntrup(
 CRYPTO_API CryptoBufferResult cipherbird_suite_open_signed_pq(
     const uint8_t* env, size_t env_len, const uint8_t* kem_sec, size_t kem_sec_len,
     const uint8_t* sig_pub, size_t sig_pub_len, const uint8_t* aad, size_t aad_len) try {
-    // Auto-detects ML-KEM vs sntrup761 from the envelope's suite id.
+    /* Auto-detects ML-KEM vs sntrup761 from the envelope's suite id. */
     auto r = crypto::Suite::open_signed_pq(sp(env, env_len), sp(kem_sec, kem_sec_len),
                                            sp(sig_pub, sig_pub_len), opt_sp(aad, aad_len));
     return buf_result(r);
@@ -175,11 +175,10 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_evm_address(
     return buf_result(r);
 } CL_FAIL_BUFRES
 
-// ── Flagship / Fortress — sealed messaging (tier-parameterized) ──────────────
-
-#else  // Suite requires OpenSSL + PQ — ABI-stable stubs otherwise
+/* Flagship / Fortress: sealed messaging (tier-parameterized) */
+#else /* Suite requires OpenSSL + PQ, ABI-stable stubs otherwise */
 static CryptoBufferResult suite_unavailable() {
-    return err_buf("Suite requires OpenSSL + post-quantum support — not compiled in");
+    return err_buf("Suite requires OpenSSL + post-quantum support, not compiled in");
 }
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_pq(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_seal_pq_sntrup(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
@@ -199,7 +198,7 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_seal_threshold(const uint8_t*, si
 CRYPTO_API CryptoBufferResult cipherbird_suite_open_threshold(const uint8_t*, size_t, const uint8_t*, size_t, const uint8_t*, size_t) { return suite_unavailable(); }
 CRYPTO_API CryptoBufferResult cipherbird_suite_evm_address(const uint8_t*, size_t) { return suite_unavailable(); }
 
-#endif // CIPHERBIRD_HAS_OPENSSL && CIPHERBIRD_HAS_PQ
+#endif /* CIPHERBIRD_HAS_OPENSSL && CIPHERBIRD_HAS_PQ */
 
 }
 #endif

@@ -59,7 +59,7 @@ CRYPTO_API CryptoBufferResult cipherbird_session_decrypt(
 
 CRYPTO_API void cipherbird_session_free(CryptoSession h) { delete h; }
 
-#else  // PQ disabled — ABI-stable stubs
+#else /* PQ disabled, ABI-stable stubs */
 CRYPTO_API CryptoKeyPair cipherbird_session_generate_prekey(void) { return {}; }
 CRYPTO_API CryptoSession cipherbird_session_initiate(const uint8_t*, size_t, char** e) { if (e) *e = dup_err_cstr("PQ not enabled"); return nullptr; }
 CRYPTO_API CryptoBufferResult cipherbird_session_handshake(CryptoSession) { return err_buf("PQ not enabled"); }

@@ -190,7 +190,7 @@ flowchart TB
     hl["Constructions<br/>Vault, MolecularVault, Flagship/Fortress sealed messaging<br/>Keyring, Noise XX, Shamir, media entropy"]
     safe["Result monad, SecureBuffer (mlock + zeroize), constant-time"]
   end
-  core --> abi["C ABI, bridge/cipherbird_c.h / .cpp<br/>libcipherbird_c, 127 functions, exception-isolated"]
+  core --> abi["C ABI, bridge/cipherbird_c.h / .cpp<br/>libcipherbird_c, 390 functions, exception-isolated"]
   abi --> ffi{{"FFI boundary (caller's concern)"}}
   ffi --> go["Go<br/>(cgo)"]
   ffi --> dart["Dart /<br/>Flutter"]

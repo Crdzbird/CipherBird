@@ -108,7 +108,7 @@ CRYPTO_API int cipherbird_bbs_proof_verify(
 #endif
 } CL_FAIL_INT
 
-// ── BBS pseudonyms + blind issuance ──────────────────────────────────────────
+/* BBS pseudonyms + blind issuance */
 CRYPTO_API CryptoBufferResult cipherbird_bbs_commit_with_nym(
     const uint8_t* const* committed_msgs, const size_t* committed_lens, size_t committed_count,
     const uint8_t* const* prover_nyms, const size_t* nym_lens, size_t nym_count,

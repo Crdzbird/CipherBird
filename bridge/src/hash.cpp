@@ -88,7 +88,7 @@ CRYPTO_API CryptoBufferResult cipherbird_argon2id_hash_str(const char* password,
     buf.data = static_cast<uint8_t*>(std::malloc(buf.len + 1));
     if (!buf.data) { buf.len = 0; return { buf, dup_err_cstr("internal error") }; }
     std::memcpy(buf.data, s.data(), buf.len);
-    buf.data[buf.len] = 0; // null terminate
+    buf.data[buf.len] = 0;
     return { buf, nullptr };
 } CL_FAIL_BUFRES
 

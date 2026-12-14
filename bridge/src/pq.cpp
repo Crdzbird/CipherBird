@@ -118,7 +118,7 @@ CRYPTO_API CryptoBufferResult cipherbird_hybrid_kem_decapsulate(
 #endif
 } CL_FAIL_BUFRES
 
-// ── Hybrid KEM (X25519 + sntrup761) ─────────────────────────────────────────
+/* Hybrid KEM (X25519 + sntrup761) */
 #ifdef CIPHERBIRD_HAS_NATIVE_COMBINERS
 CRYPTO_API CryptoKeyPair cipherbird_sntrup_x25519_keygen(void) try {
 #ifdef CIPHERBIRD_HAS_PQ
