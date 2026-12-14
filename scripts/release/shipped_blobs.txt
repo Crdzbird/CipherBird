@@ -8,3 +8,4 @@ bridge/bindings/cipherbird/assets/cipherbird.js
 bridge/bindings/cipherbird_dart/lib/assets/cipherbird.wasm
 bridge/bindings/cipherbird_dart/lib/assets/cipherbird.js
 bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib
+bridge/bindings/cipherbird-node/prebuilds/darwin-arm64/libcipherbird.dylib

@@ -44,6 +44,11 @@ jobs:
             --json conclusion,status --jq 'map(select(.status=="completed")) | .[0].conclusion // "missing"')"
           echo "CI for $RELEASE_TAG ($sha): $conclusion"
           test "$conclusion" = "success"
+      - name: Require the tag to name the package version
+        run: |
+          test "${RELEASE_TAG#v}" = "$(cat VERSION)" \
+            || { echo "tag $RELEASE_TAG does not match VERSION $(cat VERSION)" >&2; exit 1; }
+          python3 scripts/release/versions.py check
       - name: Require an attestation for every shipped binary
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,6 +82,7 @@ jobs:
           cp bridge/bindings/cipherbird/assets/cipherbird.wasm dist/cipherbird.wasm
           cp bridge/bindings/cipherbird/assets/cipherbird.js dist/cipherbird.js
           cp bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib dist/libcipherbird-darwin-arm64.dylib
+          cp bridge/cipherbird_c.h dist/cipherbird_c.h
       - name: Stage the pinned desktop engines under their asset names
         env:
           GH_TOKEN: ${{ github.token }}

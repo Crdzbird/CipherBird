@@ -286,3 +286,25 @@ jobs:
           cd bridge/bindings/cipherbird_dart && dart pub get
           dart test -p chrome
           dart test -p chrome -c dart2wasm
+
+  release_hygiene:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Every package states the version in VERSION
+        run: python3 scripts/release/versions.py check
+      - name: Every shipped engine is committed
+        run: |
+          status=0
+          while IFS= read -r blob; do
+            [ -z "$blob" ] && continue
+            test -s "$blob" || { echo "missing $blob" >&2; status=1; }
+          done < scripts/release/shipped_blobs.txt
+          exit $status
+      - name: The bundled frameworks carry the current C header
+        run: |
+          status=0
+          while IFS= read -r copy; do
+            cmp -s "$copy" bridge/cipherbird_c.h || { echo "stale $copy: run scripts/release/import_engines.sh" >&2; status=1; }
+          done < <(find bridge/bindings -path '*.xcframework/*' -name cipherbird_c.h)
+          exit $status

@@ -26,16 +26,27 @@ case "$(uname -s)" in Darwin) OS=darwin; EXT=dylib;; Linux) OS=linux; EXT=so;; *
 case "$(uname -m)" in arm64|aarch64) ARCH=arm64;; x86_64) ARCH=x64;; *) ARCH="$(uname -m)";; esac
 RID="osx-$ARCH"; [ "$OS" = linux ] && RID="linux-$ARCH"
 
-copy() { mkdir -p "$(dirname "$1")"; cp "$2" "$1"; echo "   → ${1#"$ROOT"/}"; }
+# A path in scripts/release/shipped_blobs.txt holds an engine attested by the
+# Engines workflow (scripts/release/import_engines.sh writes it). A local
+# build never replaces one: the repository ships CI output only.
+ATTESTED="$ROOT/scripts/release/shipped_blobs.txt"
+copy() {
+  local rel="${1#"$ROOT"/}"
+  if grep -qxF "$rel" "$ATTESTED"; then
+    echo "   kept $rel (attested; import_engines.sh replaces it)"
+    return 0
+  fi
+  mkdir -p "$(dirname "$1")"; cp "$2" "$1"; echo "   wrote $rel"
+}
 
 echo "== refreshing bundled dylibs ($OS-$ARCH) =="
-copy "$B/cipherbird-node/prebuilds/$OS-$ARCH/libcipherbird.$EXT"            "$DYLIB"
-copy "$B/cipherbird-python/cipherbird/_native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
-copy "$B/cipherbird-ruby/lib/cipherbird/native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
-copy "$B/cipherbird-rust/native/$OS-$ARCH/libcipherbird.$EXT"             "$DYLIB"
-copy "$B/cipherbird-jvm/native/$OS-$ARCH/libcipherbird.$EXT"              "$DYLIB"
-copy "$B/cipherbird-dotnet/runtimes/$RID/native/libcipherbird.$EXT"       "$DYLIB"
-copy "$B/cipherbird_dart/native/$OS-$ARCH/libcipherbird.$EXT"                       "$DYLIB"  # standalone Dart
+copy "$ROOT/$B/cipherbird-node/prebuilds/$OS-$ARCH/libcipherbird.$EXT"            "$DYLIB"
+copy "$ROOT/$B/cipherbird-python/cipherbird/_native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
+copy "$ROOT/$B/cipherbird-ruby/lib/cipherbird/native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
+copy "$ROOT/$B/cipherbird-rust/native/$OS-$ARCH/libcipherbird.$EXT"             "$DYLIB"
+copy "$ROOT/$B/cipherbird-jvm/native/$OS-$ARCH/libcipherbird.$EXT"              "$DYLIB"
+copy "$ROOT/$B/cipherbird-dotnet/runtimes/$RID/native/libcipherbird.$EXT"       "$DYLIB"
+copy "$ROOT/$B/cipherbird_dart/native/$OS-$ARCH/libcipherbird.$EXT"                       "$DYLIB"  # standalone Dart
 
 # Rust links the bundled library by name at build time, so the copy must carry
 # its own file name as its install name (macOS) or soname (Linux).
@@ -50,8 +61,8 @@ else
 fi
 
 echo "== vendoring Go static archive + header (self-contained go get) =="
-copy "$B/go/cipherbird/native/libcipherbird.a" "$STATIC"
-copy "$B/go/cipherbird/native/cipherbird_c.h"    "$HDR"
+copy "$ROOT/$B/go/cipherbird/native/libcipherbird.a" "$STATIC"
+copy "$ROOT/$B/go/cipherbird/native/cipherbird_c.h"    "$HDR"
 
 # Refresh the macOS slice of any xcframework (Swift SPM / Flutter macOS). iOS and
 # Android slices are rebuilt by `make ios` / `make android` (need those SDKs).
