@@ -3,17 +3,15 @@
  * zstd 1.6.0's single-file decompressor) behind an output bound and a
  * frame-by-frame policy check.
  *
- * Included once, at the end of cipherbird_c.cpp, so that every build of the
- * engine (CMake, the self-contained and static scripts, Emscripten) compiles
- * it without a second translation unit. zstd's macros stay confined to the
- * tail of that file. zstd_names.h gives zstd's C symbols a cbzstd_ prefix and
- * the rest compile with C++ linkage, so the static engines export no symbol a
- * separately linked zstd also defines.
+ * A translation unit of its own, so zstd's macros reach no other part of the
+ * bridge. It compiles as C++, as every engine build compiles the bridge with
+ * a C++ driver (em++ and g++ would compile a .c file as C++ too); zstd_names.h
+ * gives zstd's C symbols a cbzstd_ prefix, so a static engine defines no
+ * symbol that a separately linked zstd also defines.
  */
-#ifndef CIPHERBIRD_ZSTD_HPP
-#define CIPHERBIRD_ZSTD_HPP
+#include "internal.hpp"
 
-#include "../third_party/zstd/zstd_names.h"
+#include "../../third_party/zstd/zstd_names.h"
 
 #if defined(__GNUC__) || defined(__clang__)
 #  define ZSTDLIB_VISIBLE __attribute__((visibility("hidden")))
@@ -31,7 +29,7 @@
 #  pragma GCC diagnostic push
 #  pragma GCC diagnostic ignored "-Wunused-function"
 #endif
-#include "../third_party/zstd/zstddeclib.c"
+#include "../../third_party/zstd/zstddeclib.c"
 #if defined(__clang__)
 #  pragma clang diagnostic pop
 #elif defined(__GNUC__)
@@ -221,5 +219,3 @@ CRYPTO_API int cipherbird_zstd_decompress(const uint8_t* src, size_t src_len,
 }
 
 }
-
-#endif

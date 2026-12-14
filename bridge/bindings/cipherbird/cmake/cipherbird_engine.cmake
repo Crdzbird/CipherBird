@@ -89,7 +89,7 @@ function(cipherbird_engine_mode out repository)
     set(mode "$ENV{CIPHERBIRD_ENGINE}")
   endif()
   if(mode STREQUAL "" OR mode STREQUAL "auto")
-    if(EXISTS "${repository}/bridge/cipherbird_c.cpp")
+    if(EXISTS "${repository}/bridge/src/internal.hpp")
       set(mode source)
     else()
       set(mode download)
@@ -105,11 +105,10 @@ endfunction()
 function(cipherbird_engine_inputs repository platform out)
   file(GLOB_RECURSE inputs
     "${repository}/include/*.hpp" "${repository}/include/*.h"
-    "${repository}/third_party/zstd/*"
+    "${repository}/third_party/zstd/*" "${repository}/bridge/src/*"
     "${repository}/scripts/lib/*" "${repository}/scripts/${platform}/*")
   list(APPEND inputs
-    "${repository}/bridge/cipherbird_c.cpp" "${repository}/bridge/cipherbird_c.h"
-    "${repository}/bridge/cipherbird_zstd.hpp" "${repository}/CMakeLists.txt")
+    "${repository}/bridge/cipherbird_c.h" "${repository}/CMakeLists.txt")
   set(${out} "${inputs}" PARENT_SCOPE)
 endfunction()
 
@@ -139,7 +138,7 @@ function(cipherbird_resolve_engine platform asset file_name out)
     return()
   endif()
 
-  if(NOT EXISTS "${repository}/bridge/cipherbird_c.cpp")
+  if(NOT EXISTS "${repository}/bridge/src/internal.hpp")
     message(FATAL_ERROR "cipherbird: CIPHERBIRD_ENGINE=source, but no CipherBird sources at ${repository}")
   endif()
   cipherbird_engine_inputs("${repository}" "${platform}" inputs)

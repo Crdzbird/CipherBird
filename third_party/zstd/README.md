@@ -29,11 +29,11 @@ Regenerate (after downloading the release tarball from the URL above):
 third_party/zstd/update.sh /path/to/zstd-1.6.0.tar.gz
 ```
 
-How it is built: `bridge/cipherbird_zstd.hpp` includes `zstd_names.h` and
-then `zstddeclib.c` at the end of `bridge/cipherbird_c.cpp`, so every build of
-the engine (CMake on every platform, the self-contained and static archive
-scripts, the iOS, watchOS and Android slices, Emscripten) compiles it with no
-build change. The decoder's settings are zstd's own for the single-file
+How it is built: `bridge/src/zstd.cpp`, a translation unit of its own,
+includes `zstd_names.h` and then `zstddeclib.c`, so every build of the engine
+(CMake on every platform, the self-contained and static archive scripts, the
+iOS, watchOS and Android slices, Emscripten) compiles it with the rest of
+`bridge/src`, and zstd's macros reach no other file. The decoder's settings are zstd's own for the single-file
 decoder: no legacy formats, no assembly, no tracing, error strings stripped.
 Its C symbols carry the `cbzstd_` prefix and are hidden, so the shared engines
 export only `cipherbird_*` and the static engines (the XCFramework, the Go

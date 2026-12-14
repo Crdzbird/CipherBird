@@ -133,6 +133,11 @@ endif()
 add_library(cipherbird INTERFACE)
 add_library(crypto::cipherbird ALIAS cipherbird)
 
+# The C ABI bridge: one translation unit per feature under bridge/src. Every
+# file guards itself by the feature macros of the profile, so each profile
+# compiles the same list; the platform scripts glob the same directory.
+file(GLOB CIPHERBIRD_BRIDGE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bridge/src/*.cpp)
+
 target_include_directories(cipherbird INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
@@ -317,9 +322,9 @@ if(CIPHERBIRD_BUILD_TESTS)
     foreach(_n ${_EXCLUDED_TESTS})
         list(REMOVE_ITEM TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${_n}.cpp)
     endforeach()
-    # The C ABI translation unit is compiled into the test binary with the
+    # The C ABI translation units are compiled into the test binary with the
     # testing hook enabled so its failure paths can be exercised.
-    add_executable(cipherbird_tests ${TEST_SOURCES} bridge/cipherbird_c.cpp)
+    add_executable(cipherbird_tests ${TEST_SOURCES} ${CIPHERBIRD_BRIDGE_SOURCES})
     target_compile_definitions(cipherbird_tests PRIVATE CIPHERBIRD_TESTING=1
         CIPHERBIRD_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
     target_include_directories(cipherbird_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/bridge)
@@ -377,9 +382,9 @@ endif()
 option(CIPHERBIRD_BUILD_BRIDGE "Build C FFI library" ON)
 if(CIPHERBIRD_BUILD_BRIDGE)
     if(CIPHERBIRD_STATIC)
-        add_library(cipherbird_c STATIC bridge/cipherbird_c.cpp)
+        add_library(cipherbird_c STATIC ${CIPHERBIRD_BRIDGE_SOURCES})
     else()
-        add_library(cipherbird_c SHARED bridge/cipherbird_c.cpp)
+        add_library(cipherbird_c SHARED ${CIPHERBIRD_BRIDGE_SOURCES})
     endif()
 
     target_include_directories(cipherbird_c PRIVATE

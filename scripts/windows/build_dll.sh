@@ -183,11 +183,15 @@ OQS_LINK="$BUILD_ROOT/liboqs-noexport.a"
 # std::string move constructor undefined in a -static link. Per-function
 # sections with --gc-sections still drop what the C ABI does not reach.
 DLL="$OUT/cipherbird.dll"
-log "Linking cipherbird.dll against the pinned Windows dependency set"
-"$CXX" -std=c++20 -O2 -shared $SECTION_CFLAGS \
+source "$REPO_ROOT/scripts/lib/bridge.sh"
+log "Compiling the C ABI bridge"
+compile_bridge "$OUT/obj-shared" "$CXX" -std=c++20 -O2 $SECTION_CFLAGS \
     $FEATURE_DEFS -DCIPHERBIRD_BUILD_SHARED -DSODIUM_STATIC -DSECP256K1_STATIC \
     -I "$REPO_ROOT/include" -I "$PREFIX/include" \
-    "$REPO_ROOT/bridge/cipherbird_c.cpp" \
+    || die "compiling the C ABI bridge failed"
+log "Linking cipherbird.dll against the pinned Windows dependency set"
+"$CXX" -shared \
+    "${BRIDGE_OBJECTS[@]}" \
     "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$OQS_LINK" \
     "$PREFIX/lib/libcrypto.a" "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a" \
     -static -static-libgcc -static-libstdc++ -Wl,--no-insert-timestamp -Wl,--gc-sections -lws2_32 -lcrypt32 -lbcrypt -ladvapi32 -luser32 \
@@ -208,17 +212,17 @@ echo "imports: $(echo "$IMPORTS" | tr '\n' ' ')"
 echo "Built $DLL ($SYMS exports, $(du -h "$DLL" | cut -f1))"
 
 [[ "${1:-}" == "--with-static" ]] || exit 0
-OBJ="$OUT/cipherbird_c.o"
 ARCHIVE="$OUT/libcipherbird_c.a"
-"$CXX" -std=c++20 -O2 -c $SECTION_CFLAGS \
+compile_bridge "$OUT/obj-static" "$CXX" -std=c++20 -O2 $SECTION_CFLAGS \
     $FEATURE_DEFS -DCIPHERBIRD_STATIC -DSODIUM_STATIC -DSECP256K1_STATIC \
     -I "$REPO_ROOT/include" -I "$PREFIX/include" \
-    "$REPO_ROOT/bridge/cipherbird_c.cpp" -o "$OBJ" > "$OUT/static.log" 2>&1 \
-    || { cat "$OUT/static.log"; die "compiling the static archive object failed"; }
+    || die "compiling the static archive objects failed"
 rm -f "$ARCHIVE"
 {
     echo "create $(winpath "$ARCHIVE")"
-    echo "addmod $(winpath "$OBJ")"
+    for obj in "${BRIDGE_OBJECTS[@]}"; do
+        echo "addmod $(winpath "$obj")"
+    done
     for dep in "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$OQS_LINK" "$PREFIX/lib/libcrypto.a" \
                "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a"; do
         echo "addlib $(winpath "$dep")"
@@ -226,7 +230,7 @@ rm -f "$ARCHIVE"
     echo "save"
     echo "end"
 } | "$AR" -M
-rm -f "$OBJ"
+rm -rf "$OUT/obj-static"
 "$STRIP" --strip-debug "$ARCHIVE"
 ASYMS="$("$(tool nm)" --defined-only "$ARCHIVE" 2>/dev/null | grep -c ' T cipherbird_' || true)"
 [[ "$ASYMS" == "$HDR" ]] || die "archive defines $ASYMS C ABI functions, header has $HDR"

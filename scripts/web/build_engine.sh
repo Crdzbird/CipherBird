@@ -15,13 +15,14 @@ DEFS="-DCIPHERBIRD_BUILD_SHARED $FEATURE_DEFS"
 # because wasm-opt then also optimises the dependencies' crypto. Memory starts
 # at 16 MB and grows on demand up to 4 GB (Argon2id at 1 GiB still fits).
 log "Compiling the engine"
-em++ -std=c++20 -Os ${CIPHERBIRD_WASM_FLAGS:-} -fwasm-exceptions $DEFS -I "$REPO_ROOT/include" -I "$PREFIX/include" \
-    -c "$REPO_ROOT/bridge/cipherbird_c.cpp" -o "$BUILD_ROOT/cipherbird_c.o" > "$BUILD_ROOT/engine.log" 2>&1 \
-    || { tail -40 "$BUILD_ROOT/engine.log"; die "engine compile failed"; }
+source "$REPO_ROOT/scripts/lib/bridge.sh"
+compile_bridge "$BUILD_ROOT/engine$PROFILE_SUFFIX" em++ -std=c++20 -Os ${CIPHERBIRD_WASM_FLAGS:-} -fwasm-exceptions $DEFS \
+    -I "$REPO_ROOT/include" -I "$PREFIX/include" \
+    || die "engine compile failed"
 emcc -Os ${CIPHERBIRD_WASM_FLAGS:-} -I "$REPO_ROOT/bridge" -c "$GEN/cipherbird_wrappers.c" -o "$BUILD_ROOT/wrappers.o" > "$BUILD_ROOT/wrappers.log" 2>&1 \
     || { tail -40 "$BUILD_ROOT/wrappers.log"; die "wrapper compile failed"; }
 log "Linking cipherbird.wasm"
-em++ -O3 ${CIPHERBIRD_WASM_FLAGS:-} -fwasm-exceptions "$BUILD_ROOT/cipherbird_c.o" "$BUILD_ROOT/wrappers.o" \
+em++ -O3 ${CIPHERBIRD_WASM_FLAGS:-} -fwasm-exceptions "${BRIDGE_OBJECTS[@]}" "$BUILD_ROOT/wrappers.o" \
     "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$PREFIX/lib/liboqs.a" \
     "$PREFIX/lib/libcrypto.a" "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a" \
     --no-entry \

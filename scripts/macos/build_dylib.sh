@@ -15,12 +15,16 @@ for lib in libsodium libblake3 liboqs libcrypto libblst libsecp256k1; do
 done
 OUT="$REPO_ROOT/build/desktop$PROFILE_SUFFIX"
 mkdir -p "$OUT"
-log "Linking libcipherbird_c.dylib against the pinned macosx dependency set"
-$(arch_clangxx "$SLICE" arm64) -std=c++20 -Os -dynamiclib \
+source "$REPO_ROOT/scripts/lib/bridge.sh"
+log "Compiling the C ABI bridge"
+compile_bridge "$OUT/obj" $(arch_clangxx "$SLICE" arm64) -std=c++20 -Os \
     $FEATURE_DEFS -DCIPHERBIRD_BUILD_SHARED \
     -I "$REPO_ROOT/include" -I "$DEPS/include" \
+    || die "compiling the C ABI bridge failed"
+log "Linking libcipherbird_c.dylib against the pinned macosx dependency set"
+$(arch_clangxx "$SLICE" arm64) -dynamiclib \
     -install_name "@rpath/libcipherbird_c.dylib" \
-    "$REPO_ROOT/bridge/cipherbird_c.cpp" \
+    "${BRIDGE_OBJECTS[@]}" \
     "$DEPS/lib/libsodium.a" "$DEPS/lib/libblake3.a" "$DEPS/lib/liboqs.a" \
     "$DEPS/lib/libcrypto.a" "$DEPS/lib/libblst.a" "$DEPS/lib/libsecp256k1.a" \
     -framework Security -framework Foundation \

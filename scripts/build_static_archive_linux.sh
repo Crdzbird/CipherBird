@@ -101,19 +101,20 @@ if [ ! -f "$SECP_A" ]; then
     cmake --install "$HOST/secp-build" >/dev/null
 fi
 
-# 6. Compile the C-ABI bridge to an object (no link), mirroring the macOS flags.
-clang++ -std=c++20 -O2 -fPIC -c \
+# 6. Compile the C-ABI bridge to objects (no link), one per feature,
+#    mirroring the macOS flags.
+source scripts/lib/bridge.sh
+compile_bridge "$OUT/obj" clang++ -std=c++20 -O2 -fPIC \
     -DCIPHERBIRD_HAS_BLAKE3=1 -DCIPHERBIRD_HAS_PQ=1 -DCIPHERBIRD_HAS_SODIUM_CRYPTO=1 -DCIPHERBIRD_HAS_STEGO=1 -DCIPHERBIRD_HAS_MEDIA_ENTROPY=1 -DCIPHERBIRD_HAS_NATIVE_COMBINERS=1 -DCIPHERBIRD_HAS_BLS=1 \
     -DCIPHERBIRD_HAS_OPENSSL=1 -DCIPHERBIRD_HAS_SECP256K1=1 \
-    -I include -I "$DEPS/include" \
-    bridge/cipherbird_c.cpp -o "$OUT/cipherbird_c.o"
+    -I include -I "$DEPS/include"
 
-# 7. Merge the object + every dependency archive into one static library. GNU ar
-#    has no libtool, so use an MRI script (addmod object, addlib archives).
+# 7. Merge the objects + every dependency archive into one static library. GNU
+#    ar has no libtool, so use an MRI script (addmod objects, addlib archives).
 rm -f "$OUT/libcipherbird_c.a"
 ar -M <<EOF
 create $OUT/libcipherbird_c.a
-addmod $OUT/cipherbird_c.o
+$(printf 'addmod %s\n' "${BRIDGE_OBJECTS[@]}")
 addlib $SODIUM_A
 addlib $BLAKE3_A
 addlib $OQS_A
@@ -123,5 +124,5 @@ addlib $SECP_A
 save
 end
 EOF
-rm -f "$OUT/cipherbird_c.o"
+rm -rf "$OUT/obj"
 echo "→ $OUT/libcipherbird_c.a ($(du -h "$OUT/libcipherbird_c.a" | cut -f1), self-contained)"

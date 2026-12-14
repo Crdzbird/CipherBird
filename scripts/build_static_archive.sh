@@ -58,22 +58,23 @@ if [ ! -f "$BLAKE3_A" ]; then
     cmake --build build/host-deps/blake3-build >/dev/null
 fi
 
-# 2. Compile the bridge to an object file (no link). Same exploit-mitigation
-#    flags as the CMake shared-lib build (portable subset for the host arch).
-clang++ -std=c++20 -O2 -fPIC -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -c \
+# 2. Compile the bridge to object files (no link), one per feature. Same
+#    exploit-mitigation flags as the CMake shared-lib build (portable subset
+#    for the host arch).
+source scripts/lib/bridge.sh
+compile_bridge "$OUT/obj" clang++ -std=c++20 -O2 -fPIC -fstack-protector-strong -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 \
     -DCIPHERBIRD_HAS_BLAKE3=1 -DCIPHERBIRD_HAS_PQ=1 $PROFILE_DEFS -DCIPHERBIRD_HAS_BLS=1 \
     -DCIPHERBIRD_HAS_OPENSSL=1 -DCIPHERBIRD_HAS_SECP256K1=1 \
-    -I include -I "$OSSL_INC" -I /opt/homebrew/include -I "$SECP/include" \
-    bridge/cipherbird_c.cpp -o "$OUT/cipherbird_c.o"
+    -I include -I "$OSSL_INC" -I /opt/homebrew/include -I "$SECP/include"
 
-# 3. Merge the object + every dependency archive into one static library.
+# 3. Merge the objects + every dependency archive into one static library.
 #    libtool -static dedups and merges archives + objects on macOS.
 libtool -static -o "$OUT/libcipherbird_c.a" \
-    "$OUT/cipherbird_c.o" \
+    "${BRIDGE_OBJECTS[@]}" \
     "$BREW_LIB/libsodium.a" "$BLAKE3_A" "$BREW_LIB/liboqs.a" \
     "$LIBCRYPTO_A" "$BREW_LIB/libblst.a" "$SECP/lib/libsecp256k1.a" \
     2>/dev/null
 
-rm -f "$OUT/cipherbird_c.o"
+rm -rf "$OUT/obj"
 SIZE="$(du -h "$OUT/libcipherbird_c.a" | cut -f1)"
 echo "-> $OUT/libcipherbird_c.a ($SIZE, self-contained, $PROFILE profile)"
