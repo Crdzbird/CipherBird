@@ -1,6 +1,44 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry18 = {
+  'cipherbird_box_decrypt':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> senderPub,
+        int spubLen,
+        Pointer<NativeType> recipientSec,
+        int rsecLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_box_decrypt',
+        [
+          ciphertext.address.toJS,
+          ctLen.toJS,
+          senderPub.address.toJS,
+          spubLen.toJS,
+          recipientSec.address.toJS,
+          rsecLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_sealedbox_encrypt':
+      (
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> recipientPub,
+        int rpubLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_sealedbox_encrypt',
+        [
+          plaintext.address.toJS,
+          ptLen.toJS,
+          recipientPub.address.toJS,
+          rpubLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_sealedbox_decrypt':
       (
         Pointer<NativeType> ciphertext,
@@ -37,56 +75,5 @@ final Map<String, Function> _registry18 = {
           entropy.address.toJS,
           kdfPreset.toJS,
         ]),
-      ),
-  'cipherbird_vault_seal':
-      (
-        Pointer<NativeType> vault,
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> aad,
-        Pointer<NativeType> outError,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_vault_seal',
-        [
-          vault.address.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          aad.address.toJS,
-          outError.address.toJS,
-        ],
-        CipherBirdPacket.size,
-        CipherBirdPacket._new,
-      ),
-  'cipherbird_vault_seal_boosted':
-      (
-        Pointer<NativeType> vault,
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> aad,
-        Pointer<NativeType> boost,
-        Pointer<NativeType> outError,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_vault_seal_boosted',
-        [
-          vault.address.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          aad.address.toJS,
-          boost.address.toJS,
-          outError.address.toJS,
-        ],
-        CipherBirdPacket.size,
-        CipherBirdPacket._new,
-      ),
-  'cipherbird_vault_open':
-      (
-        Pointer<NativeType> vault,
-        Pointer<NativeType> packet,
-        Pointer<NativeType> aad,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_vault_open',
-        [vault.address.toJS, packet.address.toJS, aad.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
       ),
 };

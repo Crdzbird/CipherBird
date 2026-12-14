@@ -1,6 +1,51 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry23 = {
+  'cipherbird_blake3_keyed':
+      (
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> key,
+        int keyLen,
+        int outLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_blake3_keyed',
+        [
+          msg.address.toJS,
+          msgLen.toJS,
+          key.address.toJS,
+          keyLen.toJS,
+          outLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_blake3_derive_key':
+      (
+        Pointer<NativeType> context,
+        Pointer<NativeType> ikm,
+        int ikmLen,
+        int outLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_blake3_derive_key',
+        [context.address.toJS, ikm.address.toJS, ikmLen.toJS, outLen.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_blake3_hasher_create': (Pointer<NativeType> key, int keyLen) =>
+      Pointer<Void>._(
+        WebEngine.current.callInt('_cbw_cipherbird_blake3_hasher_create', [
+          key.address.toJS,
+          keyLen.toJS,
+        ]),
+      ),
+  'cipherbird_blake3_hasher_update':
+      (Pointer<NativeType> h, Pointer<NativeType> data, int len) =>
+          WebEngine.current.callInt('_cbw_cipherbird_blake3_hasher_update', [
+            h.address.toJS,
+            data.address.toJS,
+            len.toJS,
+          ]),
   'cipherbird_blake3_hasher_finalize': (Pointer<NativeType> h, int outLen) =>
       WebEngine.current.callStruct(
         '_cbw_cipherbird_blake3_hasher_finalize',
@@ -46,42 +91,4 @@ final Map<String, Function> _registry23 = {
             CipherBirdBufferResult.size,
             CipherBirdBufferResult._new,
           ),
-  'cipherbird_noise_handshake_finished': (Pointer<NativeType> h) => WebEngine
-      .current
-      .callInt('_cbw_cipherbird_noise_handshake_finished', [h.address.toJS]),
-  'cipherbird_noise_handshake_hash': (Pointer<NativeType> h) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_handshake_hash',
-        [h.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_remote_static': (Pointer<NativeType> h) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_remote_static',
-        [h.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_split': (Pointer<NativeType> h) => WebEngine.current
-      .callInt('_cbw_cipherbird_noise_split', [h.address.toJS]),
-  'cipherbird_noise_encrypt':
-      (
-        Pointer<NativeType> h,
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> ad,
-        int adLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_encrypt',
-        [
-          h.address.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          ad.address.toJS,
-          adLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
 };

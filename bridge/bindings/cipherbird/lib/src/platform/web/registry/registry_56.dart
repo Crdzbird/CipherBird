@@ -1,71 +1,57 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry56 = {
-  'cipherbird_hpke_setup_r_kem':
-      (
-        int kem,
-        int kdf,
-        int aead,
-        int mode,
-        Pointer<NativeType> enc,
-        int encLen,
-        Pointer<NativeType> skR,
-        int skRLen,
-        Pointer<NativeType> info,
-        int infoLen,
-        Pointer<NativeType> psk,
-        int pskLen,
-        Pointer<NativeType> pskId,
-        int pskIdLen,
-        Pointer<NativeType> pkS,
-        int pkSLen,
-        Pointer<NativeType> outError,
-      ) => Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_hpke_setup_r_kem', [
-          kem.toJS,
-          kdf.toJS,
-          aead.toJS,
-          mode.toJS,
-          enc.address.toJS,
-          encLen.toJS,
-          skR.address.toJS,
-          skRLen.toJS,
-          info.address.toJS,
-          infoLen.toJS,
-          psk.address.toJS,
-          pskLen.toJS,
-          pskId.address.toJS,
-          pskIdLen.toJS,
-          pkS.address.toJS,
-          pkSLen.toJS,
-          outError.address.toJS,
-        ]),
+  'cipherbird_xwing_keypair_from_seed':
+      (Pointer<NativeType> seed, int seedLen) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_xwing_keypair_from_seed',
+        [seed.address.toJS, seedLen.toJS],
+        CipherBirdKeyPair.size,
+        CipherBirdKeyPair._new,
       ),
-  'cipherbird_suite2_seal':
+  'cipherbird_xwing_encapsulate':
       (
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> recipientKemPublic,
-        int rpkLen,
-        Pointer<NativeType> signerSigSecret,
-        int sskLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-        int suite,
+        Pointer<NativeType> publicKey,
+        int pkLen,
+        Pointer<NativeType> outError,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite2_seal',
+        '_cbw_cipherbird_xwing_encapsulate',
+        [publicKey.address.toJS, pkLen.toJS, outError.address.toJS],
+        CipherBirdKemEncapsResult.size,
+        CipherBirdKemEncapsResult._new,
+      ),
+  'cipherbird_xwing_decapsulate':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> secretKey,
+        int skLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_xwing_decapsulate',
         [
-          plaintext.address.toJS,
-          ptLen.toJS,
-          recipientKemPublic.address.toJS,
-          rpkLen.toJS,
-          signerSigSecret.address.toJS,
-          sskLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          suite.toJS,
+          ciphertext.address.toJS,
+          ctLen.toJS,
+          secretKey.address.toJS,
+          skLen.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
+  'cipherbird_hpke_kem_available': (int kem) => WebEngine.current.callInt(
+    '_cbw_cipherbird_hpke_kem_available',
+    [kem.toJS],
+  ),
+  'cipherbird_hpke_keygen_kem': (int kem) => WebEngine.current.callStruct(
+    '_cbw_cipherbird_hpke_keygen_kem',
+    [kem.toJS],
+    CipherBirdKeyPair.size,
+    CipherBirdKeyPair._new,
+  ),
+  'cipherbird_hpke_derive_keypair_kem':
+      (int kem, Pointer<NativeType> ikm, int ikmLen) =>
+          WebEngine.current.callStruct(
+            '_cbw_cipherbird_hpke_derive_keypair_kem',
+            [kem.toJS, ikm.address.toJS, ikmLen.toJS],
+            CipherBirdKeyPair.size,
+            CipherBirdKeyPair._new,
+          ),
 };

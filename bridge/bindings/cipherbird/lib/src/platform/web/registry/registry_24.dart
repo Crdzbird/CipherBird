@@ -1,6 +1,44 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry24 = {
+  'cipherbird_noise_handshake_finished': (Pointer<NativeType> h) => WebEngine
+      .current
+      .callInt('_cbw_cipherbird_noise_handshake_finished', [h.address.toJS]),
+  'cipherbird_noise_handshake_hash': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_noise_handshake_hash',
+        [h.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_noise_remote_static': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_noise_remote_static',
+        [h.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_noise_split': (Pointer<NativeType> h) => WebEngine.current
+      .callInt('_cbw_cipherbird_noise_split', [h.address.toJS]),
+  'cipherbird_noise_encrypt':
+      (
+        Pointer<NativeType> h,
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> ad,
+        int adLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_noise_encrypt',
+        [
+          h.address.toJS,
+          plaintext.address.toJS,
+          ptLen.toJS,
+          ad.address.toJS,
+          adLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_noise_decrypt':
       (
         Pointer<NativeType> h,
@@ -44,44 +82,4 @@ final Map<String, Function> _registry24 = {
       ),
   'cipherbird_noise_free': (Pointer<NativeType> h) => WebEngine.current
       .callVoid('_cbw_cipherbird_noise_free', [h.address.toJS]),
-  'cipherbird_hmac_sha256':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> key,
-        int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_hmac_sha256',
-        [msg.address.toJS, msgLen.toJS, key.address.toJS, keyLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_hmac_sha256_verify':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> mac,
-        int macLen,
-        Pointer<NativeType> key,
-        int keyLen,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_hmac_sha256_verify', [
-        msg.address.toJS,
-        msgLen.toJS,
-        mac.address.toJS,
-        macLen.toJS,
-        key.address.toJS,
-        keyLen.toJS,
-      ]),
-  'cipherbird_hkdf_extract':
-      (
-        Pointer<NativeType> salt,
-        int saltLen,
-        Pointer<NativeType> ikm,
-        int ikmLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_hkdf_extract',
-        [salt.address.toJS, saltLen.toJS, ikm.address.toJS, ikmLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
 };

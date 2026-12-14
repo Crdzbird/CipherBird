@@ -5,6 +5,10 @@ final Map<String, Function> _registry01 = {
       .callVoid('_cbw_cipherbird_buffer_free', [buf.address.toJS]),
   'cipherbird_str_free': (Pointer<NativeType> str) => WebEngine.current
       .callVoid('_cbw_cipherbird_str_free', [str.address.toJS]),
+  'cipherbird_result_free': (Pointer<NativeType> r) => WebEngine.current
+      .callVoid('_cbw_cipherbird_result_free', [r.address.toJS]),
+  'cipherbird_buffer_result_free': (Pointer<NativeType> r) => WebEngine.current
+      .callVoid('_cbw_cipherbird_buffer_result_free', [r.address.toJS]),
   'cipherbird_keypair_free': (Pointer<NativeType> kp) => WebEngine.current
       .callVoid('_cbw_cipherbird_keypair_free', [kp.address.toJS]),
   'cipherbird_bundle_free': (Pointer<NativeType> b) => WebEngine.current
@@ -74,18 +78,6 @@ final Map<String, Function> _registry01 = {
       WebEngine.current.callStruct(
         '_cbw_cipherbird_sha512',
         [msg.address.toJS, msgLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_hmac_sha512':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> key,
-        int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_hmac_sha512',
-        [msg.address.toJS, msgLen.toJS, key.address.toJS, keyLen.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),

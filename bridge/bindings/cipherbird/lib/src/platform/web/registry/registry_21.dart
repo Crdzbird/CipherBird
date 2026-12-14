@@ -1,6 +1,58 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry21 = {
+  'cipherbird_entropy_from_files':
+      (Pointer<NativeType> paths, int count, Pointer<NativeType> outError) =>
+          Pointer<Void>._(
+            WebEngine.current.callInt('_cbw_cipherbird_entropy_from_files', [
+              paths.address.toJS,
+              count.toJS,
+              outError.address.toJS,
+            ]),
+          ),
+  'cipherbird_entropy_from_files_deterministic':
+      (Pointer<NativeType> paths, int count, Pointer<NativeType> outError) =>
+          Pointer<Void>._(
+            WebEngine.current.callInt(
+              '_cbw_cipherbird_entropy_from_files_deterministic',
+              [paths.address.toJS, count.toJS, outError.address.toJS],
+            ),
+          ),
+  'cipherbird_entropy_derive_all': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_entropy_derive_all',
+        [h.address.toJS],
+        CipherBirdDerivedKeys.size,
+        CipherBirdDerivedKeys._new,
+      ),
+  'cipherbird_entropy_symmetric_key': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_entropy_symmetric_key',
+        [h.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_entropy_raw': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_entropy_raw',
+        [h.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_entropy_boost': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_entropy_boost',
+        [h.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_entropy_info': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_entropy_info',
+        [h.address.toJS],
+        CipherBirdEntropyInfo.size,
+        CipherBirdEntropyInfo._new,
+      ),
   'cipherbird_entropy_asym_bundle':
       (Pointer<NativeType> h, Pointer<NativeType> outError) =>
           WebEngine.current.callStruct(
@@ -36,41 +88,5 @@ final Map<String, Function> _registry21 = {
         ],
         CipherBirdPacket.size,
         CipherBirdPacket._new,
-      ),
-  'cipherbird_open_from_file':
-      (
-        Pointer<NativeType> path,
-        Pointer<NativeType> packet,
-        Pointer<NativeType> aad,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_open_from_file',
-        [path.address.toJS, packet.address.toJS, aad.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_entropy_from_bytes':
-      (
-        Pointer<NativeType> media,
-        int mediaLen,
-        int deterministic,
-        double minBitsPerByte,
-        int requireRct,
-        Pointer<NativeType> outError,
-      ) => Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_entropy_from_bytes', [
-          media.address.toJS,
-          mediaLen.toJS,
-          deterministic.toJS,
-          minBitsPerByte.toJS,
-          requireRct.toJS,
-          outError.address.toJS,
-        ]),
-      ),
-  'cipherbird_key_from_bytes': (Pointer<NativeType> media, int mediaLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_key_from_bytes',
-        [media.address.toJS, mediaLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
       ),
 };

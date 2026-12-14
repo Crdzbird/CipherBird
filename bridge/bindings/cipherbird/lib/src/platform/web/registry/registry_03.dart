@@ -1,6 +1,27 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry03 = {
+  'cipherbird_xchacha20_encrypt':
+      (
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_xchacha20_encrypt',
+        [
+          plaintext.address.toJS,
+          ptLen.toJS,
+          key.address.toJS,
+          keyLen.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_xchacha20_decrypt':
       (
         Pointer<NativeType> ciphertext,
@@ -53,33 +74,6 @@ final Map<String, Function> _registry03 = {
             msgLen.toJS,
             footer.address.toJS,
             footerLen.toJS,
-            implicit.address.toJS,
-            implicitLen.toJS,
-          ]),
-  'cipherbird_paseto_v4_local_decrypt':
-      (
-        Pointer<NativeType> out,
-        int outCap,
-        Pointer<NativeType> outLen,
-        Pointer<NativeType> token,
-        int tokenLen,
-        Pointer<NativeType> key,
-        int keyLen,
-        Pointer<NativeType> expectedFooter,
-        int expectedFooterLen,
-        Pointer<NativeType> implicit,
-        int implicitLen,
-      ) =>
-          WebEngine.current.callInt('_cbw_cipherbird_paseto_v4_local_decrypt', [
-            out.address.toJS,
-            outCap.toJS,
-            outLen.address.toJS,
-            token.address.toJS,
-            tokenLen.toJS,
-            key.address.toJS,
-            keyLen.toJS,
-            expectedFooter.address.toJS,
-            expectedFooterLen.toJS,
             implicit.address.toJS,
             implicitLen.toJS,
           ]),

@@ -1,6 +1,48 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry27 = {
+  'cipherbird_sntrup_x25519_decapsulate':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> secretKey,
+        int skLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_sntrup_x25519_decapsulate',
+        [
+          ciphertext.address.toJS,
+          ctLen.toJS,
+          secretKey.address.toJS,
+          skLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_session_generate_prekey': () => WebEngine.current.callStruct(
+    '_cbw_cipherbird_session_generate_prekey',
+    [],
+    CipherBirdKeyPair.size,
+    CipherBirdKeyPair._new,
+  ),
+  'cipherbird_session_initiate':
+      (
+        Pointer<NativeType> responderPrekeyPublic,
+        int pkLen,
+        Pointer<NativeType> outError,
+      ) => Pointer<Void>._(
+        WebEngine.current.callInt('_cbw_cipherbird_session_initiate', [
+          responderPrekeyPublic.address.toJS,
+          pkLen.toJS,
+          outError.address.toJS,
+        ]),
+      ),
+  'cipherbird_session_handshake': (Pointer<NativeType> h) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_session_handshake',
+        [h.address.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_session_accept':
       (
         Pointer<NativeType> handshake,
@@ -36,52 +78,6 @@ final Map<String, Function> _registry27 = {
           ptLen.toJS,
           aad.address.toJS,
           aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_session_decrypt':
-      (
-        Pointer<NativeType> h,
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_session_decrypt',
-        [
-          h.address.toJS,
-          msg.address.toJS,
-          msgLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_session_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_session_free', [h.address.toJS]),
-  'cipherbird_ml_dsa_keygen': (int level) => WebEngine.current.callStruct(
-    '_cbw_cipherbird_ml_dsa_keygen',
-    [level.toJS],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_ml_dsa_sign':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> secretKey,
-        int skLen,
-        int level,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_ml_dsa_sign',
-        [
-          msg.address.toJS,
-          msgLen.toJS,
-          secretKey.address.toJS,
-          skLen.toJS,
-          level.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,

@@ -113,6 +113,7 @@ part 'registry/registry_60.dart';
 part 'registry/registry_61.dart';
 part 'registry/registry_62.dart';
 part 'registry/registry_63.dart';
+part 'registry/registry_64.dart';
 part 'registry/symbol_registry.dart';
 part 'structs/cipher_bird_asym_bundle.dart';
 part 'structs/cipher_bird_buffer.dart';

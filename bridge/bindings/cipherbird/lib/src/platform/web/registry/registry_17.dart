@@ -1,6 +1,40 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry17 = {
+  'cipherbird_ed25519_sign':
+      (
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> secretKey,
+        int skLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_ed25519_sign',
+        [msg.address.toJS, msgLen.toJS, secretKey.address.toJS, skLen.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_ed25519_verify':
+      (
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> sig,
+        int sigLen,
+        Pointer<NativeType> publicKey,
+        int pkLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_ed25519_verify', [
+        msg.address.toJS,
+        msgLen.toJS,
+        sig.address.toJS,
+        sigLen.toJS,
+        publicKey.address.toJS,
+        pkLen.toJS,
+      ]),
+  'cipherbird_x25519_keygen': () => WebEngine.current.callStruct(
+    '_cbw_cipherbird_x25519_keygen',
+    [],
+    CipherBirdKeyPair.size,
+    CipherBirdKeyPair._new,
+  ),
   'cipherbird_x25519_shared_secret':
       (
         Pointer<NativeType> ourSecret,
@@ -41,44 +75,6 @@ final Map<String, Function> _registry17 = {
           rpubLen.toJS,
           senderSec.address.toJS,
           ssecLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_box_decrypt':
-      (
-        Pointer<NativeType> ciphertext,
-        int ctLen,
-        Pointer<NativeType> senderPub,
-        int spubLen,
-        Pointer<NativeType> recipientSec,
-        int rsecLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_box_decrypt',
-        [
-          ciphertext.address.toJS,
-          ctLen.toJS,
-          senderPub.address.toJS,
-          spubLen.toJS,
-          recipientSec.address.toJS,
-          rsecLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_sealedbox_encrypt':
-      (
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> recipientPub,
-        int rpubLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_sealedbox_encrypt',
-        [
-          plaintext.address.toJS,
-          ptLen.toJS,
-          recipientPub.address.toJS,
-          rpubLen.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,

@@ -1,6 +1,49 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry08 = {
+  'cipherbird_molecular_seal':
+      (
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> passphrase,
+        Pointer<NativeType> aad,
+        int aadLen,
+        int ops,
+        int mem,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_molecular_seal',
+        [
+          plaintext.address.toJS,
+          ptLen.toJS,
+          passphrase.address.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+          (ops % 4294967296).toJS,
+          (ops ~/ 4294967296).toJS,
+          mem.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_molecular_open':
+      (
+        Pointer<NativeType> envelope,
+        int envLen,
+        Pointer<NativeType> passphrase,
+        Pointer<NativeType> aad,
+        int aadLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_molecular_open',
+        [
+          envelope.address.toJS,
+          envLen.toJS,
+          passphrase.address.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_molecular_seal_with_key':
       (
         Pointer<NativeType> plaintext,
@@ -37,48 +80,6 @@ final Map<String, Function> _registry08 = {
           envLen.toJS,
           masterKey.address.toJS,
           keyLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_suite_seal_pq':
-      (
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> recipientKemPublic,
-        int kemPubLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_seal_pq',
-        [
-          pt.address.toJS,
-          ptLen.toJS,
-          recipientKemPublic.address.toJS,
-          kemPubLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_suite_seal_pq_sntrup':
-      (
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> recipientKemPublic,
-        int kemPubLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_seal_pq_sntrup',
-        [
-          pt.address.toJS,
-          ptLen.toJS,
-          recipientKemPublic.address.toJS,
-          kemPubLen.toJS,
           aad.address.toJS,
           aadLen.toJS,
         ],

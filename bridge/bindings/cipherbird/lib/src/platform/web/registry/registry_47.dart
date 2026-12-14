@@ -1,79 +1,88 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry47 = {
-  'cipherbird_stego_embed_bytes':
+  'cipherbird_physical_seal_bytes':
       (
+        Pointer<NativeType> keyMedia,
+        int mediaLen,
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> aad,
+        int aadLen,
         Pointer<NativeType> cover,
         int coverLen,
-        int format,
-        Pointer<NativeType> payload,
-        int payloadLen,
+        int coverFormat,
       ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_embed_bytes',
+        '_cbw_cipherbird_physical_seal_bytes',
         [
+          keyMedia.address.toJS,
+          mediaLen.toJS,
+          plaintext.address.toJS,
+          ptLen.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
           cover.address.toJS,
           coverLen.toJS,
-          format.toJS,
-          payload.address.toJS,
-          payloadLen.toJS,
+          coverFormat.toJS,
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),
-  'cipherbird_stego_extract_bytes':
-      (Pointer<NativeType> stego, int stegoLen, int format) =>
+  'cipherbird_physical_open_bytes':
+      (
+        Pointer<NativeType> keyMedia,
+        int mediaLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        Pointer<NativeType> stego,
+        int stegoLen,
+        int stegoFormat,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_physical_open_bytes',
+        [
+          keyMedia.address.toJS,
+          mediaLen.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+          stego.address.toJS,
+          stegoLen.toJS,
+          stegoFormat.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fec_encode': (Pointer<NativeType> data, int len, int scheme) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_fec_encode',
+        [data.address.toJS, len.toJS, scheme.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
+  'cipherbird_fec_decode':
+      (Pointer<NativeType> data, int len, int scheme, int originalLen) =>
           WebEngine.current.callStruct(
-            '_cbw_cipherbird_stego_extract_bytes',
-            [stego.address.toJS, stegoLen.toJS, format.toJS],
+            '_cbw_cipherbird_fec_decode',
+            [data.address.toJS, len.toJS, scheme.toJS, originalLen.toJS],
             CipherBirdBufferResult.size,
             CipherBirdBufferResult._new,
           ),
-  'cipherbird_stego_capacity_bytes':
-      (Pointer<NativeType> cover, int coverLen, int format) =>
-          WebEngine.current.callInt('_cbw_cipherbird_stego_capacity_bytes', [
-            cover.address.toJS,
-            coverLen.toJS,
-            format.toJS,
-          ]),
-  'cipherbird_stego_embed_keyed_bytes':
-      (
-        Pointer<NativeType> cover,
-        int coverLen,
-        int format,
-        Pointer<NativeType> payload,
-        int payloadLen,
-        Pointer<NativeType> key,
-        int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_embed_keyed_bytes',
-        [
-          cover.address.toJS,
-          coverLen.toJS,
-          format.toJS,
-          payload.address.toJS,
-          payloadLen.toJS,
-          key.address.toJS,
-          keyLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
+  'cipherbird_file_inspection_free': (Pointer<NativeType> r) => WebEngine
+      .current
+      .callVoid('_cbw_cipherbird_file_inspection_free', [r.address.toJS]),
+  'cipherbird_hidden_data_report_free': (Pointer<NativeType> r) => WebEngine
+      .current
+      .callVoid('_cbw_cipherbird_hidden_data_report_free', [r.address.toJS]),
+  'cipherbird_stego_inspect': (Pointer<NativeType> path) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_stego_inspect',
+        [path.address.toJS],
+        CipherBirdFileInspection.size,
+        CipherBirdFileInspection._new,
       ),
-  'cipherbird_stego_extract_keyed_bytes':
-      (
-        Pointer<NativeType> stego,
-        int stegoLen,
-        int format,
-        Pointer<NativeType> key,
-        int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_extract_keyed_bytes',
-        [
-          stego.address.toJS,
-          stegoLen.toJS,
-          format.toJS,
-          key.address.toJS,
-          keyLen.toJS,
-        ],
+  'cipherbird_stego_content_digest': (Pointer<NativeType> path) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_stego_content_digest',
+        [path.address.toJS],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
       ),

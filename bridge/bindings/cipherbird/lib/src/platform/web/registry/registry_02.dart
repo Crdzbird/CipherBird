@@ -1,6 +1,18 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry02 = {
+  'cipherbird_hmac_sha512':
+      (
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> key,
+        int keyLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_hmac_sha512',
+        [msg.address.toJS, msgLen.toJS, key.address.toJS, keyLen.toJS],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_hmac_sha512_verify':
       (
         Pointer<NativeType> msg,
@@ -64,25 +76,4 @@ final Map<String, Function> _registry02 = {
     CipherBirdBufferResult.size,
     CipherBirdBufferResult._new,
   ),
-  'cipherbird_xchacha20_encrypt':
-      (
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> key,
-        int keyLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xchacha20_encrypt',
-        [
-          plaintext.address.toJS,
-          ptLen.toJS,
-          key.address.toJS,
-          keyLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
 };

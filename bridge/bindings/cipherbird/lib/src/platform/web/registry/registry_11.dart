@@ -1,6 +1,27 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry11 = {
+  'cipherbird_suite_seal_with_media':
+      (
+        Pointer<NativeType> pt,
+        int ptLen,
+        Pointer<NativeType> keyMedia,
+        int mediaLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_suite_seal_with_media',
+        [
+          pt.address.toJS,
+          ptLen.toJS,
+          keyMedia.address.toJS,
+          mediaLen.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_suite_open_with_media':
       (
         Pointer<NativeType> envelope,
@@ -62,27 +83,6 @@ final Map<String, Function> _registry11 = {
           kr.address.toJS,
           factorKey.address.toJS,
           factorLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_suite_seal_with_keyring_passphrase':
-      (
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> kr,
-        Pointer<NativeType> passphrase,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_seal_with_keyring_passphrase',
-        [
-          pt.address.toJS,
-          ptLen.toJS,
-          kr.address.toJS,
-          passphrase.address.toJS,
           aad.address.toJS,
           aadLen.toJS,
         ],

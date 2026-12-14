@@ -1,6 +1,25 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry14 = {
+  'cipherbird_sealed_inspect': (Pointer<NativeType> envelope, int envLen) =>
+      WebEngine.current.callStruct(
+        '_cbw_cipherbird_sealed_inspect',
+        [envelope.address.toJS, envLen.toJS],
+        CipherBirdSealedInfo.size,
+        CipherBirdSealedInfo._new,
+      ),
+  'cipherbird_sealed_addressed_to':
+      (
+        Pointer<NativeType> envelope,
+        int envLen,
+        Pointer<NativeType> recipientPublic,
+        int rpubLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_sealed_addressed_to', [
+        envelope.address.toJS,
+        envLen.toJS,
+        recipientPublic.address.toJS,
+        rpubLen.toJS,
+      ]),
   'cipherbird_sealed_sealer_begin':
       (
         int tier,
@@ -57,34 +76,4 @@ final Map<String, Function> _registry14 = {
       ),
   'cipherbird_sealed_sealer_free': (Pointer<NativeType> h) => WebEngine.current
       .callVoid('_cbw_cipherbird_sealed_sealer_free', [h.address.toJS]),
-  'cipherbird_sealed_opener_begin':
-      (
-        int tier,
-        Pointer<NativeType> preamble,
-        int preLen,
-        Pointer<NativeType> recipientSecret,
-        int rsecLen,
-        Pointer<NativeType> recipientPublic,
-        int rpubLen,
-        Pointer<NativeType> senderPublic,
-        int spubLen,
-        Pointer<NativeType> purpose,
-        int purposeLen,
-        Pointer<NativeType> outError,
-      ) => Pointer<Void>._(
-        WebEngine.current.callInt('_cbw_cipherbird_sealed_opener_begin', [
-          tier.toJS,
-          preamble.address.toJS,
-          preLen.toJS,
-          recipientSecret.address.toJS,
-          rsecLen.toJS,
-          recipientPublic.address.toJS,
-          rpubLen.toJS,
-          senderPublic.address.toJS,
-          spubLen.toJS,
-          purpose.address.toJS,
-          purposeLen.toJS,
-          outError.address.toJS,
-        ]),
-      ),
 };

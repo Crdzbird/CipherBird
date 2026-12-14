@@ -1,6 +1,27 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry12 = {
+  'cipherbird_suite_seal_with_keyring_passphrase':
+      (
+        Pointer<NativeType> pt,
+        int ptLen,
+        Pointer<NativeType> kr,
+        Pointer<NativeType> passphrase,
+        Pointer<NativeType> aad,
+        int aadLen,
+      ) => WebEngine.current.callStruct(
+        '_cbw_cipherbird_suite_seal_with_keyring_passphrase',
+        [
+          pt.address.toJS,
+          ptLen.toJS,
+          kr.address.toJS,
+          passphrase.address.toJS,
+          aad.address.toJS,
+          aadLen.toJS,
+        ],
+        CipherBirdBufferResult.size,
+        CipherBirdBufferResult._new,
+      ),
   'cipherbird_suite_open_with_keyring_passphrase':
       (
         Pointer<NativeType> envelope,
@@ -65,26 +86,5 @@ final Map<String, Function> _registry12 = {
         ],
         CipherBirdBufferResult.size,
         CipherBirdBufferResult._new,
-      ),
-  'cipherbird_suite_evm_address': (Pointer<NativeType> publicKey, int pkLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_evm_address',
-        [publicKey.address.toJS, pkLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_sealed_generate_recipient': (int tier) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_sealed_generate_recipient',
-        [tier.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
-  'cipherbird_sealed_generate_sender': (int tier) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_sealed_generate_sender',
-        [tier.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
       ),
 };

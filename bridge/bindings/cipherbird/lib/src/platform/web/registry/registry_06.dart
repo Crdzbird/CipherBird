@@ -1,6 +1,36 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry06 = {
+  'cipherbird_token_issue_len':
+      (Pointer<NativeType> format, int payloadLen, int footerLen) =>
+          WebEngine.current.callInt('_cbw_cipherbird_token_issue_len', [
+            format.address.toJS,
+            payloadLen.toJS,
+            footerLen.toJS,
+          ]),
+  'cipherbird_token_accept_cap': (Pointer<NativeType> format, int tokenLen) =>
+      WebEngine.current.callInt('_cbw_cipherbird_token_accept_cap', [
+        format.address.toJS,
+        tokenLen.toJS,
+      ]),
+  'cipherbird_token_keygen':
+      (
+        Pointer<NativeType> format,
+        Pointer<NativeType> secret,
+        int secretCap,
+        Pointer<NativeType> secretLen,
+        Pointer<NativeType> pub,
+        int pubCap,
+        Pointer<NativeType> pubLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_token_keygen', [
+        format.address.toJS,
+        secret.address.toJS,
+        secretCap.toJS,
+        secretLen.address.toJS,
+        pub.address.toJS,
+        pubCap.toJS,
+        pubLen.address.toJS,
+      ]),
   'cipherbird_token_issue':
       (
         Pointer<NativeType> format,
@@ -56,31 +86,5 @@ final Map<String, Function> _registry06 = {
         expectedFooterLen.toJS,
         implicit.address.toJS,
         implicitLen.toJS,
-      ]),
-  'cipherbird_token_peek_format':
-      (
-        Pointer<NativeType> token,
-        int tokenLen,
-        Pointer<NativeType> out,
-        int outCap,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_token_peek_format', [
-        token.address.toJS,
-        tokenLen.toJS,
-        out.address.toJS,
-        outCap.toJS,
-      ]),
-  'cipherbird_token_peek_footer':
-      (
-        Pointer<NativeType> token,
-        int tokenLen,
-        Pointer<NativeType> out,
-        int outCap,
-        Pointer<NativeType> outLen,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_token_peek_footer', [
-        token.address.toJS,
-        tokenLen.toJS,
-        out.address.toJS,
-        outCap.toJS,
-        outLen.address.toJS,
       ]),
 };
