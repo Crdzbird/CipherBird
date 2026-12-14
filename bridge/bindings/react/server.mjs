@@ -1,26 +1,22 @@
-// Node HTTP server backing the React UI.
-//
-// The browser cannot dlopen a native library, so this small server performs the
-// crypto with the real CipherBird native library and exposes it over HTTP. It
-// uses the `cipherbird-node` package (full 127-function parity) rather than
-// re-declaring FFI signatures, so the UI can reach the entire library. Run:
-//   node server.mjs                 # uses ../../../build/release/libcipherbird_c.dylib
-//   CIPHERBIRD_LIBRARY=/abs/path node server.mjs
-// then `npm run dev` for the React frontend (Vite proxies /api here).
+/*
+ * Node HTTP server backing the React UI.
+ *
+ * The browser cannot load a native library, so this small server performs the
+ * crypto through the cipherbird npm package, which bundles the engine for this
+ * platform, and exposes it over HTTP. Run:
+ *   node server.mjs
+ *   CIPHERBIRD_LIBRARY=/abs/path node server.mjs   (another engine build)
+ * then `npm run dev` for the React frontend (Vite proxies /api here).
+ */
 
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import crypto from '../cipherbird-node/index.js';
+import crypto from 'cipherbird';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-const libPath = process.env.CIPHERBIRD_LIBRARY
-  || resolve(HERE, '../../../build/release/libcipherbird_c.dylib');
-// The package loads the native library lazily on first call; point it at our
-// local build so no prebuilt binary is required for the example.
-process.env.CIPHERBIRD_LIBRARY = libPath;
 crypto.init();
 
 const routes = {
@@ -100,7 +96,7 @@ const routes = {
     const script = join(HERE, '..', 'node', 'showcase.js');
     let output, ok = true;
     try {
-      output = execFileSync('node', [script, libPath],
+      output = execFileSync('node', [script, crypto.libraryPath()],
         { cwd: join(HERE, '..', 'node'), encoding: 'utf8' });
     } catch (e) {
       ok = false;

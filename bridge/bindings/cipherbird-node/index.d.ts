@@ -37,6 +37,8 @@ export function init(): void;
 export function version(): string;
 /** The engine's C ABI version: major in the high 16 bits, minor in the low 16. */
 export function abiVersion(): number;
+/** The path of the engine this package loads: CIPHERBIRD_LIBRARY, else the bundled one for this platform. */
+export function libraryPath(): string;
 /** The raw CIPHERBIRD_FEATURE_* bits of the engine. */
 export function featureBits(): number;
 /** The names of the EngineFeature families the engine was built with. */

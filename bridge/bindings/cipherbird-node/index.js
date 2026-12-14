@@ -2571,6 +2571,8 @@ module.exports = {
   _warm,
   init() { if (fn.init() !== 0) throw new Error('cipherbird: init failed'); },
   version: () => fn.version(),
+  /** The path of the engine this package loads: CIPHERBIRD_LIBRARY, else the bundled one. */
+  libraryPath: resolveLibPath,
   /** The engine's C ABI version: major in the high 16 bits, minor in the low 16. */
   abiVersion: () => fn.abiVersion(),
   /** The raw CIPHERBIRD_FEATURE_* bits of the engine. */

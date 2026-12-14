@@ -9,30 +9,26 @@ Browser (app/page.jsx, 'use client')
    |  POST /api/crypto  { op, text }
    v
 Route handler (app/api/crypto/route.js, runtime = 'nodejs')
-   |  the Node binding in ../cipherbird-node (loaded at request time, never bundled)
+   |  the cipherbird npm package (imported at request time, never bundled)
    v
-native libcipherbird_c
+the engine the package bundles for this platform
 ```
 
 ## Run
 
 ```sh
-# 1. Build the native library (once), from the repo root:
-cmake -B build/release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/release --target cipherbird_c
-
-# 2. Install the sibling Node binding's deps (provides koffi), from the repo root:
-(cd bridge/bindings/cipherbird-node && npm install)
-
-# 3. Run this example:
 cd bridge/bindings/nextjs
 npm install
 npm run dev            # http://localhost:3005
 ```
 
-`lib/cipherbird.js` points the binding at `build/release/libcipherbird_c.<ext>` by
-default; override with `CIPHERBIRD_LIBRARY=/abs/path` (the binding also reads
-`CIPHERBIRD_LIBRARY`, which wins when both are set).
+The example depends on the npm package `cipherbird` as
+`file:../cipherbird-node`, and `.npmrc` sets `install-links=true`, so npm
+installs a copy of the package exactly as the registry would (its published
+files, its bundled engine and koffi) rather than a link. To use the
+registry release instead, change the dependency to a version such as
+`^1.7.1`. `CIPHERBIRD_LIBRARY=/abs/path` points the package at another engine
+build.
 
 ## Endpoints (`POST /api/crypto`)
 
@@ -43,7 +39,7 @@ default; override with `CIPHERBIRD_LIBRARY=/abs/path` (the binding also reads
 | `molecular` | MolecularVault seal and open (passphrase) plus a hybrid-KEM post-quantum round trip |
 | `evm` | Keccak-256 of `text` plus secp256k1 sign and ecrecover |
 
-The binding wraps the whole C ABI (357 functions in 1.7.1; see
+The package wraps the whole C ABI (see
 [its README](../cipherbird-node/README.md)), so adding an operation is another
 `case` in the route handler.
 

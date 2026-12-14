@@ -14,6 +14,7 @@ ck('version is MAJOR.MINOR.PATCH', /^\d+\.\d+\.\d+$/.test(c.version()));
   ck('features exclude test hooks', !f.includes('testHooks'));
   ck('feature bits agree with the names', f.every((k) => ((c.featureBits() & c.EngineFeature[k]) >>> 0) !== 0));
   ck('P-256 feature agrees with p256Available', f.includes('p256') === c.p256Available());
+  ck('libraryPath names the engine in use', require('node:fs').existsSync(c.libraryPath()));
 }
 ck('SHA-256("abc") KAT',
    c.sha256(Buffer.from('abc')).toString('hex') ===

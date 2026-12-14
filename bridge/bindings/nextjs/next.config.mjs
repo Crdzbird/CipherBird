@@ -1,8 +1,9 @@
+/*
+ * The cipherbird package loads a native engine through koffi, so Next must
+ * require it at run time instead of bundling it.
+ */
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // The native binding is loaded lazily via a webpackIgnore dynamic import
-  // (see lib/cipherbird.js), so nothing native is bundled. Marking koffi external
-  // is belt-and-suspenders.
-  serverExternalPackages: ['koffi'],
+  serverExternalPackages: ['cipherbird', 'koffi'],
 };
 export default nextConfig;

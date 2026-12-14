@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "React (Vite) UI for CipherBird. The browser cannot load a .dylib, so it talks to a Node+koffi server (server.mjs) which calls the native library — the same architecture a production web app would use.",
+  "description": "React (Vite) UI for CipherBird. The browser cannot load a .dylib, so it talks to a Node+koffi server (server.mjs) which calls the native library \u2014 the same architecture a production web app would use.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,6 +12,7 @@
     "test:webauthn": "node test/webauthn_e2e.mjs"
   },
   "dependencies": {
+    "cipherbird": "file:../cipherbird-node",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
