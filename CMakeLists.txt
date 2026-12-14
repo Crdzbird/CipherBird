@@ -200,6 +200,11 @@ else()
     set(_CIPHERBIRD_PROFILE_DEFS CIPHERBIRD_PROFILE_FIPS=1 CIPHERBIRD_HAS_FIPS_PROVIDER=1 CIPHERBIRD_HAS_OPENSSL=1)
 endif()
 target_compile_definitions(cipherbird INTERFACE ${_CIPHERBIRD_PROFILE_DEFS})
+# The steganography codecs (stb_image, stb_image_write, dr_flac) compile once
+# per target, in src/codecs.cpp, instead of in every file that includes a
+# stego header. The file is empty in a profile without steganography.
+target_sources(cipherbird INTERFACE
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/codecs.cpp>)
 
 option(CIPHERBIRD_PASETO_TEST_NONCE "Test builds only: export the deterministic-nonce PASETO v4.local encrypt" OFF)
 if(CIPHERBIRD_PASETO_TEST_NONCE AND NOT CIPHERBIRD_PROFILE STREQUAL "full")
@@ -397,17 +402,19 @@ endif()
 option(CIPHERBIRD_BUILD_BRIDGE "Build C FFI library" ON)
 if(CIPHERBIRD_BUILD_BRIDGE)
     if(CIPHERBIRD_STATIC)
-        add_library(cipherbird_c STATIC ${CIPHERBIRD_BRIDGE_SOURCES})
+        add_library(cipherbird_c STATIC ${CIPHERBIRD_BRIDGE_SOURCES} src/codecs.cpp)
     else()
-        add_library(cipherbird_c SHARED ${CIPHERBIRD_BRIDGE_SOURCES})
+        add_library(cipherbird_c SHARED ${CIPHERBIRD_BRIDGE_SOURCES} src/codecs.cpp)
     endif()
     # The shipped library compiles the bridge as one unity translation unit,
     # as scripts/lib/bridge.sh does: separately compiled with GCC, the files
-    # measured up to 212 KB larger in the Engines run. zstd.cpp stays
-    # a unit of its own so zstd's macros reach no other file. The test build
+    # measured up to 212 KB larger in the Engines run. zstd.cpp and
+    # src/codecs.cpp stay units of their own so their macros reach no other
+    # file. The test build
     # above compiles every file separately, which keeps each one complete.
     set_target_properties(cipherbird_c PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 0)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/bridge/src/zstd.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/codecs.cpp
         TARGET_DIRECTORY cipherbird_c PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
     target_include_directories(cipherbird_c PRIVATE
@@ -522,7 +529,15 @@ endif()
 if(TARGET cipherbird_tests AND (CIPHERBIRD_PQ OR CIPHERBIRD_PROFILE STREQUAL "fips"))
     add_library(cipherbird_unload_probe SHARED tests/unload_probe.cpp)
     target_compile_options(cipherbird_unload_probe PRIVATE -Wall -Wextra -O2)
-    target_link_libraries(cipherbird_unload_probe PRIVATE crypto::cipherbird)
+    # The headers' usage requirements without src/codecs.cpp: stb_image keeps
+    # a thread-local failure string, and dyld never unloads an image that
+    # has thread-local variables.
+    foreach(_prop INCLUDE_DIRECTORIES COMPILE_DEFINITIONS LINK_DIRECTORIES)
+        set_property(TARGET cipherbird_unload_probe APPEND PROPERTY ${_prop}
+            $<TARGET_PROPERTY:cipherbird,INTERFACE_${_prop}>)
+    endforeach()
+    target_link_libraries(cipherbird_unload_probe PRIVATE
+        $<TARGET_PROPERTY:cipherbird,INTERFACE_LINK_LIBRARIES>)
     set_target_properties(cipherbird_unload_probe PROPERTIES
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON

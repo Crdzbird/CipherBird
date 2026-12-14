@@ -17,7 +17,8 @@
 #include "stego_types.hpp"
 #include "detail/media_io.hpp"
 #include "stego_dct_qim.hpp"  // for DctQimEngine::psnr
-#include "stego_png.hpp"      // for stbi_load_from_memory (PSNR only)
+#include "stego_png.hpp"
+#include "detail/codecs.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -101,14 +102,14 @@ public:
             if (!all) return {};
             std::vector<uint8_t> buf = std::move(*all);
             int w, h, c;
-            if (!stbi_info_from_memory(buf.data(), int(buf.size()), &w, &h, &c)) return {};
+            if (!codec::image_info(buf.data(), int(buf.size()), &w, &h, &c)) return {};
             const auto byte_count = (w > 0 && h > 0)
                 ? checked_image_bytes(std::size_t(w), std::size_t(h)) : std::nullopt;
             if (!byte_count) return {};
-            uint8_t* d = stbi_load_from_memory(buf.data(), int(buf.size()), &w, &h, &c, 3);
+            uint8_t* d = codec::image_load(buf.data(), int(buf.size()), &w, &h, &c, 3);
             if (!d) return {};
             std::vector<uint8_t> pix(d, d + *byte_count);
-            stbi_image_free(d);
+            codec::image_free(d);
             return pix;
         };
         auto a = load(cover_path), b = load(stego_path);

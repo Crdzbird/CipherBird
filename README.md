@@ -599,6 +599,16 @@ make audit                                     # no-ambient-authority symbol gat
 cmake -S . -B build/ossl -G Ninja -DCIPHERBIRD_PQ_BACKEND_OPENSSL=ON   # see pq.hpp
 ```
 
+The C++ core is header-only except for the steganography codecs (stb_image,
+stb_image_write and dr_flac), which compile once, in `src/codecs.cpp`. The
+CMake target `crypto::cipherbird` adds that file to every target that links
+it; a build without CMake compiles `src/codecs.cpp` in the full profile.
+
+The engine version is set in one place, `CIPHERBIRD_VERSION_MAJOR`, `MINOR`
+and `PATCH` in `bridge/cipherbird_c.h`. At run time `cipherbird_version()`,
+`cipherbird_abi_version()` and `cipherbird_features()` say which engine a
+binding loaded and which families it was built with.
+
 See [`PUBLISHING.md`](PUBLISHING.md) for cross-platform packaging notes (npm,
 JVM, Swift, .NET, Go), the supply-chain pipeline (cosign / SBOM / SLSA), and
 the publish checklist.

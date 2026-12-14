@@ -4,7 +4,7 @@
  * crypto::stego::FlacSteganographer
  *
  * Phase-coding steganography for FLAC audio files.
- * Uses dr_flac.h for decoding FLAC to PCM samples, then applies the same
+ * Uses dr_flac (through detail/codecs.hpp) to decode FLAC to PCM samples, then applies the same
  * FFT phase-coding algorithm as AudioSteganographer.
  *
  * LIMITATION: Output is always WAV format because no header-only FLAC
@@ -16,16 +16,7 @@
 #include "detail/media_io.hpp"
 #include "stego_audio.hpp"  // Reuse WAV writing and phase-coding via AudioSteganographer
 
-// Make dr_flac functions static to avoid duplicate symbols in multi-TU builds
-#ifndef CIPHERBIRD_DR_FLAC_IMPL_GUARD
-#define CIPHERBIRD_DR_FLAC_IMPL_GUARD
-#define DR_FLAC_IMPLEMENTATION
-#define DR_FLAC_NO_STDIO
-#define DRFLAC_API     static
-#define DRFLAC_PRIVATE static
-#endif
-
-#include "third_party/dr_flac.h"
+#include "detail/codecs.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -103,40 +94,6 @@ private:
         std::vector<int16_t>  samples;
     };
 
-    // Custom FLAC memory reader for dr_flac
-    struct FlacMemory {
-        const uint8_t* data;
-        std::size_t    size;
-        std::size_t    pos;
-    };
-
-    static size_t flac_read_cb(void* pUserData, void* pBufferOut, size_t bytesToRead) {
-        auto* mem = static_cast<FlacMemory*>(pUserData);
-        size_t remaining = mem->size - mem->pos;
-        size_t to_read = (bytesToRead < remaining) ? bytesToRead : remaining;
-        std::memcpy(pBufferOut, mem->data + mem->pos, to_read);
-        mem->pos += to_read;
-        return to_read;
-    }
-
-    static drflac_bool32 flac_seek_cb(void* pUserData, int offset, drflac_seek_origin origin) {
-        auto* mem = static_cast<FlacMemory*>(pUserData);
-        size_t new_pos;
-        if (origin == DRFLAC_SEEK_SET)
-            new_pos = static_cast<size_t>(offset);
-        else
-            new_pos = mem->pos + static_cast<size_t>(offset);
-        if (new_pos > mem->size) return DRFLAC_FALSE;
-        mem->pos = new_pos;
-        return DRFLAC_TRUE;
-    }
-
-    static drflac_bool32 flac_tell_cb(void* pUserData, drflac_int64* pCursor) {
-        auto* mem = static_cast<FlacMemory*>(pUserData);
-        *pCursor = static_cast<drflac_int64>(mem->pos);
-        return DRFLAC_TRUE;
-    }
-
     [[nodiscard]] static Result<WavData> decode_flac_to_wav(const crypto::detail::MediaIn& path) {
         auto f_owner = path.open(std::ios::binary | std::ios::ate);
         std::istream& f = *f_owner;
@@ -147,34 +104,24 @@ private:
         std::vector<uint8_t> buf(static_cast<std::size_t>(sz));
         f.read(reinterpret_cast<char*>(buf.data()), sz);
 
-        FlacMemory mem{buf.data(), buf.size(), 0};
-        drflac* flac = drflac_open(flac_read_cb, flac_seek_cb, flac_tell_cb, &mem, nullptr);
-        if (!flac) return Result<WavData>::err("FLAC: failed to decode '" + path.name() + "'");
+        codec::FlacPcm pcm;
+        switch (codec::decode_flac_s16(buf.data(), buf.size(), detail::MAX_AUDIO_SAMPLES, pcm)) {
+            case codec::FlacStatus::ok:
+                break;
+            case codec::FlacStatus::not_flac:
+                return Result<WavData>::err("FLAC: failed to decode '" + path.name() + "'");
+            case codec::FlacStatus::zero_channels:
+                return Result<WavData>::err("FLAC: zero channels");
+            case codec::FlacStatus::sample_count_out_of_range:
+                return Result<WavData>::err("FLAC: sample count out of range");
+            case codec::FlacStatus::no_samples:
+                return Result<WavData>::err("FLAC: no samples decoded");
+        }
 
         WavData w;
-        w.num_channels = static_cast<uint16_t>(flac->channels);
-        w.sample_rate  = flac->sampleRate;
-
-        // channels and totalPCMFrameCount come from the FLAC STREAMINFO and are
-        // attacker-controlled; reject degenerate/huge values before allocating.
-        if (flac->channels == 0) {
-            drflac_close(flac);
-            return Result<WavData>::err("FLAC: zero channels");
-        }
-        drflac_uint64 total_samples = flac->totalPCMFrameCount * flac->channels;
-        if (total_samples == 0 || total_samples > detail::MAX_AUDIO_SAMPLES) {
-            drflac_close(flac);
-            return Result<WavData>::err("FLAC: sample count out of range");
-        }
-        w.samples.resize(static_cast<std::size_t>(total_samples));
-
-        drflac_uint64 read = drflac_read_pcm_frames_s16(flac, flac->totalPCMFrameCount,
-                                                         w.samples.data());
-        drflac_close(flac);
-
-        if (read == 0) return Result<WavData>::err("FLAC: no samples decoded");
-        w.samples.resize(static_cast<std::size_t>(read * w.num_channels));
-
+        w.num_channels = pcm.channels;
+        w.sample_rate  = pcm.sample_rate;
+        w.samples      = std::move(pcm.samples);
         return Result<WavData>::ok(std::move(w));
     }
 

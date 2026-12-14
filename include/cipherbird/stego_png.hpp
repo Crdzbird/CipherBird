@@ -6,38 +6,14 @@
  * DCT/QIM steganography for PNG images.
  * Uses stb_image for decode and stb_image_write for encode.
  *
- * NOTE: stb implementation is included in a single .hpp to keep the library
- * header-only. The STB_IMAGE_IMPLEMENTATION / STB_IMAGE_WRITE_IMPLEMENTATION
- * defines are guarded so only one TU defines them.
+ * The codecs are compiled once, in src/codecs.cpp (see detail/codecs.hpp).
  */
 
 #include "stego_types.hpp"
 #include "stego_dct_qim.hpp"
 #include "detail/media_io.hpp"
 
-// stb headers — make all functions static to avoid duplicate symbols
-// when multiple TUs include this header (header-only library).
-#ifndef CIPHERBIRD_STB_IMAGE_IMPL_GUARD
-#define CIPHERBIRD_STB_IMAGE_IMPL_GUARD
-#define STB_IMAGE_IMPLEMENTATION
-#define STB_IMAGE_STATIC
-#define STBI_ONLY_PNG
-#define STBI_ONLY_JPEG
-#define STBI_ONLY_BMP
-#define STBI_ONLY_GIF
-#define STBI_NO_STDIO
-#endif
-
-#include "third_party/stb_image.h"
-
-#ifndef CIPHERBIRD_STB_IMAGE_WRITE_IMPL_GUARD
-#define CIPHERBIRD_STB_IMAGE_WRITE_IMPL_GUARD
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#define STB_IMAGE_WRITE_STATIC
-#define STBI_WRITE_NO_STDIO
-#endif
-
-#include "third_party/stb_image_write.h"
+#include "detail/codecs.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -153,19 +129,19 @@ private:
         if (!png_chunks_well_formed(buf))
             return Result<RgbImage>::err("PNG: chunk structure does not fit the file '" + path + "'");
         int w, h, channels;
-        if (!stbi_info_from_memory(buf.data(), static_cast<int>(buf.size()), &w, &h, &channels))
+        if (!codec::image_info(buf.data(), static_cast<int>(buf.size()), &w, &h, &channels))
             return Result<RgbImage>::err("PNG: unreadable header in '" + path + "'");
         auto byte_count = (w > 0 && h > 0)
             ? checked_image_bytes(static_cast<std::size_t>(w), static_cast<std::size_t>(h))
             : std::nullopt;
         if (!byte_count)
             return Result<RgbImage>::err("PNG: image dimensions out of range in '" + path + "'");
-        uint8_t* data = stbi_load_from_memory(buf.data(), static_cast<int>(buf.size()),
+        uint8_t* data = codec::image_load(buf.data(), static_cast<int>(buf.size()),
                                                &w, &h, &channels, 3);
         if (!data) return Result<RgbImage>::err(
-            std::string("PNG: stb_image load failed: ") + stbi_failure_reason());
+            std::string("PNG: stb_image load failed: ") + codec::image_failure_reason());
         if (!checked_image_bytes(static_cast<std::size_t>(w), static_cast<std::size_t>(h))) {
-            stbi_image_free(data);
+            codec::image_free(data);
             return Result<RgbImage>::err("PNG: image dimensions out of range in '" + path + "'");
         }
 
@@ -173,7 +149,7 @@ private:
         img.w = static_cast<std::size_t>(w);
         img.h = static_cast<std::size_t>(h);
         img.pixels.assign(data, data + *byte_count);
-        stbi_image_free(data);
+        codec::image_free(data);
         return Result<RgbImage>::ok(std::move(img));
     }
 
@@ -190,7 +166,7 @@ private:
         const std::vector<uint8_t>& pixels)
     {
         std::vector<uint8_t> out_buf;
-        int ok = stbi_write_png_to_func(
+        int ok = codec::write_png(
             png_write_callback, &out_buf,
             static_cast<int>(w), static_cast<int>(h), 3,
             pixels.data(), static_cast<int>(w * 3));

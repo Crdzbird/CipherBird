@@ -105,7 +105,7 @@ endfunction()
 function(cipherbird_engine_inputs repository platform out)
   file(GLOB_RECURSE inputs
     "${repository}/include/*.hpp" "${repository}/include/*.h"
-    "${repository}/third_party/zstd/*" "${repository}/bridge/src/*"
+    "${repository}/third_party/zstd/*" "${repository}/bridge/src/*" "${repository}/src/*"
     "${repository}/scripts/lib/*" "${repository}/scripts/${platform}/*")
   list(APPEND inputs
     "${repository}/bridge/cipherbird_c.h" "${repository}/CMakeLists.txt")

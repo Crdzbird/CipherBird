@@ -21,12 +21,13 @@
  * LIMITATION: Detectable by chi-square attack. Not forensic-grade.
  *
  * Progressive JPEG (SOF2) is auto-converted to baseline (SOF0) before
- * embedding via stb_image decode + stbi_write_jpg re-encode (quality 95).
+ * embedding via an stb_image decode and an stb_image_write JPEG re-encode (quality 95).
  */
 
 #include "stego_types.hpp"
 #include "detail/media_io.hpp"
-#include "stego_png.hpp"  // stb_image / stb_image_write (with STBI_ONLY_JPEG enabled)
+#include "stego_png.hpp"
+#include "detail/codecs.hpp"
 
 #include <algorithm>
 #include <array>
@@ -169,19 +170,19 @@ private:
         int w, h, channels;
         if (jpeg.size() < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF)
             return Result<Bytes>::err("JPEG: not a JPEG stream");
-        if (!stbi_info_from_memory(jpeg.data(), static_cast<int>(jpeg.size()), &w, &h, &channels) ||
+        if (!codec::image_info(jpeg.data(), static_cast<int>(jpeg.size()), &w, &h, &channels) ||
             w <= 0 || h <= 0 ||
             !checked_image_bytes(static_cast<std::size_t>(w), static_cast<std::size_t>(h)))
             return Result<Bytes>::err("JPEG: image dimensions out of range");
-        uint8_t* pixels = stbi_load_from_memory(
+        uint8_t* pixels = codec::image_load(
             jpeg.data(), static_cast<int>(jpeg.size()), &w, &h, &channels, 3);
         if (!pixels)
             return Result<Bytes>::err(
-                std::string("JPEG: cannot decode progressive: ") + stbi_failure_reason());
+                std::string("JPEG: cannot decode progressive: ") + codec::image_failure_reason());
 
         Bytes baseline;
-        int ok = stbi_write_jpg_to_func(jpg_write_cb, &baseline, w, h, 3, pixels, 95);
-        stbi_image_free(pixels);
+        int ok = codec::write_jpg(jpg_write_cb, &baseline, w, h, 3, pixels, 95);
+        codec::image_free(pixels);
 
         if (!ok || baseline.empty())
             return Result<Bytes>::err("JPEG: baseline re-encode failed");

@@ -44,7 +44,8 @@
 
 #include "stego_types.hpp"
 #include "stego_video.hpp"   // for VideoSteganographer::CrvfHeader + write_crvf
-#include "stego_png.hpp"     // for stbi_write_png_to_func (PNG/GIF generation)
+#include "stego_png.hpp"
+#include "detail/codecs.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -450,7 +451,7 @@ public:
             pc->buf.insert(pc->buf.end(), bytes, bytes + sz);
         };
 
-        int ok = stbi_write_png_to_func(cb, &ctx,
+        int ok = codec::write_png(cb, &ctx,
             static_cast<int>(width), static_cast<int>(height), 3,
             pixels.data(), static_cast<int>(width * 3));
         if (!ok) return Result<void>::err("MediaGenerator::generate_png — encode failed");
@@ -1173,7 +1174,7 @@ public:
             pc->buf.insert(pc->buf.end(), bytes, bytes + sz);
         };
 
-        int ok = stbi_write_png_to_func(cb, &ctx,
+        int ok = codec::write_png(cb, &ctx,
             static_cast<int>(w), static_cast<int>(h), 3,
             pixels.data(), static_cast<int>(w * 3));
         if (!ok) return Result<void>::err("convert_to_png — encode failed");
@@ -1324,23 +1325,23 @@ private:
         f.read(reinterpret_cast<char*>(buf.data()), sz);
 
         int w, h, channels;
-        const bool sized = stbi_info_from_memory(buf.data(), static_cast<int>(buf.size()),
+        const bool sized = codec::image_info(buf.data(), static_cast<int>(buf.size()),
                                                  &w, &h, &channels) != 0;
         const auto byte_count = (sized && w > 0 && h > 0)
             ? checked_image_bytes(static_cast<std::size_t>(w), static_cast<std::size_t>(h))
             : std::nullopt;
         if (!byte_count) return Result<LoadedImage>::err(
             "image dimensions out of range in '" + path + "'");
-        uint8_t* data = stbi_load_from_memory(buf.data(), static_cast<int>(buf.size()),
+        uint8_t* data = codec::image_load(buf.data(), static_cast<int>(buf.size()),
                                                &w, &h, &channels, 3);
         if (!data) return Result<LoadedImage>::err(
-            std::string("stb_image load failed: ") + stbi_failure_reason());
+            std::string("stb_image load failed: ") + codec::image_failure_reason());
 
         LoadedImage img;
         img.w = static_cast<std::size_t>(w);
         img.h = static_cast<std::size_t>(h);
         img.pixels.assign(data, data + *byte_count);
-        stbi_image_free(data);
+        codec::image_free(data);
         return Result<LoadedImage>::ok(std::move(img));
     }
     // ─────────────────────────────────────────────────────────────────────────
