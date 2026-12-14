@@ -5,11 +5,23 @@
  * Designed for consumption by Go (cgo), Flutter/Dart (dart:ffi),
  * Python (ctypes/cffi), Rust, and any language with C FFI support.
  *
- * Memory contract:
- *   - Functions returning CryptoBuffer allocate via malloc().
- *   - The caller MUST call cipherbird_buffer_free() when done.
- *   - Input data is borrowed (const pointers) — never freed by the library.
- *   - Error messages are heap-allocated strings — free with cipherbird_str_free().
+ * Ownership:
+ *   - Inputs are borrowed: the library reads them during the call and keeps
+ *     no pointer to them afterwards, and never frees them.
+ *   - Everything the library returns belongs to the caller and is released
+ *     with the library's own function, never with free():
+ *       CryptoBuffer                  cipherbird_buffer_free (wipes it first)
+ *       char* (errors, text)          cipherbird_str_free
+ *       a struct of buffers/strings   its cipherbird_*_free, which frees
+ *                                     every member
+ *       a handle                      its cipherbird_*_free
+ *   - Every free function accepts NULL. The struct and buffer frees also
+ *     reset what they freed, so freeing the same struct twice is harmless.
+ *   - cipherbird_version() returns a static string: do not free it.
+ *   - out_error: set *out_error to NULL before the call; on failure it
+ *     receives a message to free with cipherbird_str_free.
+ *   - Output buffers the caller passes in (the *_into and token functions)
+ *     stay the caller's.
  *
  * Thread safety:
  *   - All functions are safe to call from multiple threads after cipherbird_init().
@@ -136,6 +148,12 @@ CRYPTO_API void cipherbird_buffer_free(CryptoBuffer* buf);
 
 /** Free a heap-allocated error string. */
 CRYPTO_API void cipherbird_str_free(char* str);
+
+/** Free the error message of a CryptoResult. */
+CRYPTO_API void cipherbird_result_free(CryptoResult* r);
+
+/** Free a CryptoBufferResult: wipes and frees its buffer, frees its error. */
+CRYPTO_API void cipherbird_buffer_result_free(CryptoBufferResult* r);
 
 /** Free a CryptoKeyPair. */
 CRYPTO_API void cipherbird_keypair_free(CryptoKeyPair* kp);
@@ -2107,6 +2125,9 @@ typedef struct {
     char*    error;        /**< NULL on success */
 } CryptoFileInspection;
 
+/** Free the detail and error strings of a CryptoFileInspection. */
+CRYPTO_API void cipherbird_file_inspection_free(CryptoFileInspection* r);
+
 /** Heuristic hidden-data report. `cipherbird_payload`=1 is definitive (an UNKEYED
  *  cipherbird payload was recovered); `lsb_embedding_likelihood` is a 0..1
  *  heuristic (Westfeld–Pfitzmann LSB attack) — NOT proof, false-positives on
@@ -2120,6 +2141,9 @@ typedef struct {
     char*    note;                      /**< honesty caveat (heap-allocated) */
     char*    error;                     /**< NULL on success */
 } CryptoHiddenDataReport;
+
+/** Free the note and error strings of a CryptoHiddenDataReport. */
+CRYPTO_API void cipherbird_hidden_data_report_free(CryptoHiddenDataReport* r);
 
 /** Inspect a media file's structural validity + format. */
 CRYPTO_API CryptoFileInspection cipherbird_stego_inspect(const char* path);
@@ -2207,6 +2231,9 @@ typedef struct {
     char*    error;        /**< NULL on success */
 } CryptoHealthReport;
 
+/** Free the error string of a CryptoHealthReport. */
+CRYPTO_API void cipherbird_health_report_free(CryptoHealthReport* r);
+
 /** Assess a media file against the SP 800-90B health tests. `max_bytes` caps the
  *  sample size; pass 0 for the default (1 MiB). Use BEFORE trusting a file as a
  *  deterministic key source. */
@@ -2235,6 +2262,9 @@ typedef struct {
     char*    summary;              /**< one line per signal; NULL on error */
     char*    error;                /**< NULL on success */
 } CryptoHealthReport2;
+
+/** Free the summary and error strings of a CryptoHealthReport2. */
+CRYPTO_API void cipherbird_health_report2_free(CryptoHealthReport2* r);
 
 /** Assess a media file under a floor; `max_bytes` 0 means 1 MiB. */
 CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_file_health_v2(
@@ -2269,6 +2299,9 @@ typedef struct {
     char*    error;                /**< NULL on success */
 } CryptoLiveFeedReport;
 
+/** Free the reason and error strings of a CryptoLiveFeedReport. */
+CRYPTO_API void cipherbird_live_feed_report_free(CryptoLiveFeedReport* r);
+
 /** Where the source stands. Free `last_reason` and `error` with cipherbird_str_free. */
 typedef struct {
     uint64_t chunks_fed;
@@ -2286,6 +2319,9 @@ typedef struct {
     char*    last_reason;                /**< NULL when the last chunk was credited */
     char*    error;                      /**< NULL on success */
 } CryptoLiveStatus;
+
+/** Free the last_reason and error strings of a CryptoLiveStatus. */
+CRYPTO_API void cipherbird_live_status_free(CryptoLiveStatus* r);
 
 /** Create a source under a policy (floor in bits per byte, whether the
  *  repetition-count test refuses) that seeds after `min_credited_bits`
@@ -2742,8 +2778,50 @@ CRYPTO_API CryptoBufferResult cipherbird_fips_hpke_p256_open(
  * Version
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/** Returns version string. Do NOT free. */
+/** The engine version MAJOR.MINOR.PATCH, also the version of the C ABI:
+ *  a new minor version only adds functions and constants, a new major
+ *  version may change or remove them. CMake and the build scripts read these
+ *  three numbers, so this is the one place the version is set. */
+#define CIPHERBIRD_VERSION_MAJOR 3
+#define CIPHERBIRD_VERSION_MINOR 1
+#define CIPHERBIRD_VERSION_PATCH 0
+#define CIPHERBIRD_STRINGIFY_(x) #x
+#define CIPHERBIRD_STRINGIFY(x) CIPHERBIRD_STRINGIFY_(x)
+#define CIPHERBIRD_VERSION_STRING CIPHERBIRD_STRINGIFY(CIPHERBIRD_VERSION_MAJOR) "." \
+    CIPHERBIRD_STRINGIFY(CIPHERBIRD_VERSION_MINOR) "." CIPHERBIRD_STRINGIFY(CIPHERBIRD_VERSION_PATCH)
+
+/** The ABI version this header describes: the major version in the high
+ *  16 bits and the minor version in the low 16 bits. */
+#define CIPHERBIRD_ABI_VERSION \
+    ((uint32_t)(((uint32_t)CIPHERBIRD_VERSION_MAJOR << 16) | (uint32_t)CIPHERBIRD_VERSION_MINOR))
+
+/** The engine's version string, CIPHERBIRD_VERSION_STRING when it was built.
+ *  Static: do not free it. */
 CRYPTO_API const char* cipherbird_version(void);
+
+/** The engine's CIPHERBIRD_ABI_VERSION. A binding written against this
+ *  header can use the engine when the high 16 bits are equal and the low
+ *  16 bits are at least its own. */
+CRYPTO_API uint32_t cipherbird_abi_version(void);
+
+/** Families compiled into the engine, reported by cipherbird_features(). A
+ *  function of a family the engine lacks still exists and fails with an
+ *  error, so a binding can check a bit instead of calling to find out. */
+#define CIPHERBIRD_FEATURE_CLASSIC       (1u << 0)  /**< libsodium families: hashes, AEADs, X25519, Ed25519, vault, keyring */
+#define CIPHERBIRD_FEATURE_BLAKE3        (1u << 1)  /**< BLAKE3 */
+#define CIPHERBIRD_FEATURE_PQ            (1u << 2)  /**< ML-KEM, ML-DSA, SLH-DSA */
+#define CIPHERBIRD_FEATURE_OPENSSL       (1u << 3)  /**< AES-256-GCM-SIV, SHA-3, HPKE AES-GCM and the families built on them */
+#define CIPHERBIRD_FEATURE_HYBRID        (1u << 4)  /**< the library's own hybrid KEM and signature combiners */
+#define CIPHERBIRD_FEATURE_BLS           (1u << 5)  /**< BLS12-381 and BBS */
+#define CIPHERBIRD_FEATURE_SECP256K1     (1u << 6)  /**< secp256k1 and the EVM helpers */
+#define CIPHERBIRD_FEATURE_P256          (1u << 7)  /**< P-256 ECDSA (ES256) */
+#define CIPHERBIRD_FEATURE_STEGO         (1u << 8)  /**< steganography and the media seals */
+#define CIPHERBIRD_FEATURE_MEDIA_ENTROPY (1u << 9)  /**< media entropy and the live entropy source */
+#define CIPHERBIRD_FEATURE_FIPS          (1u << 10) /**< the OpenSSL FIPS provider functions (cipherbird_fips_*) */
+#define CIPHERBIRD_FEATURE_TEST_HOOKS    (1u << 31) /**< a test build with deterministic-nonce entry points; never ship it */
+
+/** The CIPHERBIRD_FEATURE_* bits of the families this engine was built with. */
+CRYPTO_API uint32_t cipherbird_features(void);
 
 /* Section: zstd decompression
  *

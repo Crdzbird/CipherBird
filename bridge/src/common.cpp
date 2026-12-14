@@ -5,6 +5,13 @@
 #include "internal.hpp"
 #include <cipherbird/cipherbird.hpp>
 
+namespace {
+void free_str(char*& s) noexcept {
+    std::free(s);
+    s = nullptr;
+}
+}
+
 extern "C" {
 
 CRYPTO_API void cipherbird_buffer_free(CryptoBuffer* buf) {
@@ -17,6 +24,52 @@ CRYPTO_API void cipherbird_buffer_free(CryptoBuffer* buf) {
 
 CRYPTO_API void cipherbird_str_free(char* str) {
     std::free(str);
+}
+
+CRYPTO_API void cipherbird_result_free(CryptoResult* r) {
+    if (!r) return;
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_buffer_result_free(CryptoBufferResult* r) {
+    if (!r) return;
+    cipherbird_buffer_free(&r->buf);
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_file_inspection_free(CryptoFileInspection* r) {
+    if (!r) return;
+    free_str(r->detail);
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_hidden_data_report_free(CryptoHiddenDataReport* r) {
+    if (!r) return;
+    free_str(r->note);
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_health_report_free(CryptoHealthReport* r) {
+    if (!r) return;
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_health_report2_free(CryptoHealthReport2* r) {
+    if (!r) return;
+    free_str(r->summary);
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_live_feed_report_free(CryptoLiveFeedReport* r) {
+    if (!r) return;
+    free_str(r->reason);
+    free_str(r->error);
+}
+
+CRYPTO_API void cipherbird_live_status_free(CryptoLiveStatus* r) {
+    if (!r) return;
+    free_str(r->last_reason);
+    free_str(r->error);
 }
 
 CRYPTO_API void cipherbird_keypair_free(CryptoKeyPair* kp) {
@@ -132,7 +185,50 @@ CRYPTO_API int cipherbird_secure_equal(const uint8_t* a, size_t a_len,
 
 
 CRYPTO_API const char* cipherbird_version(void) {
-    return "3.0.0";
+    return CIPHERBIRD_VERSION_STRING;
+}
+
+CRYPTO_API uint32_t cipherbird_abi_version(void) {
+    return CIPHERBIRD_ABI_VERSION;
+}
+
+CRYPTO_API uint32_t cipherbird_features(void) {
+    uint32_t f = 0;
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+    f |= CIPHERBIRD_FEATURE_CLASSIC;
+#endif
+#ifdef CIPHERBIRD_HAS_BLAKE3
+    f |= CIPHERBIRD_FEATURE_BLAKE3;
+#endif
+#ifdef CIPHERBIRD_HAS_PQ
+    f |= CIPHERBIRD_FEATURE_PQ;
+#endif
+#ifdef CIPHERBIRD_HAS_OPENSSL
+    f |= CIPHERBIRD_FEATURE_OPENSSL;
+#endif
+#ifdef CIPHERBIRD_HAS_NATIVE_COMBINERS
+    f |= CIPHERBIRD_FEATURE_HYBRID;
+#endif
+#ifdef CIPHERBIRD_HAS_BLS
+    f |= CIPHERBIRD_FEATURE_BLS;
+#endif
+#ifdef CIPHERBIRD_HAS_SECP256K1
+    f |= CIPHERBIRD_FEATURE_SECP256K1;
+#endif
+#ifdef CIPHERBIRD_HAS_STEGO
+    f |= CIPHERBIRD_FEATURE_STEGO;
+#endif
+#ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
+    f |= CIPHERBIRD_FEATURE_MEDIA_ENTROPY;
+#endif
+#ifdef CIPHERBIRD_PASETO_TEST_NONCE
+    f |= CIPHERBIRD_FEATURE_TEST_HOOKS;
+#endif
+#ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
+    if (cipherbird_p256_available()) f |= CIPHERBIRD_FEATURE_P256;
+#endif
+    if (cipherbird_fips_available()) f |= CIPHERBIRD_FEATURE_FIPS;
+    return f;
 }
 
 }

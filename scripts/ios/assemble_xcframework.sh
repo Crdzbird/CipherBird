@@ -17,6 +17,8 @@
 set -euo pipefail
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 source "$SCRIPT_DIR/lib/common.sh"
+source "$REPO_ROOT/scripts/lib/version.sh"
+ENGINE_VERSION="$(cipherbird_engine_version)"
 
 SLICES=("$@")
 if [[ ${#SLICES[@]} -eq 0 ]]; then
@@ -62,8 +64,8 @@ _framework_info_plist() {
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>${FW_NAME}</string>
     <key>CFBundlePackageType</key><string>FMWK</string>
-    <key>CFBundleShortVersionString</key><string>3.0.0</string>
-    <key>CFBundleVersion</key><string>3.0.0</string>
+    <key>CFBundleShortVersionString</key><string>${ENGINE_VERSION}</string>
+    <key>CFBundleVersion</key><string>${ENGINE_VERSION}</string>
     <key>CFBundleSupportedPlatforms</key><array><string>${platform}</string></array>
     <key>${min_key}</key><string>${min_ver}</string>
 </dict>

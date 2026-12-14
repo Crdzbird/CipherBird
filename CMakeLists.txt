@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 4.1)
-project(cipherbird VERSION 3.0.0 LANGUAGES CXX)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/bridge/cipherbird_c.h" _cipherbird_version_lines
+     REGEX "^#define CIPHERBIRD_VERSION_(MAJOR|MINOR|PATCH) +[0-9]+")
+foreach(_part MAJOR MINOR PATCH)
+    string(REGEX MATCH "CIPHERBIRD_VERSION_${_part} +[0-9]+" _cipherbird_match "${_cipherbird_version_lines}")
+    if(NOT _cipherbird_match)
+        message(FATAL_ERROR "CIPHERBIRD_VERSION_${_part} not found in bridge/cipherbird_c.h")
+    endif()
+    string(REGEX REPLACE "^.* " "" _cipherbird_version_${_part} "${_cipherbird_match}")
+endforeach()
+project(cipherbird
+        VERSION ${_cipherbird_version_MAJOR}.${_cipherbird_version_MINOR}.${_cipherbird_version_PATCH}
+        LANGUAGES CXX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_SOURCE_DIR}/bridge/cipherbird_c.h")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -316,7 +329,7 @@ if(CIPHERBIRD_BUILD_TESTS)
         foreach(_src ${_SODIUM_TESTS})
             get_filename_component(_n ${_src} NAME_WE)
             string(REGEX REPLACE "^test_" "" _n ${_n})
-            if(NOT _n MATCHES "^(main|types|c_abi_init|zstd|fips.*)$")
+            if(NOT _n MATCHES "^(main|types|c_abi_init|c_abi_surface|zstd|fips.*)$")
                 list(APPEND _EXCLUDED_TESTS ${_n})
             endif()
         endforeach()
@@ -433,7 +446,7 @@ if(CIPHERBIRD_BUILD_BRIDGE)
     if(NOT CIPHERBIRD_STATIC)
         set_target_properties(cipherbird_c PROPERTIES
             VERSION ${PROJECT_VERSION}
-            SOVERSION 3
+            SOVERSION ${PROJECT_VERSION_MAJOR}
             MACOSX_RPATH ON
         )
     endif()
