@@ -135,7 +135,9 @@ add_library(crypto::cipherbird ALIAS cipherbird)
 
 # The C ABI bridge: one translation unit per feature under bridge/src. Every
 # file guards itself by the feature macros of the profile, so each profile
-# compiles the same list; the platform scripts glob the same directory.
+# compiles the same list; the platform scripts glob the same directory. The
+# tests compile the files separately; the shipped library compiles them as
+# one unity unit (see cipherbird_c below).
 file(GLOB CIPHERBIRD_BRIDGE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/bridge/src/*.cpp)
 
 target_include_directories(cipherbird INTERFACE
@@ -386,6 +388,14 @@ if(CIPHERBIRD_BUILD_BRIDGE)
     else()
         add_library(cipherbird_c SHARED ${CIPHERBIRD_BRIDGE_SOURCES})
     endif()
+    # The shipped library compiles the bridge as one unity translation unit,
+    # as scripts/lib/bridge.sh does: separately compiled, the files measured
+    # up to 212 KB larger on the Xcode 16 and GCC toolchains. zstd.cpp stays
+    # a unit of its own so zstd's macros reach no other file. The test build
+    # above compiles every file separately, which keeps each one complete.
+    set_target_properties(cipherbird_c PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 0)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/bridge/src/zstd.cpp
+        TARGET_DIRECTORY cipherbird_c PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
     target_include_directories(cipherbird_c PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/include

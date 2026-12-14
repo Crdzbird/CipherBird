@@ -5,49 +5,45 @@
 #                    each guards itself by the feature macros of the profile
 #
 #   compile_bridge OUT_DIR COMPILER [FLAG...]
-#                    compiles every source into OUT_DIR/<name>.o with the
-#                    given compiler command, CIPHERBIRD_JOBS at a time (the
-#                    CPU count by default), and sets BRIDGE_OBJECTS to the
-#                    objects. A failed compile prints its log; the function
-#                    then returns 1 once the running compiles have finished.
+#                    writes OUT_DIR/cipherbird_bridge.cpp, which includes every
+#                    source but zstd.cpp by name (a path inside the file would
+#                    not pass through MSYS2's path translation), compiles it and
+#                    zstd.cpp into OUT_DIR with the given compiler command and
+#                    sets BRIDGE_OBJECTS to the two objects. A failed compile
+#                    prints its log and returns 1.
 #
-# Written for bash 3.2, the bash of macOS, so it runs the compiles in batches
-# rather than with wait -n.
-BRIDGE_SOURCES=("$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"/bridge/src/*.cpp)
+# The shipped engines compile the bridge as one unity translation unit: the
+# Engines run measured the separately compiled files 33 KB to 212 KB larger
+# on the Xcode 16 and GCC toolchains (and smaller only on recent clang), while
+# the unity unit produces the code of the former single file. zstd.cpp stays
+# a unit of its own so zstd's macros reach no other file. The CMake test
+# build compiles every file separately, which keeps each one complete.
+BRIDGE_SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/bridge/src"
+BRIDGE_SOURCES=("$BRIDGE_SOURCE_DIR"/*.cpp)
 
-bridge_cpu_count() {
-    getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2
+compile_bridge_unit() {
+    local src="$1" obj="$2"
+    shift 2
+    if "$@" -I "$BRIDGE_SOURCE_DIR" -c "$src" -o "$obj" > "$obj.log" 2>&1; then
+        rm -f "$obj.log"
+        return 0
+    fi
+    echo "compiling $(basename "$src") failed:" >&2
+    cat "$obj.log" >&2
+    return 1
 }
 
 compile_bridge() {
     local out="$1"
     shift
-    local jobs="${CIPHERBIRD_JOBS:-$(bridge_cpu_count)}"
-    local count="${#BRIDGE_SOURCES[@]}" next=0 failed=0
-    local pids batch k src obj
+    local unity="$out/cipherbird_bridge.cpp" src
     mkdir -p "$out"
-    BRIDGE_OBJECTS=()
-    while (( next < count )); do
-        pids=()
-        batch=()
-        while (( ${#pids[@]} < jobs && next < count )); do
-            src="${BRIDGE_SOURCES[$next]}"
-            obj="$out/$(basename "${src%.cpp}").o"
-            "$@" -c "$src" -o "$obj" > "$obj.log" 2>&1 &
-            pids+=("$!")
-            batch+=("$obj")
-            BRIDGE_OBJECTS+=("$obj")
-            next=$((next + 1))
-        done
-        for k in "${!pids[@]}"; do
-            if wait "${pids[$k]}"; then
-                rm -f "${batch[$k]}.log"
-            else
-                echo "compiling $(basename "${batch[$k]%.o}").cpp failed:" >&2
-                cat "${batch[$k]}.log" >&2
-                failed=1
-            fi
-        done
+    : > "$unity"
+    for src in "${BRIDGE_SOURCES[@]}"; do
+        [[ "$(basename "$src")" == zstd.cpp ]] && continue
+        printf '#include "%s"\n' "$(basename "$src")" >> "$unity"
     done
-    return "$failed"
+    BRIDGE_OBJECTS=("$out/cipherbird_bridge.o" "$out/zstd.o")
+    compile_bridge_unit "$unity" "$out/cipherbird_bridge.o" "$@" || return 1
+    compile_bridge_unit "$BRIDGE_SOURCE_DIR/zstd.cpp" "$out/zstd.o" "$@"
 }
