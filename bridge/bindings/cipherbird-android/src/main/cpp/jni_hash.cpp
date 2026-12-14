@@ -5,7 +5,8 @@ namespace {
 
 constexpr std::size_t kBlake3KeyBytes = 32;
 
-void* handle_of(jlong h) { return reinterpret_cast<void*>(static_cast<std::intptr_t>(h)); }
+template <typename Handle>
+Handle handle_of(jlong h) { return reinterpret_cast<Handle>(static_cast<std::intptr_t>(h)); }
 
 jlong to_handle(void* p) { return static_cast<jlong>(reinterpret_cast<std::intptr_t>(p)); }
 
@@ -112,7 +113,7 @@ jboolean blake3_hasher_update(JNIEnv* env, jobject, jlong h, jbyteArray data) {
     }
     Bytes d(env, data);
     if (!d.ok()) return JNI_FALSE;
-    return cipherbird_blake3_hasher_update(handle_of(h), d.data(), d.size()) == 1 ? JNI_TRUE : JNI_FALSE;
+    return cipherbird_blake3_hasher_update(handle_of<CryptoBlake3Handle>(h), d.data(), d.size()) == 1 ? JNI_TRUE : JNI_FALSE;
 }
 
 jbyteArray blake3_hasher_finalize(JNIEnv* env, jobject, jlong h, jint out_len) {
@@ -121,10 +122,10 @@ jbyteArray blake3_hasher_finalize(JNIEnv* env, jobject, jlong h, jint out_len) {
         return nullptr;
     }
     if (!positive_length(env, out_len, "cipherbird: BLAKE3 output length must be positive")) return nullptr;
-    return take(env, cipherbird_blake3_hasher_finalize(handle_of(h), static_cast<std::size_t>(out_len)));
+    return take(env, cipherbird_blake3_hasher_finalize(handle_of<CryptoBlake3Handle>(h), static_cast<std::size_t>(out_len)));
 }
 
-void blake3_hasher_free(JNIEnv*, jobject, jlong h) { cipherbird_blake3_hasher_free(handle_of(h)); }
+void blake3_hasher_free(JNIEnv*, jobject, jlong h) { cipherbird_blake3_hasher_free(handle_of<CryptoBlake3Handle>(h)); }
 
 jbyteArray argon2id_hash_str(JNIEnv* env, jobject, jbyteArray password, jlong ops, jlong mem) {
     if (!valid_costs(env, ops, mem)) return nullptr;

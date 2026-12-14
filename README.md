@@ -484,6 +484,10 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
    ```bash
    scripts/android/build_aar.sh
    ```
+   The Engines workflow builds the same AAR from its attested engines, runs
+   lint, the unit tests and the instrumented suite on an emulator, attests
+   it and keeps it as the `aar-android` artifact; a release attaches that
+   AAR.
 2. **Depend on it** from `bridge/bindings/cipherbird-android/build/maven` as
    `io.github.crdzbird:cipherbird-android:1.7.1`, or as a file dependency on
    the AAR, and call:

@@ -110,20 +110,22 @@ jobs:
         with:
           ndk-version: r30
           add-to-path: false
-      - name: Build arm64-v8a and x86_64
+      - name: Build arm64-v8a, armeabi-v7a and x86_64
         env:
           ANDROID_NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
-        run: bash scripts/android/build_all.sh arm64-v8a x86_64
+        run: bash scripts/android/build_all.sh arm64-v8a armeabi-v7a x86_64
       - name: Collect
         run: |
-          mkdir -p out/arm64-v8a out/x86_64
-          cp build/android/arm64-v8a/libcipherbird_c.so out/arm64-v8a/libcipherbird.so
-          cp build/android/x86_64/libcipherbird_c.so out/x86_64/libcipherbird.so
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "out/$abi"
+            cp "build/android/$abi/libcipherbird_c.so" "out/$abi/libcipherbird.so"
+          done
       - name: Attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: |
             out/arm64-v8a/libcipherbird.so
+            out/armeabi-v7a/libcipherbird.so
             out/x86_64/libcipherbird.so
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -144,6 +146,7 @@ jobs:
           bash scripts/ci/check_size.sh \
             libcipherbird-android-arm64-v8a.so=out/arm64-v8a/libcipherbird.so \
             libcipherbird-android-x86_64.so=out/x86_64/libcipherbird.so \
+            libcipherbird-android-armeabi-v7a.so=out/armeabi-v7a/libcipherbird.so \
             $(for f in core/*; do printf '%s=%s ' "$(basename "$f")" "$f"; done)
       - name: Attest the core variant
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
@@ -153,6 +156,59 @@ jobs:
         with:
           name: core-android
           path: core
+
+  # The Android AAR as it is published: the attested engines above for
+  # arm64-v8a, armeabi-v7a and x86_64 next to the JNI glue built here, then
+  # lint, the unit tests, the instrumented suite on an x86_64 emulator, and
+  # an attestation for the AAR.
+  aar:
+    needs: [android]
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: bridge/bindings/cipherbird-android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: engine-android
+          path: ${{ runner.temp }}/engine
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: The SDK packages the module pins
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;30.0.16248370" "cmake;3.22.1" "platforms;android-36" > /dev/null
+      - name: Stage the engines
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "engines/$abi"
+            cp "$RUNNER_TEMP/engine/$abi/libcipherbird.so" "engines/$abi/libcipherbird_c.so"
+          done
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Build, lint, unit tests and the local Maven repository
+        run: ./gradlew --no-daemon assembleRelease lintRelease testDebugUnitTest publishReleasePublicationToLocalRepository
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instrumented suite on an x86_64 emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          working-directory: bridge/bindings/cipherbird-android
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
+      - name: Attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: bridge/bindings/cipherbird-android/build/maven/io/github/crdzbird/cipherbird-android/*/cipherbird-android-*.aar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aar-android
+          path: bridge/bindings/cipherbird-android/build/maven
 
   web:
     runs-on: ubuntu-24.04

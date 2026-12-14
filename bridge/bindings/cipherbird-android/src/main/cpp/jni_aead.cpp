@@ -6,7 +6,8 @@ namespace {
 constexpr std::size_t kStreamKeyBytes = 32;
 constexpr std::size_t kStreamHeaderBytes = 24;
 
-void* handle_of(jlong h) { return reinterpret_cast<void*>(static_cast<std::intptr_t>(h)); }
+template <typename Handle>
+Handle handle_of(jlong h) { return reinterpret_cast<Handle>(static_cast<std::intptr_t>(h)); }
 
 jlong to_handle(void* p) { return static_cast<jlong>(reinterpret_cast<std::intptr_t>(p)); }
 
@@ -79,7 +80,7 @@ jbyteArray stream_enc_header(JNIEnv* env, jobject, jlong h) {
         throw_state(env, "cipherbird: SecretStream encryptor is closed");
         return nullptr;
     }
-    return take(env, cipherbird_stream_enc_header(handle_of(h)));
+    return take(env, cipherbird_stream_enc_header(handle_of<CryptoStreamEncHandle>(h)));
 }
 
 jbyteArray stream_enc_push(JNIEnv* env, jobject, jlong h, jbyteArray pt, jint tag) {
@@ -93,10 +94,10 @@ jbyteArray stream_enc_push(JNIEnv* env, jobject, jlong h, jbyteArray pt, jint ta
     }
     Bytes d(env, pt);
     if (!d.ok()) return nullptr;
-    return take(env, cipherbird_stream_enc_push(handle_of(h), d.data(), d.size(), static_cast<std::uint8_t>(tag)));
+    return take(env, cipherbird_stream_enc_push(handle_of<CryptoStreamEncHandle>(h), d.data(), d.size(), static_cast<std::uint8_t>(tag)));
 }
 
-void stream_enc_free(JNIEnv*, jobject, jlong h) { cipherbird_stream_enc_free(handle_of(h)); }
+void stream_enc_free(JNIEnv*, jobject, jlong h) { cipherbird_stream_enc_free(handle_of<CryptoStreamEncHandle>(h)); }
 
 jlong stream_dec_create(JNIEnv* env, jobject, jbyteArray key, jbyteArray header) {
     Bytes k(env, key);
@@ -128,7 +129,7 @@ jbyteArray stream_dec_pull(JNIEnv* env, jobject, jlong h, jbyteArray ct, jintArr
     Bytes d(env, ct);
     if (!d.ok()) return nullptr;
     std::uint8_t tag = 0;
-    jbyteArray out = take(env, cipherbird_stream_dec_pull(handle_of(h), d.data(), d.size(), &tag));
+    jbyteArray out = take(env, cipherbird_stream_dec_pull(handle_of<CryptoStreamDecHandle>(h), d.data(), d.size(), &tag));
     if (out != nullptr) {
         const jint value = tag;
         env->SetIntArrayRegion(tag_out, 0, 1, &value);
@@ -136,7 +137,7 @@ jbyteArray stream_dec_pull(JNIEnv* env, jobject, jlong h, jbyteArray ct, jintArr
     return out;
 }
 
-void stream_dec_free(JNIEnv*, jobject, jlong h) { cipherbird_stream_dec_free(handle_of(h)); }
+void stream_dec_free(JNIEnv*, jobject, jlong h) { cipherbird_stream_dec_free(handle_of<CryptoStreamDecHandle>(h)); }
 
 const JNINativeMethod kMethods[] = {
     {"xchacha20Encrypt", "([B[B[B)[B", reinterpret_cast<void*>(xchacha20_encrypt)},

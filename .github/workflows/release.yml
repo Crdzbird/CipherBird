@@ -95,6 +95,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/release/apple_package.sh stage dist
+      - name: Stage the attested Android AAR of the pinned run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="$(tr -d '[:space:]' < bridge/bindings/cipherbird/desktop_engines.run)"
+          version="$(cat VERSION)"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name aar-android --dir "$RUNNER_TEMP/aar"
+          aar="$RUNNER_TEMP/aar/io/github/crdzbird/cipherbird-android/$version/cipherbird-android-$version.aar"
+          gh attestation verify "$aar" --repo "$GITHUB_REPOSITORY"
+          cp "$aar" "dist/cipherbird-android-$version.aar"
       - name: Stage the core engines under their asset names
         env:
           GH_TOKEN: ${{ github.token }}
