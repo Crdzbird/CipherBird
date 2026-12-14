@@ -10,6 +10,9 @@
 #include <cipherbird/committing.hpp>
 #include <cipherbird/paseto.hpp>
 #include <cipherbird/cb1_token.hpp>
+#ifdef CIPHERBIRD_PASETO_TEST_NONCE
+#include "token_helpers.hpp"
+#endif
 
 namespace {
 #ifdef CIPHERBIRD_PASETO_TEST_NONCE
