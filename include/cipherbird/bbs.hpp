@@ -27,6 +27,7 @@
 
 #include <blst/blst.h>
 #include <sodium.h>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
