@@ -17,8 +17,8 @@ HANDLE_TYPES = {
     'CryptoVaultHandle', 'CryptoEntropyHandle', 'CryptoStreamEncHandle',
     'CryptoStreamDecHandle', 'CryptoKeyringHandle', 'CryptoDrbgHandle',
     'CryptoFortunaHandle', 'CryptoBlake3Handle', 'CryptoNoiseHandle',
-    'CryptoSealedSealer', 'CryptoSealedOpener', 'CryptoSession', 'CryptoHpkeContext',
-    'CryptoFipsEnvelope', 'CryptoLiveEntropyHandle',
+    'CryptoSealedSealer', 'CryptoSealedOpener', 'CryptoSession', 'CryptoSession2',
+    'CryptoHpkeContext', 'CryptoFipsEnvelope', 'CryptoLiveEntropyHandle',
 }
 
 

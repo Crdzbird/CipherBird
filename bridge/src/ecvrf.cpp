@@ -10,7 +10,7 @@ extern "C" {
 
 CRYPTO_API CryptoKeyPair cipherbird_ecvrf_keygen(void) try {
     auto kp = crypto::Ecvrf::generate_keypair();
-    return { to_cbuf(kp.public_key), to_cbuf(kp.secret_key) };
+    return to_cbuf_all<CryptoKeyPair>(kp.public_key, kp.secret_key);
 } CL_FAIL_KP
 
 CRYPTO_API CryptoBufferResult cipherbird_ecvrf_public_key(const uint8_t* sk, size_t sk_len) try {
@@ -21,22 +21,19 @@ CRYPTO_API CryptoBufferResult cipherbird_ecvrf_public_key(const uint8_t* sk, siz
 CRYPTO_API CryptoBufferResult cipherbird_ecvrf_prove(
     const uint8_t* sk, size_t sk_len, const uint8_t* alpha, size_t alpha_len) try {
     auto r = crypto::Ecvrf::prove(sp(sk, sk_len), sp(alpha, alpha_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_ecvrf_proof_to_hash(const uint8_t* pi, size_t pi_len) try {
     auto r = crypto::Ecvrf::proof_to_hash(sp(pi, pi_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_ecvrf_verify(
     const uint8_t* pk, size_t pk_len, const uint8_t* alpha, size_t alpha_len,
     const uint8_t* pi, size_t pi_len) try {
     auto r = crypto::Ecvrf::verify(sp(pk, pk_len), sp(alpha, alpha_len), sp(pi, pi_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 }

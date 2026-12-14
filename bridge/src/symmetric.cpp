@@ -40,8 +40,8 @@ inline std::span<uint8_t> paseto_out(uint8_t* p, size_t n) noexcept {
 inline bool paseto_bad(const void* p, size_t n) noexcept { return p == nullptr && n != 0; }
 }
 
-struct StreamEncImpl { crypto::symmetric::SecretStream::Encryptor enc; };
-struct StreamDecImpl { crypto::symmetric::SecretStream::Decryptor dec; };
+struct cipherbird_stream_enc_s { crypto::symmetric::SecretStream::Encryptor enc; };
+struct cipherbird_stream_dec_s { crypto::symmetric::SecretStream::Decryptor dec; };
 
 extern "C" {
 
@@ -56,9 +56,8 @@ CRYPTO_API CryptoBufferResult cipherbird_xchacha20_encrypt(
 {
     auto r = crypto::symmetric::XChaCha20Poly1305::encrypt(
         sp(plaintext, pt_len), sp(key, key_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+        opt_sp(aad, aad_len));
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_xchacha20_decrypt(
@@ -68,9 +67,8 @@ CRYPTO_API CryptoBufferResult cipherbird_xchacha20_decrypt(
 {
     auto r = crypto::symmetric::XChaCha20Poly1305::decrypt(
         sp(ciphertext, ct_len), sp(key, key_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+        opt_sp(aad, aad_len));
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 #ifdef CIPHERBIRD_PASETO_TEST_NONCE
@@ -142,9 +140,8 @@ CRYPTO_API CryptoBufferResult cipherbird_committing_encrypt(
 {
     auto r = crypto::symmetric::CommittingAead::encrypt(
         sp(plaintext, pt_len), sp(key, key_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+        opt_sp(aad, aad_len));
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_committing_decrypt(
@@ -154,9 +151,8 @@ CRYPTO_API CryptoBufferResult cipherbird_committing_decrypt(
 {
     auto r = crypto::symmetric::CommittingAead::decrypt(
         sp(ciphertext, ct_len), sp(key, key_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+        opt_sp(aad, aad_len));
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 
@@ -168,9 +164,8 @@ CRYPTO_API CryptoBufferResult cipherbird_aes256gcm_encrypt(
 {
     auto r = crypto::symmetric::Aes256Gcm::encrypt(
         sp(plaintext, pt_len), sp(key, key_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+        opt_sp(aad, aad_len));
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_aes256gcm_decrypt(
@@ -180,9 +175,8 @@ CRYPTO_API CryptoBufferResult cipherbird_aes256gcm_decrypt(
 {
     auto r = crypto::symmetric::Aes256Gcm::decrypt(
         sp(ciphertext, ct_len), sp(key, key_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+        opt_sp(aad, aad_len));
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API int cipherbird_aes256gcm_available(void) try {
@@ -192,14 +186,13 @@ CRYPTO_API int cipherbird_aes256gcm_available(void) try {
 /* ─── SecretStream ────────────────────────────────────────────────────────── */
 
 CRYPTO_API CryptoStreamEncHandle cipherbird_stream_enc_create(const uint8_t* key) try {
-    auto* h = new StreamEncImpl{crypto::symmetric::SecretStream::Encryptor(sp(key, 32))};
-    return static_cast<CryptoStreamEncHandle>(h);
+    auto* h = new cipherbird_stream_enc_s{crypto::symmetric::SecretStream::Encryptor(sp(key, 32))};
+    return h;
 } CL_FAIL_PTR
 
 CRYPTO_API CryptoBufferResult cipherbird_stream_enc_header(CryptoStreamEncHandle h) try {
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<StreamEncImpl*>(h);
-    return ok_buf(impl->enc.header());
+    return ok_buf(h->enc.header());
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_stream_enc_push(
@@ -207,20 +200,19 @@ CRYPTO_API CryptoBufferResult cipherbird_stream_enc_push(
     const uint8_t* plaintext, size_t pt_len, uint8_t tag) try
 {
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<StreamEncImpl*>(h);
-    auto ct = impl->enc.push(sp(plaintext, pt_len), tag);
+    auto ct = h->enc.push(sp(plaintext, pt_len), tag);
     return ok_buf(ct);
 } CL_FAIL_BUFRES
 
 CRYPTO_API void cipherbird_stream_enc_free(CryptoStreamEncHandle h) {
-    delete static_cast<StreamEncImpl*>(h);
+    delete h;
 }
 
 CRYPTO_API CryptoStreamDecHandle cipherbird_stream_dec_create(
     const uint8_t* key, const uint8_t* header) try
 {
-    auto* h = new StreamDecImpl{crypto::symmetric::SecretStream::Decryptor(sp(key, 32), sp(header, 24))};
-    return static_cast<CryptoStreamDecHandle>(h);
+    auto* h = new cipherbird_stream_dec_s{crypto::symmetric::SecretStream::Decryptor(sp(key, 32), sp(header, 24))};
+    return h;
 } CL_FAIL_PTR
 
 CRYPTO_API CryptoBufferResult cipherbird_stream_dec_pull(
@@ -228,15 +220,14 @@ CRYPTO_API CryptoBufferResult cipherbird_stream_dec_pull(
     const uint8_t* ciphertext, size_t ct_len, uint8_t* out_tag) try
 {
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<StreamDecImpl*>(h);
-    auto r = impl->dec.pull(sp(ciphertext, ct_len));
+    auto r = h->dec.pull(sp(ciphertext, ct_len));
     if (r.is_err()) return err_buf(r.error().message);
     if (out_tag) *out_tag = r.value().tag;
     return ok_buf(r.value().plaintext);
 } CL_FAIL_BUFRES
 
 CRYPTO_API void cipherbird_stream_dec_free(CryptoStreamDecHandle h) {
-    delete static_cast<StreamDecImpl*>(h);
+    delete h;
 }
 
 }

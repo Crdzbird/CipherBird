@@ -115,7 +115,7 @@ struct SealedIdentity {
 /// Encrypting stream: preamble() once, push() each chunk, finalize() for the last
 /// chunk + signed trailer. Freed on deinit or close().
 final class SealedStreamSealer {
-    private var handle: UnsafeMutableRawPointer?
+    private var handle: CryptoSealedSealer?
     init(tier: SealedTier, recipientPublic: [UInt8], senderSecret: [UInt8], purpose: [UInt8]?) throws {
         var err: UnsafeMutablePointer<CChar>? = nil
         handle = withPtrs([recipientPublic, senderSecret, purpose]) { p in
@@ -143,7 +143,7 @@ final class SealedStreamSealer {
 /// Decrypting stream: pull() each chunk (isFinal on the last), then finalize()
 /// to verify the sender signature over the whole stream.
 final class SealedStreamOpener {
-    private var handle: UnsafeMutableRawPointer?
+    private var handle: CryptoSealedOpener?
     init(tier: SealedTier, preamble: [UInt8], recipientSecret: [UInt8],
          recipientPublic: [UInt8], senderPublic: [UInt8], purpose: [UInt8]?) throws {
         var err: UnsafeMutablePointer<CChar>? = nil

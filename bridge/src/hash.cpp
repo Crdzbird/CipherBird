@@ -12,8 +12,7 @@ CRYPTO_API CryptoBufferResult cipherbird_blake2b(const uint8_t* msg, size_t msg_
                                                  const uint8_t* key, size_t key_len) try {
     if (key && key_len > 0) {
         auto r = crypto::hash::Blake2b::keyed(sp(msg, msg_len), sp(key, key_len));
-        if (r.is_err()) return err_buf(r.error().message);
-        return ok_buf(r.value());
+        return buf_result(r);
     }
     const auto in = sp(msg, msg_len);
     auto out = digest_buf(crypto::hash::Blake2b::DIGEST_BYTES);
@@ -70,8 +69,7 @@ CRYPTO_API CryptoBufferResult cipherbird_sha512(const uint8_t* msg, size_t msg_l
 CRYPTO_API CryptoBufferResult cipherbird_hmac_sha512(const uint8_t* msg, size_t msg_len,
                                                      const uint8_t* key, size_t key_len) try {
     auto r = crypto::hash::HmacSha512::compute(sp(msg, msg_len), sp(key, key_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API int cipherbird_hmac_sha512_verify(const uint8_t* msg, size_t msg_len,
@@ -102,8 +100,7 @@ CRYPTO_API CryptoBufferResult cipherbird_argon2id_derive(const char* password,
                                                          const uint8_t* salt, size_t salt_len,
                                                          size_t key_len, uint64_t ops, size_t mem) try {
     auto r = crypto::hash::Argon2id::derive_key(password, sp(salt, salt_len), key_len, ops, mem);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 
@@ -131,8 +128,7 @@ CRYPTO_API CryptoBufferResult cipherbird_blake3_keyed(const uint8_t* msg, size_t
                                                       size_t out_len) try {
 #ifdef CIPHERBIRD_HAS_BLAKE3
     auto r = crypto::hash::Blake3::keyed(sp(msg, msg_len), sp(key, key_len), out_len == 0 ? 32 : out_len);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)msg; (void)msg_len; (void)key; (void)key_len; (void)out_len;
     return err_buf("BLAKE3 not enabled");
@@ -144,8 +140,7 @@ CRYPTO_API CryptoBufferResult cipherbird_blake3_derive_key(const char* context,
                                                            size_t out_len) try {
 #ifdef CIPHERBIRD_HAS_BLAKE3
     auto r = crypto::hash::Blake3::derive_key(context, sp(ikm, ikm_len), out_len == 0 ? 32 : out_len);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)context; (void)ikm; (void)ikm_len; (void)out_len;
     return err_buf("BLAKE3 not enabled");
@@ -153,17 +148,16 @@ CRYPTO_API CryptoBufferResult cipherbird_blake3_derive_key(const char* context,
 } CL_FAIL_BUFRES
 
 #ifdef CIPHERBIRD_HAS_BLAKE3
-namespace { struct Blake3StreamImpl { crypto::hash::Blake3::Stream stream; }; }
+struct cipherbird_blake3_hasher_s { crypto::hash::Blake3::Stream stream; };
 #endif
 
 CRYPTO_API CryptoBlake3Handle cipherbird_blake3_hasher_create(const uint8_t* key,
                                                               size_t key_len) try {
 #ifdef CIPHERBIRD_HAS_BLAKE3
     if (key == nullptr)
-        return static_cast<CryptoBlake3Handle>(new Blake3StreamImpl{});
+        return new cipherbird_blake3_hasher_s{};
     if (key_len != 32) return nullptr;
-    return static_cast<CryptoBlake3Handle>(
-        new Blake3StreamImpl{crypto::hash::Blake3::Stream(sp(key, key_len))});
+    return new cipherbird_blake3_hasher_s{crypto::hash::Blake3::Stream(sp(key, key_len))};
 #else
     (void)key; (void)key_len;
     return nullptr;
@@ -176,7 +170,7 @@ CRYPTO_API int cipherbird_blake3_hasher_update(CryptoBlake3Handle h,
                                                const uint8_t* data, size_t len) try {
 #ifdef CIPHERBIRD_HAS_BLAKE3
     if (!h) return 0;
-    static_cast<Blake3StreamImpl*>(h)->stream.update(sp(data, len));
+    h->stream.update(sp(data, len));
     return 1;
 #else
     (void)h; (void)data; (void)len;
@@ -188,10 +182,9 @@ CRYPTO_API CryptoBufferResult cipherbird_blake3_hasher_finalize(
     CryptoBlake3Handle h, size_t out_len) try {
 #ifdef CIPHERBIRD_HAS_BLAKE3
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<Blake3StreamImpl*>(h);
     const size_t n = out_len == 0 ? 32 : out_len;
-    if (impl->stream.keyed()) return ok_buf(impl->stream.finalize(n));
-    return ok_buf(impl->stream.finalize_digest(n));
+    if (h->stream.keyed()) return ok_buf(h->stream.finalize(n));
+    return ok_buf(h->stream.finalize_digest(n));
 #else
     (void)h; (void)out_len;
     return err_buf("BLAKE3 not enabled (build with -DCIPHERBIRD_BLAKE3=ON)");
@@ -200,7 +193,7 @@ CRYPTO_API CryptoBufferResult cipherbird_blake3_hasher_finalize(
 
 CRYPTO_API void cipherbird_blake3_hasher_free(CryptoBlake3Handle h) {
 #ifdef CIPHERBIRD_HAS_BLAKE3
-    delete static_cast<Blake3StreamImpl*>(h);
+    delete h;
 #else
     (void)h;
 #endif
@@ -211,8 +204,7 @@ CRYPTO_API void cipherbird_blake3_hasher_free(CryptoBlake3Handle h) {
 CRYPTO_API CryptoBufferResult cipherbird_hmac_sha256(const uint8_t* msg, size_t msg_len,
                                                      const uint8_t* key, size_t key_len) try {
     auto r = crypto::hash::HmacSha256::compute(sp(msg, msg_len), sp(key, key_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API int cipherbird_hmac_sha256_verify(const uint8_t* msg, size_t msg_len,
@@ -224,10 +216,9 @@ CRYPTO_API int cipherbird_hmac_sha256_verify(const uint8_t* msg, size_t msg_len,
 CRYPTO_API CryptoBufferResult cipherbird_hkdf_extract(const uint8_t* salt, size_t salt_len,
                                                       const uint8_t* ikm, size_t ikm_len) try {
     auto r = crypto::hash::HkdfSha256::extract(
-        salt ? sp(salt, salt_len) : std::span<const uint8_t>{},
+        opt_sp(salt, salt_len),
         sp(ikm, ikm_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_hkdf_expand(const uint8_t* prk, size_t prk_len,
@@ -235,10 +226,9 @@ CRYPTO_API CryptoBufferResult cipherbird_hkdf_expand(const uint8_t* prk, size_t 
                                                      size_t out_len) try {
     auto r = crypto::hash::HkdfSha256::expand(
         sp(prk, prk_len),
-        info ? sp(info, info_len) : std::span<const uint8_t>{},
+        opt_sp(info, info_len),
         out_len);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_hkdf_derive(const uint8_t* ikm, size_t ikm_len,
@@ -247,11 +237,10 @@ CRYPTO_API CryptoBufferResult cipherbird_hkdf_derive(const uint8_t* ikm, size_t 
                                                      size_t out_len) try {
     auto r = crypto::hash::HkdfSha256::derive(
         sp(ikm, ikm_len),
-        salt ? sp(salt, salt_len) : std::span<const uint8_t>{},
-        info ? sp(info, info_len) : std::span<const uint8_t>{},
+        opt_sp(salt, salt_len),
+        opt_sp(info, info_len),
         out_len);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 }

@@ -24,8 +24,8 @@ private func withPtrs<R>(_ datas: [[UInt8]?], _ body: ([(UnsafePointer<UInt8>?, 
 
 /// A post-quantum forward-secret ratchet channel. Stateful; freed on deinit.
 final class Session {
-    private var handle: UnsafeMutableRawPointer?
-    private init(_ h: UnsafeMutableRawPointer?) { handle = h }
+    private var handle: CryptoSession?
+    private init(_ h: CryptoSession?) { handle = h }
     deinit { close() }
 
     /// Responder: generate a prekey (hybrid-KEM keypair). Publish `public`.

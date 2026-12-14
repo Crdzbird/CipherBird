@@ -118,7 +118,7 @@ CRYPTO_API int cipherbird_init(void) {
 CRYPTO_API CryptoBufferResult cipherbird_random_bytes(size_t n) try {
 #ifdef CIPHERBIRD_PROFILE_FIPS
     auto r = crypto::fips::Random::bytes(n);
-    return r.is_err() ? err_buf(r.error().message) : ok_buf(r.value());
+    return buf_result(r);
 #else
     return ok_buf(crypto::random_bytes(n));
 #endif

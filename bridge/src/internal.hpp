@@ -31,6 +31,8 @@
 #include <array>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
+#include <memory>
 #include <new>
 #include <span>
 #include <stdexcept>
@@ -102,9 +104,60 @@ crypto::SecureBuffer sbuf(const uint8_t* p, size_t n);
 /** A PublicBuffer copy of caller memory, checked like sp(). */
 crypto::PublicBuffer pbuf(const uint8_t* p, size_t n);
 
+/** A success result holding a copy of any contiguous byte container. */
+template <class B>
+CryptoBufferResult ok_bytes(const B& bytes) {
+    return { to_cbuf(std::span<const uint8_t>(bytes.data(), bytes.size())), nullptr };
+}
+
+/** The C form of a crypto::Result whose value is bytes: its error message,
+ *  or a copy of the value. */
+template <class R>
+CryptoBufferResult buf_result(const R& r) {
+    if (r.is_err()) return err_buf(r.error().message);
+    return ok_bytes(r.value());
+}
+
+/** The C form of a crypto::Result whose value is not returned: ok, or the
+ *  error's message. */
+template <class R>
+CryptoResult status_result(const R& r) {
+    if (r.is_err()) return CryptoResult{ 0, dup_str(r.error().message) };
+    return CryptoResult{ 1, nullptr };
+}
+
+/** Stores a copy of msg in *out_error when the caller passed an error slot. */
+void set_error(char** out_error, const std::string& msg);
+
+/** Clears the caller's error slot on success. */
+inline void clear_error(char** out_error) noexcept {
+    if (out_error) *out_error = nullptr;
+}
+
+/** The C form of a key-pair result: both keys, or two NULL buffers. */
+template <class R>
+CryptoKeyPair keypair_result(const R& r) {
+    if (r.is_err()) return CryptoKeyPair{};
+    return to_cbuf_all<CryptoKeyPair>(r.value().public_key, r.value().secret_key);
+}
+
+/** The C form of an encapsulation result, reporting a failure through
+ *  out_error. */
+template <class R>
+CryptoKemEncapsResult encaps_result(const R& r, char** out_error) {
+    if (r.is_err()) {
+        set_error(out_error, r.error().message);
+        return CryptoKemEncapsResult{};
+    }
+    clear_error(out_error);
+    return to_cbuf_all<CryptoKemEncapsResult>(r.value().ciphertext, r.value().shared_secret);
+}
+
 inline constexpr const char* kNotInProfile = "not available in this build profile";
 
-std::span<const uint8_t> opt_aad(const uint8_t* aad, size_t len);
+/** A span over optional caller memory: NULL means empty, whatever the
+ *  length; otherwise checked like sp(). */
+std::span<const uint8_t> opt_sp(const uint8_t* p, size_t n);
 
 /** Build a SecureBuffer from a borrowed CryptoBuffer, tolerating null data. */
 crypto::SecureBuffer sb_from(const CryptoBuffer& cb);

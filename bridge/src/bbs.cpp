@@ -29,8 +29,7 @@ CRYPTO_API CryptoKeyPair cipherbird_bbs_keygen(
     const uint8_t* key_material, size_t km_len, const uint8_t* key_info, size_t ki_len) try {
 #ifdef CIPHERBIRD_HAS_BLS
     auto r = crypto::Bbs::keygen(sp(key_material, km_len), sp(key_info, ki_len));
-    if (r.is_err()) return CryptoKeyPair{};
-    return { to_cbuf(r.value().public_key), to_cbuf(r.value().secret_key) };
+    return keypair_result(r);
 #else
     (void)key_material; (void)km_len; (void)key_info; (void)ki_len;
     return CryptoKeyPair{};
@@ -40,8 +39,7 @@ CRYPTO_API CryptoKeyPair cipherbird_bbs_keygen(
 CRYPTO_API CryptoBufferResult cipherbird_bbs_sk_to_pk(const uint8_t* sk, size_t sk_len) try {
 #ifdef CIPHERBIRD_HAS_BLS
     auto r = crypto::Bbs::sk_to_pk(sp(sk, sk_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)sk; (void)sk_len;
     return err_buf("BBS not enabled (build with -DCIPHERBIRD_BLS=ON)");
@@ -55,8 +53,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_sign(
 #ifdef CIPHERBIRD_HAS_BLS
     auto r = crypto::Bbs::sign(sp(sk, sk_len), sp(pk, pk_len), sp(header, header_len),
                                bbs_msgs(msgs, msg_lens, msg_count));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)sk;(void)sk_len;(void)pk;(void)pk_len;(void)header;(void)header_len;(void)msgs;(void)msg_lens;(void)msg_count;
     return err_buf("BBS not enabled");
@@ -86,8 +83,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_proof_gen(
                                     sp(header, header_len), sp(ph, ph_len),
                                     bbs_msgs(msgs, msg_lens, msg_count),
                                     bbs_indexes(disclosed_indexes, disclosed_count));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)pk;(void)pk_len;(void)signature;(void)sig_len;(void)header;(void)header_len;(void)ph;(void)ph_len;
     (void)msgs;(void)msg_lens;(void)msg_count;(void)disclosed_indexes;(void)disclosed_count;
@@ -143,7 +139,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_blind_sign_with_nym(
         bbs_msgs(msgs, msg_lens, msg_count), crypto::Bbs::API_ID_PSEUDONYM,
         sp(signer_nym_entropy, entropy_len), length_nym_vector);
     if (sig.empty()) return err_buf("BBS: invalid key, entropy or commitment");
-    return { to_cbuf(std::span<const uint8_t>(sig)), nullptr };
+    return ok_bytes(sig);
 #else
     (void)sk;(void)sk_len;(void)pk;(void)pk_len;(void)commitment_with_proof;(void)commit_len;(void)header;(void)header_len;
     (void)msgs;(void)msg_lens;(void)msg_count;(void)signer_nym_entropy;(void)entropy_len;(void)length_nym_vector;
@@ -263,7 +259,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_blind_sign(
         sp(commitment_with_proof, commit_len), sp(header, header_len),
         bbs_msgs(msgs, msg_lens, msg_count), crypto::Bbs::API_ID_BLIND);
     if (sig.empty()) return err_buf("BBS: invalid key, entropy or commitment");
-    return { to_cbuf(std::span<const uint8_t>(sig)), nullptr };
+    return ok_bytes(sig);
 #else
     (void)sk;(void)sk_len;(void)pk;(void)pk_len;(void)commitment_with_proof;(void)commit_len;
     (void)header;(void)header_len;(void)msgs;(void)msg_lens;(void)msg_count;

@@ -8,11 +8,11 @@
 
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
 #include <cipherbird/keyring.hpp>
-struct KeyringImpl   { crypto::Keyring kr; };
+struct cipherbird_keyring_s { crypto::Keyring kr; };
 #endif
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 #include <cipherbird/media_entropy.hpp>
-struct EntropyImpl   { crypto::entropy::MediaEntropy me; };
+struct cipherbird_entropy_s { crypto::entropy::MediaEntropy me; };
 #endif
 
 #endif

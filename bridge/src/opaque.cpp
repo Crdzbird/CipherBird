@@ -49,8 +49,7 @@ CRYPTO_API CryptoBufferResult cipherbird_opaque_registration_response(
     const uint8_t* credential_identifier, size_t ci_len, const uint8_t* oprf_seed, size_t seed_len) try {
     auto r = crypto::Opaque::create_registration_response(sp(request, request_len),
         sp(server_public_key, spk_len), sp(credential_identifier, ci_len), sp(oprf_seed, seed_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoOpaqueRecord cipherbird_opaque_finalize_request(
@@ -108,8 +107,7 @@ CRYPTO_API CryptoOpaqueKe3 cipherbird_opaque_client_finish(
 CRYPTO_API CryptoBufferResult cipherbird_opaque_server_finish(
     const uint8_t* server_state, size_t ss_len, const uint8_t* ke3, size_t ke3_len) try {
     auto r = crypto::Opaque::server_finish(sp(server_state, ss_len), sp(ke3, ke3_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 }

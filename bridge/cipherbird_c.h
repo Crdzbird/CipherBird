@@ -73,17 +73,20 @@ typedef struct {
     char*        error; /**< Error message. NULL on success. */
 } CryptoBufferResult;
 
-/** Opaque handle types (pointer-sized, passed by value). */
-typedef void* CryptoVaultHandle;
-typedef void* CryptoEntropyHandle;
-typedef void* CryptoStreamEncHandle;
-typedef void* CryptoStreamDecHandle;
-typedef void* CryptoKeyringHandle;
-typedef void* CryptoDrbgHandle;     /**< HMAC-DRBG (SP 800-90A) accumulator */
-typedef void* CryptoFortunaHandle;  /**< Fortuna-style entropy pool */
-typedef void* CryptoLiveEntropyHandle; /**< continuous source fed by a live stream */
-typedef void* CryptoBlake3Handle;   /**< Incremental BLAKE3 hasher */
-typedef void* CryptoNoiseHandle;    /**< Noise XX handshake / transport state */
+/** Opaque handle types. Each one points to an incomplete struct of its own,
+ *  so a C or C++ compiler rejects a handle passed to a function of another
+ *  family. A handle is pointer-sized and passed by value; NULL is never a
+ *  valid handle. Each family has a *_free function, which accepts NULL. */
+typedef struct cipherbird_vault_s* CryptoVaultHandle;
+typedef struct cipherbird_entropy_s* CryptoEntropyHandle;
+typedef struct cipherbird_stream_enc_s* CryptoStreamEncHandle;
+typedef struct cipherbird_stream_dec_s* CryptoStreamDecHandle;
+typedef struct cipherbird_keyring_s* CryptoKeyringHandle;
+typedef struct cipherbird_drbg_s* CryptoDrbgHandle;     /**< HMAC-DRBG (SP 800-90A) accumulator */
+typedef struct cipherbird_fortuna_s* CryptoFortunaHandle;  /**< Fortuna-style entropy pool */
+typedef struct cipherbird_live_entropy_s* CryptoLiveEntropyHandle; /**< continuous source fed by a live stream */
+typedef struct cipherbird_blake3_hasher_s* CryptoBlake3Handle;   /**< Incremental BLAKE3 hasher */
+typedef struct cipherbird_noise_s* CryptoNoiseHandle;    /**< Noise XX handshake / transport state */
 
 /** Key pair (two buffers). */
 typedef struct {
@@ -645,8 +648,8 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_evm_address(
  *   triple KEM, +SLH-DSA triple sig). Requires OpenSSL + PQ. */
 
 /** Opaque streaming handles. Free with the matching *_free. */
-typedef void* CryptoSealedSealer;
-typedef void* CryptoSealedOpener;
+typedef struct cipherbird_sealed_sealer_s* CryptoSealedSealer;
+typedef struct cipherbird_sealed_opener_s* CryptoSealedOpener;
 
 /** Public envelope metadata (no secrets). ok=0 if the envelope is unrecognizable. */
 typedef struct {
@@ -657,6 +660,14 @@ typedef struct {
     uint8_t fingerprint[16];/**< BLAKE2b-128 of the recipient public key */
     size_t  kem_ciphertext_len;
 } CryptoSealedInfo;
+
+/** Tier selectors for every tier argument below; any other value selects
+ *  Flagship. CryptoSealedInfo.suite reports the tier of an envelope with the
+ *  CIPHERBIRD_SEALED_SUITE_* values instead. */
+#define CIPHERBIRD_SEALED_FLAGSHIP 0
+#define CIPHERBIRD_SEALED_FORTRESS 1
+#define CIPHERBIRD_SEALED_SUITE_FLAGSHIP 0x01
+#define CIPHERBIRD_SEALED_SUITE_FORTRESS 0x02
 
 /** Create a recipient (KEM) / sender (signature) keypair for the given tier. */
 CRYPTO_API CryptoKeyPair cipherbird_sealed_generate_recipient(int tier);
@@ -1193,7 +1204,13 @@ CRYPTO_API void cipherbird_kem_encaps_free(CryptoKemEncapsResult* r);
 
 /* ─── ML-KEM (FIPS 203) ──────────────────────────────────────────────────── */
 
-/** ML-KEM keygen. level: 0=512, 1=768, 2=1024. */
+/** ML-KEM parameter sets for every level argument; any other value selects
+ *  ML-KEM-768. */
+#define CIPHERBIRD_ML_KEM_512  0
+#define CIPHERBIRD_ML_KEM_768  1
+#define CIPHERBIRD_ML_KEM_1024 2
+
+/** ML-KEM keygen at a CIPHERBIRD_ML_KEM_* level. */
 CRYPTO_API CryptoKeyPair cipherbird_ml_kem_keygen(int level);
 
 /** ML-KEM encapsulate. Produces ciphertext + shared_secret. */
@@ -1248,7 +1265,7 @@ CRYPTO_API CryptoBufferResult cipherbird_sntrup_x25519_decapsulate(
  *   hybrid-KEM keypair); the initiator encapsulates to it. Requires PQ. */
 
 /** Opaque ratchet session handle. */
-typedef void* CryptoSession;
+typedef struct cipherbird_session_s* CryptoSession;
 
 /** Responder: generate a prekey (hybrid-KEM keypair). Publish public_key. */
 CRYPTO_API CryptoKeyPair cipherbird_session_generate_prekey(void);
@@ -1280,7 +1297,13 @@ CRYPTO_API void cipherbird_session_free(CryptoSession h);
 
 /* ─── ML-DSA (FIPS 204) ──────────────────────────────────────────────────── */
 
-/** ML-DSA keygen. level: 0=44, 1=65, 2=87. */
+/** ML-DSA parameter sets for every level argument; any other value selects
+ *  ML-DSA-65. */
+#define CIPHERBIRD_ML_DSA_44 0
+#define CIPHERBIRD_ML_DSA_65 1
+#define CIPHERBIRD_ML_DSA_87 2
+
+/** ML-DSA keygen at a CIPHERBIRD_ML_DSA_* level. */
 CRYPTO_API CryptoKeyPair cipherbird_ml_dsa_keygen(int level);
 
 /** ML-DSA sign. Returns detached signature. */
@@ -1307,7 +1330,19 @@ CRYPTO_API int cipherbird_hybrid_sig_verify(
 
 /* ─── SLH-DSA (FIPS 205) ─────────────────────────────────────────────────── */
 
-/** SLH-DSA keygen. level: 0=128s,1=128f,2=192s,3=192f,4=256s,5=256f. hash: 0=SHA2,1=SHAKE. */
+/** SLH-DSA parameter sets for every level argument (any other value selects
+ *  128f) and hash families for every hash_family argument (any other value
+ *  selects SHA2). */
+#define CIPHERBIRD_SLH_DSA_128S 0
+#define CIPHERBIRD_SLH_DSA_128F 1
+#define CIPHERBIRD_SLH_DSA_192S 2
+#define CIPHERBIRD_SLH_DSA_192F 3
+#define CIPHERBIRD_SLH_DSA_256S 4
+#define CIPHERBIRD_SLH_DSA_256F 5
+#define CIPHERBIRD_SLH_DSA_SHA2  0
+#define CIPHERBIRD_SLH_DSA_SHAKE 1
+
+/** SLH-DSA keygen at a CIPHERBIRD_SLH_DSA_* level and hash family. */
 CRYPTO_API CryptoKeyPair cipherbird_slh_dsa_keygen(int level, int hash_family);
 
 /** SLH-DSA sign. Returns signature. */
@@ -1451,17 +1486,29 @@ CRYPTO_API int cipherbird_frost_verify_share(
  *   KEM = DHKEM(X25519, HKDF-SHA256). Wire-standard; interoperates with any
  *   conformant HPKE (TLS ECH, MLS, Oblivious HTTP).
  *
- *   Selector ints:
- *     kdf  : 1 = HKDF-SHA256, 3 = HKDF-SHA512
- *     aead : 1 = AES-128-GCM, 2 = AES-256-GCM, 3 = ChaCha20Poly1305,
- *            65535 = export-only   (AES-GCM needs the OpenSSL-enabled build)
- *     mode : 0 = base, 1 = psk, 2 = auth, 3 = auth+psk
+ *   Selector ints, the CIPHERBIRD_HPKE_* constants below (the IANA ids):
+ *     kdf  : HKDF-SHA256 or HKDF-SHA512; any other value selects HKDF-SHA256
+ *     aead : AES-128-GCM, AES-256-GCM, ChaCha20Poly1305 or export-only; any
+ *            other value selects ChaCha20Poly1305 (AES-GCM needs the
+ *            OpenSSL-enabled build)
+ *     mode : base, psk, auth or auth+psk; any other value selects base
  *   Unused byte-string args (psk/psk_id/skS/pkS for modes that don't need them)
  *   may be passed as NULL/0.
  * ═══════════════════════════════════════════════════════════════════════════ */
 
+#define CIPHERBIRD_HPKE_KDF_HKDF_SHA256 1
+#define CIPHERBIRD_HPKE_KDF_HKDF_SHA512 3
+#define CIPHERBIRD_HPKE_AEAD_AES_128_GCM 1
+#define CIPHERBIRD_HPKE_AEAD_AES_256_GCM 2
+#define CIPHERBIRD_HPKE_AEAD_CHACHA20_POLY1305 3
+#define CIPHERBIRD_HPKE_AEAD_EXPORT_ONLY 0xFFFF
+#define CIPHERBIRD_HPKE_MODE_BASE 0
+#define CIPHERBIRD_HPKE_MODE_PSK 1
+#define CIPHERBIRD_HPKE_MODE_AUTH 2
+#define CIPHERBIRD_HPKE_MODE_AUTH_PSK 3
+
 /** Opaque one-directional HPKE context (holds AEAD key + sequence + exporter). */
-typedef void* CryptoHpkeContext;
+typedef struct cipherbird_hpke_context_s* CryptoHpkeContext;
 
 /** Random X25519 key pair (pk 32 B, sk 32 B) for HPKE. */
 CRYPTO_API CryptoKeyPair cipherbird_hpke_keygen(void);
@@ -2012,8 +2059,12 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(
     const uint8_t* stego, size_t stego_len, uint8_t stego_format);
 
 /* ── Forward error correction (stego robustness knob) ───────────────────────
- * scheme: 0 = None, 1 = Repetition-3, 2 = Repetition-5, 3 = Hamming(7,4).
- * Trades capacity for recovery from bounded bit errors. Classic codes. */
+ * scheme: one of the CIPHERBIRD_FEC_* constants; any other value is an
+ * error. Trades capacity for recovery from bounded bit errors. Classic codes. */
+#define CIPHERBIRD_FEC_NONE         0
+#define CIPHERBIRD_FEC_REPETITION_3 1
+#define CIPHERBIRD_FEC_REPETITION_5 2
+#define CIPHERBIRD_FEC_HAMMING_7_4  3
 
 /** FEC-encode `data` under `scheme`. */
 CRYPTO_API CryptoBufferResult cipherbird_fec_encode(
@@ -2080,6 +2131,21 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest(const char* path);
 
 /** Heuristic hidden-data probe (see caveats above). */
 CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char* path);
+
+/** Carrier formats: the MediaFormat wire values that the *_format arguments
+ *  take and CryptoFileInspection.format reports. */
+#define CIPHERBIRD_MEDIA_PPM     0
+#define CIPHERBIRD_MEDIA_WAV     1
+#define CIPHERBIRD_MEDIA_CRVF    2
+#define CIPHERBIRD_MEDIA_BMP     3
+#define CIPHERBIRD_MEDIA_PNG     4
+#define CIPHERBIRD_MEDIA_FLAC    5
+#define CIPHERBIRD_MEDIA_AVI     6
+#define CIPHERBIRD_MEDIA_GIF     7
+#define CIPHERBIRD_MEDIA_JPEG    8
+#define CIPHERBIRD_MEDIA_MP3     9
+#define CIPHERBIRD_MEDIA_MP4     10
+#define CIPHERBIRD_MEDIA_UNKNOWN 0xFF
 
 /* Steganography on bytes. Each function below is the path function of the
  * same name without the _bytes suffix, reading the carrier from memory and
@@ -2436,7 +2502,11 @@ CRYPTO_API CryptoBufferResult cipherbird_keyring_add_hardware_slot(
 CRYPTO_API int cipherbird_keyring_set_hardware_blob(
     CryptoKeyringHandle kr, size_t index, const uint8_t* blob, size_t blob_len);
 
-/** Slot type at `index`: 0 passphrase, 1 device, 2 hardware; -1 for a bad index. */
+#define CIPHERBIRD_SLOT_PASSPHRASE 0
+#define CIPHERBIRD_SLOT_DEVICE     1
+#define CIPHERBIRD_SLOT_HARDWARE   2
+
+/** Slot type at `index`, a CIPHERBIRD_SLOT_* value; -1 for a bad index. */
 CRYPTO_API int cipherbird_keyring_slot_type(CryptoKeyringHandle kr, size_t index);
 
 /** Key id and module-wrapped factor of the hardware slot at `index`. Both
@@ -2482,6 +2552,9 @@ CRYPTO_API CryptoBufferResult cipherbird_xwing_decapsulate(
  * The kdf, aead, mode and remaining arguments follow cipherbird_hpke_setup_s /
  * cipherbird_hpke_setup_r; the returned context works with cipherbird_hpke_seal,
  * cipherbird_hpke_open, cipherbird_hpke_export and cipherbird_hpke_context_free. */
+#define CIPHERBIRD_HPKE_KEM_X25519     0x0020
+#define CIPHERBIRD_HPKE_KEM_ML_KEM_768 0x0041
+#define CIPHERBIRD_HPKE_KEM_XWING      0x647A
 CRYPTO_API int cipherbird_hpke_kem_available(int kem);
 CRYPTO_API CryptoKeyPair cipherbird_hpke_keygen_kem(int kem);
 CRYPTO_API CryptoKeyPair cipherbird_hpke_derive_keypair_kem(int kem, const uint8_t* ikm, size_t ikm_len);
@@ -2531,6 +2604,8 @@ CRYPTO_API int cipherbird_suite2_suite_of(const uint8_t* envelope, size_t env_le
  * session; the library verifies, it does not decide who to trust. */
 /** Responder: public_key is the signed prekey bundle to publish, secret_key
  *  the 32-byte X-Wing seed to keep until the handshake arrives. */
+/** Opaque Session v2 handle; free it with cipherbird_session2_free. */
+typedef struct cipherbird_session2_s* CryptoSession2;
 CRYPTO_API CryptoKeyPair cipherbird_session2_generate_prekey(
     const uint8_t* responder_sig_secret, size_t ssk_len);
 /** The X-Wing public key inside a bundle, after its signature verified. */
@@ -2539,18 +2614,18 @@ CRYPTO_API CryptoBufferResult cipherbird_session2_verify_prekey(
     const uint8_t* responder_sig_public, size_t rpk_len);
 /** Initiator: verify the bundle, key to it, and sign the handshake. The
  *  returned handle's cipherbird_session2_handshake() goes to the responder. */
-CRYPTO_API CryptoSession cipherbird_session2_initiate(
+CRYPTO_API CryptoSession2 cipherbird_session2_initiate(
     const uint8_t* bundle, size_t bundle_len,
     const uint8_t* responder_sig_public, size_t rpk_len,
     const uint8_t* initiator_sig_public, size_t ipk_len,
     const uint8_t* initiator_sig_secret, size_t isk_len, char** out_error);
-CRYPTO_API CryptoBufferResult cipherbird_session2_handshake(CryptoSession h);
+CRYPTO_API CryptoBufferResult cipherbird_session2_handshake(CryptoSession2 h);
 /** The initiator identity a handshake claims, before any verification. Use it
  *  to look up the expected identity, never to trust it. */
 CRYPTO_API CryptoBufferResult cipherbird_session2_claimed_initiator(
     const uint8_t* handshake, size_t hs_len);
 /** Responder: accept a handshake only from expected_initiator_sig_public. */
-CRYPTO_API CryptoSession cipherbird_session2_accept(
+CRYPTO_API CryptoSession2 cipherbird_session2_accept(
     const uint8_t* handshake, size_t hs_len,
     const uint8_t* bundle, size_t bundle_len,
     const uint8_t* prekey_secret, size_t psk_len,
@@ -2558,10 +2633,10 @@ CRYPTO_API CryptoSession cipherbird_session2_accept(
     const uint8_t* responder_sig_secret, size_t rsk_len,
     const uint8_t* expected_initiator_sig_public, size_t ipk_len, char** out_error);
 CRYPTO_API CryptoBufferResult cipherbird_session2_encrypt(
-    CryptoSession h, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len);
+    CryptoSession2 h, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len);
 CRYPTO_API CryptoBufferResult cipherbird_session2_decrypt(
-    CryptoSession h, const uint8_t* msg, size_t msg_len, const uint8_t* aad, size_t aad_len);
-CRYPTO_API void cipherbird_session2_free(CryptoSession h);
+    CryptoSession2 h, const uint8_t* msg, size_t msg_len, const uint8_t* aad, size_t aad_len);
+CRYPTO_API void cipherbird_session2_free(CryptoSession2 h);
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * FIPS profile (assessment r2: C3)
@@ -2592,7 +2667,12 @@ CRYPTO_API CryptoResult cipherbird_fips_init(const char* module_dir, const char*
 CRYPTO_API CryptoFipsStatus cipherbird_fips_status(void);
 CRYPTO_API void cipherbird_fips_status_free(CryptoFipsStatus* s);
 
-/* hash: 0 SHA-256, 1 SHA-384, 2 SHA-512, 3 SHA3-256. */
+/** Hash selectors for every hash argument of the fips functions; any other
+ *  value is an error. */
+#define CIPHERBIRD_FIPS_SHA256   0
+#define CIPHERBIRD_FIPS_SHA384   1
+#define CIPHERBIRD_FIPS_SHA512   2
+#define CIPHERBIRD_FIPS_SHA3_256 3
 CRYPTO_API CryptoBufferResult cipherbird_fips_digest(int hash, const uint8_t* data, size_t len);
 CRYPTO_API CryptoBufferResult cipherbird_fips_hmac(int hash,
     const uint8_t* key, size_t key_len, const uint8_t* data, size_t len);
@@ -2630,7 +2710,7 @@ CRYPTO_API CryptoBufferResult cipherbird_fips_p256_public_key(const uint8_t* pri
 /** Key envelope ("FKR1"): a 32-byte master secret wrapped by up to 16 slots
  *  (PBKDF2-SHA256 passphrases or HKDF-SHA256 key factors), AES-256-GCM.
  *  Opaque handle; free with cipherbird_fips_envelope_free. */
-typedef void* CryptoFipsEnvelope;
+typedef struct cipherbird_fips_envelope_s* CryptoFipsEnvelope;
 CRYPTO_API CryptoFipsEnvelope cipherbird_fips_envelope_create(char** out_error);
 CRYPTO_API CryptoFipsEnvelope cipherbird_fips_envelope_deserialise(
     const uint8_t* blob, size_t blob_len, char** out_error);

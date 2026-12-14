@@ -11,6 +11,25 @@
 #include <cipherbird/oprf_image_seal.hpp>
 #include <cipherbird/hpke_stego_seal.hpp>
 
+#ifdef CIPHERBIRD_HAS_STEGO
+static_assert(CIPHERBIRD_MEDIA_PPM == static_cast<int>(crypto::stego::MediaFormat::PPM_IMAGE));
+static_assert(CIPHERBIRD_MEDIA_WAV == static_cast<int>(crypto::stego::MediaFormat::WAV_AUDIO));
+static_assert(CIPHERBIRD_MEDIA_CRVF == static_cast<int>(crypto::stego::MediaFormat::CRVF_VIDEO));
+static_assert(CIPHERBIRD_MEDIA_BMP == static_cast<int>(crypto::stego::MediaFormat::BMP_IMAGE));
+static_assert(CIPHERBIRD_MEDIA_PNG == static_cast<int>(crypto::stego::MediaFormat::PNG_IMAGE));
+static_assert(CIPHERBIRD_MEDIA_FLAC == static_cast<int>(crypto::stego::MediaFormat::FLAC_AUDIO));
+static_assert(CIPHERBIRD_MEDIA_AVI == static_cast<int>(crypto::stego::MediaFormat::AVI_VIDEO));
+static_assert(CIPHERBIRD_MEDIA_GIF == static_cast<int>(crypto::stego::MediaFormat::GIF_IMAGE));
+static_assert(CIPHERBIRD_MEDIA_JPEG == static_cast<int>(crypto::stego::MediaFormat::JPEG_IMAGE));
+static_assert(CIPHERBIRD_MEDIA_MP3 == static_cast<int>(crypto::stego::MediaFormat::MP3_AUDIO));
+static_assert(CIPHERBIRD_MEDIA_MP4 == static_cast<int>(crypto::stego::MediaFormat::MP4_VIDEO));
+static_assert(CIPHERBIRD_MEDIA_UNKNOWN == static_cast<int>(crypto::stego::MediaFormat::UNKNOWN));
+static_assert(CIPHERBIRD_FEC_NONE == static_cast<int>(crypto::stego::fec::Scheme::None));
+static_assert(CIPHERBIRD_FEC_REPETITION_3 == static_cast<int>(crypto::stego::fec::Scheme::Repetition3));
+static_assert(CIPHERBIRD_FEC_REPETITION_5 == static_cast<int>(crypto::stego::fec::Scheme::Repetition5));
+static_assert(CIPHERBIRD_FEC_HAMMING_7_4 == static_cast<int>(crypto::stego::fec::Scheme::Hamming74));
+#endif
+
 extern "C" {
 
 #ifdef CIPHERBIRD_HAS_STEGO
@@ -21,14 +40,12 @@ CRYPTO_API CryptoResult cipherbird_stego_embed(
     const char* output_path) try
 {
     auto r = crypto::stego::StegoEngine::embed(cover_path, sp(payload, payload_len), output_path);
-    if (r.is_err()) return { 0, dup_str(r.error().message) };
-    return { 1, nullptr };
+    return status_result(r);
 } CL_FAIL_RESULT
 
 CRYPTO_API CryptoBufferResult cipherbird_stego_extract(const char* stego_path) try {
     auto r = crypto::stego::StegoEngine::extract(stego_path);
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API size_t cipherbird_stego_capacity(const char* cover_path) try {
@@ -47,8 +64,7 @@ CRYPTO_API CryptoResult cipherbird_stego_embed_keyed(
     crypto::stego::StegoParams p;
     if (key && key_len) p.key.assign(key, key + key_len);
     auto r = crypto::stego::StegoEngine::embed(cover_path, sp(payload, payload_len), output_path, p);
-    if (r.is_err()) return { 0, dup_str(r.error().message) };
-    return { 1, nullptr };
+    return status_result(r);
 } CL_FAIL_RESULT
 
 CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed(
@@ -58,8 +74,7 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed(
     crypto::stego::StegoParams p;
     if (key && key_len) p.key.assign(key, key + key_len);
     auto r = crypto::stego::StegoEngine::extract(stego_path, p);
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 // ── Always-encrypt stego (AEAD-then-hide) ────────────────────────────────────
@@ -71,8 +86,7 @@ CRYPTO_API CryptoResult cipherbird_stego_embed_encrypted(
 {
     auto r = crypto::stego::StegoEngine::embed_encrypted(
         cover_path, sp(plaintext, pt_len), output_path, sp(master_key, key_len));
-    if (r.is_err()) return { 0, dup_str(r.error().message) };
-    return { 1, nullptr };
+    return status_result(r);
 } CL_FAIL_RESULT
 
 CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt(
@@ -80,8 +94,7 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt(
     const uint8_t* master_key, size_t key_len) try
 {
     auto r = crypto::stego::StegoEngine::extract_decrypt(stego_path, sp(master_key, key_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 // ── PhysicalSeal — two-factor media-entropy seal ─────────────────────────────
@@ -94,10 +107,9 @@ CRYPTO_API CryptoResult cipherbird_physical_seal(
 {
     auto r = crypto::PhysicalSeal::seal(
         key_media_path, sp(plaintext, pt_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{},
+        opt_sp(aad, aad_len),
         cover_path, output_path);
-    if (r.is_err()) return { 0, dup_str(r.error().message) };
-    return { 1, nullptr };
+    return status_result(r);
 } CL_FAIL_RESULT
 
 CRYPTO_API CryptoBufferResult cipherbird_physical_open(
@@ -107,30 +119,28 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_open(
 {
     auto r = crypto::PhysicalSeal::open(
         key_media_path,
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{},
+        opt_sp(aad, aad_len),
         stego_path);
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 // ── Forward error correction ─────────────────────────────────────────────────
 CRYPTO_API CryptoBufferResult cipherbird_fec_encode(
     const uint8_t* data, size_t len, int scheme) try
 {
-    if (scheme < 0 || scheme > 3) return err_buf("FEC: invalid scheme (0-3)");
+    if (scheme < CIPHERBIRD_FEC_NONE || scheme > CIPHERBIRD_FEC_HAMMING_7_4) return err_buf("FEC: invalid scheme (0-3)");
     auto enc = crypto::stego::fec::encode(
         sp(data, len), static_cast<crypto::stego::fec::Scheme>(scheme));
-    return { to_cbuf(std::span<const uint8_t>(enc)), nullptr };
+    return ok_bytes(enc);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_fec_decode(
     const uint8_t* data, size_t len, int scheme, size_t original_len) try
 {
-    if (scheme < 0 || scheme > 3) return err_buf("FEC: invalid scheme (0-3)");
+    if (scheme < CIPHERBIRD_FEC_NONE || scheme > CIPHERBIRD_FEC_HAMMING_7_4) return err_buf("FEC: invalid scheme (0-3)");
     auto r = crypto::stego::fec::decode(
         sp(data, len), static_cast<crypto::stego::fec::Scheme>(scheme), original_len);
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 // ── Carrier analysis ─────────────────────────────────────────────────────────
@@ -174,8 +184,7 @@ CRYPTO_API CryptoFileInspection cipherbird_stego_inspect(const char* path) try {
 
 CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest(const char* path) try {
     auto r = crypto::stego::StegoAnalyzer::content_digest(path ? path : "");
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value().data(), r.value().size())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char* path) try {
@@ -200,12 +209,11 @@ MediaIn media_in(const uint8_t* media, size_t len) {
 
 CryptoBufferResult carrier_out(const crypto::Result<void>& r, const crypto::Bytes& carrier) {
     if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(carrier)), nullptr };
+    return ok_bytes(carrier);
 }
 
 CryptoBufferResult bytes_out(const crypto::Result<crypto::Bytes>& r) {
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 }
 
 constexpr const char* kUnknownFormat = "stego: unknown media format";
@@ -311,8 +319,7 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest_bytes(
     const uint8_t* media, size_t media_len) try
 {
     auto r = crypto::stego::StegoAnalyzer::content_digest(media_in(media, media_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value().data(), r.value().size())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(
@@ -355,10 +362,9 @@ CRYPTO_API CryptoResult cipherbird_image_factor_seal(
 {
     auto r = crypto::ImageFactorSeal::seal(
         sp(oprf_seed, seed_len), ref_img ? ref_img : "",
-        sp(pt, pt_len), aad ? sp(aad, aad_len) : std::span<const uint8_t>{},
+        sp(pt, pt_len), opt_sp(aad, aad_len),
         cover ? cover : "", out ? out : "");
-    if (r.is_err()) return { 0, dup_str(r.error().message) };
-    return { 1, nullptr };
+    return status_result(r);
 } CL_FAIL_RESULT
 
 CRYPTO_API CryptoBufferResult cipherbird_image_factor_open(
@@ -367,9 +373,8 @@ CRYPTO_API CryptoBufferResult cipherbird_image_factor_open(
 {
     auto r = crypto::ImageFactorSeal::open(
         sp(oprf_seed, seed_len), ref_img ? ref_img : "",
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{}, stego ? stego : "");
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+        opt_sp(aad, aad_len), stego ? stego : "");
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 // ── HpkeStegoSeal (C3) ───────────────────────────────────────────────────────
@@ -380,8 +385,8 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal(
 {
     auto r = crypto::HpkeStegoSeal::seal(
         sp(pkR, pkR_len), sp(pt, pt_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{},
-        info ? sp(info, info_len) : std::span<const uint8_t>{},
+        opt_sp(aad, aad_len),
+        opt_sp(info, info_len),
         cover ? cover : "", out ? out : "");
     if (r.is_err()) return err_buf(r.error().message);
     return ok_buf(r.value());   // the public KEM encapsulation `enc`
@@ -394,18 +399,13 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open(
 {
     auto r = crypto::HpkeStegoSeal::open(
         sp(skR, skR_len), sp(enc, enc_len),
-        aad ? sp(aad, aad_len) : std::span<const uint8_t>{},
-        info ? sp(info, info_len) : std::span<const uint8_t>{},
+        opt_sp(aad, aad_len),
+        opt_sp(info, info_len),
         stego ? stego : "");
-    if (r.is_err()) return err_buf(r.error().message);
-    return { to_cbuf(std::span<const uint8_t>(r.value())), nullptr };
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 namespace {
-
-std::span<const uint8_t> opt_span(const uint8_t* p, size_t n) {
-    return p ? sp(p, n) : std::span<const uint8_t>{};
-}
 
 CryptoBufferResult plaintext_out(crypto::Result<crypto::Bytes>& r) {
     if (r.is_err()) return err_buf(r.error().message);
@@ -425,7 +425,7 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_seal_bytes(
 {
     if (!known_format(cover_format)) return err_buf(kUnknownFormat);
     return bytes_out(crypto::PhysicalSeal::seal_bytes(
-        sp(key_media, media_len), sp(plaintext, pt_len), opt_span(aad, aad_len),
+        sp(key_media, media_len), sp(plaintext, pt_len), opt_sp(aad, aad_len),
         sp(cover, cover_len), MediaFormat(cover_format)));
 } CL_FAIL_BUFRES
 
@@ -436,7 +436,7 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(
 {
     if (!known_format(stego_format)) return err_buf(kUnknownFormat);
     auto r = crypto::PhysicalSeal::open_bytes(
-        sp(key_media, media_len), opt_span(aad, aad_len),
+        sp(key_media, media_len), opt_sp(aad, aad_len),
         sp(stego, stego_len), MediaFormat(stego_format));
     return plaintext_out(r);
 } CL_FAIL_BUFRES
@@ -451,7 +451,7 @@ CRYPTO_API CryptoBufferResult cipherbird_image_factor_seal_bytes(
     if (!known_format(cover_format)) return err_buf(kUnknownFormat);
     return bytes_out(crypto::ImageFactorSeal::seal_bytes(
         sp(oprf_secret_seed, seed_len), sp(reference_image, image_len),
-        sp(plaintext, pt_len), opt_span(aad, aad_len),
+        sp(plaintext, pt_len), opt_sp(aad, aad_len),
         sp(cover, cover_len), MediaFormat(cover_format)));
 } CL_FAIL_BUFRES
 
@@ -464,7 +464,7 @@ CRYPTO_API CryptoBufferResult cipherbird_image_factor_open_bytes(
     if (!known_format(stego_format)) return err_buf(kUnknownFormat);
     auto r = crypto::ImageFactorSeal::open_bytes(
         sp(oprf_secret_seed, seed_len), sp(reference_image, image_len),
-        opt_span(aad, aad_len), sp(stego, stego_len), MediaFormat(stego_format));
+        opt_sp(aad, aad_len), sp(stego, stego_len), MediaFormat(stego_format));
     return plaintext_out(r);
 } CL_FAIL_BUFRES
 
@@ -480,8 +480,8 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal_bytes(
     *out_enc = CryptoBuffer{ nullptr, 0 };
     if (!known_format(cover_format)) return err_buf(kUnknownFormat);
     auto r = crypto::HpkeStegoSeal::seal_bytes(
-        sp(pkR, pkR_len), sp(plaintext, pt_len), opt_span(aad, aad_len),
-        opt_span(info, info_len), sp(cover, cover_len), MediaFormat(cover_format));
+        sp(pkR, pkR_len), sp(plaintext, pt_len), opt_sp(aad, aad_len),
+        opt_sp(info, info_len), sp(cover, cover_len), MediaFormat(cover_format));
     if (r.is_err()) return err_buf(r.error().message);
     CryptoBuffer enc_buf = to_cbuf(r.value().enc.span());
     CryptoBuffer carrier_buf{ nullptr, 0 };
@@ -504,8 +504,8 @@ CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open_bytes(
 {
     if (!known_format(stego_format)) return err_buf(kUnknownFormat);
     auto r = crypto::HpkeStegoSeal::open_bytes(
-        sp(skR, skR_len), sp(enc, enc_len), opt_span(aad, aad_len),
-        opt_span(info, info_len), sp(stego, stego_len), MediaFormat(stego_format));
+        sp(skR, skR_len), sp(enc, enc_len), opt_sp(aad, aad_len),
+        opt_sp(info, info_len), sp(stego, stego_len), MediaFormat(stego_format));
     return plaintext_out(r);
 } CL_FAIL_BUFRES
 

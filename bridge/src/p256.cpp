@@ -34,8 +34,7 @@ CRYPTO_API int cipherbird_p256_available(void) try {
 CRYPTO_API CryptoKeyPair cipherbird_p256_keygen(void) try {
 #ifdef CIPHERBIRD_HAS_P256
     auto kp = crypto::ec::P256::generate_keypair();
-    if (kp.is_err()) return CryptoKeyPair{};
-    return { to_cbuf(kp.value().public_key), to_cbuf(kp.value().secret_key) };
+    return keypair_result(kp);
 #else
     return CryptoKeyPair{};
 #endif
@@ -45,8 +44,7 @@ CRYPTO_API CryptoBufferResult cipherbird_p256_public_key(const uint8_t* secret_k
 #ifdef CIPHERBIRD_HAS_P256
     if (!secret_key) return err_buf("p256: secret key must be 32 bytes");
     auto r = crypto::ec::P256::public_key(sp(secret_key, sk_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)secret_key; (void)sk_len;
     return err_buf("p256 not enabled in this build");
@@ -58,9 +56,8 @@ CRYPTO_API CryptoBufferResult cipherbird_p256_sign(
 #ifdef CIPHERBIRD_HAS_P256
     if (!secret_key) return err_buf("p256: secret key must be 32 bytes");
     if (!message && msg_len != 0) return err_buf("p256: message is NULL");
-    auto r = crypto::ec::P256::sign(sp(secret_key, sk_len), message ? sp(message, msg_len) : std::span<const uint8_t>{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    auto r = crypto::ec::P256::sign(sp(secret_key, sk_len), opt_sp(message, msg_len));
+    return buf_result(r);
 #else
     (void)secret_key; (void)sk_len; (void)message; (void)msg_len;
     return err_buf("p256 not enabled in this build");
@@ -73,7 +70,7 @@ CRYPTO_API int cipherbird_p256_verify(
 #ifdef CIPHERBIRD_HAS_P256
     if (!public_key || !signature || (!message && msg_len != 0)) return 0;
     return crypto::ec::P256::verify(sp(public_key, pk_len),
-                                    message ? sp(message, msg_len) : std::span<const uint8_t>{},
+                                    opt_sp(message, msg_len),
                                     sp(signature, sig_len)) ? 1 : 0;
 #else
     (void)public_key; (void)pk_len; (void)message; (void)msg_len; (void)signature; (void)sig_len;

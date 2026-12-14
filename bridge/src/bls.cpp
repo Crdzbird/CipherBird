@@ -11,21 +11,19 @@ extern "C" {
 CRYPTO_API CryptoKeyPair cipherbird_bls_keygen(void) try {
 #ifdef CIPHERBIRD_HAS_BLS
     auto r = crypto::bls::Bls12381::generate_keypair();
-    if (r.is_err()) return { null_buf(), null_buf() };
-    return { to_cbuf(r.value().public_key), to_cbuf(r.value().secret_key) };
+    return keypair_result(r);
 #else
-    return { null_buf(), null_buf() };
+    return {};
 #endif
 } CL_FAIL_KP
 
 CRYPTO_API CryptoKeyPair cipherbird_bls_keygen_from_ikm(const uint8_t* ikm, size_t ikm_len) try {
 #ifdef CIPHERBIRD_HAS_BLS
     auto r = crypto::bls::Bls12381::generate_keypair_from_ikm(sp(ikm, ikm_len));
-    if (r.is_err()) return { null_buf(), null_buf() };
-    return { to_cbuf(r.value().public_key), to_cbuf(r.value().secret_key) };
+    return keypair_result(r);
 #else
     (void)ikm; (void)ikm_len;
-    return { null_buf(), null_buf() };
+    return {};
 #endif
 } CL_FAIL_KP
 
@@ -34,8 +32,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bls_sign(
     const uint8_t* secret_key, size_t sk_len) try {
 #ifdef CIPHERBIRD_HAS_BLS
     auto r = crypto::bls::Bls12381::sign(sp(msg, msg_len), sp(secret_key, sk_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)msg; (void)msg_len; (void)secret_key; (void)sk_len;
     return err_buf("BLS not enabled (build with -DCIPHERBIRD_BLS=ON)");
@@ -63,8 +60,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bls_aggregate(
     for (size_t i = 0; i < count; ++i)
         sig_spans.push_back(sp(sigs[i], sig_lens[i]));
     auto r = crypto::bls::Bls12381::aggregate_signatures(sig_spans);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 #else
     (void)sigs; (void)sig_lens; (void)count;
     return err_buf("BLS not enabled");

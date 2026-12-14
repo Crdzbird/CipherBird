@@ -10,13 +10,12 @@ extern "C" {
 
 CRYPTO_API CryptoKeyPair cipherbird_ed25519_keygen(void) try {
     auto kp = crypto::asymmetric::Ed25519::generate_keypair();
-    return { to_cbuf(kp.public_key), to_cbuf(kp.secret_key) };
+    return to_cbuf_all<CryptoKeyPair>(kp.public_key, kp.secret_key);
 } CL_FAIL_KP
 
 CRYPTO_API CryptoKeyPair cipherbird_ed25519_keygen_from_seed(const uint8_t* seed, size_t seed_len) try {
     auto r = crypto::asymmetric::Ed25519::keypair_from_seed(sp(seed, seed_len));
-    if (r.is_err()) return { null_buf(), null_buf() };
-    return { to_cbuf(r.value().public_key), to_cbuf(r.value().secret_key) };
+    return keypair_result(r);
 } CL_FAIL_KP
 
 CRYPTO_API CryptoBufferResult cipherbird_ed25519_sign(
@@ -24,8 +23,7 @@ CRYPTO_API CryptoBufferResult cipherbird_ed25519_sign(
     const uint8_t* secret_key, size_t sk_len) try
 {
     auto r = crypto::asymmetric::Ed25519::sign(sp(msg, msg_len), sp(secret_key, sk_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API int cipherbird_ed25519_verify(
@@ -38,7 +36,7 @@ CRYPTO_API int cipherbird_ed25519_verify(
 
 CRYPTO_API CryptoKeyPair cipherbird_x25519_keygen(void) try {
     auto kp = crypto::asymmetric::X25519::generate_keypair();
-    return { to_cbuf(kp.public_key), to_cbuf(kp.secret_key) };
+    return to_cbuf_all<CryptoKeyPair>(kp.public_key, kp.secret_key);
 } CL_FAIL_KP
 
 CRYPTO_API CryptoBufferResult cipherbird_x25519_shared_secret(
@@ -46,13 +44,12 @@ CRYPTO_API CryptoBufferResult cipherbird_x25519_shared_secret(
     const uint8_t* their_public, size_t their_len) try
 {
     auto r = crypto::asymmetric::X25519::shared_secret(sp(our_secret, our_len), sp(their_public, their_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoKeyPair cipherbird_box_keygen(void) try {
     auto kp = crypto::asymmetric::Box::generate_keypair();
-    return { to_cbuf(kp.public_key), to_cbuf(kp.secret_key) };
+    return to_cbuf_all<CryptoKeyPair>(kp.public_key, kp.secret_key);
 } CL_FAIL_KP
 
 CRYPTO_API CryptoBufferResult cipherbird_box_encrypt(
@@ -61,8 +58,7 @@ CRYPTO_API CryptoBufferResult cipherbird_box_encrypt(
     const uint8_t* sender_sec, size_t ssec_len) try
 {
     auto r = crypto::asymmetric::Box::encrypt(sp(plaintext, pt_len), sp(recipient_pub, rpub_len), sp(sender_sec, ssec_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_box_decrypt(
@@ -71,8 +67,7 @@ CRYPTO_API CryptoBufferResult cipherbird_box_decrypt(
     const uint8_t* recipient_sec, size_t rsec_len) try
 {
     auto r = crypto::asymmetric::Box::decrypt(sp(ciphertext, ct_len), sp(sender_pub, spub_len), sp(recipient_sec, rsec_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_sealedbox_encrypt(
@@ -80,8 +75,7 @@ CRYPTO_API CryptoBufferResult cipherbird_sealedbox_encrypt(
     const uint8_t* recipient_pub, size_t rpub_len) try
 {
     auto r = crypto::asymmetric::SealedBox::encrypt(sp(plaintext, pt_len), sp(recipient_pub, rpub_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_sealedbox_decrypt(
@@ -90,8 +84,7 @@ CRYPTO_API CryptoBufferResult cipherbird_sealedbox_decrypt(
     const uint8_t* recipient_sec, size_t rsec_len) try
 {
     auto r = crypto::asymmetric::SealedBox::decrypt(sp(ciphertext, ct_len), sp(recipient_pub, rpub_len), sp(recipient_sec, rsec_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 }

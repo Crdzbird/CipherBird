@@ -11,7 +11,7 @@
 #include "vault_helpers.hpp"
 
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
-struct LiveImpl      { crypto::entropy::LiveEntropy live; };
+struct cipherbird_live_entropy_s { crypto::entropy::LiveEntropy live; };
 #endif
 
 extern "C" {
@@ -23,12 +23,12 @@ CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file(
 {
     auto r = crypto::entropy::MediaEntropy::from_file(path);
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return nullptr;
     }
-    auto* h = new EntropyImpl{std::move(r.value())};
-    if (out_error) *out_error = nullptr;
-    return static_cast<CryptoEntropyHandle>(h);
+    auto* h = new cipherbird_entropy_s{std::move(r.value())};
+    clear_error(out_error);
+    return h;
 } catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
 
 CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file_deterministic(
@@ -36,12 +36,12 @@ CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file_deterministic(
 {
     auto r = crypto::entropy::MediaEntropy::from_file_deterministic(path);
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return nullptr;
     }
-    auto* h = new EntropyImpl{std::move(r.value())};
-    if (out_error) *out_error = nullptr;
-    return static_cast<CryptoEntropyHandle>(h);
+    auto* h = new cipherbird_entropy_s{std::move(r.value())};
+    clear_error(out_error);
+    return h;
 } catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
 
 CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_files(
@@ -51,12 +51,12 @@ CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_files(
     for (size_t i = 0; i < count; ++i) ps.emplace_back(paths[i]);
     auto r = crypto::entropy::MediaEntropy::from_files(ps);
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return nullptr;
     }
-    auto* h = new EntropyImpl{std::move(r.value())};
-    if (out_error) *out_error = nullptr;
-    return static_cast<CryptoEntropyHandle>(h);
+    auto* h = new cipherbird_entropy_s{std::move(r.value())};
+    clear_error(out_error);
+    return h;
 } catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
 
 CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_files_deterministic(
@@ -66,49 +66,44 @@ CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_files_deterministic(
     for (size_t i = 0; i < count; ++i) ps.emplace_back(paths[i]);
     auto r = crypto::entropy::MediaEntropy::from_files_deterministic(ps);
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return nullptr;
     }
-    auto* h = new EntropyImpl{std::move(r.value())};
-    if (out_error) *out_error = nullptr;
-    return static_cast<CryptoEntropyHandle>(h);
+    auto* h = new cipherbird_entropy_s{std::move(r.value())};
+    clear_error(out_error);
+    return h;
 } catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
 
 CRYPTO_API CryptoDerivedKeys cipherbird_entropy_derive_all(CryptoEntropyHandle h) try {
     if (!h) return {};
-    auto* impl = static_cast<EntropyImpl*>(h);
-    auto dk = impl->me.derive_all();
+    auto dk = h->me.derive_all();
     return to_cbuf_all<CryptoDerivedKeys>(dk.symmetric_key, dk.vault_master_key, dk.signing_seed,
                                           dk.box_seed, dk.stream_key, dk.raw_entropy);
 } CL_FAIL_DERIVED
 
 CRYPTO_API CryptoBufferResult cipherbird_entropy_symmetric_key(CryptoEntropyHandle h) try {
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<EntropyImpl*>(h);
-    return ok_buf(impl->me.symmetric_key());
+    return ok_buf(h->me.symmetric_key());
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_entropy_raw(CryptoEntropyHandle h) try {
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<EntropyImpl*>(h);
-    return ok_buf(impl->me.raw());
+    return ok_buf(h->me.raw());
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_entropy_boost(CryptoEntropyHandle h) try {
     if (!h) return err_buf("null handle");
-    auto* impl = static_cast<EntropyImpl*>(h);
-    return ok_buf(impl->me.entropy_boost());
+    return ok_buf(h->me.entropy_boost());
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoEntropyInfo cipherbird_entropy_info(CryptoEntropyHandle h) try {
     if (!h) return {nullptr, 0, 0, 0.0};
-    auto* impl = static_cast<EntropyImpl*>(h);
-    auto& info = impl->me.info();
+    auto& info = h->me.info();
     return {
         dup_str(info.path),
         info.file_size,
         info.chunks_read,
-        impl->me.entropy_bits()
+        h->me.entropy_bits()
     };
 } CL_FAIL_INFO
 
@@ -116,28 +111,26 @@ CRYPTO_API CryptoAsymBundle cipherbird_entropy_asym_bundle(
     CryptoEntropyHandle h, char** out_error) try
 {
     if (!h) {
-        if (out_error) *out_error = dup_str("null handle");
+        set_error(out_error, "null handle");
         return {};
     }
-    auto* impl = static_cast<EntropyImpl*>(h);
-    auto r = impl->me.asym_bundle();
+    auto r = h->me.asym_bundle();
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return {};
     }
-    if (out_error) *out_error = nullptr;
+    clear_error(out_error);
     const auto& b = r.value();
     return to_cbuf_all<CryptoAsymBundle>(b.box_public, b.box_secret, b.sign_public, b.sign_secret);
 } CL_FAIL_BUNDLE
 
 CRYPTO_API void cipherbird_entropy_refresh(CryptoEntropyHandle h) try {
     if (!h) return;
-    auto* impl = static_cast<EntropyImpl*>(h);
-    impl->me.refresh_system_entropy();
+    h->me.refresh_system_entropy();
 } CL_FAIL_VOID
 
 CRYPTO_API void cipherbird_entropy_free(CryptoEntropyHandle h) {
-    delete static_cast<EntropyImpl*>(h);
+    delete h;
 }
 
 /* ─── Entropy convenience functions ───────────────────────────────────────── */
@@ -145,8 +138,7 @@ CRYPTO_API void cipherbird_entropy_free(CryptoEntropyHandle h) {
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 CRYPTO_API CryptoBufferResult cipherbird_key_from_file(const char* path) try {
     auto r = crypto::entropy::key_from_file(path);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 #endif
 
@@ -158,10 +150,10 @@ CRYPTO_API CryptoPacket cipherbird_seal_from_file(
         path, plaintext,
         aad ? std::string_view(aad) : std::string_view{});
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return {{}, {}, {}};
     }
-    if (out_error) *out_error = nullptr;
+    clear_error(out_error);
     return packet_from_cpp(r.value());
 } CL_FAIL_PKT
 #endif
@@ -175,40 +167,38 @@ CRYPTO_API CryptoBufferResult cipherbird_open_from_file(
     auto r = crypto::entropy::open_from_file(
         path, pkt,
         aad ? std::string_view(aad) : std::string_view{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_bytes(
     const uint8_t* media, size_t media_len, int deterministic,
     double min_bits_per_byte, int require_rct, char** out_error) try
 {
-    if (out_error) *out_error = nullptr;
+    clear_error(out_error);
     crypto::entropy::SourcePolicy policy{ min_bits_per_byte, require_rct != 0, false };
     auto bytes = sp(media, media_len);
     auto r = deterministic
         ? crypto::entropy::MediaEntropy::from_bytes_deterministic(bytes, policy)
         : crypto::entropy::MediaEntropy::from_bytes(bytes, policy);
-    if (r.is_err()) { if (out_error) *out_error = dup_str(r.error().message); return nullptr; }
-    return static_cast<CryptoEntropyHandle>(new EntropyImpl{std::move(r.value())});
+    if (r.is_err()) { set_error(out_error, r.error().message); return nullptr; }
+    return new cipherbird_entropy_s{std::move(r.value())};
 } CL_FAIL_HANDLE
 
 CRYPTO_API CryptoBufferResult cipherbird_key_from_bytes(const uint8_t* media, size_t media_len) try {
     auto r = crypto::entropy::key_from_bytes(sp(media, media_len));
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoPacket cipherbird_seal_with_bytes(
     const uint8_t* media, size_t media_len, const char* plaintext, const char* aad,
     char** out_error) try
 {
-    if (out_error) *out_error = nullptr;
+    clear_error(out_error);
     auto r = crypto::entropy::seal_with_bytes(
         sp(media, media_len), plaintext ? std::string_view(plaintext) : std::string_view{},
         aad ? std::string_view(aad) : std::string_view{});
     if (r.is_err()) {
-        if (out_error) *out_error = dup_str(r.error().message);
+        set_error(out_error, r.error().message);
         return {{}, {}, {}};
     }
     return packet_from_cpp(r.value());
@@ -221,8 +211,7 @@ CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(
     auto pkt = packet_to_cpp(packet);
     auto r = crypto::entropy::open_with_bytes(
         sp(media, media_len), pkt, aad ? std::string_view(aad) : std::string_view{});
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 #endif
 
@@ -231,14 +220,14 @@ CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file_with_policy(
     const char* path, int deterministic, double min_bits_per_byte, int require_rct, char** out_error) try {
-    if (out_error) *out_error = nullptr;
+    clear_error(out_error);
     crypto::entropy::SourcePolicy policy{ min_bits_per_byte, require_rct != 0, false };
     auto r = deterministic
         ? crypto::entropy::MediaEntropy::from_file_deterministic(path ? path : "", policy)
         : crypto::entropy::MediaEntropy::from_file(path ? path : "", policy);
-    if (r.is_err()) { if (out_error) *out_error = dup_str(r.error().message); return nullptr; }
-    return static_cast<CryptoEntropyHandle>(new EntropyImpl{std::move(r.value())});
-} CL_FAIL_PTR
+    if (r.is_err()) { set_error(out_error, r.error().message); return nullptr; }
+    return new cipherbird_entropy_s{std::move(r.value())};
+} CL_FAIL_HANDLE
 
 namespace {
 CryptoHealthReport2 health2_of(const crypto::entropy::HealthReport& v) {
@@ -289,10 +278,10 @@ CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(
 CRYPTO_API CryptoLiveEntropyHandle cipherbird_live_entropy_new(
     double min_bits_per_byte, int require_rct, double min_credited_bits, char** out_error) try
 {
-    if (out_error) *out_error = nullptr;
+    clear_error(out_error);
     crypto::entropy::SourcePolicy policy{ min_bits_per_byte, require_rct != 0, false };
-    return static_cast<CryptoLiveEntropyHandle>(new LiveImpl{
-        crypto::entropy::LiveEntropy(policy, min_credited_bits > 0 ? min_credited_bits : 256.0) });
+    return new cipherbird_live_entropy_s{
+        crypto::entropy::LiveEntropy(policy, min_credited_bits > 0 ? min_credited_bits : 256.0) };
 } catch (...) {
     if (out_error) *out_error = dup_err_cstr("internal error");
     return nullptr;
@@ -302,7 +291,7 @@ CRYPTO_API CryptoLiveFeedReport cipherbird_live_entropy_feed(
     CryptoLiveEntropyHandle h, const uint8_t* data, size_t len, uint8_t source_id) try
 {
     if (!h) return feed_error("LiveEntropy: null handle");
-    auto r = static_cast<LiveImpl*>(h)->live.feed(sp(data, len), source_id);
+    auto r = h->live.feed(sp(data, len), source_id);
     return CryptoLiveFeedReport{
         r.accepted ? 1 : 0, r.credited_bits, r.credited_bits_total, r.ready ? 1 : 0,
         r.health.min_entropy_per_byte, static_cast<uint64_t>(r.health.longest_run),
@@ -316,14 +305,13 @@ CRYPTO_API CryptoBufferResult cipherbird_live_entropy_generate(
     CryptoLiveEntropyHandle h, size_t num_bytes) try
 {
     if (!h) return err_buf("LiveEntropy: null handle");
-    auto r = static_cast<LiveImpl*>(h)->live.generate(num_bytes);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    auto r = h->live.generate(num_bytes);
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoLiveStatus cipherbird_live_entropy_status(CryptoLiveEntropyHandle h) try {
     if (!h) return status_error("LiveEntropy: null handle");
-    auto s = static_cast<LiveImpl*>(h)->live.status();
+    auto s = h->live.status();
     return CryptoLiveStatus{
         s.chunks_fed, s.chunks_accepted, s.chunks_rejected, s.bytes_fed, s.reseeds,
         s.credited_bits_total, s.credited_bits_since_reseed, s.min_credited_bits, s.ready ? 1 : 0,
@@ -335,7 +323,7 @@ CRYPTO_API CryptoLiveStatus cipherbird_live_entropy_status(CryptoLiveEntropyHand
 }
 
 CRYPTO_API void cipherbird_live_entropy_free(CryptoLiveEntropyHandle h) {
-    delete static_cast<LiveImpl*>(h);
+    delete h;
 }
 #endif
 

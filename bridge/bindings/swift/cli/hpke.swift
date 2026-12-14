@@ -33,8 +33,8 @@ private func kpBytes(_ kp: inout CryptoKeyPair) -> (publicKey: [UInt8], secretKe
 
 /// An established one-directional HPKE context. Stateful; freed on deinit.
 final class HpkeContext {
-    private var handle: UnsafeMutableRawPointer?
-    fileprivate init(_ h: UnsafeMutableRawPointer?) { handle = h }
+    private var handle: CryptoHpkeContext?
+    fileprivate init(_ h: CryptoHpkeContext?) { handle = h }
     deinit { close() }
 
     func seal(_ plaintext: [UInt8], aad: [UInt8]? = nil) throws -> [UInt8] {

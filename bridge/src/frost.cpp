@@ -115,8 +115,7 @@ CRYPTO_API CryptoBufferResult cipherbird_frost_sign(
     auto cs = frost_commitments(ids, hiding_commits, binding_commits, count);
     auto r = crypto::Frost::sign(share, sp(group_public_key, gpk_len),
                                  nonces, sp(msg, msg_len), cs);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API CryptoBufferResult cipherbird_frost_aggregate(
@@ -134,8 +133,7 @@ CRYPTO_API CryptoBufferResult cipherbird_frost_aggregate(
         shares.emplace_back(sig_shares + i * 32, 32);
     auto r = crypto::Frost::aggregate(sp(group_public_key, gpk_len),
                                       sp(msg, msg_len), cs, shares);
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_buf(r.value());
+    return buf_result(r);
 } CL_FAIL_BUFRES
 
 CRYPTO_API int cipherbird_frost_verify(

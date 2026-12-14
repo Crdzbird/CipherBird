@@ -33,6 +33,10 @@ char* dup_err_cstr(const char* s) noexcept {
     return p;
 }
 
+void set_error(char** out_error, const std::string& msg) {
+    if (out_error) *out_error = dup_str(msg);
+}
+
 CryptoBufferResult ok_buf(const crypto::SecureBuffer& sb) {
     return { to_cbuf(sb), nullptr };
 }
@@ -72,8 +76,8 @@ crypto::PublicBuffer pbuf(const uint8_t* p, size_t n) {
     return crypto::PublicBuffer(s.data(), s.size());
 }
 
-std::span<const uint8_t> opt_aad(const uint8_t* aad, size_t len) {
-    return aad ? sp(aad, len) : std::span<const uint8_t>{};
+std::span<const uint8_t> opt_sp(const uint8_t* p, size_t n) {
+    return p ? sp(p, n) : std::span<const uint8_t>{};
 }
 
 crypto::SecureBuffer sb_from(const CryptoBuffer& cb) {
