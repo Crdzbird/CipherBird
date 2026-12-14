@@ -52,7 +52,16 @@ dart pub add cipherbird_dart
 |---|---|
 | macOS, Apple silicon | library bundled under `native/darwin-arm64` |
 | Web (dart2js and dart2wasm) | WebAssembly engine bundled under `lib/assets` |
-| Linux x64, Windows x64, Intel macOS | not bundled in this release; build the library from the repository and point `CIPHERBIRD_LIBRARY` at it |
+| Linux x64 and arm64, Windows x64 | one command downloads it: `dart run cipherbird_dart:install_engine` |
+| Intel macOS | not bundled; build the library from the repository and point `CIPHERBIRD_LIBRARY` at it |
+
+`install_engine` downloads this machine's engine from the CipherBird release
+of the package version, refuses it unless its SHA-256 equals the one pinned
+in the package's `desktop_engines.sha256`, and writes it to
+`native/<os>-<arch>/` under the current directory (or the directory given as
+its argument), where the loader finds it. Each engine is the attested build
+of the repository's Engines workflow. Run it in the project directory, and
+ship the `native/` folder next to a compiled program.
 
 No setup call is needed. `CipherBird.load()` resolves the library in this
 order: an explicit path, the `CIPHERBIRD_LIBRARY` environment variable, the

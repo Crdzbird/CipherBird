@@ -7,7 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/bridge/bindings/cipherbird"
 DST="$ROOT/bridge/bindings/cipherbird_dart"
-rm -rf "$DST/lib/src" "$DST/test"
+rm -rf "$DST/lib/src"
+find "$DST/test" -maxdepth 1 -name '*_test.dart' -delete 2>/dev/null || true
 mkdir -p "$DST/lib" "$DST/test"
 cp -R "$SRC/lib/src" "$DST/lib/src"
 rm -rf "$DST/lib/src/hardware"
@@ -15,6 +16,7 @@ find "$DST/lib/src" -name '*.dart' -exec sed -i '' "s#package:cipherbird/src/#pa
 sed -i '' "s/const String _packageName = 'cipherbird';/const String _packageName = 'cipherbird_dart';/" \
   "$DST/lib/src/platform/web/engine_loader.dart"
 (cd "$DST" && dart format lib test > /dev/null)
+cp "$SRC/desktop_engines.sha256" "$DST/desktop_engines.sha256"
 rm -rf "$DST/lib/assets"
 mkdir -p "$DST/lib/assets"
 cp "$SRC/assets/cipherbird.js" "$SRC/assets/cipherbird.wasm" "$SRC/assets/cipherbird_worker.js" "$SRC/assets/cipherbird_boot.js" "$DST/lib/assets/"

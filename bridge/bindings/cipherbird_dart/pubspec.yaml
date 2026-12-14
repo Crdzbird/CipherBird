@@ -11,13 +11,16 @@ topics:
   - ffi
   - security
 platforms:
+  linux:
   macos:
   web:
+  windows:
 
 environment:
   sdk: ^3.12.0
 
 dependencies:
+  crypto: ^3.0.6
   ffi: ^2.1.3
   meta: ^1.16.0
 

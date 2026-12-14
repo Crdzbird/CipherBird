@@ -1,3 +1,11 @@
+## Unreleased
+
+- `dart run cipherbird_dart:install_engine` installs the Linux x64, Linux
+  arm64 or Windows x64 engine: it downloads the release asset of the
+  package version, checks it against the SHA-256 the package pins in
+  `desktop_engines.sha256`, and writes it to `native/<os>-<arch>/`, where
+  the loader looks.
+
 ## 1.7.1
 
 - Fixed: the Windows static archive (`libcipherbird_c-windows-x64-mingw.a`)

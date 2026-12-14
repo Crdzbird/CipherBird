@@ -326,6 +326,8 @@ jobs:
             test -s "$blob" || { echo "missing $blob" >&2; status=1; }
           done < scripts/release/shipped_blobs.txt
           exit $status
+      - name: cipherbird_dart pins the same desktop engines as the plugin
+        run: cmp bridge/bindings/cipherbird/desktop_engines.sha256 bridge/bindings/cipherbird_dart/desktop_engines.sha256
       - name: The bundled frameworks carry the current C header
         run: |
           status=0

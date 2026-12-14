@@ -24,7 +24,7 @@ cp "$WORK/engine-web/cipherbird.js" "$WORK/engine-web/cipherbird.wasm" "$D/lib/a
 cp "$WORK/engine-desktop/libcipherbird_c.dylib" "$D/native/darwin-arm64/libcipherbird.dylib"
 cp "$WORK/engine-desktop/libcipherbird_c.dylib" "$ROOT/bridge/bindings/cipherbird-node/prebuilds/darwin-arm64/libcipherbird.dylib"
 python3 "$ROOT/scripts/web/gen_integrity.py" "$P"
-bash "$ROOT/scripts/sync_dart_package.sh"
 bash "$ROOT/scripts/release/verify_attestations.sh"
 bash "$ROOT/scripts/release/desktop_engines.sh" pin "$RUN"
 bash "$ROOT/scripts/release/apple_package.sh" pin "$RUN"
+bash "$ROOT/scripts/sync_dart_package.sh"
