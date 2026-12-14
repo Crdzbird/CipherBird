@@ -1,3 +1,4 @@
+import CipherBirdC
 import SwiftUI
 
 enum VaultKeySource: String, CaseIterable, Identifiable {
@@ -11,8 +12,8 @@ final class VaultViewModel {
     var plaintext = "Top secret vault payload"
     var aadText = ""
     var masterKey: Data?
-    var vaultHandle: UnsafeMutableRawPointer?
-    var entropyHandle: UnsafeMutableRawPointer?
+    var vaultHandle: CryptoVaultHandle?
+    var entropyHandle: CryptoEntropyHandle?
     var sealedPacket: PacketResult?
     var recoveredText: String?
     var errorMessage: String?

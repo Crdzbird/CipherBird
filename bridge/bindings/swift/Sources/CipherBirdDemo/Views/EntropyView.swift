@@ -1,3 +1,4 @@
+import CipherBirdC
 import SwiftUI
 
 enum EntropyMode: String, CaseIterable, Identifiable {
@@ -12,7 +13,7 @@ final class EntropyViewModel {
     var mode: EntropyMode = .lavarand
     var entropyInfo: EntropyInfoResult?
     var derivedKeys: DerivedKeysResult?
-    var entropyHandle: UnsafeMutableRawPointer?
+    var entropyHandle: CryptoEntropyHandle?
     var errorMessage: String?
     var isProcessing = false
 
