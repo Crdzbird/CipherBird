@@ -77,6 +77,15 @@ function ensureLoaded() {
   const f = (sig) => lib.func(sig);
   _native = {
   init: f('int cipherbird_init()'), version: f('const char *cipherbird_version()'),
+  abiVersion: f('uint32_t cipherbird_abi_version()'), features: f('uint32_t cipherbird_features()'),
+  resultFree: f('void cipherbird_result_free(CryptoResult*)'),
+  bufferResultFree: f('void cipherbird_buffer_result_free(CryptoBufferResult*)'),
+  fileInspectionFree: f('void cipherbird_file_inspection_free(CryptoFileInspection*)'),
+  hiddenDataReportFree: f('void cipherbird_hidden_data_report_free(CryptoHiddenDataReport*)'),
+  healthReportFree: f('void cipherbird_health_report_free(CryptoHealthReport*)'),
+  healthReport2Free: f('void cipherbird_health_report2_free(CryptoHealthReport2*)'),
+  liveFeedReportFree: f('void cipherbird_live_feed_report_free(CryptoLiveFeedReport*)'),
+  liveStatusFree: f('void cipherbird_live_status_free(CryptoLiveStatus*)'),
   random: f('CryptoBufferResult cipherbird_random_bytes(size_t)'),
   sha256: f('CryptoBufferResult cipherbird_sha256(uint8_t*, size_t)'),
   sha512: f('CryptoBufferResult cipherbird_sha512(uint8_t*, size_t)'),
@@ -2100,6 +2109,13 @@ Hpke.setupRKem = (kem, kdf, aead, mode, enc, recipientSecret, info, opts = {}) =
 
 /* Suite v2: the signature binds recipient, KEM ciphertext and AAD. */
 const Suite2Id = Object.freeze({ xWingSig: 0x11, hybridSig: 0x12 });
+
+/** The CIPHERBIRD_FEATURE_* bits that features() and featureBits() report. */
+const EngineFeature = Object.freeze({
+  classic: 1 << 0, blake3: 1 << 1, postQuantum: 1 << 2, openssl: 1 << 3, hybrid: 1 << 4,
+  bls: 1 << 5, secp256k1: 1 << 6, p256: 1 << 7, stego: 1 << 8, mediaEntropy: 1 << 9,
+  fips: 1 << 10, testHooks: 2 ** 31,
+});
 /** Seal to an X-Wing (or hybrid) KEM public key, signed by a hybridSigKeygen secret. */
 function suite2Seal(plaintext, recipientKemPublic, signerSigSecret, aad = null, suite = Suite2Id.xWingSig) {
   return consume(fn.suite2Seal(u8(plaintext), u8(plaintext).length, u8(recipientKemPublic), u8(recipientKemPublic).length,
@@ -2555,6 +2571,15 @@ module.exports = {
   _warm,
   init() { if (fn.init() !== 0) throw new Error('cipherbird: init failed'); },
   version: () => fn.version(),
+  /** The engine's C ABI version: major in the high 16 bits, minor in the low 16. */
+  abiVersion: () => fn.abiVersion(),
+  /** The raw CIPHERBIRD_FEATURE_* bits of the engine. */
+  featureBits: () => fn.features() >>> 0,
+  /** The names of the EngineFeature families the engine was built with. */
+  features: () => {
+    const bits = fn.features() >>> 0;
+    return Object.keys(EngineFeature).filter((k) => ((bits & EngineFeature[k]) >>> 0) !== 0);
+  },
   randomBytes: (n) => consume(fn.random(n)),
 
   sha256: (m) => consume(fn.sha256(u8(m), u8(m).length)),
@@ -2804,7 +2829,7 @@ module.exports = {
   },
 
   /* X-Wing, Suite v2, Session v2, live entropy, policy and health, hardware slots, FIPS. */
-  XWing, HpkeKem, Suite2Id, Session2, LiveEntropy, liveEntropy, KeyringSlotType, Fips, FipsHash, FipsEnvelope,
+  XWing, HpkeKem, Suite2Id, EngineFeature, Session2, LiveEntropy, liveEntropy, KeyringSlotType, Fips, FipsHash, FipsEnvelope,
   xwingKeygen: XWing.keygen, xwingKeypairFromSeed: XWing.keypairFromSeed,
   xwingEncapsulate: XWing.encapsulate, xwingDecapsulate: XWing.decapsulate,
   hpkeKemAvailable: Hpke.kemAvailable, hpkeKeygenKem: Hpke.keygenKem, hpkeDeriveKeypairKem: Hpke.deriveKeyPairKem,

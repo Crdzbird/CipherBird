@@ -8,7 +8,7 @@ provide a path:
     >>> import cipherbird
     >>> cipherbird.init()
     >>> cipherbird.version()
-    '3.0.0'
+    '3.1.0'
     >>> cipherbird.sha256(b'abc').hex()
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
 """
@@ -203,7 +203,7 @@ def init() -> None:
 
 
 def version() -> str:
-    """The native library version, e.g. '3.0.0'."""
+    """The native library version, e.g. '3.1.0'."""
     return _version().decode("ascii")
 
 

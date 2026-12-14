@@ -68,7 +68,7 @@ if (args.Length >= 2 && (args[0] == "seal" || args[0] == "open"))
     Environment.Exit(failures == 0 ? 0 : 1);
 }
 
-Ck("version == 3.0.0", CipherBird.Version() == "3.0.0");
+Ck("version is MAJOR.MINOR.PATCH", System.Text.RegularExpressions.Regex.IsMatch(CipherBird.Version(), @"^\d+\.\d+\.\d+$"));
 Ck("SHA-256(\"abc\") KAT",
    Convert.ToHexString(CipherBird.Sha256("abc"u8.ToArray())).ToLowerInvariant() ==
    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");

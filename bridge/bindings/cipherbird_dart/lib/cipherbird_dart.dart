@@ -243,6 +243,7 @@ export 'src/cipher_bird.dart'
         EcvrfApi,
         Ed25519Signature,
         EngineCallJob,
+        EngineFeature,
         EngineReply,
         EntropyApi,
         EntropyInfoResult,

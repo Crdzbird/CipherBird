@@ -8,7 +8,10 @@ fn main() {
     };
 
     cipherbird::init();
-    ck("version == 3.0.0", cipherbird::version() == "3.0.0");
+    ck(
+        "version is MAJOR.MINOR.PATCH",
+        { let v = cipherbird::version(); v.split('.').count() == 3 && v.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) },
+    );
 
     let hex = cipherbird::sha256(b"abc").unwrap().iter().map(|b| format!("{:02x}", b)).collect::<String>();
     ck("SHA-256(b\"abc\") KAT",

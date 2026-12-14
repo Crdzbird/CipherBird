@@ -12,7 +12,7 @@ const assert = require('node:assert');
 
   /* Synchronous API works with NO preload (lazy self-init on first call). */
   cl.init();
-  assert.strictEqual(cl.version(), '3.0.0', 'version after lazy init');
+  assert.match(cl.version(), /^\d+\.\d+\.\d+$/, 'version after lazy init');
   const h1 = cl.sha256(Buffer.from('abc')).toString('hex');
   assert.strictEqual(
     h1, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',

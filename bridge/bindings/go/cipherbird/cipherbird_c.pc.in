@@ -17,6 +17,6 @@ includedir=${prefix}/include
 
 Name: cipherbird_c
 Description: CipherBird C ABI (libsodium + liboqs + blst + libsecp256k1)
-Version: 3.0.0
+Version: 3.1.0
 Libs: -L${libdir} -lcipherbird_c
 Cflags: -I${includedir}

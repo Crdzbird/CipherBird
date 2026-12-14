@@ -460,7 +460,7 @@ library and extracts it at startup.
    ```java
    try (var c = new cipherbird.CipherBird()) {
        c.init();
-       System.out.println(c.version());                                    // 3.0.0
+       System.out.println(c.version());                                    // 3.1.0
        var kp  = c.hybridKemKeygen();
        var enc = c.hybridKemEncapsulate(kp.publicKey());
        byte[] dec = c.hybridKemDecapsulate(enc.ciphertext(), kp.secretKey());
@@ -514,7 +514,7 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
    ```swift
    import CipherBirdC
    guard cipherbird_init() == 0 else { exit(1) }
-   let v = String(cString: cipherbird_version())                            // "3.0.0"
+   let v = String(cString: cipherbird_version())                            // "3.1.0"
    let kp = cipherbird_hybrid_kem_keygen()
    var err: UnsafeMutablePointer<CChar>? = nil
    let enc = cipherbird_hybrid_kem_encapsulate(kp.public_key.data, kp.public_key.len, &err)
@@ -531,7 +531,7 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
    ```csharp
    using CipherBirdNet;
    CipherBird.Init();
-   Console.WriteLine(CipherBird.Version());                                 // 3.0.0
+   Console.WriteLine(CipherBird.Version());                                 // 3.1.0
    var (pub, sec) = CipherBird.HybridKemKeygen();
    var (ct, ss)   = CipherBird.HybridKemEncapsulate(pub);
    var ssDec      = CipherBird.HybridKemDecapsulate(ct, sec);

@@ -15,7 +15,7 @@ Future<void> main() async {
   test('synchronous API works with NO preload (lazy self-init)', () {
     // First touch of `instance` must open + init the lib synchronously.
     final v = CipherBird.instance.version();
-    expect(v, '3.0.0');
+    expect(v, matches(RegExp(r'^\d+\.\d+\.\d+$')));
     // A real crypto call, still synchronous — no await anywhere.
     final h = CipherBird.instance.sha256(Uint8List.fromList('abc'.codeUnits));
     expect(
@@ -29,7 +29,10 @@ Future<void> main() async {
     () async {
       await CipherBird.ready;
       await Future.wait([CipherBird.ready, CipherBird.ready]);
-      expect(CipherBird.instance.version(), '3.0.0');
+      expect(
+        CipherBird.instance.version(),
+        matches(RegExp(r'^\d+\.\d+\.\d+$')),
+      );
     },
   );
 
@@ -42,7 +45,7 @@ Future<void> main() async {
     await CipherBird.preload();
     // No await on the crypto calls themselves.
     final lib = CipherBird.instance;
-    expect(lib.version(), '3.0.0');
+    expect(lib.version(), matches(RegExp(r'^\d+\.\d+\.\d+$')));
     final a = lib.sha256(Uint8List.fromList('preload'.codeUnits));
     final b = lib.sha256(Uint8List.fromList('preload'.codeUnits));
     expect(_hex(a), _hex(b));

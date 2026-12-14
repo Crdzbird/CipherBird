@@ -110,6 +110,7 @@ part 'api/composed/bytes/cipher_bird_image_factor_bytes.dart';
 part 'api/core.dart';
 part 'api/ecvrf.dart';
 part 'api/ecvrf/verify.dart';
+part 'api/engine_feature.dart';
 part 'api/entropy/cipher_bird_entropy.dart';
 part 'api/entropy/cipher_bird_entropy/derivation.dart';
 part 'api/entropy/cipher_bird_entropy/open_from_file.dart';

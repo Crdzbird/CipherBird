@@ -12,6 +12,25 @@ extension CipherBirdCore on CipherBird {
   /// Get the library version string.
   String version() => _core.version().toDartString();
 
+  /// The engine's C ABI version: the major version in the high 16 bits and
+  /// the minor version in the low 16 bits.
+  int abiVersion() => _bind(
+    'cipherbird_abi_version',
+    (l, s) => l.lookupFunction<Uint32 Function(), int Function()>(s),
+  )();
+
+  /// The families this engine was built with.
+  Set<EngineFeature> features() {
+    final bits = _bind(
+      'cipherbird_features',
+      (l, s) => l.lookupFunction<Uint32 Function(), int Function()>(s),
+    )();
+    return {
+      for (final f in EngineFeature.values)
+        if (bits & f.bit != 0) f,
+    };
+  }
+
   /// Generate n cryptographically secure random bytes.
   Uint8List randomBytes(int n) => _checkBufResult(_core.randomBytes(n));
 

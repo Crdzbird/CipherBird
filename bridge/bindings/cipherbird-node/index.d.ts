@@ -35,6 +35,18 @@ export const SecretBytes: typeof Secret;
 
 export function init(): void;
 export function version(): string;
+/** The engine's C ABI version: major in the high 16 bits, minor in the low 16. */
+export function abiVersion(): number;
+/** The raw CIPHERBIRD_FEATURE_* bits of the engine. */
+export function featureBits(): number;
+/** The names of the EngineFeature families the engine was built with. */
+export function features(): Array<keyof typeof EngineFeature>;
+/** The CIPHERBIRD_FEATURE_* bits, by family. */
+export const EngineFeature: {
+  readonly classic: number; readonly blake3: number; readonly postQuantum: number; readonly openssl: number;
+  readonly hybrid: number; readonly bls: number; readonly secp256k1: number; readonly p256: number;
+  readonly stego: number; readonly mediaEntropy: number; readonly fips: number; readonly testHooks: number;
+};
 /** Warm the engine on a worker thread; the synchronous API never needs it. */
 export function preload(): Promise<boolean>;
 export function randomBytes(n: number): Buffer;

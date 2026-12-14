@@ -5,7 +5,7 @@
 #
 #   require 'cipherbird'
 #   CipherBird.init
-#   CipherBird.version                                # => "3.0.0"
+#   CipherBird.version                                # => "3.1.0"
 #   CipherBird.sha256('abc').unpack1('H*')
 #   pub, sec = CipherBird.hybrid_kem_keygen
 #   ct, ss   = CipherBird.hybrid_kem_encapsulate(pub)

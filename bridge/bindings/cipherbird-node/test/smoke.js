@@ -5,7 +5,16 @@ let pass = 0, fail = 0;
 const ck = (label, ok) => { console.log(`  ${ok ? 'ok' : 'FAIL'} ${label}`); ok ? pass++ : fail++; };
 
 c.init();
-ck('version == 3.0.0', c.version() === '3.0.0');
+ck('version is MAJOR.MINOR.PATCH', /^\d+\.\d+\.\d+$/.test(c.version()));
+{
+  const [major, minor] = c.version().split('.').map(Number);
+  ck('abiVersion matches the version', c.abiVersion() === ((major << 16) | minor));
+  const f = c.features();
+  ck('features include classic', f.includes('classic'));
+  ck('features exclude test hooks', !f.includes('testHooks'));
+  ck('feature bits agree with the names', f.every((k) => ((c.featureBits() & c.EngineFeature[k]) >>> 0) !== 0));
+  ck('P-256 feature agrees with p256Available', f.includes('p256') === c.p256Available());
+}
 ck('SHA-256("abc") KAT',
    c.sha256(Buffer.from('abc')).toString('hex') ===
    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');

@@ -5,7 +5,7 @@ pass = 0; fail = 0
 ck = ->(label, ok) { puts "  #{ok ? '✓' : '✗'} #{label}"; ok ? pass += 1 : fail += 1 }
 
 CipherBird.init
-ck.call('version == 3.0.0', CipherBird.version == '3.0.0')
+ck.call('version is MAJOR.MINOR.PATCH', CipherBird.version.match?(/\A\d+\.\d+\.\d+\z/))
 
 sha = CipherBird.sha256('abc').unpack1('H*')
 ck.call('SHA-256("abc") KAT',

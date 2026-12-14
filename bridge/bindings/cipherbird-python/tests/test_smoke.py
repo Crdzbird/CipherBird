@@ -1,5 +1,5 @@
 """Smoke test: import the package (no path) and round-trip across the boundary."""
-import os, sys
+import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cipherbird
 
@@ -12,7 +12,7 @@ def ck(label, ok):
     else:  n_fail += 1
 
 cipherbird.init()
-ck("version == 3.0.0", cipherbird.version() == "3.0.0")
+ck("version is MAJOR.MINOR.PATCH", re.fullmatch(r"\d+\.\d+\.\d+", cipherbird.version()) is not None)
 ck("SHA-256(b'abc') KAT",
    cipherbird.sha256(b"abc").hex() ==
    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

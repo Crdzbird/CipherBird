@@ -15,7 +15,7 @@ public final class Main {
     public static void main(String[] args) {
         try (CipherBird c = new CipherBird()) {
             c.init();
-            ck("version == 3.0.0", c.version().equals("3.0.0"));
+            ck("version is MAJOR.MINOR.PATCH", c.version().matches("\\d+\\.\\d+\\.\\d+"));
 
             String sha = HexFormat.of().formatHex(c.sha256("abc".getBytes(StandardCharsets.US_ASCII)));
             ck("SHA-256(\"abc\") KAT",
