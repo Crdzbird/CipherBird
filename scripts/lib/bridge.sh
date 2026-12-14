@@ -12,12 +12,13 @@
 #                    sets BRIDGE_OBJECTS to the two objects. A failed compile
 #                    prints its log and returns 1.
 #
-# The shipped engines compile the bridge as one unity translation unit: the
-# Engines run measured the separately compiled files 33 KB to 212 KB larger
-# on the Xcode 16 and GCC toolchains (and smaller only on recent clang), while
-# the unity unit produces the code of the former single file. zstd.cpp stays
-# a unit of its own so zstd's macros reach no other file. The CMake test
-# build compiles every file separately, which keeps each one complete.
+# The shipped engines compile the bridge as one unity translation unit: with
+# GCC the Engines run measured the separately compiled files up to 212 KB
+# larger (the Windows dll), while the unity unit produces the code of the
+# former single file. Link with the compile's optimization flag too: Apple's
+# clang driver passes it on to ld. zstd.cpp stays a unit of its own so
+# zstd's macros reach no other file. The CMake test build compiles every
+# file separately, which keeps each one complete.
 BRIDGE_SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/bridge/src"
 BRIDGE_SOURCES=("$BRIDGE_SOURCE_DIR"/*.cpp)
 

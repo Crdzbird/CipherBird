@@ -37,7 +37,7 @@ source scripts/lib/bridge.sh
 compile_bridge "$OUT/obj" clang++ -std=c++20 -O2 \
     -DCIPHERBIRD_HAS_BLAKE3=1 -DCIPHERBIRD_HAS_PQ=1 -DCIPHERBIRD_HAS_SODIUM_CRYPTO=1 -DCIPHERBIRD_HAS_STEGO=1 -DCIPHERBIRD_HAS_MEDIA_ENTROPY=1 -DCIPHERBIRD_HAS_NATIVE_COMBINERS=1 -DCIPHERBIRD_HAS_BLS=1 -DCIPHERBIRD_HAS_OPENSSL=1 -DCIPHERBIRD_HAS_SECP256K1=1 -DCIPHERBIRD_BUILD_SHARED \
     -I include -I /opt/homebrew/include -I "$OSSL/include" -I "$SECP/include"
-clang++ -dynamiclib \
+clang++ -std=c++20 -O2 -dynamiclib \
     -install_name "@rpath/libcipherbird_c.dylib" \
     "${BRIDGE_OBJECTS[@]}" \
     "$BREW_LIB/libsodium.a" "$BLAKE3_A" "$BREW_LIB/liboqs.a" \

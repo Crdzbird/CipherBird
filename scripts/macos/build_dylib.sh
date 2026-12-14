@@ -22,7 +22,9 @@ compile_bridge "$OUT/obj" $(arch_clangxx "$SLICE" arm64) -std=c++20 -Os \
     -I "$REPO_ROOT/include" -I "$DEPS/include" \
     || die "compiling the C ABI bridge failed"
 log "Linking libcipherbird_c.dylib against the pinned macosx dependency set"
-$(arch_clangxx "$SLICE" arm64) -dynamiclib \
+# The link keeps -Os: Apple's clang driver passes it on to ld, and the
+# Engines run measured the dylib 183 KB larger when the link went without it.
+$(arch_clangxx "$SLICE" arm64) -std=c++20 -Os -dynamiclib \
     -install_name "@rpath/libcipherbird_c.dylib" \
     "${BRIDGE_OBJECTS[@]}" \
     "$DEPS/lib/libsodium.a" "$DEPS/lib/libblake3.a" "$DEPS/lib/liboqs.a" \

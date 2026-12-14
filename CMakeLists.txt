@@ -389,8 +389,8 @@ if(CIPHERBIRD_BUILD_BRIDGE)
         add_library(cipherbird_c SHARED ${CIPHERBIRD_BRIDGE_SOURCES})
     endif()
     # The shipped library compiles the bridge as one unity translation unit,
-    # as scripts/lib/bridge.sh does: separately compiled, the files measured
-    # up to 212 KB larger on the Xcode 16 and GCC toolchains. zstd.cpp stays
+    # as scripts/lib/bridge.sh does: separately compiled with GCC, the files
+    # measured up to 212 KB larger in the Engines run. zstd.cpp stays
     # a unit of its own so zstd's macros reach no other file. The test build
     # above compiles every file separately, which keeps each one complete.
     set_target_properties(cipherbird_c PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 0)

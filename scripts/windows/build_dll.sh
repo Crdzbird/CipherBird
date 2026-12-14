@@ -190,7 +190,7 @@ compile_bridge "$OUT/obj-shared" "$CXX" -std=c++20 -O2 $SECTION_CFLAGS \
     -I "$REPO_ROOT/include" -I "$PREFIX/include" \
     || die "compiling the C ABI bridge failed"
 log "Linking cipherbird.dll against the pinned Windows dependency set"
-"$CXX" -shared \
+"$CXX" -std=c++20 -O2 -shared \
     "${BRIDGE_OBJECTS[@]}" \
     "$PREFIX/lib/libsodium.a" "$PREFIX/lib/libblake3.a" "$OQS_LINK" \
     "$PREFIX/lib/libcrypto.a" "$PREFIX/lib/libblst.a" "$PREFIX/lib/libsecp256k1.a" \
