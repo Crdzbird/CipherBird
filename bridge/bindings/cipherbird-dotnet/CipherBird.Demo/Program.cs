@@ -1,17 +1,19 @@
 using CipherBirdNet;
 
-// Smoke checks plus the .NET end of the cross-language interop harness.
-//   dotnet run                  # smoke + recipe checks
-//   dotnet run -- seal|open DIR # interop mode
+/*
+ * Smoke checks plus the .NET end of the cross-language interop harness.
+ *   dotnet run                  # smoke + recipe checks
+ *   dotnet run -- seal|open DIR # interop mode
+ */
 
-// Fixed inputs so every language derives identical keys.
+/* Fixed inputs so every language derives identical keys. */
 const string KeyHex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const string SkHex = "d463cb8e5a1b8f2e6c4a90f37d215e08b9c6a4713f2085dcae6b19347c50f2a6";
 const string Passphrase = "interop passphrase";
 byte[] plaintextBytes = "cross-language recipe envelope"u8.ToArray();
 
 int pass = 0, fail = 0;
-void Ck(string label, bool ok) { Console.WriteLine($"  {(ok ? "✓" : "✗")} {label}"); if (ok) pass++; else fail++; }
+void Ck(string label, bool ok) { Console.WriteLine($"  {(ok ? "ok" : "FAIL")} {label}"); if (ok) pass++; else fail++; }
 bool Throws(Action a) { try { a(); return false; } catch { return true; } }
 Recipe Cheap(Recipe r) => r.Argon2Cost(1, 8UL * 1024 * 1024);
 
@@ -68,6 +70,9 @@ if (args.Length >= 2 && (args[0] == "seal" || args[0] == "open"))
     Environment.Exit(failures == 0 ? 0 : 1);
 }
 
+Ck("abi version names engine major 3", CipherBird.AbiVersion() >> 16 == 3);
+Ck("engine reports the classic and post-quantum families", CipherBird.Has(EngineFeature.Classic | EngineFeature.PostQuantum));
+Ck("shipped engine has no test hooks", !CipherBird.Has(EngineFeature.TestHooks));
 Ck("version is MAJOR.MINOR.PATCH", System.Text.RegularExpressions.Regex.IsMatch(CipherBird.Version(), @"^\d+\.\d+\.\d+$"));
 Ck("SHA-256(\"abc\") KAT",
    Convert.ToHexString(CipherBird.Sha256("abc"u8.ToArray())).ToLowerInvariant() ==
@@ -78,7 +83,7 @@ var (kemCt, kemSs) = CipherBird.HybridKemEncapsulate(kemPub);
 Ck("Hybrid X25519+ML-KEM-768 round-trip",
    kemSs.AsSpan().SequenceEqual(CipherBird.HybridKemDecapsulate(kemCt, kemSec)) && kemSs.Length == 32);
 
-// ── Security profiles + recipes ──────────────────────────────────────────────
+/* Security profiles + recipes */
 var tmp = Directory.CreateTempSubdirectory("cl_sec_net_");
 var secret = "the treaty text nobody may read"u8.ToArray();
 
@@ -152,7 +157,7 @@ Ck("foreign bytes rejected", Throws(() => r.Open("not an envelope at all"u8.ToAr
 Ck("short key refused", Throws(() => CipherBird.NewRecipe().WithKey(new byte[31])));
 Ck("empty layer list refused", Throws(() => CipherBird.NewRecipe().WithLayers(Array.Empty<ProtectionLayer>())));
 
-// Extension points
+/* Extension points */
 Ck("built-in ids pinned",
    ProtectionLayer.XChaCha20Poly1305.Id == 1 && ProtectionLayer.Aes256Gcm.Id == 2
    && ProtectionLayer.Committing.Id == 3 && ProtectionLayer.Molecular.Id == 4
@@ -214,7 +219,7 @@ tmp.Delete(true);
 Console.WriteLine($"\ncipherbird .NET: {(fail == 0 ? "OK" : "FAILED")} ({pass} passed, {fail} failed)");
 Environment.Exit(fail == 0 ? 0 : 1);
 
-// ── custom parts used by the extension-point checks ─────────────────────────
+/* custom parts used by the extension-point checks */
 
 sealed class MyLayer : ProtectionLayer
 {

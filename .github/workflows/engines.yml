@@ -406,7 +406,7 @@ jobs:
           ldd "$RUNNER_TEMP/cb.test" | tee "$RUNNER_TEMP/ldd.txt"
           ! grep -q cipherbird "$RUNNER_TEMP/ldd.txt"
       # The npm package as it is published: the engine under prebuilds/, found
-      # by the loader with no CIPHERBIRD_LIBRARY (scripts/release/node_prebuilds.sh
+      # by the loader with no CIPHERBIRD_LIBRARY (scripts/release/stage_desktop.sh
       # stages these same engines before npm publish).
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -420,6 +420,23 @@ jobs:
           cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "prebuilds/$triple/libcipherbird.$ext"
           npm ci
           npm test
+      # The NuGet package as it is published: the engine under
+      # runtimes/<rid>/native/, installed into a new app from a local feed.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 8.0.x
+      - name: NuGet package loads the engine from runtimes/
+        working-directory: ${{ github.workspace }}
+        run: |
+          case "${{ matrix.engine }}" in
+            engine-linux-x64) native=runtimes/linux-x64/native/libcipherbird.so ;;
+            engine-linux-arm64) native=runtimes/linux-arm64/native/libcipherbird.so ;;
+            engine-windows-x64) native=runtimes/win-x64/native/cipherbird.dll ;;
+          esac
+          pkg=bridge/bindings/cipherbird-dotnet/CipherBird
+          mkdir -p "$pkg/$(dirname "$native")"
+          cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "$pkg/$native"
+          bash scripts/ci/dotnet_package_test.sh
 
   # The example app as a user builds it: flutter build linux or flutter build
   # windows with nothing prepared by hand. It depends on the plugin by path,

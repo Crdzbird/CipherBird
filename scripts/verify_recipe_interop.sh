@@ -20,7 +20,7 @@ seal() { # $1 = language, $2 = dir
     python) (cd bridge/bindings/cipherbird-python && CIPHERBIRD_LIBRARY="$DY" python3 tests/test_recipe.py seal "$2") ;;
     ruby)  (cd bridge/bindings/cipherbird-ruby && CIPHERBIRD_LIBRARY="$DY" ruby -Ilib test/recipe.rb seal "$2") ;;
     rust)  (cd bridge/bindings/cipherbird-rust && DYLD_LIBRARY_PATH="$ROOT/build/release" cargo run --quiet --example recipe seal "$2") ;;
-    dotnet) (cd bridge/bindings/cipherbird-dotnet && dotnet run --no-build -v q -- seal "$2") ;;
+    dotnet) (cd bridge/bindings/cipherbird-dotnet && dotnet run --project CipherBird.Demo --no-build -v q -- seal "$2") ;;
   esac
 }
 open_() {
@@ -33,7 +33,7 @@ open_() {
     python) (cd bridge/bindings/cipherbird-python && CIPHERBIRD_LIBRARY="$DY" python3 tests/test_recipe.py open "$2") ;;
     ruby)  (cd bridge/bindings/cipherbird-ruby && CIPHERBIRD_LIBRARY="$DY" ruby -Ilib test/recipe.rb open "$2") ;;
     rust)  (cd bridge/bindings/cipherbird-rust && DYLD_LIBRARY_PATH="$ROOT/build/release" cargo run --quiet --example recipe open "$2") ;;
-    dotnet) (cd bridge/bindings/cipherbird-dotnet && dotnet run --no-build -v q -- open "$2") ;;
+    dotnet) (cd bridge/bindings/cipherbird-dotnet && dotnet run --project CipherBird.Demo --no-build -v q -- open "$2") ;;
   esac
 }
 

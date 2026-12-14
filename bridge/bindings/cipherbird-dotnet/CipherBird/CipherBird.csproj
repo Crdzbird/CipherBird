@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CipherBirdNet</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <PackageId>CipherBird</PackageId>
+    <Version>1.7.1</Version>
+    <Authors>Crdzbird</Authors>
+    <Description>CipherBird for .NET: hashing, authenticated encryption, Ed25519, post-quantum and hybrid key agreement and signatures, and composable security recipes over one bundled native engine, through P/Invoke.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Crdzbird/CipherBird</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Crdzbird/CipherBird.git</RepositoryUrl>
+    <PackageTags>cryptography;post-quantum;ml-kem;ml-dsa;xchacha20;aes-gcm;argon2;ed25519</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!-- The engines live under runtimes/<rid>/native/, the layout NuGet resolves
+       per runtime. scripts/release/stage_desktop.sh dotnet fills it. -->
+  <ItemGroup>
+    <None Include="runtimes/**/*" Pack="true" PackagePath="runtimes/" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

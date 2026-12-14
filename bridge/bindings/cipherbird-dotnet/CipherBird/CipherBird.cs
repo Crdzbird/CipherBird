@@ -18,9 +18,10 @@ internal struct CryptoBufferResult { public CryptoBuffer buf; public IntPtr erro
 internal struct CryptoResult { public int ok; public IntPtr error; }
 
 /// <summary>
-/// CipherBird P/Invoke binding. The native library is bundled per-RID under
-/// runtimes/&lt;rid&gt;/native/ and resolved automatically — NuGet probes that
-/// layout, and the resolver below mirrors it when used from a project.
+/// CipherBird P/Invoke binding. The package carries the engine for each
+/// supported runtime under runtimes/&lt;rid&gt;/native/ (osx-arm64, linux-x64,
+/// linux-arm64, win-x64); the runtime picks the right one, and
+/// CIPHERBIRD_LIBRARY points at another build instead.
 /// </summary>
 public static class CipherBird
 {
@@ -28,22 +29,44 @@ public static class CipherBird
 
     static CipherBird()
     {
-        NativeLibrary.SetDllImportResolver(typeof(CipherBird).Assembly, (name, asm, search) =>
+        NativeLibrary.SetDllImportResolver(typeof(CipherBird).Assembly, Resolve);
+    }
+
+    private static IntPtr Resolve(string name, System.Reflection.Assembly asm, DllImportSearchPath? search)
+    {
+        if (name != Lib) return IntPtr.Zero;
+        string? env = Environment.GetEnvironmentVariable("CIPHERBIRD_LIBRARY");
+        if (!string.IsNullOrEmpty(env)) return NativeLibrary.Load(env);
+        string? bundled = BundledPath();
+        if (bundled != null && File.Exists(bundled)) return NativeLibrary.Load(bundled);
+        return IntPtr.Zero;
+    }
+
+    /// <summary>
+    /// The engine under the application's runtimes/ folder, which is where a
+    /// project reference or a RID-neutral publish copies it. A NuGet install
+    /// also resolves through deps.json when this file is absent.
+    /// </summary>
+    private static string? BundledPath()
+    {
+        string? os = OperatingSystem.IsMacOS() ? "osx"
+                   : OperatingSystem.IsLinux() ? "linux"
+                   : OperatingSystem.IsWindows() ? "win" : null;
+        string? arch = RuntimeInformation.ProcessArchitecture switch
         {
-            if (name != Lib) return IntPtr.Zero;
-            string? env = Environment.GetEnvironmentVariable("CIPHERBIRD_LIBRARY");
-            if (string.IsNullOrEmpty(env)) env = Environment.GetEnvironmentVariable("CRYPTOLIB_DYLIB");
-            if (!string.IsNullOrEmpty(env)) return NativeLibrary.Load(env);
-            string rid = RuntimeInformation.RuntimeIdentifier; // e.g. osx-arm64
-            string ext = RuntimeInformation.IsOSPlatform(OSPlatform.OSX) ? "dylib"
-                       : RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "dll" : "so";
-            string p = Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", $"libcipherbird.{ext}");
-            return File.Exists(p) ? NativeLibrary.Load(p) : IntPtr.Zero;
-        });
+            Architecture.Arm64 => "arm64",
+            Architecture.X64 => "x64",
+            _ => null,
+        };
+        if (os == null || arch == null) return null;
+        string file = os switch { "osx" => "libcipherbird.dylib", "win" => "cipherbird.dll", _ => "libcipherbird.so" };
+        return Path.Combine(AppContext.BaseDirectory, "runtimes", $"{os}-{arch}", "native", file);
     }
 
     [DllImport(Lib)] private static extern int cipherbird_init();
     [DllImport(Lib)] private static extern IntPtr cipherbird_version();
+    [DllImport(Lib)] private static extern uint cipherbird_abi_version();
+    [DllImport(Lib)] private static extern uint cipherbird_features();
     [DllImport(Lib)] private static extern CryptoBufferResult cipherbird_sha256(byte[] msg, nuint len);
     [DllImport(Lib)] private static extern CryptoKeyPair cipherbird_hybrid_kem_keygen();
     [DllImport(Lib)] private static extern CryptoKemEncapsResult cipherbird_hybrid_kem_encapsulate(byte[] pk, nuint len, out IntPtr err);
@@ -54,7 +77,7 @@ public static class CipherBird
     [DllImport(Lib)] private static extern void cipherbird_str_free(IntPtr s);
     [DllImport(Lib)] private static extern CryptoBufferResult cipherbird_random_bytes(nuint n);
 
-    // Primitives the composable Recipe pipeline is built from.
+    /* Primitives the composable Recipe pipeline is built from. */
     [DllImport(Lib)] private static extern CryptoBufferResult cipherbird_argon2id_derive(
         byte[] passwordZ, byte[] salt, nuint saltLen, nuint keyLen, ulong ops, nuint memoryBytes);
     [DllImport(Lib)] private static extern CryptoBufferResult cipherbird_hkdf_derive(
@@ -95,8 +118,10 @@ public static class CipherBird
     }
     private static byte[] Consume(CryptoBufferResult r)
     {
-        // An error is reported alongside an empty buffer; surface it rather than
-        // silently returning nothing.
+        /*
+         * An error is reported alongside an empty buffer; surface it rather than
+         * silently returning nothing.
+         */
         if ((r.buf.data == IntPtr.Zero || r.buf.len == 0) && r.error != IntPtr.Zero)
         {
             var msg = Marshal.PtrToStringUTF8(r.error) ?? "cipherbird: unknown error";
@@ -115,8 +140,21 @@ public static class CipherBird
         return (pub, sec);
     }
 
-    public static void Init() { if (cipherbird_init() != 0) throw new Exception("cipherbird init failed"); }
+    /// <summary>Initializes the engine; call it once before any other function.</summary>
+    public static void Init() { if (cipherbird_init() != 0) throw new CipherBirdException("cipherbird: engine initialization failed"); }
+
+    /// <summary>The engine version, MAJOR.MINOR.PATCH.</summary>
     public static string Version() => Marshal.PtrToStringUTF8(cipherbird_version()) ?? "";
+
+    /// <summary>The engine's C ABI version, (major &lt;&lt; 16) | minor.</summary>
+    public static uint AbiVersion() => cipherbird_abi_version();
+
+    /// <summary>The algorithm families the loaded engine was built with.</summary>
+    public static EngineFeature Features() => (EngineFeature)cipherbird_features();
+
+    /// <summary>True when the loaded engine was built with every family in <paramref name="feature"/>.</summary>
+    public static bool Has(EngineFeature feature) => (Features() & feature) == feature;
+
     public static byte[] Sha256(byte[] msg) => Consume(cipherbird_sha256(msg, (nuint)msg.Length));
 
     public static (byte[] pub, byte[] sec) HybridKemKeygen()
@@ -136,7 +174,7 @@ public static class CipherBird
     public static byte[] HybridKemDecapsulate(byte[] ct, byte[] sk)
         => Consume(cipherbird_hybrid_kem_decapsulate(ct, (nuint)ct.Length, sk, (nuint)sk.Length));
 
-    // ── Primitives used by Recipe ─────────────────────────────────────────────
+    /* Primitives used by Recipe */
 
     /// <summary><paramref name="n"/> cryptographically secure random bytes.</summary>
     public static byte[] RandomBytes(int n) => Consume(cipherbird_random_bytes((nuint)n));
@@ -214,7 +252,7 @@ public static class CipherBird
         => cipherbird_hybrid_sig_verify(msg, (nuint)msg.Length, sig, (nuint)sig.Length, pk, (nuint)pk.Length) == 1;
 
     /// <summary>
-    /// Derive a 32-byte key deterministically from a media file — "the file is the key".
+    /// Derive a 32-byte key deterministically from a media file; "the file is the key".
     /// Reproducible on any machine; nothing is stored.
     /// </summary>
     /// <remarks>

@@ -283,7 +283,7 @@ rust-security: lib
 dotnet-security: lib
 	$(call hdr,.NET security profiles + recipes)
 	@if command -v dotnet >/dev/null 2>&1; then \
-		cd bridge/bindings/cipherbird-dotnet && dotnet run -v q | tail -3; \
+		cd bridge/bindings/cipherbird-dotnet && dotnet run --project CipherBird.Demo -v q | tail -3; \
 	else echo "dotnet not found — skipping"; fi
 
 # Every binding seals a fixed set of recipe configurations; every OTHER binding
@@ -292,7 +292,7 @@ dotnet-security: lib
 .PHONY: recipe-interop
 recipe-interop: lib swift-security java-security
 	$(call hdr,CryptoRecipe cross-language interop)
-	@cd bridge/bindings/cipherbird-dotnet && dotnet build -v q --nologo >/dev/null 2>&1 || true
+	@cd bridge/bindings/cipherbird-dotnet && dotnet build CipherBird.Demo -v q --nologo >/dev/null 2>&1 || true
 	@bash scripts/verify_recipe_interop.sh
 
 .PHONY: stream-interop

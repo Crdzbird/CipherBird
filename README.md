@@ -524,10 +524,12 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
 ### .NET (NuGet)
 
 1. **Add the package** (once published on NuGet): `dotnet add package CipherBird`.
-   From source: `cd bridge/bindings/cipherbird-dotnet && dotnet pack -c Release`,
-   then add the produced `.nupkg`.
-2. **Use.** The runtime auto-resolves the native binary from
-   `runtimes/<rid>/native/`.
+   From source: `bash scripts/release/stage_desktop.sh dotnet bridge/bindings/cipherbird-dotnet/CipherBird`,
+   then `dotnet pack bridge/bindings/cipherbird-dotnet/CipherBird -c Release` and add
+   the produced `.nupkg`. Targets .NET 8 and later.
+2. **Use.** The package carries the engines for osx-arm64, linux-x64,
+   linux-arm64 and win-x64 under `runtimes/<rid>/native/`, and the runtime
+   loads the one for the machine.
    ```csharp
    using CipherBirdNet;
    CipherBird.Init();

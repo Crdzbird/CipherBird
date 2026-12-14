@@ -4,7 +4,7 @@
 
 - Linux x64, Linux arm64 and Windows x64 engines are bundled under
   `prebuilds/`, next to the macOS one. They are the pinned, attested desktop
-  engines, staged by `scripts/release/node_prebuilds.sh` before publishing,
+  engines, staged by `scripts/release/stage_desktop.sh` before publishing,
   and the Engines workflow runs this package's suite against each of them.
 
 ## 1.7.1

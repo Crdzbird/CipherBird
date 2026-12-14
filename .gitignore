@@ -34,9 +34,9 @@ bridge/bindings/cipherbird-node/prebuilds/win32-*/
 bridge/bindings/*/out/
 bridge/bindings/cipherbird-python/cipherbird/_native/
 bridge/bindings/cipherbird-ruby/lib/cipherbird/native/
-bridge/bindings/cipherbird-dotnet/runtimes/
-bridge/bindings/cipherbird-dotnet/bin/
-bridge/bindings/cipherbird-dotnet/obj/
+bridge/bindings/cipherbird-dotnet/*/runtimes/
+bridge/bindings/cipherbird-dotnet/*/bin/
+bridge/bindings/cipherbird-dotnet/*/obj/
 
 # ──────────── Cross-compiled dependency build outputs ────────────
 # Regenerated from the third_party/**/src/*.tar.gz sources by the

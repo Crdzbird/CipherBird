@@ -24,27 +24,29 @@ public enum SecurityProfile
     Maximum,
 }
 
-// ── Extension points ─────────────────────────────────────────────────────────
-//
-// Three abstract classes can be subclassed and plugged into a Recipe:
-//   ProtectionLayer  — one authenticated-encryption layer in the cascade.
-//   KeySource        — where the 32-byte root key comes from.
-//   SignatureScheme  — how the plaintext is signed and verified.
-// The library's own implementations subclass the same bases, so a custom one is
-// a first-class citizen. To compose several ciphers into ONE layer, subclass
-// CascadeLayer.
-//
-// What the recipe keeps for itself, whatever you plug in: a layer never chooses
-// its key (it receives a fresh 32-byte key per layer per envelope, HKDF-derived
-// under salt + WireName); a layer cannot opt out of the AAD; the order is fixed
-// (sign → encrypt → correct → conceal); a KeySource must return exactly 32
-// bytes; ids 0–127 are reserved — custom parts must use 128–255, enforced so a
-// custom part can never shadow a built-in.
-//
-// Cross-language: built-in ids open in every CipherBird binding. A custom part
-// opens only where the same id + WireName + algorithm is registered — and since
-// WireName feeds the key derivation, a mismatched implementation fails the AEAD
-// tag rather than yielding garbage.
+/*
+ * Extension points
+ *
+ * Three abstract classes can be subclassed and plugged into a Recipe:
+ *   ProtectionLayer: one authenticated-encryption layer in the cascade.
+ *   KeySource: where the 32-byte root key comes from.
+ *   SignatureScheme: how the plaintext is signed and verified.
+ * The library's own implementations subclass the same bases, so a custom one is
+ * a first-class citizen. To compose several ciphers into ONE layer, subclass
+ * CascadeLayer.
+ *
+ * What the recipe keeps for itself, whatever you plug in: a layer never chooses
+ * its key (it receives a fresh 32-byte key per layer per envelope, HKDF-derived
+ * under salt + WireName); a layer cannot opt out of the AAD; the order is fixed
+ * (sign then encrypt then correct then conceal); a KeySource must return exactly 32
+ * bytes; ids 0-127 are reserved; custom parts must use 128-255, enforced so a
+ * custom part can never shadow a built-in.
+ *
+ * Cross-language: built-in ids open in every CipherBird binding. A custom part
+ * opens only where the same id + WireName + algorithm is registered; and since
+ * WireName feeds the key derivation, a mismatched implementation fails the AEAD
+ * tag rather than yielding garbage.
+ */
 
 /// <summary>
 /// Assembly-internal marker carried by the built-in parts, so a subclass from
@@ -61,16 +63,16 @@ internal static class PartIds
         if (part is IBuiltin) return;
         if (id < CustomMin || id > CustomMax)
             throw new ArgumentException(
-                $"cipherbird: custom {what} ids must be in {CustomMin}..{CustomMax} (0–127 are reserved), got {id}");
+                $"cipherbird: custom {what} ids must be in {CustomMin}..{CustomMax} (0-127 are reserved), got {id}");
     }
 }
 
 /// <summary>One authenticated-encryption layer in a <see cref="Recipe"/> cascade.</summary>
 /// <remarks>
 /// <para>Subclass it to add your own layer, then <see cref="Register"/> it (on the
-/// opening side too — the envelope stores only the id). Contract: <see cref="Seal"/>
+/// opening side too; the envelope stores only the id). Contract: <see cref="Seal"/>
 /// must be authenticated encryption that binds <c>aad</c>, and <see cref="Open"/>
-/// must throw on any modification. The key is fresh per layer per envelope — never
+/// must throw on any modification. The key is fresh per layer per envelope; never
 /// reuse it. To compose several ciphers into one layer, subclass <see cref="CascadeLayer"/>.</para>
 /// <code>
 /// sealed class MyLayer : ProtectionLayer
@@ -85,7 +87,7 @@ internal static class PartIds
 /// </remarks>
 public abstract class ProtectionLayer
 {
-    /// <summary>Recorded in the envelope header. Built-ins use 1–4; custom 128–255.</summary>
+    /// <summary>Recorded in the envelope header. Built-ins use 1-4; custom 128-255.</summary>
     public abstract int Id { get; }
     /// <summary>Feeds this layer's HKDF info string. Part of the wire format.</summary>
     public abstract string WireName { get; }
@@ -134,7 +136,7 @@ public abstract class ProtectionLayer
         lock (Registry)
         {
             return Registry.TryGetValue(id, out var l) ? l : throw new CipherBirdException(
-                $"cipherbird: unknown protection layer id {id} — ProtectionLayer.Register it before opening");
+                $"cipherbird: unknown protection layer id {id}; ProtectionLayer.Register it before opening");
         }
     }
 
@@ -155,7 +157,7 @@ public abstract class ProtectionLayer
 }
 
 /// <summary>
-/// A layer that is itself a mixture of layers — the way to compose several
+/// A layer that is itself a mixture of layers; the way to compose several
 /// encryptions into one custom type. Subclass it, or instantiate it directly.
 /// </summary>
 /// <remarks>
@@ -210,13 +212,13 @@ public class CascadeLayer : ProtectionLayer
 
 /// <summary>Where a <see cref="Recipe"/>'s 32-byte root key comes from.</summary>
 /// <remarks>
-/// Subclass it for a hardware token, a KMS, a keyring unlock — anything that can
+/// Subclass it for a hardware token, a KMS, a keyring unlock; anything that can
 /// produce the same 32 bytes again when opening. The recipe refuses any other
-/// length. Ids 0–127 are reserved; custom sources must use 128–255.
+/// length. Ids 0-127 are reserved; custom sources must use 128-255.
 /// </remarks>
 public abstract class KeySource
 {
-    /// <summary>Recorded in the envelope header. Built-ins use 0–2; custom 128–255.</summary>
+    /// <summary>Recorded in the envelope header. Built-ins use 0-2; custom 128-255.</summary>
     public abstract int Id { get; }
     /// <summary>Human-readable name, used by <see cref="Recipe.Describe"/>.</summary>
     public abstract string Label { get; }
@@ -254,7 +256,7 @@ public sealed class PassphraseKeySource : KeySource, IBuiltin
 }
 
 /// <summary>
-/// The key derived deterministically from a media file — "the file is the key".
+/// The key derived deterministically from a media file; "the file is the key".
 /// Uses the reproducible entropy path; KeyFromFile mixes in fresh system entropy
 /// and so could never reopen its own envelope.
 /// </summary>
@@ -276,7 +278,7 @@ public sealed class KeyFileSource : KeySource, IBuiltin
 /// </remarks>
 public abstract class SignatureScheme
 {
-    /// <summary>Recorded in the envelope header. Built-ins use 1–2; custom 128–255.</summary>
+    /// <summary>Recorded in the envelope header. Built-ins use 1-2; custom 128-255.</summary>
     public abstract int Id { get; }
     /// <summary>Human-readable name, used by <see cref="Recipe.Describe"/>.</summary>
     public abstract string Label { get; }
@@ -385,11 +387,11 @@ public static class SecurityProfileExtensions
 /// <remarks>
 /// <para>Describe what you want once, then <see cref="Seal"/> and <see cref="Open"/>
 /// with the same recipe. The envelope carries its own descriptor, so opening does
-/// not depend on remembering which layers were used — only on holding the key.</para>
-/// <para>Composition only — every step is an existing, vetted operation. What the
+/// not depend on remembering which layers were used; only on holding the key.</para>
+/// <para>Composition only; every step is an existing, vetted operation. What the
 /// recipe adds is the plumbing that is easy to get wrong by hand: every layer is
 /// keyed by HKDF under a distinct info string so no key is reused, the header is
-/// authenticated as AAD by every layer, the order (sign → encrypt → correct →
+/// authenticated as AAD by every layer, the order (sign then encrypt then correct then
 /// conceal) is fixed, and everything fails closed.</para>
 /// <para>The envelope is a library-native format, identical across every CipherBird
 /// binding: one sealed here opens in Dart, Go, Node, Swift, Java, Python, Ruby or
@@ -420,7 +422,7 @@ public sealed class Recipe
         _argonMemory = profile.Argon2Memory();
     }
 
-    /// <summary>Use any <see cref="KeySource"/> — a built-in or your own subclass.</summary>
+    /// <summary>Use any <see cref="KeySource"/>; a built-in or your own subclass.</summary>
     public Recipe WithKeySource(KeySource source)
     {
         PartIds.RequireValid(source, source.Id, "key source");
@@ -437,7 +439,7 @@ public sealed class Recipe
     public Recipe WithKey(byte[] key) => WithKeySource(new RawKeySource(key));
 
     /// <summary>
-    /// Derive the root key deterministically from a media file — "the file is the
+    /// Derive the root key deterministically from a media file; "the file is the
     /// key". The same file always yields the same key on any machine.
     /// </summary>
     public Recipe WithKeyFile(string path) => WithKeySource(new KeyFileSource(path));
@@ -461,7 +463,7 @@ public sealed class Recipe
     /// <summary>Override the Argon2id cost. Only meaningful with <see cref="WithPassphrase"/>.</summary>
     public Recipe Argon2Cost(ulong ops, ulong memoryBytes) { _argonOps = ops; _argonMemory = memoryBytes; return this; }
 
-    /// <summary>Sign with any <see cref="SignatureScheme"/> — a built-in or your own subclass.</summary>
+    /// <summary>Sign with any <see cref="SignatureScheme"/>; a built-in or your own subclass.</summary>
     public Recipe SignedWith(SignatureScheme scheme)
     {
         PartIds.RequireValid(scheme, scheme.Id, "signature scheme");
@@ -488,7 +490,7 @@ public sealed class Recipe
 
     /// <summary>
     /// The public key <see cref="Open"/> must verify against. Works for either
-    /// built-in scheme — the envelope records which one. A custom
+    /// built-in scheme; the envelope records which one. A custom
     /// <see cref="SignatureScheme"/> must be supplied through <see cref="VerifiedWith"/>.
     /// </summary>
     public Recipe VerifiedBy(byte[] publicKey) { _verifier = null; _verifierKey = (byte[])publicKey.Clone(); return this; }
@@ -496,7 +498,7 @@ public sealed class Recipe
     /// <summary>Apply forward error correction to the finished envelope.</summary>
     public Recipe WithFec(FecScheme scheme) { _fec = scheme; return this; }
 
-    /// <summary>A human-readable summary — handy in logs and code review.</summary>
+    /// <summary>A human-readable summary; handy in logs and code review.</summary>
     public string Describe()
     {
         var names = string.Join(" -> ", _layers.ConvertAll(l => l.WireName));
@@ -556,10 +558,10 @@ public sealed class Recipe
         {
             if (_verifierKey is not null)
                 throw new CipherBirdException(
-                    $"cipherbird: envelope was signed with scheme id {signatureId}, which is not a built-in — "
+                    $"cipherbird: envelope was signed with scheme id {signatureId}, which is not a built-in; "
                     + "supply that SignatureScheme with VerifiedWith");
             throw new CipherBirdException(
-                "cipherbird: envelope is signed but no verifier was supplied — "
+                "cipherbird: envelope is signed but no verifier was supplied; "
                 + "call VerifiedBy/VerifiedWith so the signature is actually checked");
         }
         if (verifier.Id != signatureId)
@@ -571,7 +573,7 @@ public sealed class Recipe
 
     /// <summary>
     /// Seal and hide the envelope inside a carrier. Defence-in-depth, never the
-    /// confidentiality boundary — the envelope is already authenticated-encrypted.
+    /// confidentiality boundary; the envelope is already authenticated-encrypted.
     /// </summary>
     public void SealIntoCarrier(byte[] plaintext, string coverPath, string outputPath)
         => CipherBird.StegoEmbed(coverPath, Seal(plaintext), outputPath);
@@ -579,10 +581,10 @@ public sealed class Recipe
     /// <summary>Extract and open an envelope written by <see cref="SealIntoCarrier"/>.</summary>
     public byte[] OpenFromCarrier(string stegoPath) => Open(CipherBird.StegoExtract(stegoPath));
 
-    // ── internals ────────────────────────────────────────────────────────────
+    /* internals */
 
     private KeySource RequireSource()
-        => _source ?? throw new CipherBirdException("cipherbird: no key set — call WithKey/WithPassphrase/WithKeyFile/WithKeySource");
+        => _source ?? throw new CipherBirdException("cipherbird: no key set; call WithKey/WithPassphrase/WithKeyFile/WithKeySource");
 
     private SignatureScheme? BuiltinVerifier(int id) => _verifierKey is null ? null : id switch
     {

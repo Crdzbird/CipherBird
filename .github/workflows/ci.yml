@@ -264,6 +264,16 @@ jobs:
         run: |
           npm ci
           CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" npm test
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 8.0.x
+      - name: cipherbird (.NET) checks
+        working-directory: bridge/bindings/cipherbird-dotnet
+        run: CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" dotnet run --project CipherBird.Demo
+      - name: cipherbird (.NET) package installs and loads its bundled engine
+        run: |
+          CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh dotnet bridge/bindings/cipherbird-dotnet/CipherBird
+          bash scripts/ci/dotnet_package_test.sh
 
   web:
     runs-on: ubuntu-latest

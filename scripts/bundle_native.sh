@@ -45,7 +45,7 @@ copy "$ROOT/$B/cipherbird-python/cipherbird/_native/$OS-$ARCH/libcipherbird.$EXT
 copy "$ROOT/$B/cipherbird-ruby/lib/cipherbird/native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
 copy "$ROOT/$B/cipherbird-rust/native/$OS-$ARCH/libcipherbird.$EXT"             "$DYLIB"
 copy "$ROOT/$B/cipherbird-jvm/native/$OS-$ARCH/libcipherbird.$EXT"              "$DYLIB"
-copy "$ROOT/$B/cipherbird-dotnet/runtimes/$RID/native/libcipherbird.$EXT"       "$DYLIB"
+copy "$ROOT/$B/cipherbird-dotnet/CipherBird/runtimes/$RID/native/libcipherbird.$EXT"       "$DYLIB"
 copy "$ROOT/$B/cipherbird_dart/native/$OS-$ARCH/libcipherbird.$EXT"                       "$DYLIB"  # standalone Dart
 
 # Rust links the bundled library by name at build time, so the copy must carry
