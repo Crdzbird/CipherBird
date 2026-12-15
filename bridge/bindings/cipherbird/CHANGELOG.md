@@ -7,6 +7,13 @@
   and earlier. No code changes are needed. After upgrading, run
   `flutter clean` once if Xcode still finds the old framework.
 
+- macOS and iOS: the engine's FIPS calls (`fipsDigest`, `fipsHmac`,
+  `fipsP256Sign` and the rest) reached the plugin's own CryptoKit functions
+  of the same name, which take other parameters. Instead of throwing in a
+  build without the FIPS profile they returned wrong results and could
+  corrupt memory. The CryptoKit functions have their own names now.
+  `DeviceFips` was not affected.
+
 ## 2.0.0
 
 - Breaking: built on C ABI 4 (engine 4.0.0). Every engine call reports a

@@ -14,7 +14,7 @@
  * signatures DER.
  *
  * Every function returns 0 on success or a negative status; output buffers
- * are allocated here and released through cipherbird_fips_free.
+ * are allocated here and released through cipherbird_apple_fips_free.
  */
 import Foundation
 import Security
@@ -28,11 +28,11 @@ import CryptoKit
 @objc(CipherbirdFipsAnchor)
 public final class CipherbirdFipsAnchor: NSObject {
     @objc public static let functions: [String] = [
-        "cipherbird_fips_module", "cipherbird_fips_digest", "cipherbird_fips_hmac",
-        "cipherbird_fips_hkdf", "cipherbird_fips_pbkdf2", "cipherbird_fips_random",
-        "cipherbird_fips_aes_gcm_encrypt", "cipherbird_fips_aes_gcm_decrypt",
-        "cipherbird_fips_p256_keygen", "cipherbird_fips_p256_ecdh", "cipherbird_fips_p256_sign",
-        "cipherbird_fips_p256_verify", "cipherbird_fips_p256_public_key", "cipherbird_fips_free",
+        "cipherbird_apple_fips_module", "cipherbird_apple_fips_digest", "cipherbird_apple_fips_hmac",
+        "cipherbird_apple_fips_hkdf", "cipherbird_apple_fips_pbkdf2", "cipherbird_apple_fips_random",
+        "cipherbird_apple_fips_aes_gcm_encrypt", "cipherbird_apple_fips_aes_gcm_decrypt",
+        "cipherbird_apple_fips_p256_keygen", "cipherbird_apple_fips_p256_ecdh", "cipherbird_apple_fips_p256_sign",
+        "cipherbird_apple_fips_p256_verify", "cipherbird_apple_fips_p256_public_key", "cipherbird_apple_fips_free",
     ]
 }
 
@@ -60,16 +60,16 @@ private func emit(_ out: Data, _ outPtr: UnsafeMutablePointer<UnsafeMutablePoint
 }
 
 /// Wipes and releases a buffer returned by any function in this file.
-@_cdecl("cipherbird_fips_free")
-public func cipherbird_fips_free(_ p: UnsafeMutablePointer<UInt8>?, _ n: Int) {
+@_cdecl("cipherbird_apple_fips_free")
+public func cipherbird_apple_fips_free(_ p: UnsafeMutablePointer<UInt8>?, _ n: Int) {
     guard let p = p else { return }
     if n > 0 { memset_s(p, n, 0, n) }
     p.deallocate()
 }
 
 /// "corecrypto via CryptoKit; <OS> <version>": what performs the operations.
-@_cdecl("cipherbird_fips_module")
-public func cipherbird_fips_module(_ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
+@_cdecl("cipherbird_apple_fips_module")
+public func cipherbird_apple_fips_module(_ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                    _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
     #if os(iOS)
     let os = "iOS"
@@ -92,8 +92,8 @@ private func digest(_ hash: Int32, _ d: Data) -> Data? {
     }
 }
 
-@_cdecl("cipherbird_fips_digest")
-public func cipherbird_fips_digest(_ hash: Int32, _ data: UnsafePointer<UInt8>?, _ n: Int,
+@_cdecl("cipherbird_apple_fips_digest")
+public func cipherbird_apple_fips_digest(_ hash: Int32, _ data: UnsafePointer<UInt8>?, _ n: Int,
                                    _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                    _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
     guard let d = digest(hash, bytes(data, n)) else { return FipsStatus.unsupported.rawValue }
@@ -104,8 +104,8 @@ private func mac<H: HashFunction>(_: H.Type, _ key: Data, _ d: Data) -> Data {
     Data(HMAC<H>.authenticationCode(for: d, using: SymmetricKey(data: key)))
 }
 
-@_cdecl("cipherbird_fips_hmac")
-public func cipherbird_fips_hmac(_ hash: Int32, _ key: UnsafePointer<UInt8>?, _ keyLen: Int,
+@_cdecl("cipherbird_apple_fips_hmac")
+public func cipherbird_apple_fips_hmac(_ hash: Int32, _ key: UnsafePointer<UInt8>?, _ keyLen: Int,
                                  _ data: UnsafePointer<UInt8>?, _ n: Int,
                                  _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                  _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
@@ -126,8 +126,8 @@ private func hkdf<H: HashFunction>(_: H.Type, _ ikm: Data, _ salt: Data, _ info:
     return key.withUnsafeBytes { Data($0) }
 }
 
-@_cdecl("cipherbird_fips_hkdf")
-public func cipherbird_fips_hkdf(_ hash: Int32, _ ikm: UnsafePointer<UInt8>?, _ ikmLen: Int,
+@_cdecl("cipherbird_apple_fips_hkdf")
+public func cipherbird_apple_fips_hkdf(_ hash: Int32, _ ikm: UnsafePointer<UInt8>?, _ ikmLen: Int,
                                  _ salt: UnsafePointer<UInt8>?, _ saltLen: Int,
                                  _ info: UnsafePointer<UInt8>?, _ infoLen: Int, _ count: Int,
                                  _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
@@ -144,8 +144,8 @@ public func cipherbird_fips_hkdf(_ hash: Int32, _ ikm: UnsafePointer<UInt8>?, _ 
     return emit(okm, out, outLen)
 }
 
-@_cdecl("cipherbird_fips_pbkdf2")
-public func cipherbird_fips_pbkdf2(_ hash: Int32, _ password: UnsafePointer<UInt8>?, _ passwordLen: Int,
+@_cdecl("cipherbird_apple_fips_pbkdf2")
+public func cipherbird_apple_fips_pbkdf2(_ hash: Int32, _ password: UnsafePointer<UInt8>?, _ passwordLen: Int,
                                    _ salt: UnsafePointer<UInt8>?, _ saltLen: Int, _ iterations: UInt32, _ count: Int,
                                    _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                    _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
@@ -172,8 +172,8 @@ public func cipherbird_fips_pbkdf2(_ hash: Int32, _ password: UnsafePointer<UInt
     return emit(derived, out, outLen)
 }
 
-@_cdecl("cipherbird_fips_random")
-public func cipherbird_fips_random(_ count: Int,
+@_cdecl("cipherbird_apple_fips_random")
+public func cipherbird_apple_fips_random(_ count: Int,
                                    _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                    _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
     guard count > 0, count <= 1 << 20 else { return FipsStatus.badArgument.rawValue }
@@ -183,8 +183,8 @@ public func cipherbird_fips_random(_ count: Int,
     return emit(buf, out, outLen)
 }
 
-@_cdecl("cipherbird_fips_aes_gcm_encrypt")
-public func cipherbird_fips_aes_gcm_encrypt(_ key: UnsafePointer<UInt8>?, _ keyLen: Int,
+@_cdecl("cipherbird_apple_fips_aes_gcm_encrypt")
+public func cipherbird_apple_fips_aes_gcm_encrypt(_ key: UnsafePointer<UInt8>?, _ keyLen: Int,
                                             _ pt: UnsafePointer<UInt8>?, _ ptLen: Int,
                                             _ aad: UnsafePointer<UInt8>?, _ aadLen: Int,
                                             _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
@@ -200,8 +200,8 @@ public func cipherbird_fips_aes_gcm_encrypt(_ key: UnsafePointer<UInt8>?, _ keyL
     }
 }
 
-@_cdecl("cipherbird_fips_aes_gcm_decrypt")
-public func cipherbird_fips_aes_gcm_decrypt(_ key: UnsafePointer<UInt8>?, _ keyLen: Int,
+@_cdecl("cipherbird_apple_fips_aes_gcm_decrypt")
+public func cipherbird_apple_fips_aes_gcm_decrypt(_ key: UnsafePointer<UInt8>?, _ keyLen: Int,
                                             _ wire: UnsafePointer<UInt8>?, _ wireLen: Int,
                                             _ aad: UnsafePointer<UInt8>?, _ aadLen: Int,
                                             _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
@@ -216,8 +216,8 @@ public func cipherbird_fips_aes_gcm_decrypt(_ key: UnsafePointer<UInt8>?, _ keyL
     }
 }
 
-@_cdecl("cipherbird_fips_p256_keygen")
-public func cipherbird_fips_p256_keygen(_ pub: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
+@_cdecl("cipherbird_apple_fips_p256_keygen")
+public func cipherbird_apple_fips_p256_keygen(_ pub: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                         _ pubLen: UnsafeMutablePointer<Int>?,
                                         _ priv: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                         _ privLen: UnsafeMutablePointer<Int>?) -> Int32 {
@@ -227,8 +227,8 @@ public func cipherbird_fips_p256_keygen(_ pub: UnsafeMutablePointer<UnsafeMutabl
     return emit(key.rawRepresentation, priv, privLen)
 }
 
-@_cdecl("cipherbird_fips_p256_ecdh")
-public func cipherbird_fips_p256_ecdh(_ priv: UnsafePointer<UInt8>?, _ privLen: Int,
+@_cdecl("cipherbird_apple_fips_p256_ecdh")
+public func cipherbird_apple_fips_p256_ecdh(_ priv: UnsafePointer<UInt8>?, _ privLen: Int,
                                       _ peer: UnsafePointer<UInt8>?, _ peerLen: Int,
                                       _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                       _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
@@ -242,8 +242,8 @@ public func cipherbird_fips_p256_ecdh(_ priv: UnsafePointer<UInt8>?, _ privLen: 
     }
 }
 
-@_cdecl("cipherbird_fips_p256_sign")
-public func cipherbird_fips_p256_sign(_ priv: UnsafePointer<UInt8>?, _ privLen: Int,
+@_cdecl("cipherbird_apple_fips_p256_sign")
+public func cipherbird_apple_fips_p256_sign(_ priv: UnsafePointer<UInt8>?, _ privLen: Int,
                                       _ msg: UnsafePointer<UInt8>?, _ msgLen: Int,
                                       _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                       _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
@@ -257,8 +257,8 @@ public func cipherbird_fips_p256_sign(_ priv: UnsafePointer<UInt8>?, _ privLen: 
 }
 
 /// 1 when the DER signature verifies, 0 otherwise.
-@_cdecl("cipherbird_fips_p256_verify")
-public func cipherbird_fips_p256_verify(_ pub: UnsafePointer<UInt8>?, _ pubLen: Int,
+@_cdecl("cipherbird_apple_fips_p256_verify")
+public func cipherbird_apple_fips_p256_verify(_ pub: UnsafePointer<UInt8>?, _ pubLen: Int,
                                         _ msg: UnsafePointer<UInt8>?, _ msgLen: Int,
                                         _ sig: UnsafePointer<UInt8>?, _ sigLen: Int) -> Int32 {
     do {
@@ -270,8 +270,8 @@ public func cipherbird_fips_p256_verify(_ pub: UnsafePointer<UInt8>?, _ pubLen: 
     }
 }
 
-@_cdecl("cipherbird_fips_p256_public_key")
-public func cipherbird_fips_p256_public_key(_ priv: UnsafePointer<UInt8>?, _ privLen: Int,
+@_cdecl("cipherbird_apple_fips_p256_public_key")
+public func cipherbird_apple_fips_p256_public_key(_ priv: UnsafePointer<UInt8>?, _ privLen: Int,
                                             _ out: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                                             _ outLen: UnsafeMutablePointer<Int>?) -> Int32 {
     do {

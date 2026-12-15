@@ -7,34 +7,42 @@ import 'package:cipherbird/src/hardware/fips/apple_fips_types.dart';
 /// host process.
 final class AppleFipsBindings {
   AppleFipsBindings._(DynamicLibrary lib)
-    : module = lib.lookupFunction<ModuleC, ModuleD>('cipherbird_fips_module'),
-      digest = lib.lookupFunction<DigestC, DigestD>('cipherbird_fips_digest'),
-      hmac = lib.lookupFunction<HmacC, HmacD>('cipherbird_fips_hmac'),
-      hkdf = lib.lookupFunction<HkdfC, HkdfD>('cipherbird_fips_hkdf'),
-      pbkdf2 = lib.lookupFunction<Pbkdf2C, Pbkdf2D>('cipherbird_fips_pbkdf2'),
-      random = lib.lookupFunction<RandomC, RandomD>('cipherbird_fips_random'),
+    : module = lib.lookupFunction<ModuleC, ModuleD>(
+        'cipherbird_apple_fips_module',
+      ),
+      digest = lib.lookupFunction<DigestC, DigestD>(
+        'cipherbird_apple_fips_digest',
+      ),
+      hmac = lib.lookupFunction<HmacC, HmacD>('cipherbird_apple_fips_hmac'),
+      hkdf = lib.lookupFunction<HkdfC, HkdfD>('cipherbird_apple_fips_hkdf'),
+      pbkdf2 = lib.lookupFunction<Pbkdf2C, Pbkdf2D>(
+        'cipherbird_apple_fips_pbkdf2',
+      ),
+      random = lib.lookupFunction<RandomC, RandomD>(
+        'cipherbird_apple_fips_random',
+      ),
       aesGcmEncrypt = lib.lookupFunction<ThreeBufC, ThreeBufD>(
-        'cipherbird_fips_aes_gcm_encrypt',
+        'cipherbird_apple_fips_aes_gcm_encrypt',
       ),
       aesGcmDecrypt = lib.lookupFunction<ThreeBufC, ThreeBufD>(
-        'cipherbird_fips_aes_gcm_decrypt',
+        'cipherbird_apple_fips_aes_gcm_decrypt',
       ),
       p256Keygen = lib.lookupFunction<KeygenC, KeygenD>(
-        'cipherbird_fips_p256_keygen',
+        'cipherbird_apple_fips_p256_keygen',
       ),
       p256Ecdh = lib.lookupFunction<TwoBufC, TwoBufD>(
-        'cipherbird_fips_p256_ecdh',
+        'cipherbird_apple_fips_p256_ecdh',
       ),
       p256Sign = lib.lookupFunction<TwoBufC, TwoBufD>(
-        'cipherbird_fips_p256_sign',
+        'cipherbird_apple_fips_p256_sign',
       ),
       p256Verify = lib.lookupFunction<VerifyC, VerifyD>(
-        'cipherbird_fips_p256_verify',
+        'cipherbird_apple_fips_p256_verify',
       ),
       p256PublicKey = lib.lookupFunction<OneBufC, OneBufD>(
-        'cipherbird_fips_p256_public_key',
+        'cipherbird_apple_fips_p256_public_key',
       ),
-      free = lib.lookupFunction<FreeC, FreeD>('cipherbird_fips_free');
+      free = lib.lookupFunction<FreeC, FreeD>('cipherbird_apple_fips_free');
 
   /// Resolves against the running process (the plugin is linked in).
   factory AppleFipsBindings.process() =>

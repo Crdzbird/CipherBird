@@ -83,6 +83,12 @@ mkdir -p "$APP/integration_test/suites"
 cp "$CACHED"/test/*_test.dart "$APP/integration_test/suites/"
 # web_setup_test drives the package CLI with a host dart; a sandboxed app cannot spawn it.
 rm -f "$APP/integration_test/suites/web_setup_test.dart"
+# The desktop tests read the repository and the engine CIPHERBIRD_LIBRARY names.
+rm -f "$APP"/integration_test/suites/desktop_*_test.dart
+# The browser suites do not run on a device.
+grep -lE "@TestOn\('(browser|chrome)'\)" "$APP"/integration_test/suites/*_test.dart | xargs rm -f
+# These tests read vector files of the repository, which the package does not ship.
+REPOSITORY_TESTS='shared vectors|common-schema vectors|official vectors|pinned cb1 vectors|every vector of tests/vectors'
 [ -d "$CACHED/test/support" ] && cp -R "$CACHED/test/support" "$APP/integration_test/suites/support"
 python3 - "$APP/integration_test" <<'PY'
 import os,re,sys; d=sys.argv[1]
@@ -93,7 +99,7 @@ run="\n".join(f"  await {f[:-5]}.main();" if isasync(f) else f"  group('{f[:-10]
 open(f"{d}/all_test.dart","w").write("import 'package:flutter_test/flutter_test.dart';\nimport 'package:integration_test/integration_test.dart';\n"+imp+"\n\nFuture<void> main() async {\n  IntegrationTestWidgetsFlutterBinding.ensureInitialized();\n"+run+"\n}\n")
 PY
 cd "$APP"
-if flutter test integration_test/all_test.dart -d "$DEVICE" 2>&1 | tee "$WORK/test.log" | grep -qE "All tests passed"; then
+if flutter test integration_test/all_test.dart -d "$DEVICE" --name "^(?!.*($REPOSITORY_TESTS))" 2>&1 | tee "$WORK/test.log" | grep -qE "All tests passed"; then
     echo "✓ consumer test PASSED on $DEVICE ($(grep -oE '\+[0-9]+' "$WORK/test.log" | tail -1 | tr -d +) tests)"
     if [[ "$DEVICE" == macos ]]; then
         flutter build macos --release > "$WORK/release.log" 2>&1 || { tail -20 "$WORK/release.log"; exit 1; }

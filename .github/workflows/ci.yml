@@ -351,6 +351,17 @@ jobs:
           exit $status
       - name: cipherbird_dart pins the same desktop engines as the plugin
         run: cmp bridge/bindings/cipherbird/desktop_engines.sha256 bridge/bindings/cipherbird_dart/desktop_engines.sha256
+      # Both are looked up by name in the app's process, where the Swift one
+      # would answer calls meant for the engine.
+      - name: No Swift function of the plugin has the name of an engine function
+        run: |
+          grep -hoE '@_cdecl\("[^"]+"\)' bridge/bindings/cipherbird/{ios,macos}/cipherbird/Sources/cipherbird/*.swift \
+            | cut -d'"' -f2 | sort -u > "$RUNNER_TEMP/swift.txt"
+          test -s "$RUNNER_TEMP/swift.txt"
+          if grep -wFf "$RUNNER_TEMP/swift.txt" bridge/cipherbird_c.h; then
+            echo "these engine functions are also defined in Swift" >&2
+            exit 1
+          fi
       - name: The bundled frameworks carry the current C header
         run: |
           status=0
