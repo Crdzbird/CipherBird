@@ -18,14 +18,14 @@ use std::sync::atomic::{AtomicU32, Ordering};
 static PASS: AtomicU32 = AtomicU32::new(0);
 static FAIL: AtomicU32 = AtomicU32::new(0);
 
-// ── custom parts used by the extension-point checks ─────────────────────────
+// -- custom parts used by the extension-point checks -------------------------
 
 struct MyLayer;
 impl ProtectionLayer for MyLayer {
     fn id(&self) -> u8 { 200 }
     fn wire_name(&self) -> &str { "my-xchacha" }
-    fn seal(&self, k: &[u8], aad: &[u8], pt: &[u8]) -> Result<Vec<u8>, String> { cipherbird::xchacha20_encrypt(pt, k, aad) }
-    fn open(&self, k: &[u8], aad: &[u8], ct: &[u8]) -> Result<Vec<u8>, String> { cipherbird::xchacha20_decrypt(ct, k, aad) }
+    fn seal(&self, k: &[u8], aad: &[u8], pt: &[u8]) -> Result<Vec<u8>, String> { Ok(cipherbird::xchacha20_encrypt(pt, k, aad)?) }
+    fn open(&self, k: &[u8], aad: &[u8], ct: &[u8]) -> Result<Vec<u8>, String> { Ok(cipherbird::xchacha20_decrypt(ct, k, aad)?) }
 }
 
 /// Three ciphers as ONE layer: a newtype around CascadeLayer that delegates.
@@ -72,7 +72,7 @@ impl PrefixedEd25519 {
 impl SignatureScheme for PrefixedEd25519 {
     fn id(&self) -> u8 { 220 }
     fn label(&self) -> &str { "prefixed-ed25519" }
-    fn sign(&self, m: &[u8]) -> Result<Vec<u8>, String> { cipherbird::ed25519_sign(&Self::tag(m), &self.sk) }
+    fn sign(&self, m: &[u8]) -> Result<Vec<u8>, String> { Ok(cipherbird::ed25519_sign(&Self::tag(m), &self.sk)?) }
     fn verify(&self, m: &[u8], sig: &[u8]) -> bool { cipherbird::ed25519_verify(&Self::tag(m), sig, &self.pk) }
 }
 
@@ -143,7 +143,7 @@ fn main() {
         std::process::exit(if failures == 0 { 0 } else { 1 });
     }
 
-    println!("CipherBird {} — security profiles + recipes (Rust)", cipherbird::version());
+    println!("CipherBird {} - security profiles + recipes (Rust)", cipherbird::version());
     let tmp = std::env::temp_dir().join(format!("cl_sec_rs_{}", std::process::id()));
     fs::create_dir_all(&tmp).unwrap();
     let secret = b"the treaty text nobody may read";
@@ -306,6 +306,6 @@ fn main() {
 
     fs::remove_dir_all(&tmp).ok();
     let (passed, failed) = (PASS.load(Ordering::Relaxed), FAIL.load(Ordering::Relaxed));
-    println!("\n{passed} passed, {failed} failed — recipes {}", if failed == 0 { "OK" } else { "FAILED" });
+    println!("\n{passed} passed, {failed} failed - recipes {}", if failed == 0 { "OK" } else { "FAILED" });
     std::process::exit(if failed == 0 { 0 } else { 1 });
 }

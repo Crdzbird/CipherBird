@@ -7,15 +7,15 @@
 //! cascade several AEADs, sign, add error correction, hide the result in a
 //! carrier.
 //!
-//! Composition only — every step is an existing, vetted operation. What the
+//! Composition only - every step is an existing, vetted operation. What the
 //! recipe adds is the plumbing that is easy to get wrong by hand:
 //!
 //! * Every layer gets its **own** key, via HKDF with a distinct info string. A
 //!   key is never reused across two layers.
 //! * The header describing the recipe is authenticated as AAD by **every**
 //!   layer, so the descriptor cannot be altered without every layer failing.
-//! * Order is fixed and not caller-selectable: sign → encrypt (inner to outer)
-//!   → error-correct → conceal. Opening reverses it exactly.
+//! * Order is fixed and not caller-selectable: sign to encrypt (inner to outer)
+//!   to error-correct to conceal. Opening reverses it exactly.
 //! * Everything fails closed.
 //!
 //! The envelope is a library-native format, and is identical across every
@@ -31,12 +31,12 @@ const FEC_MAGIC: &[u8; 4] = b"CLFC";
 const VERSION: u8 = 1;
 const SALT_LEN: usize = 16;
 
-// ═══ Extension points ═══════════════════════════════════════════════════════
+// === Extension points =======================================================
 //
 // Three traits can be implemented and plugged into a Recipe:
-//   ProtectionLayer  — one authenticated-encryption layer in the cascade.
-//   KeySource        — where the 32-byte root key comes from.
-//   SignatureScheme  — how the plaintext is signed and verified.
+//   ProtectionLayer  - one authenticated-encryption layer in the cascade.
+//   KeySource        - where the 32-byte root key comes from.
+//   SignatureScheme  - how the plaintext is signed and verified.
 // The library's own implementations satisfy the same traits, so a custom one is
 // a first-class citizen. To compose several ciphers into ONE layer, wrap a
 // CascadeLayer.
@@ -44,12 +44,12 @@ const SALT_LEN: usize = 16;
 // What the recipe keeps for itself, whatever you plug in: a layer never chooses
 // its key (it receives a fresh 32-byte key per layer per envelope, HKDF-derived
 // under salt + wire_name); a layer cannot opt out of the AAD; the order is fixed
-// (sign → encrypt → correct → conceal); a KeySource must return exactly 32
-// bytes; ids 0–127 are reserved — custom parts must use 128–255, enforced so a
+// (sign to encrypt to correct to conceal); a KeySource must return exactly 32
+// bytes; ids 0-127 are reserved - custom parts must use 128-255, enforced so a
 // custom part can never shadow a built-in.
 //
 // Cross-language: built-in ids open in every CipherBird binding. A custom part
-// opens only where the same id + wire_name + algorithm is registered — and since
+// opens only where the same id + wire_name + algorithm is registered - and since
 // wire_name feeds the key derivation, a mismatched implementation fails the AEAD
 // tag rather than yielding garbage.
 
@@ -57,15 +57,15 @@ const CUSTOM_ID_MIN: u8 = 128;
 
 fn require_valid_id(builtin: bool, id: u8, what: &str) -> Result<(), String> {
     if builtin || id >= CUSTOM_ID_MIN { return Ok(()); }
-    Err(format!("cipherbird: custom {what} ids must be in 128..=255 (0–127 are reserved), got {id}"))
+    Err(format!("cipherbird: custom {what} ids must be in 128..=255 (0-127 are reserved), got {id}"))
 }
 
 /// One authenticated-encryption layer in a [`Recipe`] cascade.
 ///
 /// Implement it to add your own layer, then [`register_layer`] it (on the
-/// opening side too — the envelope stores only the id). Contract: `seal` must
+/// opening side too - the envelope stores only the id). Contract: `seal` must
 /// be authenticated encryption that binds `aad`, and `open` must fail on any
-/// modification. The key is fresh per layer per envelope — never reuse it.
+/// modification. The key is fresh per layer per envelope - never reuse it.
 ///
 /// ```no_run
 /// use cipherbird::ProtectionLayer;
@@ -73,13 +73,13 @@ fn require_valid_id(builtin: bool, id: u8, what: &str) -> Result<(), String> {
 /// impl ProtectionLayer for MyLayer {
 ///     fn id(&self) -> u8 { 200 }
 ///     fn wire_name(&self) -> &str { "my-xchacha" }
-///     fn seal(&self, k: &[u8], aad: &[u8], pt: &[u8]) -> Result<Vec<u8>, String> { cipherbird::xchacha20_encrypt(pt, k, aad) }
-///     fn open(&self, k: &[u8], aad: &[u8], ct: &[u8]) -> Result<Vec<u8>, String> { cipherbird::xchacha20_decrypt(ct, k, aad) }
+///     fn seal(&self, k: &[u8], aad: &[u8], pt: &[u8]) -> Result<Vec<u8>, String> { Ok(cipherbird::xchacha20_encrypt(pt, k, aad)?) }
+///     fn open(&self, k: &[u8], aad: &[u8], ct: &[u8]) -> Result<Vec<u8>, String> { Ok(cipherbird::xchacha20_decrypt(ct, k, aad)?) }
 /// }
 /// cipherbird::register_layer(MyLayer).unwrap();
 /// ```
 pub trait ProtectionLayer: Send + Sync {
-    /// Recorded in the envelope header. Built-ins use 1–4; custom 128–255.
+    /// Recorded in the envelope header. Built-ins use 1-4; custom 128-255.
     fn id(&self) -> u8;
     /// Feeds this layer's HKDF info string. Part of the wire format.
     fn wire_name(&self) -> &str;
@@ -91,7 +91,7 @@ pub trait ProtectionLayer: Send + Sync {
     fn __cipherbird_builtin(&self) -> bool { false }
 }
 
-/// A boxed [`ProtectionLayer`] — what a [`Recipe`] holds. Any layer converts
+/// A boxed [`ProtectionLayer`] - what a [`Recipe`] holds. Any layer converts
 /// into one with `.into()`.
 pub type Layer = Box<dyn ProtectionLayer>;
 
@@ -123,7 +123,7 @@ impl ProtectionLayer for BuiltinLayer {
     }
     /// Pinned explicitly rather than derived from the variant name: it is part
     /// of the wire format, so renaming must not silently change how keys are
-    /// derived — envelopes are opened by other language bindings too.
+    /// derived - envelopes are opened by other language bindings too.
     fn wire_name(&self) -> &str {
         match self {
             BuiltinLayer::XChaCha20Poly1305 => "xchacha20Poly1305",
@@ -138,7 +138,7 @@ impl ProtectionLayer for BuiltinLayer {
             BuiltinLayer::Aes256Gcm => cl::aes256gcm_encrypt(pt, key, aad),
             BuiltinLayer::Committing => cl::committing_encrypt(pt, key, aad),
             BuiltinLayer::Molecular => cl::molecular_seal_with_key(pt, key, aad),
-        }
+        }.map_err(String::from)
     }
     fn open(&self, key: &[u8], aad: &[u8], ct: &[u8]) -> Result<Vec<u8>, String> {
         match self {
@@ -146,7 +146,7 @@ impl ProtectionLayer for BuiltinLayer {
             BuiltinLayer::Aes256Gcm => cl::aes256gcm_decrypt(ct, key, aad),
             BuiltinLayer::Committing => cl::committing_decrypt(ct, key, aad),
             BuiltinLayer::Molecular => cl::molecular_open_with_key(ct, key, aad),
-        }
+        }.map_err(String::from)
     }
     fn __cipherbird_builtin(&self) -> bool { true }
 }
@@ -182,10 +182,10 @@ pub fn register_layer<L: ProtectionLayer + 'static>(layer: L) -> Result<(), Stri
 fn resolve_layer(id: u8) -> Result<Arc<dyn ProtectionLayer>, String> {
     let reg = registry().lock().map_err(|_| "cipherbird: layer registry poisoned")?;
     reg.get(&id).cloned()
-        .ok_or_else(|| format!("cipherbird: unknown protection layer id {id} — register_layer it before opening"))
+        .ok_or_else(|| format!("cipherbird: unknown protection layer id {id} - register_layer it before opening"))
 }
 
-/// A layer that is itself a mixture of layers — the way to compose several
+/// A layer that is itself a mixture of layers - the way to compose several
 /// encryptions into one custom type. Use it directly, or wrap it in a newtype
 /// and delegate:
 ///
@@ -214,7 +214,7 @@ impl CascadeLayer {
 
     fn sub_key(&self, key: &[u8], i: usize) -> Result<Vec<u8>, String> {
         let info = format!("{}/{i}/{}", self.wire_name, self.layers[i].wire_name());
-        cl::hkdf_derive(key, &[], info.as_bytes(), 32)
+        cl::hkdf_derive(key, &[], info.as_bytes(), 32).map_err(String::from)
     }
 }
 
@@ -236,10 +236,10 @@ impl ProtectionLayer for CascadeLayer {
 }
 
 /// Where a [`Recipe`]'s 32-byte root key comes from. Implement it for a
-/// hardware token, a KMS, a keyring unlock — anything that can produce the
+/// hardware token, a KMS, a keyring unlock - anything that can produce the
 /// same 32 bytes again when opening. The recipe refuses any other length.
 pub trait KeySource: Send + Sync {
-    /// Recorded in the envelope header. Built-ins use 0–2; custom 128–255.
+    /// Recorded in the envelope header. Built-ins use 0-2; custom 128-255.
     fn id(&self) -> u8;
     fn label(&self) -> &str;
     /// `salt` is fresh per envelope; ops/memory are the recipe's Argon2id cost.
@@ -269,12 +269,12 @@ impl KeySource for PassphraseKeySource {
     fn id(&self) -> u8 { 1 }
     fn label(&self) -> &str { "passphrase" }
     fn derive_root(&self, salt: &[u8], ops: u64, mem: usize) -> Result<Vec<u8>, String> {
-        cl::argon2id_derive(&self.0, salt, 32, ops, mem)
+        cl::argon2id_derive(&self.0, salt, 32, ops, mem).map_err(String::from)
     }
     fn __cipherbird_builtin(&self) -> bool { true }
 }
 
-/// The key derived deterministically from a media file — "the file is the key".
+/// The key derived deterministically from a media file - "the file is the key".
 /// Uses the reproducible entropy path; `key_from_file` mixes in fresh system
 /// entropy and so could never reopen its own envelope.
 pub struct KeyFileSource(pub String);
@@ -282,7 +282,7 @@ impl KeySource for KeyFileSource {
     fn id(&self) -> u8 { 2 }
     fn label(&self) -> &str { "keyFile" }
     fn derive_root(&self, _: &[u8], _: u64, _: usize) -> Result<Vec<u8>, String> {
-        cl::key_from_file_deterministic(&self.0)
+        cl::key_from_file_deterministic(&self.0).map_err(String::from)
     }
     fn __cipherbird_builtin(&self) -> bool { true }
 }
@@ -292,7 +292,7 @@ impl KeySource for KeyFileSource {
 /// signature is applied before encryption, so it stays confidential. Custom
 /// schemes are verified only through [`Recipe::verified_with`].
 pub trait SignatureScheme: Send + Sync {
-    /// Recorded in the envelope header. Built-ins use 1–2; custom 128–255.
+    /// Recorded in the envelope header. Built-ins use 1-2; custom 128-255.
     fn id(&self) -> u8;
     fn label(&self) -> &str;
     fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String>;
@@ -312,7 +312,7 @@ impl SignatureScheme for Ed25519Signature {
     fn label(&self) -> &str { "ed25519" }
     fn sign(&self, m: &[u8]) -> Result<Vec<u8>, String> {
         let sk = self.secret.as_ref().ok_or("cipherbird: Ed25519Signature has no secret key")?;
-        cl::ed25519_sign(m, sk)
+        cl::ed25519_sign(m, sk).map_err(String::from)
     }
     fn verify(&self, m: &[u8], sig: &[u8]) -> bool {
         self.public.as_ref().is_some_and(|pk| cl::ed25519_verify(m, sig, pk))
@@ -331,7 +331,7 @@ impl SignatureScheme for HybridSignature {
     fn label(&self) -> &str { "hybrid" }
     fn sign(&self, m: &[u8]) -> Result<Vec<u8>, String> {
         let sk = self.secret.as_ref().ok_or("cipherbird: HybridSignature has no secret key")?;
-        cl::hybrid_sig_sign(m, sk)
+        cl::hybrid_sig_sign(m, sk).map_err(String::from)
     }
     fn verify(&self, m: &[u8], sig: &[u8]) -> bool {
         self.public.as_ref().is_some_and(|pk| cl::hybrid_sig_verify(m, sig, pk))
@@ -447,7 +447,7 @@ impl SecurityProfile {
 ///
 /// Describe what you want once, then [`Recipe::seal`] and [`Recipe::open`] with
 /// the same recipe. The envelope carries its own descriptor, so opening does not
-/// depend on remembering which layers were used — only on holding the key.
+/// depend on remembering which layers were used - only on holding the key.
 ///
 /// ```no_run
 /// let r = cipherbird::maximum_security()
@@ -456,7 +456,7 @@ impl SecurityProfile {
 /// let back = r.open(&env).unwrap();
 /// ```
 ///
-/// Every part is replaceable with your own implementation — see
+/// Every part is replaceable with your own implementation - see
 /// [`ProtectionLayer`], [`KeySource`] and [`SignatureScheme`]. Builder methods
 /// defer errors to `seal`/`open`.
 pub struct Recipe {
@@ -490,7 +490,7 @@ impl Recipe {
 
     fn fail(mut self, e: String) -> Self { if self.err.is_none() { self.err = Some(e); } self }
 
-    /// Use any [`KeySource`] — a built-in or your own implementation.
+    /// Use any [`KeySource`] - a built-in or your own implementation.
     pub fn with_key_source<S: KeySource + 'static>(mut self, source: S) -> Self {
         if let Err(e) = require_valid_id(source.__cipherbird_builtin(), source.id(), "key source") { return self.fail(e); }
         self.source = Some(Box::new(source));
@@ -510,7 +510,7 @@ impl Recipe {
         }
     }
 
-    /// Derive the root key deterministically from a media file — "the file is
+    /// Derive the root key deterministically from a media file - "the file is
     /// the key". The same file always yields the same key on any machine.
     pub fn with_key_file(self, path: &str) -> Self { self.with_key_source(KeyFileSource(path.to_string())) }
 
@@ -540,7 +540,7 @@ impl Recipe {
         self
     }
 
-    /// Sign with any [`SignatureScheme`] — a built-in or your own implementation.
+    /// Sign with any [`SignatureScheme`] - a built-in or your own implementation.
     pub fn signed_with<S: SignatureScheme + 'static>(mut self, scheme: S) -> Self {
         if let Err(e) = require_valid_id(scheme.__cipherbird_builtin(), scheme.id(), "signature scheme") { return self.fail(e); }
         self.signer = Some(Box::new(scheme));
@@ -566,7 +566,7 @@ impl Recipe {
     }
 
     /// The public key [`Recipe::open`] must verify against. Works for either
-    /// built-in scheme — the envelope records which one. A custom
+    /// built-in scheme - the envelope records which one. A custom
     /// [`SignatureScheme`] must be supplied through [`Recipe::verified_with`].
     pub fn verified_by(mut self, public_key: &[u8]) -> Self {
         self.verifier = None;
@@ -577,7 +577,7 @@ impl Recipe {
     /// Apply forward error correction to the finished envelope.
     pub fn with_fec(mut self, scheme: FecScheme) -> Self { self.fec = scheme; self }
 
-    /// A human-readable summary — handy in logs and code review, where a
+    /// A human-readable summary - handy in logs and code review, where a
     /// silently-weak configuration is the thing to catch.
     pub fn describe(&self) -> String {
         let names: Vec<&str> = self.layers.iter().map(|l| l.wire_name()).collect();
@@ -639,10 +639,10 @@ impl Recipe {
             (Some(v), _) => v.as_ref(),
             (None, Some(v)) => v.as_ref(),
             (None, None) if self.verifier_key.is_some() => return Err(format!(
-                "cipherbird: envelope was signed with scheme id {signature_id}, which is not a built-in — \
+                "cipherbird: envelope was signed with scheme id {signature_id}, which is not a built-in - \
                  supply that SignatureScheme with verified_with")),
             (None, None) => return Err(
-                "cipherbird: envelope is signed but no verifier was supplied — \
+                "cipherbird: envelope is signed but no verifier was supplied - \
                  call verified_by/verified_with so the signature is actually checked".into()),
         };
         if verifier.id() != signature_id {
@@ -654,11 +654,11 @@ impl Recipe {
     }
 
     /// Seal and hide the envelope inside a carrier. Defence-in-depth, never the
-    /// confidentiality boundary — the envelope is already authenticated-encrypted.
+    /// confidentiality boundary - the envelope is already authenticated-encrypted.
     pub fn seal_into_carrier(&self, plaintext: &[u8], cover_path: &str, output_path: &str)
         -> Result<(), String>
     {
-        cl::stego_embed(cover_path, &self.seal(plaintext)?, output_path)
+        cl::stego_embed(cover_path, &self.seal(plaintext)?, output_path).map_err(String::from)
     }
 
     /// Extract and open an envelope written by [`Recipe::seal_into_carrier`].
@@ -666,12 +666,12 @@ impl Recipe {
         self.open(&cl::stego_extract(stego_path)?)
     }
 
-    // ── internals ────────────────────────────────────────────────────────────
+    // -- internals ------------------------------------------------------------
 
     fn require_source(&self) -> Result<&dyn KeySource, String> {
         if let Some(e) = &self.err { return Err(e.clone()); }
         self.source.as_deref()
-            .ok_or_else(|| "cipherbird: no key set — call with_key/with_passphrase/with_key_file/with_key_source".into())
+            .ok_or_else(|| "cipherbird: no key set - call with_key/with_passphrase/with_key_file/with_key_source".into())
     }
 
     fn builtin_verifier(&self, id: u8) -> Option<Box<dyn SignatureScheme>> {
@@ -697,7 +697,7 @@ impl Recipe {
         -> Result<Vec<u8>, String>
     {
         let info = format!("cryptolib/recipe/v1/layer{index}/{}", layer.wire_name());
-        cl::hkdf_derive(root, salt, info.as_bytes(), 32)
+        cl::hkdf_derive(root, salt, info.as_bytes(), 32).map_err(String::from)
     }
 
     fn apply_layer(layer: &dyn ProtectionLayer, index: usize, root: &[u8], salt: &[u8],
@@ -757,7 +757,7 @@ impl Recipe {
         if data.len() < 9 || &data[0..4] != FEC_MAGIC { return Ok(data.to_vec()); }
         let scheme = data[4] as i32;
         let original_len = u32::from_be_bytes([data[5], data[6], data[7], data[8]]) as usize;
-        cl::fec_decode(&data[9..], scheme, original_len)
+        cl::fec_decode(&data[9..], scheme, original_len).map_err(String::from)
     }
 }
 

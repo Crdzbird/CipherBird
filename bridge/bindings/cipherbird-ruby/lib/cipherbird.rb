@@ -1,15 +1,22 @@
-# CipherBird for Ruby — FFI bindings over the C ABI.
+# CipherBird for Ruby: FFI bindings over the C ABI (v4).
 #
 # The native library is bundled in the gem under lib/cipherbird/native/<plat>-<arch>/
 # and loaded automatically; consumers never provide a path:
 #
 #   require 'cipherbird'
 #   CipherBird.init
-#   CipherBird.version                                # => "3.1.0"
+#   CipherBird.version                                # => "4.0.0"
 #   CipherBird.sha256('abc').unpack1('H*')
 #   pub, sec = CipherBird.hybrid_kem_keygen
 #   ct, ss   = CipherBird.hybrid_kem_encapsulate(pub)
 #   ss2      = CipherBird.hybrid_kem_decapsulate(ct, sec)
+#
+# Errors: a failed engine call raises CipherBird::Error (a RuntimeError) with
+# +status+ (the CryptoStatus code; compare it with CipherBird::Status, for
+# example Status::E_VERIFY for a tampered ciphertext or Status::E_ARGUMENT for
+# a key of the wrong size), +status_name+ ("CIPHERBIRD_E_VERIFY") and
+# +engine_message+ (the engine's ASCII description). Signature checks keep
+# returning a boolean: false for an invalid signature.
 
 require 'ffi'
 
@@ -46,76 +53,137 @@ module CipherBird
     class CryptoBuffer < FFI::Struct
       layout :data, :pointer, :len, :size_t
     end
-    class CryptoBufferResult < FFI::Struct
-      layout :buf, CryptoBuffer, :error, :pointer
-    end
     class CryptoKeyPair < FFI::Struct
       layout :public_key, CryptoBuffer, :secret_key, CryptoBuffer
     end
     class CryptoKemEncapsResult < FFI::Struct
       layout :ciphertext, CryptoBuffer, :shared_secret, CryptoBuffer
     end
-    class CryptoResult < FFI::Struct
-      layout :ok, :int, :error, :pointer
-    end
 
-    attach_function :cipherbird_init,    [], :int
+    # ABI v4: every fallible function returns a CryptoStatus (int32) and
+    # writes its result through a trailing out-parameter.
+    attach_function :cipherbird_init,    [], :int32
     attach_function :cipherbird_version, [], :string
-    attach_function :cipherbird_random_bytes, [:size_t], CryptoBufferResult.by_value
-    attach_function :cipherbird_sha256,  [:pointer, :size_t], CryptoBufferResult.by_value
-    attach_function :cipherbird_hybrid_kem_keygen,      [], CryptoKeyPair.by_value
-    attach_function :cipherbird_hybrid_kem_encapsulate, [:pointer, :size_t, :pointer], CryptoKemEncapsResult.by_value
-    attach_function :cipherbird_hybrid_kem_decapsulate, [:pointer, :size_t, :pointer, :size_t], CryptoBufferResult.by_value
+    attach_function :cipherbird_abi_version, [], :uint32
+    attach_function :cipherbird_last_error, [], :string
+    attach_function :cipherbird_status_name, [:int32], :string
+    attach_function :cipherbird_random_bytes, [:size_t, :pointer], :int32
+    attach_function :cipherbird_sha256,  [:pointer, :size_t, :pointer], :int32
+    attach_function :cipherbird_hybrid_kem_keygen,      [:pointer], :int32
+    attach_function :cipherbird_hybrid_kem_encapsulate, [:pointer, :size_t, :pointer], :int32
+    attach_function :cipherbird_hybrid_kem_decapsulate, [:pointer, :size_t, :pointer, :size_t, :pointer], :int32
     attach_function :cipherbird_buffer_free,     [:pointer], :void
     attach_function :cipherbird_keypair_free,    [:pointer], :void
     attach_function :cipherbird_kem_encaps_free, [:pointer], :void
-    attach_function :cipherbird_str_free,        [:pointer], :void
 
     # Primitives the composable Recipe pipeline is built from.
-    AEAD = [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t].freeze
-    attach_function :cipherbird_argon2id_derive, [:pointer, :pointer, :size_t, :size_t, :uint64, :size_t], CryptoBufferResult.by_value
-    attach_function :cipherbird_hkdf_derive, [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t, :size_t], CryptoBufferResult.by_value
-    attach_function :cipherbird_xchacha20_encrypt, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_xchacha20_decrypt, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_aes256gcm_encrypt, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_aes256gcm_decrypt, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_committing_encrypt, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_committing_decrypt, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_molecular_seal_with_key, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_molecular_open_with_key, AEAD, CryptoBufferResult.by_value
-    attach_function :cipherbird_ed25519_keygen, [], CryptoKeyPair.by_value
-    attach_function :cipherbird_ed25519_keygen_from_seed, [:pointer, :size_t], CryptoKeyPair.by_value
-    attach_function :cipherbird_ed25519_sign, [:pointer, :size_t, :pointer, :size_t], CryptoBufferResult.by_value
-    attach_function :cipherbird_ed25519_verify, [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t], :int
-    attach_function :cipherbird_hybrid_sig_keygen, [], CryptoKeyPair.by_value
-    attach_function :cipherbird_hybrid_sig_sign, [:pointer, :size_t, :pointer, :size_t], CryptoBufferResult.by_value
-    attach_function :cipherbird_hybrid_sig_verify, [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t], :int
-    attach_function :cipherbird_entropy_from_file_deterministic, [:string, :pointer], :pointer
-    attach_function :cipherbird_entropy_symmetric_key, [:pointer], CryptoBufferResult.by_value
+    AEAD = [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t, :pointer].freeze
+    attach_function :cipherbird_argon2id_derive, [:pointer, :pointer, :size_t, :size_t, :uint64, :size_t, :pointer], :int32
+    attach_function :cipherbird_hkdf_derive, [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t, :size_t, :pointer], :int32
+    attach_function :cipherbird_xchacha20_encrypt, AEAD, :int32
+    attach_function :cipherbird_xchacha20_decrypt, AEAD, :int32
+    attach_function :cipherbird_aes256gcm_encrypt, AEAD, :int32
+    attach_function :cipherbird_aes256gcm_decrypt, AEAD, :int32
+    attach_function :cipherbird_committing_encrypt, AEAD, :int32
+    attach_function :cipherbird_committing_decrypt, AEAD, :int32
+    attach_function :cipherbird_molecular_seal_with_key, AEAD, :int32
+    attach_function :cipherbird_molecular_open_with_key, AEAD, :int32
+    attach_function :cipherbird_ed25519_keygen, [:pointer], :int32
+    attach_function :cipherbird_ed25519_keygen_from_seed, [:pointer, :size_t, :pointer], :int32
+    attach_function :cipherbird_ed25519_sign, [:pointer, :size_t, :pointer, :size_t, :pointer], :int32
+    attach_function :cipherbird_ed25519_verify, [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t], :int32
+    attach_function :cipherbird_hybrid_sig_keygen, [:pointer], :int32
+    attach_function :cipherbird_hybrid_sig_sign, [:pointer, :size_t, :pointer, :size_t, :pointer], :int32
+    attach_function :cipherbird_hybrid_sig_verify, [:pointer, :size_t, :pointer, :size_t, :pointer, :size_t], :int32
+    attach_function :cipherbird_entropy_from_file_deterministic, [:string, :pointer], :int32
+    attach_function :cipherbird_entropy_symmetric_key, [:pointer, :pointer], :int32
     attach_function :cipherbird_entropy_free, [:pointer], :void
-    attach_function :cipherbird_stego_embed, [:string, :pointer, :size_t, :string], CryptoResult.by_value
-    attach_function :cipherbird_stego_extract, [:string], CryptoBufferResult.by_value
-    attach_function :cipherbird_fec_encode, [:pointer, :size_t, :int], CryptoBufferResult.by_value
-    attach_function :cipherbird_fec_decode, [:pointer, :size_t, :int, :size_t], CryptoBufferResult.by_value
+    attach_function :cipherbird_stego_embed, [:string, :pointer, :size_t, :string], :int32
+    attach_function :cipherbird_stego_extract, [:string, :pointer], :int32
+    attach_function :cipherbird_fec_encode, [:pointer, :size_t, :int, :pointer], :int32
+    attach_function :cipherbird_fec_decode, [:pointer, :size_t, :int, :size_t, :pointer], :int32
   end
 
-  # ── Helpers ────────────────────────────────────────────────────────────────
+  # The engine's CryptoStatus codes (docs/ABI_V4.md).
+  module Status
+    OK            = 0
+    E_ARGUMENT    = 1
+    E_VERIFY      = 2
+    E_FORMAT      = 3
+    E_UNAVAILABLE = 4
+    E_NOMEM       = 5
+    E_BUFFER      = 6
+    E_STATE       = 7
+    E_IO          = 8
+    E_LIMIT       = 9
+    E_FAILED      = 10
+    E_INTERNAL    = 11
+  end
+
+  # A failed engine call. +status+ is the CryptoStatus code (compare it with
+  # the CipherBird::Status constants), +status_name+ its name such as
+  # "CIPHERBIRD_E_VERIFY", and +engine_message+ the engine's description from
+  # cipherbird_last_error. A RuntimeError, so existing rescues keep working.
+  class Error < RuntimeError
+    # +engine_message+ is the engine's description without the status name;
+    # +message+ (from Exception) is "STATUS_NAME: engine_message".
+    attr_reader :status, :status_name, :engine_message
+
+    def initialize(status, status_name, engine_message)
+      @status = status
+      @status_name = status_name
+      @engine_message = engine_message
+      super(engine_message.empty? ? status_name : "#{status_name}: #{engine_message}")
+    end
+  end
+
+  # Helpers
+  def self._error(status)
+    message = Native.cipherbird_last_error.to_s
+    Error.new(status, Native.cipherbird_status_name(status).to_s, message)
+  end
+
+  # Raise CipherBird::Error for a nonzero status. Called right after the
+  # engine call on the same thread, so the thread-local message is current.
+  def self._check(status)
+    raise _error(status) unless status.zero?
+  end
+
+  # A check's status as a boolean: OK is true; E_VERIFY and E_ARGUMENT (a
+  # key or signature of the wrong size, which returned false before ABI v4)
+  # are false; anything else raises.
+  def self._verdict(status)
+    return true if status.zero?
+    return false if [Status::E_VERIFY, Status::E_ARGUMENT].include?(status)
+    raise _error(status)
+  end
+
   def self._read_buf(cb)
     return ''.b if cb[:data].null? || cb[:len].zero?
     cb[:data].read_bytes(cb[:len])
   end
 
-  def self._consume(r)
-    if (r[:buf][:data].null? || r[:buf][:len].zero?) && !r[:error].null?
-      msg = r[:error].read_string_to_null
-      Native.cipherbird_str_free(r[:error])
-      raise msg
+  # Call +fn+ with +args+ plus a CryptoBuffer out-parameter; raise on failure,
+  # otherwise return the bytes and wipe and free the native buffer.
+  def self._call_buf(fn, *args)
+    out = Native::CryptoBuffer.new
+    _check(Native.send(fn, *args, out.to_ptr))
+    begin
+      _read_buf(out)
+    ensure
+      Native.cipherbird_buffer_free(out.to_ptr)
     end
-    out = _read_buf(r[:buf])
-    buf_ptr = FFI::MemoryPointer.new(Native::CryptoBuffer, 1)
-    buf_ptr.write_bytes(r[:buf].to_ptr.read_bytes(Native::CryptoBuffer.size))
-    Native.cipherbird_buffer_free(buf_ptr)
-    out
+  end
+
+  # Call +fn+ with +args+ plus a CryptoKeyPair out-parameter => [public, secret].
+  def self._call_keypair(fn, *args)
+    kp = Native::CryptoKeyPair.new
+    _check(Native.send(fn, *args, kp.to_ptr))
+    begin
+      [_read_buf(kp[:public_key]), _read_buf(kp[:secret_key])]
+    ensure
+      Native.cipherbird_keypair_free(kp.to_ptr)
+    end
   end
 
   # A native copy of caller bytes. Release it with _wipe, which overwrites the
@@ -166,65 +234,55 @@ module CipherBird
     end
   end
 
-  # ── Public API ─────────────────────────────────────────────────────────────
+  # Public API
   def self.init
-    raise 'cipherbird_init failed' unless Native.cipherbird_init.zero?
+    _check(Native.cipherbird_init)
   end
 
   def self.version
     Native.cipherbird_version
   end
 
+  # The engine's ABI version: major in the high 16 bits, minor in the low.
+  def self.abi_version = Native.cipherbird_abi_version
+
+  # The engine's ABI major version (4 for the v4 status-code ABI).
+  def self.abi_major = abi_version >> 16
+
+  # The name of a status code, such as "CIPHERBIRD_E_VERIFY".
+  def self.status_name(status) = Native.cipherbird_status_name(status)
+
   def self.random_bytes(n)
-    _consume(Native.cipherbird_random_bytes(n))
+    _call_buf(:cipherbird_random_bytes, n)
   end
 
   def self.sha256(msg)
     bytes = msg.b
-    _consume(Native.cipherbird_sha256(_u8p(bytes), bytes.bytesize))
+    _call_buf(:cipherbird_sha256, _u8p(bytes), bytes.bytesize)
   end
 
   def self.hybrid_kem_keygen
-    kp = Native.cipherbird_hybrid_kem_keygen
-    pub = _read_buf(kp[:public_key]); sec = _read_buf(kp[:secret_key])
-    kp_ptr = FFI::MemoryPointer.new(Native::CryptoKeyPair, 1)
-    kp_ptr.write_bytes(kp.to_ptr.read_bytes(Native::CryptoKeyPair.size))
-    Native.cipherbird_keypair_free(kp_ptr)
-    [pub, sec]
+    _call_keypair(:cipherbird_hybrid_kem_keygen)
   end
 
   def self.hybrid_kem_encapsulate(public_key)
-    err = FFI::MemoryPointer.new(:pointer)
     p = _u8p(public_key)
-    r = Native.cipherbird_hybrid_kem_encapsulate(p, public_key.bytesize, err)
-    err_ptr = err.read_pointer
-    unless err_ptr.null?
-      msg = err_ptr.read_string_to_null
-      Native.cipherbird_str_free(err_ptr)
-      raise msg
+    r = Native::CryptoKemEncapsResult.new
+    _check(Native.cipherbird_hybrid_kem_encapsulate(p, public_key.bytesize, r.to_ptr))
+    begin
+      [_read_buf(r[:ciphertext]), _read_buf(r[:shared_secret])]
+    ensure
+      Native.cipherbird_kem_encaps_free(r.to_ptr)
     end
-    ct = _read_buf(r[:ciphertext]); ss = _read_buf(r[:shared_secret])
-    r_ptr = FFI::MemoryPointer.new(Native::CryptoKemEncapsResult, 1)
-    r_ptr.write_bytes(r.to_ptr.read_bytes(Native::CryptoKemEncapsResult.size))
-    Native.cipherbird_kem_encaps_free(r_ptr)
-    [ct, ss]
   end
 
   def self.hybrid_kem_decapsulate(ct, sec)
     _scratch(ct, sec) do |cp, sp|
-      _consume(Native.cipherbird_hybrid_kem_decapsulate(cp, ct.bytesize, sp, sec.bytesize))
+      _call_buf(:cipherbird_hybrid_kem_decapsulate, cp, ct.bytesize, sp, sec.bytesize)
     end
   end
 
-  # ── Primitives used by Recipe ──────────────────────────────────────────────
-
-  def self._keypair(kp)
-    pub = _read_buf(kp[:public_key]); sec = _read_buf(kp[:secret_key])
-    ptr = FFI::MemoryPointer.new(Native::CryptoKeyPair, 1)
-    ptr.write_bytes(kp.to_ptr.read_bytes(Native::CryptoKeyPair.size))
-    Native.cipherbird_keypair_free(ptr)
-    [pub, sec]
-  end
+  # Primitives used by Recipe
 
   # Stretch a passphrase into a key with Argon2id. The NUL-terminated copy
   # handed to the engine is wiped afterwards; a Ruby String may still hold the
@@ -234,7 +292,7 @@ module CipherBird
     pw = _u8p(password.b, nul: true)
     sp = _u8p(s)
     begin
-      _consume(Native.cipherbird_argon2id_derive(pw, sp, s.bytesize, key_len, ops, memory_bytes))
+      _call_buf(:cipherbird_argon2id_derive, pw, sp, s.bytesize, key_len, ops, memory_bytes)
     ensure
       _wipe(pw)
       _wipe(sp)
@@ -245,14 +303,14 @@ module CipherBird
   def self.hkdf_derive(ikm, salt: ''.b, info: ''.b, out_len: 32)
     i = ikm.b; s = salt.b; f = info.b
     _scratch(i, s, f) do |ip, sp, fp|
-      _consume(Native.cipherbird_hkdf_derive(ip, i.bytesize, sp, s.bytesize, fp, f.bytesize, out_len))
+      _call_buf(:cipherbird_hkdf_derive, ip, i.bytesize, sp, s.bytesize, fp, f.bytesize, out_len)
     end
   end
 
   def self._aead(fn, data, key, aad)
     d = data.b; k = key.b; a = aad.b
     _scratch(d, k, a) do |dp, kp, ap|
-      _consume(Native.send(fn, dp, d.bytesize, kp, k.bytesize, ap, a.bytesize))
+      _call_buf(fn, dp, d.bytesize, kp, k.bytesize, ap, a.bytesize)
     end
   end
 
@@ -266,55 +324,53 @@ module CipherBird
   def self.molecular_open_with_key(ct, key, aad = ''.b) = _aead(:cipherbird_molecular_open_with_key, ct, key, aad)
 
   # Ed25519 keypair from the OS CSPRNG => [public, secret].
-  def self.ed25519_keygen = _keypair(Native.cipherbird_ed25519_keygen)
+  def self.ed25519_keygen = _call_keypair(:cipherbird_ed25519_keygen)
 
   # Ed25519 keypair derived deterministically from a 32-byte seed.
   def self.ed25519_keygen_from_seed(seed)
     s = seed.b
-    _scratch(s) { |sp| _keypair(Native.cipherbird_ed25519_keygen_from_seed(sp, s.bytesize)) }
+    _scratch(s) { |sp| _call_keypair(:cipherbird_ed25519_keygen_from_seed, sp, s.bytesize) }
   end
 
   # Ed25519 signature. +secret_key+ is the 64-byte secret, not the seed.
   def self.ed25519_sign(msg, secret_key)
     m = msg.b; s = secret_key.b
-    _scratch(m, s) { |mp, sp| _consume(Native.cipherbird_ed25519_sign(mp, m.bytesize, sp, s.bytesize)) }
+    _scratch(m, s) { |mp, sp| _call_buf(:cipherbird_ed25519_sign, mp, m.bytesize, sp, s.bytesize) }
   end
 
+  # Verify an Ed25519 signature: true if valid, false if not (or if a key or
+  # signature has the wrong size). Raises CipherBird::Error for other failures.
   def self.ed25519_verify(msg, sig, public_key)
     m = msg.b; g = sig.b; p = public_key.b
-    Native.cipherbird_ed25519_verify(_u8p(m), m.bytesize, _u8p(g), g.bytesize, _u8p(p), p.bytesize) == 1
+    _verdict(Native.cipherbird_ed25519_verify(_u8p(m), m.bytesize, _u8p(g), g.bytesize, _u8p(p), p.bytesize))
   end
 
   # Ed25519 + ML-DSA-65 keypair: a forgery needs breaking both families.
-  def self.hybrid_sig_keygen = _keypair(Native.cipherbird_hybrid_sig_keygen)
+  def self.hybrid_sig_keygen = _call_keypair(:cipherbird_hybrid_sig_keygen)
 
   def self.hybrid_sig_sign(msg, secret_key)
     m = msg.b; s = secret_key.b
-    _scratch(m, s) { |mp, sp| _consume(Native.cipherbird_hybrid_sig_sign(mp, m.bytesize, sp, s.bytesize)) }
+    _scratch(m, s) { |mp, sp| _call_buf(:cipherbird_hybrid_sig_sign, mp, m.bytesize, sp, s.bytesize) }
   end
 
+  # Verify a hybrid signature; both legs must hold. False for an invalid or
+  # wrong-size signature or key; raises CipherBird::Error for other failures.
   def self.hybrid_sig_verify(msg, sig, public_key)
     m = msg.b; g = sig.b; p = public_key.b
-    Native.cipherbird_hybrid_sig_verify(_u8p(m), m.bytesize, _u8p(g), g.bytesize, _u8p(p), p.bytesize) == 1
+    _verdict(Native.cipherbird_hybrid_sig_verify(_u8p(m), m.bytesize, _u8p(g), g.bytesize, _u8p(p), p.bytesize))
   end
 
-  # Derive a 32-byte key deterministically from a media file — "the file is the
+  # Derive a 32-byte key deterministically from a media file - "the file is the
   # key". Reproducible on any machine; nothing is stored.
   #
   # Uses the deterministic entropy path deliberately: key_from_file mixes in
   # fresh system entropy and so could never reopen its own envelope.
   def self.key_from_file_deterministic(path)
-    err = FFI::MemoryPointer.new(:pointer)
-    h = Native.cipherbird_entropy_from_file_deterministic(path, err)
-    e = err.read_pointer
-    unless e.null?
-      msg = e.read_string_to_null
-      Native.cipherbird_str_free(e)
-      raise msg
-    end
-    raise 'cipherbird: entropy handle allocation failed' if h.null?
+    out = FFI::MemoryPointer.new(:pointer)
+    _check(Native.cipherbird_entropy_from_file_deterministic(path, out))
+    h = out.read_pointer
     begin
-      _consume(Native.cipherbird_entropy_symmetric_key(h))
+      _call_buf(:cipherbird_entropy_symmetric_key, h)
     ensure
       Native.cipherbird_entropy_free(h)
     end
@@ -323,26 +379,23 @@ module CipherBird
   # Hide +payload+ inside a media carrier.
   def self.stego_embed(cover_path, payload, output_path)
     p = payload.b
-    r = Native.cipherbird_stego_embed(cover_path, _u8p(p), p.bytesize, output_path)
-    return if r[:ok] == 1
-    msg = r[:error].null? ? 'stego embed failed' : r[:error].read_string_to_null
-    Native.cipherbird_str_free(r[:error]) unless r[:error].null?
-    raise msg
+    _check(Native.cipherbird_stego_embed(cover_path, _u8p(p), p.bytesize, output_path))
+    nil
   end
 
   # Recover a payload hidden by stego_embed.
-  def self.stego_extract(stego_path) = _consume(Native.cipherbird_stego_extract(stego_path))
+  def self.stego_extract(stego_path) = _call_buf(:cipherbird_stego_extract, stego_path)
 
   # Forward-error-correct +data+ under a FecScheme value.
   def self.fec_encode(data, scheme)
     d = data.b
-    _consume(Native.cipherbird_fec_encode(_u8p(d), d.bytesize, scheme))
+    _call_buf(:cipherbird_fec_encode, _u8p(d), d.bytesize, scheme)
   end
 
   # Reverse fec_encode, recovering +original_length+ bytes.
   def self.fec_decode(data, scheme, original_length)
     d = data.b
-    _consume(Native.cipherbird_fec_decode(_u8p(d), d.bytesize, scheme, original_length))
+    _call_buf(:cipherbird_fec_decode, _u8p(d), d.bytesize, scheme, original_length)
   end
 end
 
