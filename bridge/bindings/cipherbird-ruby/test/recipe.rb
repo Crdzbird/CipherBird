@@ -14,7 +14,7 @@ PLAINTEXT  = 'cross-language recipe envelope'.b
 $pass = 0
 $fail = 0
 
-# ── custom parts used by the extension-point checks ─────────────────────────
+# custom parts used by the extension-point checks -------------------------
 
 class MyLayer < CipherBird::ProtectionLayer
   def id = 200
@@ -132,7 +132,7 @@ if ARGV.length >= 2 && %w[seal open].include?(ARGV[0])
   exit(failures.zero? ? 0 : 1)
 end
 
-puts "CipherBird #{CipherBird.version} — security profiles + recipes (Ruby)"
+puts "CipherBird #{CipherBird.version} - security profiles + recipes (Ruby)"
 Dir.mktmpdir('cl_sec_rb_') do |tmp|
   secret = 'the treaty text nobody may read'.b
   mx = CipherBird::SecurityProfile.params(CipherBird::SecurityProfile::MAXIMUM)
@@ -262,5 +262,5 @@ Dir.mktmpdir('cl_sec_rb_') do |tmp|
   ck('describe names custom parts', d.include?('token') && d.include?('belt-and-braces'))
 end
 
-puts "\n#{$pass} passed, #{$fail} failed — recipes #{$fail.zero? ? 'OK' : 'FAILED'}"
+puts "\n#{$pass} passed, #{$fail} failed - recipes #{$fail.zero? ? 'OK' : 'FAILED'}"
 exit($fail.zero? ? 0 : 1)

@@ -29,7 +29,7 @@ from ctypes import (
     POINTER, Structure, c_char_p, c_int, c_int32, c_size_t, c_uint8, c_uint32, c_void_p,
 )
 
-__version__ = "3.0.0"
+__version__ = "2.0.0"
 
 
 def _resolve_lib_path() -> str:
@@ -40,7 +40,7 @@ def _resolve_lib_path() -> str:
         _sys.platform, _sys.platform
     )
     arch = _platform.machine().lower()
-    arch = {"x86_64": "x86_64", "amd64": "x86_64", "arm64": "arm64", "aarch64": "arm64"}.get(arch, arch)
+    arch = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(arch, arch)
     ext = {"darwin": "dylib", "win32": "dll"}.get(sysname, "so")
     here = _os.path.dirname(_os.path.abspath(__file__))
     return _os.path.join(here, "_native", f"{sysname}-{arch}", f"libcipherbird.{ext}")
@@ -309,12 +309,13 @@ def sha256(message: bytes) -> bytes:
 
 
 def hybrid_kem_keygen() -> tuple[bytes, bytes]:
-    """Generate an X25519 + ML-KEM-768 hybrid keypair -> (public, secret)."""
+    """Generate an X25519 + ML-KEM-768 hybrid keypair; returns (public, secret)."""
     return _call_keypair(_hyKg)
 
 
 def hybrid_kem_encapsulate(public_key: bytes) -> tuple[bytes, bytes]:
-    """Encapsulate to a hybrid public key -> (ciphertext, 32-byte shared_secret)."""
+    """Encapsulate to a hybrid public key; returns (ciphertext, 32-byte
+    shared_secret)."""
     p, _keep = _u8p(public_key)
     r = _CryptoKemEncapsResult()
     _check(_hyEn(p, len(public_key), _C.byref(r)))
@@ -409,7 +410,7 @@ def molecular_open_with_key(ct: bytes, master_key: bytes, aad: bytes = b"") -> b
 
 
 def ed25519_keygen() -> tuple[bytes, bytes]:
-    """Ed25519 keypair from the OS CSPRNG -> (public, secret)."""
+    """Ed25519 keypair from the OS CSPRNG; returns (public, secret)."""
     return _call_keypair(_edkg)
 
 

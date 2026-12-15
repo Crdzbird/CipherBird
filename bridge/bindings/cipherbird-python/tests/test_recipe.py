@@ -27,7 +27,7 @@ PLAINTEXT = b"cross-language recipe envelope"
 _pass = _fail = 0
 
 
-# ── custom parts used by the extension-point checks ─────────────────────────
+# custom parts used by the extension-point checks -------------------------
 
 class MyLayer(ProtectionLayer):
     id, wire_name = 200, "my-xchacha"
@@ -143,7 +143,7 @@ def main():
             print(f"  python sealed {len(configs)} envelopes")
         sys.exit(0 if failures == 0 else 1)
 
-    print(f"CipherBird {cipherbird.version()} — security profiles + recipes (Python)")
+    print(f"CipherBird {cipherbird.version()} - security profiles + recipes (Python)")
     tmp = tempfile.mkdtemp(prefix="cl_sec_py_")
     secret = b"the treaty text nobody may read"
 
@@ -280,7 +280,7 @@ def main():
     ck("describe names custom parts", "token" in d and "belt-and-braces" in d)
 
     shutil.rmtree(tmp, ignore_errors=True)
-    print(f"\n{_pass} passed, {_fail} failed — recipes {'OK' if _fail == 0 else 'FAILED'}")
+    print(f"\n{_pass} passed, {_fail} failed - recipes {'OK' if _fail == 0 else 'FAILED'}")
     sys.exit(0 if _fail == 0 else 1)
 
 

@@ -21,7 +21,7 @@
 require 'ffi'
 
 module CipherBird
-  VERSION = '3.0.0'
+  VERSION = '2.0.0'
 
   module Native
     extend FFI::Library
@@ -36,7 +36,7 @@ module CipherBird
            else 'linux'
            end
       arch = case RbConfig::CONFIG['host_cpu']
-             when /x86_64|amd64/ then 'x86_64'
+             when /x86_64|amd64/ then 'x64'
              when /arm64|aarch64/ then 'arm64'
              else RbConfig::CONFIG['host_cpu']
              end
@@ -219,13 +219,16 @@ module CipherBird
       @wiped = false
     end
 
+    # The bytes; raises once the secret is wiped.
     def bytes
       raise 'cipherbird: this secret was wiped' if @wiped
       @bytes
     end
 
+    # Whether wipe has run.
     def wiped? = @wiped
 
+    # Overwrites the bytes with zeros; later calls to bytes raise.
     def wipe
       return if @wiped
       @wiped = true
@@ -235,10 +238,13 @@ module CipherBird
   end
 
   # Public API
+  # Initializes the engine. Call it once before anything else; calling it
+  # again is harmless.
   def self.init
     _check(Native.cipherbird_init)
   end
 
+  # The engine version, such as "4.0.0".
   def self.version
     Native.cipherbird_version
   end
@@ -252,19 +258,23 @@ module CipherBird
   # The name of a status code, such as "CIPHERBIRD_E_VERIFY".
   def self.status_name(status) = Native.cipherbird_status_name(status)
 
+  # +n+ bytes from the operating system's CSPRNG.
   def self.random_bytes(n)
     _call_buf(:cipherbird_random_bytes, n)
   end
 
+  # SHA-256 digest of +msg+ (32 bytes).
   def self.sha256(msg)
     bytes = msg.b
     _call_buf(:cipherbird_sha256, _u8p(bytes), bytes.bytesize)
   end
 
+  # X25519 + ML-KEM-768 hybrid KEM keypair => [public, secret].
   def self.hybrid_kem_keygen
     _call_keypair(:cipherbird_hybrid_kem_keygen)
   end
 
+  # Encapsulates to a hybrid public key => [ciphertext, 32-byte shared secret].
   def self.hybrid_kem_encapsulate(public_key)
     p = _u8p(public_key)
     r = Native::CryptoKemEncapsResult.new
@@ -276,6 +286,7 @@ module CipherBird
     end
   end
 
+  # Recovers the 32-byte shared secret from +ct+ with the hybrid secret key.
   def self.hybrid_kem_decapsulate(ct, sec)
     _scratch(ct, sec) do |cp, sp|
       _call_buf(:cipherbird_hybrid_kem_decapsulate, cp, ct.bytesize, sp, sec.bytesize)
@@ -314,6 +325,11 @@ module CipherBird
     end
   end
 
+  # AEAD with a 32-byte key; +aad+ is authenticated but not encrypted. Each
+  # encrypt draws a fresh nonce and prepends it; each decrypt raises
+  # CipherBird::Error with Status::E_VERIFY for a wrong key, a wrong +aad+ or
+  # a changed ciphertext. committing_* also bind the ciphertext to exactly one
+  # key; molecular_* are the MolecularVault cascade under a raw 32-byte key.
   def self.xchacha20_encrypt(pt, key, aad = ''.b) = _aead(:cipherbird_xchacha20_encrypt, pt, key, aad)
   def self.xchacha20_decrypt(ct, key, aad = ''.b) = _aead(:cipherbird_xchacha20_decrypt, ct, key, aad)
   def self.aes256gcm_encrypt(pt, key, aad = ''.b) = _aead(:cipherbird_aes256gcm_encrypt, pt, key, aad)
@@ -348,6 +364,7 @@ module CipherBird
   # Ed25519 + ML-DSA-65 keypair: a forgery needs breaking both families.
   def self.hybrid_sig_keygen = _call_keypair(:cipherbird_hybrid_sig_keygen)
 
+  # Signs +msg+ with the hybrid secret key.
   def self.hybrid_sig_sign(msg, secret_key)
     m = msg.b; s = secret_key.b
     _scratch(m, s) { |mp, sp| _call_buf(:cipherbird_hybrid_sig_sign, mp, m.bytesize, sp, s.bytesize) }

@@ -83,7 +83,10 @@ pub trait ProtectionLayer: Send + Sync {
     fn id(&self) -> u8;
     /// Feeds this layer's HKDF info string. Part of the wire format.
     fn wire_name(&self) -> &str;
+    /// Authenticated encryption of `plaintext` under `key`, binding `aad`.
     fn seal(&self, key: &[u8], aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, String>;
+    /// Reverses [`ProtectionLayer::seal`]; must fail on any change to
+    /// `ciphertext` or `aad`.
     fn open(&self, key: &[u8], aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, String>;
     /// Library-internal marker. Do not override: it is what lets built-ins use
     /// reserved ids and custom layers not.
@@ -241,6 +244,7 @@ impl ProtectionLayer for CascadeLayer {
 pub trait KeySource: Send + Sync {
     /// Recorded in the envelope header. Built-ins use 0-2; custom 128-255.
     fn id(&self) -> u8;
+    /// A short name for [`Recipe::describe`].
     fn label(&self) -> &str;
     /// `salt` is fresh per envelope; ops/memory are the recipe's Argon2id cost.
     fn derive_root(&self, salt: &[u8], argon2_ops: u64, argon2_memory: usize) -> Result<Vec<u8>, String>;
@@ -251,6 +255,7 @@ pub trait KeySource: Send + Sync {
 /// A 32-byte full-entropy key used as-is (KEM secret, keyring unlock, token).
 pub struct RawKeySource(Vec<u8>);
 impl RawKeySource {
+    /// Uses a copy of `key`; fails unless it is 32 bytes.
     pub fn new(key: &[u8]) -> Result<Self, String> {
         if key.len() != 32 { return Err(format!("cipherbird: root key must be exactly 32 bytes, got {}", key.len())); }
         Ok(RawKeySource(key.to_vec()))
@@ -294,8 +299,12 @@ impl KeySource for KeyFileSource {
 pub trait SignatureScheme: Send + Sync {
     /// Recorded in the envelope header. Built-ins use 1-2; custom 128-255.
     fn id(&self) -> u8;
+    /// A short name for [`Recipe::describe`].
     fn label(&self) -> &str;
+    /// Signs `message`.
     fn sign(&self, message: &[u8]) -> Result<Vec<u8>, String>;
+    /// Whether `signature` over `message` holds; false, never a panic, when it
+    /// does not.
     fn verify(&self, message: &[u8], signature: &[u8]) -> bool;
     #[doc(hidden)]
     fn __cipherbird_builtin(&self) -> bool { false }
@@ -304,7 +313,9 @@ pub trait SignatureScheme: Send + Sync {
 /// Ed25519. Build with [`Ed25519Signature::signer`] or [`Ed25519Signature::verifier`].
 pub struct Ed25519Signature { secret: Option<Vec<u8>>, public: Option<Vec<u8>> }
 impl Ed25519Signature {
+    /// A scheme that signs with the Ed25519 `secret_key`.
     pub fn signer(secret_key: &[u8]) -> Self { Ed25519Signature { secret: Some(secret_key.to_vec()), public: None } }
+    /// A scheme that verifies with the Ed25519 `public_key`.
     pub fn verifier(public_key: &[u8]) -> Self { Ed25519Signature { secret: None, public: Some(public_key.to_vec()) } }
 }
 impl SignatureScheme for Ed25519Signature {
@@ -323,7 +334,9 @@ impl SignatureScheme for Ed25519Signature {
 /// Ed25519 + ML-DSA-65. A forgery needs breaking both families.
 pub struct HybridSignature { secret: Option<Vec<u8>>, public: Option<Vec<u8>> }
 impl HybridSignature {
+    /// A scheme that signs with the hybrid `secret_key`.
     pub fn signer(secret_key: &[u8]) -> Self { HybridSignature { secret: Some(secret_key.to_vec()), public: None } }
+    /// A scheme that verifies with the hybrid `public_key`.
     pub fn verifier(public_key: &[u8]) -> Self { HybridSignature { secret: None, public: Some(public_key.to_vec()) } }
 }
 impl SignatureScheme for HybridSignature {

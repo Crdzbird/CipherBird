@@ -7,15 +7,15 @@ strongest thing available" is one word rather than a dozen constants.
 ``Recipe`` stacks the library's protections in combination: derive a key,
 cascade several AEADs, sign, add error correction, hide the result in a carrier.
 
-Composition only — every step is an existing, vetted operation. What the recipe
+Composition only: every step is an existing, vetted operation. What the recipe
 adds is the plumbing that is easy to get wrong by hand:
 
 * Every layer gets its **own** key, via HKDF with a distinct info string. A key
   is never reused across two layers.
 * The header describing the recipe is authenticated as AAD by **every** layer,
   so the descriptor cannot be altered without every layer failing.
-* Order is fixed and not caller-selectable: sign -> encrypt (inner to outer) ->
-  error-correct -> conceal. Opening reverses it exactly.
+* Order is fixed and not caller-selectable: sign, encrypt (inner to outer),
+  error-correct, conceal. Opening reverses it exactly.
 * Everything fails closed.
 
 The envelope is a library-native format, and is identical across every CipherBird
@@ -58,12 +58,12 @@ _VERSION = 1
 _SALT_LEN = 16
 
 
-# ── Extension points ─────────────────────────────────────────────────────────
+# Extension points ---------------------------------------------------------
 #
 # Three abstract base classes can be subclassed and plugged into a Recipe:
-#   ProtectionLayer  — one authenticated-encryption layer in the cascade.
-#   KeySource        — where the 32-byte root key comes from.
-#   SignatureScheme  — how the plaintext is signed and verified.
+#   ProtectionLayer: one authenticated-encryption layer in the cascade.
+#   KeySource      : where the 32-byte root key comes from.
+#   SignatureScheme: how the plaintext is signed and verified.
 # The library's own implementations subclass the same bases, so a custom one is
 # a first-class citizen. To compose several ciphers into ONE layer, subclass
 # CascadeLayer.
@@ -71,12 +71,12 @@ _SALT_LEN = 16
 # What the recipe keeps for itself, whatever you plug in: a layer never chooses
 # its key (it receives a fresh 32-byte key per layer per envelope, HKDF-derived
 # under salt + wire_name); a layer cannot opt out of the AAD; the order is fixed
-# (sign -> encrypt -> correct -> conceal); a KeySource must return exactly 32
-# bytes; ids 0–127 are reserved — custom parts must use 128–255, enforced so a
+# (sign, encrypt, correct, conceal); a KeySource must return exactly 32
+# bytes; ids 0 to 127 are reserved; custom parts must use 128 to 255, enforced so a
 # custom part can never shadow a built-in.
 #
 # Cross-language: built-in ids open in every CipherBird binding. A custom part
-# opens only where the same id + wire_name + algorithm is registered — and since
+# opens only where the same id + wire_name + algorithm is registered; and since
 # wire_name feeds the key derivation, a mismatched implementation fails the AEAD
 # tag rather than yielding garbage.
 
@@ -93,7 +93,7 @@ def _require_valid_id(part: object, part_id: int, what: str) -> None:
         return
     if not isinstance(part_id, int) or not _CUSTOM_ID_MIN <= part_id <= _CUSTOM_ID_MAX:
         raise ValueError(f"cipherbird: custom {what} ids must be in {_CUSTOM_ID_MIN}..{_CUSTOM_ID_MAX} "
-                         f"(0–127 are reserved), got {part_id}")
+                         f"(0 to 127 are reserved), got {part_id}")
 
 
 class ProtectionLayer(_abc.ABC):
@@ -101,9 +101,9 @@ class ProtectionLayer(_abc.ABC):
     One authenticated-encryption layer in a :class:`Recipe` cascade.
 
     Subclass it to add your own layer, then :meth:`register` it (on the opening
-    side too — the envelope stores only the id). Contract: :meth:`seal` must be
+    side too; the envelope stores only the id). Contract: :meth:`seal` must be
     authenticated encryption that binds ``aad``, and :meth:`open` must raise on
-    any modification. The key is fresh per layer per envelope — never reuse it.
+    any modification. The key is fresh per layer per envelope; never reuse it.
 
         >>> class MyLayer(ProtectionLayer):
         ...     id = 200
@@ -113,7 +113,7 @@ class ProtectionLayer(_abc.ABC):
         >>> ProtectionLayer.register(MyLayer())
     """
 
-    #: Recorded in the envelope header. Built-ins use 1–4; custom 128–255.
+    #: Recorded in the envelope header. Built-ins use 1 to 4; custom 128 to 255.
     id: int
     #: Feeds this layer's HKDF info string. Part of the wire format.
     wire_name: str
@@ -147,7 +147,7 @@ class ProtectionLayer(_abc.ABC):
         try:
             return ProtectionLayer._registry[layer_id]
         except KeyError:
-            raise ValueError(f"cipherbird: unknown protection layer id {layer_id} — "
+            raise ValueError(f"cipherbird: unknown protection layer id {layer_id}; "
                              "ProtectionLayer.register() it before opening") from None
 
     def __repr__(self) -> str:
@@ -182,7 +182,7 @@ ProtectionLayer._registry.update({
 
 class CascadeLayer(ProtectionLayer):
     """
-    A layer that is itself a mixture of layers — the way to compose several
+    A layer that is itself a mixture of layers; the way to compose several
     encryptions into one custom type. Subclass it, or instantiate it directly:
 
         >>> class BeltAndBraces(CascadeLayer):
@@ -220,12 +220,12 @@ class KeySource(_abc.ABC):
     """
     Where a :class:`Recipe`'s 32-byte root key comes from.
 
-    Subclass it for a hardware token, a KMS, a keyring unlock — anything that
+    Subclass it for a hardware token, a KMS, a keyring unlock; anything that
     can produce the same 32 bytes again when opening. The recipe refuses any
     other length.
     """
 
-    #: Recorded in the envelope header. Built-ins use 0–2; custom 128–255.
+    #: Recorded in the envelope header. Built-ins use 0 to 2; custom 128 to 255.
     id: int
     #: Human-readable name, used by :meth:`Recipe.describe`.
     label: str
@@ -260,7 +260,7 @@ class PassphraseKeySource(KeySource, _Builtin):
 
 
 class KeyFileSource(KeySource, _Builtin):
-    """The key derived deterministically from a media file — "the file is the key".
+    """The key derived deterministically from a media file; "the file is the key".
     Uses the reproducible entropy path; ``key_from_file`` mixes in fresh system
     entropy and so could never reopen its own envelope."""
     id, label = 2, "keyFile"
@@ -282,7 +282,7 @@ class SignatureScheme(_abc.ABC):
     :meth:`Recipe.verified_with`.
     """
 
-    #: Recorded in the envelope header. Built-ins use 1–2; custom 128–255.
+    #: Recorded in the envelope header. Built-ins use 1 and 2; custom 128 to 255.
     id: int
     #: Human-readable name, used by :meth:`Recipe.describe`.
     label: str
@@ -435,12 +435,12 @@ class Recipe:
 
     Describe what you want once, then :meth:`seal` and :meth:`open` with the same
     recipe. The envelope carries its own descriptor, so opening does not depend
-    on remembering which layers were used — only on holding the key.
+    on remembering which layers were used; only on holding the key.
 
         >>> r = cipherbird.maximum_security().with_passphrase("correct horse battery staple")
         >>> back = r.open(r.seal(b"secret"))
 
-    Every part is replaceable with your own subclass — see
+    Every part is replaceable with your own subclass; see
     :class:`ProtectionLayer`, :class:`KeySource` and :class:`SignatureScheme`.
     Builder methods return ``self`` so calls chain. Not thread-safe.
     """
@@ -456,10 +456,10 @@ class Recipe:
         self._argon_ops = profile.argon2_ops
         self._argon_memory = profile.argon2_memory
 
-    # ── Key source (exactly one) ─────────────────────────────────────────────
+    # -- Key source (exactly one) ---------------------------------------------
 
     def with_key_source(self, source: KeySource) -> "Recipe":
-        """Use any :class:`KeySource` — a built-in or your own subclass."""
+        """Use any :class:`KeySource`; a built-in or your own subclass."""
         if not isinstance(source, KeySource):
             raise TypeError("cipherbird: with_key_source expects a KeySource")
         _require_valid_id(source, source.id, "key source")
@@ -472,7 +472,7 @@ class Recipe:
 
     def with_key(self, key: bytes) -> "Recipe":
         """
-        Use a 32-byte key directly — from a KEM shared secret, a keyring unlock,
+        Use a 32-byte key directly; from a KEM shared secret, a keyring unlock,
         a hardware token, anywhere. Nothing is stretched; the key must already be
         full-entropy.
         """
@@ -480,12 +480,12 @@ class Recipe:
 
     def with_key_file(self, path: str) -> "Recipe":
         """
-        Derive the root key deterministically from a media file — "the file is
+        Derive the root key deterministically from a media file; "the file is
         the key". The same file always yields the same key on any machine.
         """
         return self.with_key_source(KeyFileSource(path))
 
-    # ── Layers ───────────────────────────────────────────────────────────────
+    # -- Layers ---------------------------------------------------------------
 
     @staticmethod
     def _check_layer(layer: ProtectionLayer) -> None:
@@ -516,10 +516,10 @@ class Recipe:
             self._argon_memory = memory_bytes
         return self
 
-    # ── Authenticity ─────────────────────────────────────────────────────────
+    # -- Authenticity ---------------------------------------------------------
 
     def signed_with(self, scheme: SignatureScheme) -> "Recipe":
-        """Sign with any :class:`SignatureScheme` — a built-in or your own subclass."""
+        """Sign with any :class:`SignatureScheme`; a built-in or your own subclass."""
         if not isinstance(scheme, SignatureScheme):
             raise TypeError("cipherbird: signed_with expects a SignatureScheme")
         _require_valid_id(scheme, scheme.id, "signature scheme")
@@ -550,7 +550,7 @@ class Recipe:
     def verified_by(self, public_key: bytes) -> "Recipe":
         """
         The public key :meth:`open` must verify the embedded signature against.
-        Works for either built-in scheme — the envelope records which one. A
+        Works for either built-in scheme; the envelope records which one. A
         custom :class:`SignatureScheme` must be supplied through
         :meth:`verified_with`.
 
@@ -566,7 +566,7 @@ class Recipe:
         self._fec = scheme
         return self
 
-    # ── Seal / open ──────────────────────────────────────────────────────────
+    # -- Seal / open ----------------------------------------------------------
 
     def seal(self, plaintext: bytes) -> bytes:
         """Protect `plaintext` and return the envelope."""
@@ -614,9 +614,9 @@ class Recipe:
             if self._verifier_key is not None:
                 raise RuntimeError(
                     f"cipherbird: envelope was signed with scheme id {signature_id}, which is not a "
-                    "built-in — supply that SignatureScheme with verified_with()")
+                    "built-in; supply that SignatureScheme with verified_with()")
             raise RuntimeError(
-                "cipherbird: envelope is signed but no verifier was supplied — "
+                "cipherbird: envelope is signed but no verifier was supplied; "
                 "call verified_by/verified_with so the signature is actually checked")
         if verifier.id != signature_id:
             raise ValueError(f"cipherbird: envelope was signed with scheme id {signature_id}, "
@@ -629,7 +629,7 @@ class Recipe:
         """
         Seal `plaintext` and hide the envelope inside `cover_path`.
 
-        Concealment is defence-in-depth, never the confidentiality boundary — the
+        Concealment is defence-in-depth, never the confidentiality boundary; the
         envelope is already authenticated-encrypted before it is embedded.
         """
         _stego_embed(cover_path, self.seal(plaintext), output_path)
@@ -640,7 +640,7 @@ class Recipe:
 
     def describe(self) -> str:
         """
-        A human-readable summary of what this recipe will do — handy in logs and
+        A human-readable summary of what this recipe will do; handy in logs and
         code review, where a silently-weak configuration is the thing to catch.
         """
         layers = " -> ".join(layer.wire_name for layer in self._layers)
@@ -653,11 +653,11 @@ class Recipe:
             out += f"  argon2id : ops={self._argon_ops}, mem={self._argon_memory // (1024 * 1024)}MiB\n"
         return out
 
-    # ── Internals ────────────────────────────────────────────────────────────
+    # -- Internals ------------------------------------------------------------
 
     def _require_source(self) -> KeySource:
         if self._source is None:
-            raise RuntimeError("cipherbird: no key set — call with_key/with_passphrase/with_key_file/with_key_source")
+            raise RuntimeError("cipherbird: no key set; call with_key/with_passphrase/with_key_file/with_key_source")
         return self._source
 
     def _builtin_verifier(self, signature_id: int) -> SignatureScheme | None:

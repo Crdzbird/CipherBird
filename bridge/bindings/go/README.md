@@ -58,16 +58,27 @@ project links and runs against it.
 
 ### 2. External module: point cgo at your build
 
-When you `go get` this package into another project, the prebuilt library is not
-part of the Go module. Tell the toolchain where your `libcipherbird_c` lives:
+When you `go get` this package into another project, neither the C header nor
+the library is part of the Go module: the module is `bridge/bindings/go`, and
+the header lives one level up, in `bridge/cipherbird_c.h`. Give the toolchain
+both, from a checkout or a release (the header is the release asset
+`cipherbird_c.h`):
 
 ```sh
-export CGO_LDFLAGS="-L/opt/cipherbird/lib"
-export CGO_CFLAGS="-I/opt/cipherbird/include"   # only if the header moved
-export DYLD_LIBRARY_PATH=/opt/cipherbird/lib    # macOS, run time
-export LD_LIBRARY_PATH=/opt/cipherbird/lib      # Linux, run time
+export CGO_CFLAGS="-I/opt/cipherbird/include"   # the directory holding cipherbird_c.h
+export CGO_LDFLAGS="-L/opt/cipherbird/lib -Wl,-rpath,/opt/cipherbird/lib"
 go build ./...
 ```
+
+The rpath lets the binary find `libcipherbird_c` at run time; without it, set
+`DYLD_LIBRARY_PATH` (macOS) or `LD_LIBRARY_PATH` (Linux) to the same
+directory. The `cipherbird_static` and `cipherbird_pkgconfig` tags below need
+the header the same way.
+
+`go get` resolves the module to a pseudo-version of the default branch (no
+`bridge/bindings/go/v*` tags are published), so pin a commit with
+`go get github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird@<commit>`
+for a reproducible build.
 
 ### 3. pkg-config (system install)
 

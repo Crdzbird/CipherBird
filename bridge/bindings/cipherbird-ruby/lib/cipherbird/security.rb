@@ -6,15 +6,15 @@
 # Recipe stacks the library's protections in combination: derive a key, cascade
 # several AEADs, sign, add error correction, hide the result in a carrier.
 #
-# Composition only — every step is an existing, vetted operation. What the recipe
+# Composition only; every step is an existing, vetted operation. What the recipe
 # adds is the plumbing that is easy to get wrong by hand:
 #
 # * Every layer gets its OWN key, via HKDF with a distinct info string. A key is
 #   never reused across two layers.
 # * The header describing the recipe is authenticated as AAD by EVERY layer, so
 #   the descriptor cannot be altered without every layer failing.
-# * Order is fixed and not caller-selectable: sign -> encrypt (inner to outer) ->
-#   error-correct -> conceal. Opening reverses it exactly.
+# * Order is fixed and not caller-selectable: sign, encrypt (inner to outer),
+#   error-correct, conceal. Opening reverses it exactly.
 # * Everything fails closed.
 #
 # The envelope is a library-native format, and is identical across every
@@ -22,12 +22,12 @@
 # Python.
 
 module CipherBird
-  # ── Extension points ───────────────────────────────────────────────────────
+  # Extension points -------------------------------------------------------
   #
   # Three base classes can be subclassed and plugged into a Recipe:
-  #   ProtectionLayer  — one authenticated-encryption layer in the cascade.
-  #   KeySource        — where the 32-byte root key comes from.
-  #   SignatureScheme  — how the plaintext is signed and verified.
+  #   ProtectionLayer: one authenticated-encryption layer in the cascade.
+  #   KeySource: where the 32-byte root key comes from.
+  #   SignatureScheme: how the plaintext is signed and verified.
   # The library's own implementations subclass the same bases, so a custom one
   # is a first-class citizen. To compose several ciphers into ONE layer,
   # subclass CascadeLayer.
@@ -35,12 +35,12 @@ module CipherBird
   # What the recipe keeps for itself, whatever you plug in: a layer never
   # chooses its key (it receives a fresh 32-byte key per layer per envelope,
   # HKDF-derived under salt + wire_name); a layer cannot opt out of the AAD; the
-  # order is fixed (sign -> encrypt -> correct -> conceal); a KeySource must
-  # return exactly 32 bytes; ids 0–127 are reserved — custom parts must use
-  # 128–255, enforced so a custom part can never shadow a built-in.
+  # order is fixed (sign, encrypt, correct, conceal); a KeySource must
+  # return exactly 32 bytes; ids 0 to 127 are reserved; custom parts must use
+  # 128 to 255, enforced so a custom part can never shadow a built-in.
   #
   # Cross-language: built-in ids open in every CipherBird binding. A custom part
-  # opens only where the same id + wire_name + algorithm is registered — and
+  # opens only where the same id + wire_name + algorithm is registered; and
   # since wire_name feeds the key derivation, a mismatched implementation fails
   # the AEAD tag rather than yielding garbage.
 
@@ -55,15 +55,15 @@ module CipherBird
     return if part.is_a?(Builtin)
     return if id.is_a?(Integer) && CUSTOM_ID_RANGE.cover?(id)
 
-    raise ArgumentError, "cipherbird: custom #{what} ids must be in 128..255 (0–127 are reserved), got #{id}"
+    raise ArgumentError, "cipherbird: custom #{what} ids must be in 128..255 (0 to 127 are reserved), got #{id}"
   end
 
   # One authenticated-encryption layer in a Recipe cascade.
   #
   # Subclass it to add your own layer, then ProtectionLayer.register it (on the
-  # opening side too — the envelope stores only the id). Contract: +seal+ must
+  # opening side too; the envelope stores only the id). Contract: +seal+ must
   # be authenticated encryption that binds +aad+, and +open+ must raise on any
-  # modification. The key is fresh per layer per envelope — never reuse it.
+  # modification. The key is fresh per layer per envelope; never reuse it.
   #
   #   class MyLayer < CipherBird::ProtectionLayer
   #     def id = 200
@@ -73,13 +73,16 @@ module CipherBird
   #   end
   #   CipherBird::ProtectionLayer.register(MyLayer.new)
   class ProtectionLayer
-    # Recorded in the envelope header. Built-ins use 1–4; custom 128–255.
+    # Recorded in the envelope header. Built-ins use 1 to 4; custom 128 to 255.
     def id = raise(NotImplementedError, "#{self.class}#id")
     # Feeds this layer's HKDF info string. Part of the wire format.
     def wire_name = raise(NotImplementedError, "#{self.class}#wire_name")
+    # Authenticated encryption of +plaintext+ under +key+, binding +aad+.
     def seal(_key, _aad, _plaintext) = raise(NotImplementedError, "#{self.class}#seal")
+    # Reverses seal; must raise on any change to the ciphertext or +aad+.
     def open(_key, _aad, _ciphertext) = raise(NotImplementedError, "#{self.class}#open")
 
+    # The wire name.
     def to_s = wire_name
     def inspect = "#<#{self.class} #{wire_name} id=#{id}>"
 
@@ -100,7 +103,7 @@ module CipherBird
 
       def from_id(id)
         ProtectionLayer.registry.fetch(id) do
-          raise ArgumentError, "cipherbird: unknown protection layer id #{id} — ProtectionLayer.register it before opening"
+          raise ArgumentError, "cipherbird: unknown protection layer id #{id}; ProtectionLayer.register it before opening"
         end
       end
 
@@ -137,7 +140,7 @@ module CipherBird
     [XCHACHA20_POLY1305, AES256_GCM, COMMITTING, MOLECULAR].each { |l| @registry[l.id] = l }
   end
 
-  # A layer that is itself a mixture of layers — the way to compose several
+  # A layer that is itself a mixture of layers; the way to compose several
   # encryptions into one custom type. Subclass it, or instantiate it directly:
   #
   #   class BeltAndBraces < CipherBird::CascadeLayer
@@ -178,11 +181,12 @@ module CipherBird
   end
 
   # Where a Recipe's 32-byte root key comes from. Subclass it for a hardware
-  # token, a KMS, a keyring unlock — anything that can produce the same 32 bytes
+  # token, a KMS, a keyring unlock; anything that can produce the same 32 bytes
   # again when opening. The recipe refuses any other length.
   class KeySource
-    # Recorded in the envelope header. Built-ins use 0–2; custom 128–255.
+    # Recorded in the envelope header. Built-ins use 0 to 2; custom 128 to 255.
     def id = raise(NotImplementedError, "#{self.class}#id")
+    # A short name for Recipe#describe.
     def label = raise(NotImplementedError, "#{self.class}#label")
     # +salt+ is fresh per envelope; ops/memory are the recipe's Argon2id cost.
     def derive_root(_salt, _argon2_ops, _argon2_memory) = raise(NotImplementedError, "#{self.class}#derive_root")
@@ -216,7 +220,7 @@ module CipherBird
     end
   end
 
-  # The key derived deterministically from a media file — "the file is the key".
+  # The key derived deterministically from a media file; "the file is the key".
   # Uses the reproducible entropy path; key_from_file mixes in fresh system
   # entropy and so could never reopen its own envelope.
   class KeyFileSource < KeySource
@@ -233,10 +237,14 @@ module CipherBird
   # The signature is applied before encryption, so it stays confidential.
   # Custom schemes are verified only through Recipe#verified_with.
   class SignatureScheme
-    # Recorded in the envelope header. Built-ins use 1–2; custom 128–255.
+    # Recorded in the envelope header. Built-ins use 1 and 2; custom 128 to 255.
     def id = raise(NotImplementedError, "#{self.class}#id")
+    # A short name for Recipe#describe.
     def label = raise(NotImplementedError, "#{self.class}#label")
+    # Signs +message+.
     def sign(_message) = raise(NotImplementedError, "#{self.class}#sign")
+    # Whether +signature+ over +message+ holds; false, never a raise, when it
+    # does not.
     def verify(_message, _signature) = raise(NotImplementedError, "#{self.class}#verify")
   end
 
@@ -330,7 +338,7 @@ module CipherBird
   #   r = CipherBird.maximum_security.with_passphrase('correct horse battery staple')
   #   back = r.open(r.seal(secret))
   #
-  # Every part is replaceable with your own subclass — see ProtectionLayer,
+  # Every part is replaceable with your own subclass; see ProtectionLayer,
   # KeySource and SignatureScheme. Builder methods return self so calls chain.
   # Not thread-safe.
   class Recipe
@@ -354,7 +362,7 @@ module CipherBird
       @argon_memory = p[:argon2_memory]
     end
 
-    # Use any KeySource — a built-in or your own subclass.
+    # Use any KeySource; a built-in or your own subclass.
     def with_key_source(source)
       raise TypeError, 'cipherbird: with_key_source expects a KeySource' unless source.is_a?(KeySource)
 
@@ -369,7 +377,7 @@ module CipherBird
     # Use a 32-byte full-entropy key directly (KEM secret, keyring unlock, token).
     def with_key(key) = with_key_source(RawKeySource.new(key))
 
-    # Derive the root key deterministically from a media file — "the file is the
+    # Derive the root key deterministically from a media file; "the file is the
     # key". The same file always yields the same key on any machine.
     def with_key_file(path) = with_key_source(KeyFileSource.new(path))
 
@@ -396,7 +404,7 @@ module CipherBird
       self
     end
 
-    # Sign with any SignatureScheme — a built-in or your own subclass.
+    # Sign with any SignatureScheme; a built-in or your own subclass.
     def signed_with(scheme)
       raise TypeError, 'cipherbird: signed_with expects a SignatureScheme' unless scheme.is_a?(SignatureScheme)
 
@@ -426,7 +434,7 @@ module CipherBird
     end
 
     # The public key +open+ must verify against. Works for either built-in
-    # scheme — the envelope records which one. A custom SignatureScheme must be
+    # scheme; the envelope records which one. A custom SignatureScheme must be
     # supplied through verified_with.
     def verified_by(public_key)
       @verifier = nil
@@ -480,10 +488,10 @@ module CipherBird
       verifier = @verifier || builtin_verifier(signature_id)
       if verifier.nil?
         unless @verifier_key.nil?
-          raise "cipherbird: envelope was signed with scheme id #{signature_id}, which is not a built-in — " \
+          raise "cipherbird: envelope was signed with scheme id #{signature_id}, which is not a built-in; " \
                 'supply that SignatureScheme with verified_with'
         end
-        raise 'cipherbird: envelope is signed but no verifier was supplied — ' \
+        raise 'cipherbird: envelope is signed but no verifier was supplied; ' \
               'call verified_by/verified_with so the signature is actually checked'
       end
       unless verifier.id == signature_id
@@ -496,7 +504,7 @@ module CipherBird
     end
 
     # Seal and hide the envelope inside a carrier. Defence-in-depth, never the
-    # confidentiality boundary — the envelope is already authenticated-encrypted.
+    # confidentiality boundary; the envelope is already authenticated-encrypted.
     def seal_into_carrier(plaintext, cover_path, output_path)
       CipherBird.stego_embed(cover_path, seal(plaintext), output_path)
     end
@@ -504,7 +512,7 @@ module CipherBird
     # Extract and open an envelope written by seal_into_carrier.
     def open_from_carrier(stego_path) = open(CipherBird.stego_extract(stego_path))
 
-    # Human-readable summary — useful in logs and review.
+    # Human-readable summary; useful in logs and review.
     def describe
       names = @layers.map(&:wire_name).join(' -> ')
       out = +"Recipe(#{@profile})\n  key      : #{@source&.label || '(unset)'}\n" \
@@ -524,7 +532,7 @@ module CipherBird
     end
 
     def require_source
-      raise 'cipherbird: no key set — call with_key/with_passphrase/with_key_file/with_key_source' if @source.nil?
+      raise 'cipherbird: no key set; call with_key/with_passphrase/with_key_file/with_key_source' if @source.nil?
 
       @source
     end

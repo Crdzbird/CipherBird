@@ -1,14 +1,20 @@
 [package]
 name = "cipherbird"
-version = "3.0.0"
+version = "2.0.0"
 edition = "2021"
-description = "CipherBird for Rust — hashing, AEAD, asymmetric, post-quantum (ML-KEM/ML-DSA/SLH-DSA), hybrid KEM, BLS and a keyring, via FFI. Native library bundled per platform."
+rust-version = "1.70"
+description = "CipherBird for Rust over its C ABI: SHA-256, Argon2id, HKDF, AEAD (XChaCha20-Poly1305, AES-256-GCM, key-committing), Ed25519, the hybrid post-quantum KEM and signature, MolecularVault and composable recipes."
 license = "MIT"
-# The bundled native library lives under native/<os>-<arch>/ and is .gitignore'd
-# (binaries don't belong in git; run `make bundle` to populate it). `cargo publish`
-# defaults to git-tracked files, so list native/ explicitly here — `include`
-# overrides .gitignore for packaging and packs it into the published crate.
-include = ["src/**/*", "build.rs", "examples/**/*", "native/**/*", "Cargo.toml", "README*"]
+authors = ["Crdzbird"]
+readme = "README.md"
+homepage = "https://github.com/Crdzbird/CipherBird"
+repository = "https://github.com/Crdzbird/CipherBird"
+keywords = ["cryptography", "post-quantum", "ml-kem", "aead", "argon2"]
+categories = ["cryptography", "api-bindings"]
+links = "cipherbird"
+# native/ is ignored by git (make bundle fills it); include lists it so a
+# packaged crate carries the engine.
+include = ["src/**/*", "build.rs", "examples/**/*", "native/**/*", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [lib]
 name = "cipherbird"
