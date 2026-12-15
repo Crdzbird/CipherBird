@@ -32,7 +32,13 @@
 - SHA-256, HMAC-SHA256 and SHA-512 use the SHA instructions of the processor
   where it has them. On an Apple M3 Max SHA-256 is about 6 times faster and
   SHA-512 about 2.4 times; the digests are the same as before.
-  The WebAssembly engine keeps its speed.
+  The WebAssembly engine keeps its SHA-2 speed.
+- Security: AES in the WebAssembly engine runs in constant time, where the
+  earlier builds looked bytes up in tables by key-dependent index. It costs
+  speed: AES-256-GCM on 1 MiB takes about 69 ms in Chrome on an Apple M3 Max,
+  several times longer than before. Prefer XChaCha20-Poly1305 (about 7 ms) in
+  the browser when the format is yours to choose. Native engines are not
+  affected.
 
 ## 1.7.1
 

@@ -45,7 +45,7 @@ Future<Sample> _measure(
   }
   final perOp = ticks / n;
   final target = _ticks(budget.measure) / 10;
-  final iters = perOp <= 0 ? n : (target / perOp).floor().clamp(1, 1 << 40);
+  final iters = perOp <= 0 ? n : (target / perOp).floor().clamp(1, 1000000000);
   final measureTicks = _ticks(budget.measure);
   final perBatch = <double>[];
   var elapsed = 0;
