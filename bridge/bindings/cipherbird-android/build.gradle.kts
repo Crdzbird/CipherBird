@@ -56,6 +56,9 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
+        aarMetadata {
+            minCompileSdk = 26
+        }
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
@@ -82,6 +85,7 @@ android {
     }
 
     sourceSets {
+        getByName("androidTest").kotlin.directories.add("examples")
         getByName("androidTest").assets.directories.add(repoVectors.absolutePath)
         getByName("androidTest").assets.directories.add(blake3VectorDir.get().asFile.absolutePath)
     }
@@ -143,6 +147,10 @@ publishing {
                         name.set("crdzbird")
                         url.set("https://github.com/Crdzbird")
                     }
+                }
+                issueManagement {
+                    system.set("GitHub Issues")
+                    url.set("https://github.com/Crdzbird/CipherBird/issues")
                 }
                 scm {
                     url.set("https://github.com/Crdzbird/CipherBird")

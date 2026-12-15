@@ -34,6 +34,12 @@ internal class FakeNative : NativeApi {
     override fun hmacSha256(msg: ByteArray, key: ByteArray) = record("hmacSha256", msg, key)
     override fun hmacSha256Verify(msg: ByteArray, mac: ByteArray, key: ByteArray) =
         record("hmacSha256Verify", msg, mac, key).isNotEmpty()
+    override fun sha512(msg: ByteArray) = record("sha512", msg)
+    override fun hmacSha512(msg: ByteArray, key: ByteArray) = record("hmacSha512", msg, key)
+    override fun hmacSha512Verify(msg: ByteArray, mac: ByteArray, key: ByteArray) =
+        record("hmacSha512Verify", msg, mac, key).isNotEmpty()
+    override fun hkdfDerive(ikm: ByteArray, salt: ByteArray, info: ByteArray, outLen: Int) =
+        record("hkdfDerive", ikm, salt, info, outLen)
     override fun blake3(msg: ByteArray, outLen: Int) = record("blake3", msg, outLen)
     override fun blake3Keyed(msg: ByteArray, key: ByteArray, outLen: Int) = record("blake3Keyed", msg, key, outLen)
     override fun blake3DeriveKey(context: ByteArray, ikm: ByteArray, outLen: Int) =
@@ -107,6 +113,9 @@ internal class FakeNative : NativeApi {
     override fun mlDsaVerify(msg: ByteArray, sig: ByteArray, publicKey: ByteArray, level: Int) =
         record("mlDsaVerify", msg, sig, publicKey, level).isNotEmpty()
 
+    override fun x25519Keygen() = pair("x25519Keygen")
+    override fun x25519SharedSecret(ourSecret: ByteArray, theirPublic: ByteArray) =
+        record("x25519SharedSecret", ourSecret, theirPublic)
     override fun hybridKemKeygen() = pair("hybridKemKeygen")
     override fun hybridKemEncapsulate(publicKey: ByteArray) = pair("hybridKemEncapsulate", publicKey)
     override fun hybridKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray) =

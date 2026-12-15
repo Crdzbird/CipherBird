@@ -9,6 +9,22 @@ bool valid_level(JNIEnv* env, jint level) {
     return false;
 }
 
+jobjectArray x25519_keygen(JNIEnv* env, jobject) {
+    CryptoKeyPair kp{};
+    const CryptoStatus status = cipherbird_x25519_keygen(&kp);
+    return take_pair(env, status, kp);
+}
+
+jbyteArray x25519_shared_secret(JNIEnv* env, jobject, jbyteArray our_secret, jbyteArray their_public) {
+    Bytes o(env, our_secret);
+    if (!o.ok()) return nullptr;
+    Bytes t(env, their_public);
+    if (!t.ok()) return nullptr;
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_x25519_shared_secret(o.data(), o.size(), t.data(), t.size(), &out);
+    return take(env, status, out);
+}
+
 jobjectArray hybrid_kem_keygen(JNIEnv* env, jobject) {
     CryptoKeyPair kp{};
     const CryptoStatus status = cipherbird_hybrid_kem_keygen(&kp);
@@ -61,6 +77,8 @@ jbyteArray ml_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, jbyte
 }
 
 const JNINativeMethod kMethods[] = {
+    {"x25519Keygen", "()[[B", reinterpret_cast<void*>(x25519_keygen)},
+    {"x25519SharedSecret", "([B[B)[B", reinterpret_cast<void*>(x25519_shared_secret)},
     {"hybridKemKeygen", "()[[B", reinterpret_cast<void*>(hybrid_kem_keygen)},
     {"hybridKemEncapsulate", "([B)[[B", reinterpret_cast<void*>(hybrid_kem_encapsulate)},
     {"hybridKemDecapsulate", "([B[B)[B", reinterpret_cast<void*>(hybrid_kem_decapsulate)},

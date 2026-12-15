@@ -1,9 +1,9 @@
 package cipherbird
 
 /**
- * The engine refused a zstd input to [CipherBird.zstdDecompress] for [refusal].
- * [status] is the engine status the refusal came with and the message is the
- * engine's own, which names the exact reason.
+ * The engine refused a zstd input to [CipherBird.zstdDecompress].
+ *
+ * @property refusal why it was refused; the message names the exact reason
  */
 public class ZstdException(public val refusal: ZstdRefusal, status: Int, message: String) :
     CipherBirdException(status, message) {

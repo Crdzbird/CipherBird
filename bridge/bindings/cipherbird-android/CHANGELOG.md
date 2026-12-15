@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to `io.github.crdzbird:cipherbird-android`. Versions
+follow the CipherBird package version; the engine inside has its own version
+(4.0.0 for this release) and C ABI version (v4).
+
+## 2.0.0
+
+The first release on Maven Central. Until 1.7.1 the AAR was built locally
+with `scripts/android/build_aar.sh` or taken from a release attachment.
+
+### Added
+
+- Maven Central artifact `io.github.crdzbird:cipherbird-android` with
+  sources and javadoc jars and a POM that brings in the Kotlin standard
+  library.
+- `sha512`, `hmacSha512`, `hmacSha512Verify`, `hkdfDerive` (HKDF-SHA256,
+  32 bytes and empty salt and info by default), `x25519Keygen` and
+  `x25519SharedSecret`, with device known-answer tests (FIPS 180, RFC 4231,
+  RFC 5869, RFC 7748).
+- `CipherBird.KeyPair` and `CipherBird.Encaps` implement `Closeable`;
+  `close()` or `use {}` wipes the secret key or the shared secret.
+- `CipherBirdException.status` and `statusName`, and `CipherBirdStatus` with
+  the C ABI v4 codes.
+- A README for newcomers, `examples/QuickStart.kt`, and device tests that run
+  the quick start and every README snippet.
+
+### Changed (migration from 1.7.1)
+
+- **C ABI v4.** The AAR carries a 4.0.0 engine and its JNI layer speaks the
+  v4 convention. Every engine failure is a `CipherBirdException` whose
+  `status` is a `CipherBirdStatus` code (`ARGUMENT`, `VERIFY`, `FORMAT`,
+  `UNAVAILABLE`, ...); branch on it instead of matching message text. The
+  `CipherBirdException(message)` constructor still exists and means status
+  `FAILED`.
+- `*Verify` methods and `secureEqual` still return `false` for a failed
+  check or a malformed argument, but now throw `CipherBirdException` when the
+  check could not be made at all (such as `UNAVAILABLE` or `NOMEM`), which
+  1.7.1 reported as `false`.
+- `ZstdRefusal` is read from the engine status: its constructor value is now
+  `status` instead of `code`, and `ZstdException` takes the status and the
+  engine's message (`ZstdException(refusal)` still works). A missing content
+  size, trailing data and a second frame are all `MALFORMED`, and the message
+  names which.
+- The AAR now asks for `compileSdk` 26 or later instead of 36.
+
+### Removed
+
+- `ZstdRefusal.NO_CONTENT_SIZE`, `TRAILING_DATA` and `FRAME_COUNT`, which a
+  v4 engine never reports (it reports `MALFORMED`), and `ZstdRefusal.code`.
+  Replace a `when` branch on one of them with the `MALFORMED` branch.

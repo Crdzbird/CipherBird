@@ -1,208 +1,363 @@
-# CipherBird for Android (JNI)
+# CipherBird for Android
 
-A Kotlin API over the CipherBird engine for plain Android and Wear OS apps
-(Kotlin, Jetpack Compose, Views), shipped as an AAR. It is the Android
-counterpart of the JVM binding in `bridge/bindings/cipherbird-jvm`, with the
-same class, method and result names, but it calls the engine through JNI
-because ART has no `java.lang.foreign`, which the JVM binding needs.
+CipherBird for Android and Wear OS apps written in Kotlin or Java: hashing,
+authenticated encryption and streams, signatures, key exchange,
+post-quantum and hybrid KEMs and signatures, and Argon2id, from the
+CipherBird C++ engine. It ships as an AAR with the engine and a small JNI
+layer for every common ABI, so there is nothing else to install.
 
-Flutter apps keep using the `cipherbird` plugin; this AAR is for native code.
+Flutter apps use the `cipherbird` plugin from pub.dev instead; desktop and
+server JVMs use [cipherbird-jvm](../cipherbird-jvm/README.md). Do not put
+this AAR and the Flutter plugin in one APK: both carry an engine named
+`libcipherbird_c.so`.
 
-## What is in the AAR
+## Install
 
-| ABI | `libcipherbird_c.so` (engine) | `libcipherbird_jni.so` (glue) | LOAD alignment |
+```kotlin
+dependencies {
+    implementation("io.github.crdzbird:cipherbird-android:2.0.0")
+}
+```
+
+Maven:
+
+```xml
+<dependency>
+  <groupId>io.github.crdzbird</groupId>
+  <artifactId>cipherbird-android</artifactId>
+  <version>2.0.0</version>
+  <type>aar</type>
+</dependency>
+```
+
+Requirements: `minSdk` 26 (Android 8.0) or later, `compileSdk` 26 or later,
+Java 17 bytecode. The only dependency is the Kotlin standard library (2.5),
+which the POM brings in. The consumer R8 rules travel inside the AAR, so a
+minified app needs nothing extra.
+
+## Platforms
+
+| ABI | Engine (`libcipherbird_c.so`) | JNI layer (`libcipherbird_jni.so`) | Page alignment |
 |---|---|---|---|
-| arm64-v8a | 4.9 MB | 33 KB | 16 KB |
-| armeabi-v7a | 3.6 MB | 22 KB | engine 4 KB, glue 16 KB |
-| x86_64 | 6.3 MB | 32 KB | 16 KB |
+| arm64-v8a | in the AAR, 4.2 MB | in the AAR | 16 KB |
+| armeabi-v7a | in the AAR, 3.0 MB | in the AAR | engine 4 KB, JNI 16 KB |
+| x86_64 (emulators, Chromebooks) | in the AAR, 5.5 MB | in the AAR | 16 KB |
+| x86 (32-bit emulators) | not shipped | not shipped | |
 
-- `libcipherbird_c.so` is the unchanged engine that `scripts/android/build_all.sh`
-  builds for the Flutter plugin (all 357 `cipherbird_*` functions, its
-  dependencies linked in statically). It ships under its SONAME,
-  `libcipherbird_c.so`. The Flutter plugin ships the same file renamed to
-  `libcipherbird.so`.
-- `libcipherbird_jni.so` is the JNI glue in `src/main/cpp`. It links the
-  engine dynamically and exports one symbol, `JNI_OnLoad`, which registers
-  the native methods of `cipherbird.Jni`.
-- Google Play's 16 KB page size rule applies to 64-bit ABIs, and both 64-bit
-  engines and every glue library are 16 KB aligned. The 32-bit engine keeps
-  the NDK's 4 KB default, which 32-bit devices use.
-- Minimum SDK 26. Consumer R8 rules (`consumer-rules.pro`) are inside the AAR,
-  so an app that minifies needs nothing extra.
-- Runtime dependency: the Kotlin standard library. Nothing else.
+How the engine is found: Gradle copies both libraries of every ABI into the
+APK (or the App Bundle's per-ABI splits), and `CipherBird()` loads them with
+`System.loadLibrary`, so the app does nothing. Google Play's 16 KB page size
+rule applies to 64-bit ABIs, which comply. To ship fewer ABIs, filter them in
+the app, for example for a watch app on 64-bit watches only:
 
-## API
+```kotlin
+android { defaultConfig { ndk { abiFilters += "arm64-v8a" } } }
+```
+
+Many Wear OS watches run a 32-bit userspace, so keep `armeabi-v7a` unless
+the app targets 64-bit watches only.
+
+## Quick start
+
+[`examples/QuickStart.kt`](examples/QuickStart.kt) runs on a device as part
+of the instrumented tests (`./gradlew connectedDebugAndroidTest`, see
+[Tests](#tests)); call `quickStart()` from your own code to try it:
 
 ```kotlin
 import cipherbird.CipherBird
 
-val cb = CipherBird()                      // loads both libraries, initialises the engine
+fun quickStart(): List<String> {
+    val cb = CipherBird()
+    val message = "attack at dawn".toByteArray()
 
-val kp = cb.hybridKemKeygen()              // X25519 + ML-KEM-768
-val e = cb.hybridKemEncapsulate(kp.publicKey)
-val ss = cb.hybridKemDecapsulate(e.ciphertext, kp.secretKey)
+    val digest = cb.sha256(message)
+    val sha256 = digest.joinToString("") { "%02x".format(it) }
 
-val key = cb.randomBytes(32)
-val box = cb.xchacha20Encrypt("hello".toByteArray(), key, aad = "device".toByteArray())
-val pt = cb.xchacha20Decrypt(box, key, aad = "device".toByteArray())
+    val key = cb.randomBytes(32)
+    val sealed = cb.xchacha20Encrypt(message, key)
+    val opened = cb.xchacha20Decrypt(sealed, key)
 
-val sig = cb.ed25519Sign(message, signing.secretKey)
-val ok = cb.hybridSigVerify(message, serverSignature, serverPublicKey)
-
-cb.blake3Hasher().use { h -> chunks.forEach { h.update(it) }; h.finalize() }
-
-cb.secretStreamEncryptor(streamKey).use { enc ->
-    send(enc.header)
-    send(enc.push(chunk1))
-    send(enc.finish(lastChunk))
+    val verified = cb.ed25519Keygen().use { signer ->
+        val signature = cb.ed25519Sign(message, signer.secretKey)
+        cb.ed25519Verify(message, signature, signer.publicKey)
+    }
+    key.fill(0)
+    return listOf("sha256: $sha256", "decrypted: ${String(opened)}", "verified: $verified")
 }
 ```
 
-| Area | Methods |
-|---|---|
-| Engine | `init`, `version`, `randomBytes`, `secureEqual` |
-| Hashing | `sha256`, `hmacSha256`, `hmacSha256Verify`, `blake3`, `blake3Keyed`, `blake3DeriveKey`, `blake3Hasher` (`update`, `finalize`, `close`) |
-| Passwords | `argon2idHashStr`, `argon2idVerifyStr`, `argon2idDerive` |
-| AEAD | `xchacha20Encrypt`, `xchacha20Decrypt`, `molecularSeal`, `molecularOpen`, `molecularSealWithKey`, `molecularOpenWithKey` |
-| Streams | `secretStreamEncryptor` (`header`, `push`, `finish`), `secretStreamDecryptor` (`pull` returning `PulledChunk`) |
-| Signatures | `ed25519Keygen`, `ed25519KeygenFromSeed`, `ed25519Sign`, `ed25519Verify`, `hybridSigKeygen`, `hybridSigSign`, `hybridSigVerify`, `mlDsaKeygen`, `mlDsaSign`, `mlDsaVerify` |
-| KEM | `hybridKemKeygen`, `hybridKemEncapsulate`, `hybridKemDecapsulate`, `mlKemKeygen`, `mlKemEncapsulate`, `mlKemDecapsulate` |
-| Compression | `zstdDecompress` |
+`CipherBird()` loads and initialises the engine. It is cheap after the first
+time and every instance shares the one engine, so create it wherever it is
+convenient (or keep one in your dependency graph).
 
-This covers every CipherBird call that ojo's Dart facade
-(`ojo_crypto`: `CipherbirdEngine`, `CipherbirdHashSink`,
-`CipherbirdSecretStreams`) and its Go server (`internal/native.Library`) make,
-apart from P-256: the mobile engines are built with OpenSSL's `no-ec`, so
-`cipherbird_p256_available` is 0 on Android and the P-256 calls are left out.
+## Recipes
 
-Behaviour:
+Each snippet uses `val cb = CipherBird()` and is checked on a device by
+`src/androidTest/kotlin/cipherbird/ReadmeSnippetsTest.kt`. All inputs and
+outputs are `ByteArray`; from Java, the default arguments need every value.
 
-- Errors from the engine (a wrong key, a forged ciphertext, a malformed input)
-  are `CipherBirdException`, a `RuntimeException`. Its `status` is one of the
-  `CipherBirdStatus` codes of the C ABI v4 (`ARGUMENT`, `VERIFY`, `FORMAT`,
-  `UNAVAILABLE`, ...), `statusName` is the C constant's name such as
-  `CIPHERBIRD_E_VERIFY`, and the message is the engine's own description in
-  plain ASCII. Branch on `status`, not on the message. A wrong argument
-  caught before the native call, such as a 31 byte key, is
-  `IllegalArgumentException`. Using a closed hasher or stream is
-  `IllegalStateException`. `*Verify` methods and `secureEqual` return `false`
-  when the check does not hold or an argument is malformed, and throw
-  `CipherBirdException` only when the check could not be made at all.
+### Hash, MAC and key derivation
+
+```kotlin
+val data = "hello".toByteArray()
+val sha256 = cb.sha256(data)
+val sha512 = cb.sha512(data)
+val blake3 = cb.blake3(data)
+
+val macKey = cb.randomBytes(32)
+val mac = cb.hmacSha256(data, macKey)
+val authentic = cb.hmacSha256Verify(data, mac, macKey)
+
+val subKey = cb.blake3DeriveKey("my-app 2026 file key", macKey)
+val hkdfKey = cb.hkdfDerive(macKey, info = "my-app sync".toByteArray())
+```
+
+SHA-256 and BLAKE3 give 32 bytes (`blake3(data, outLen)` gives any length),
+SHA-512 64. An HMAC-SHA256 key is at least 32 bytes. `hmacSha512`,
+`blake3Keyed` and the incremental `blake3Hasher()` are there too.
+
+### Encrypt and decrypt (AEAD)
+
+```kotlin
+val key = cb.randomBytes(32)
+val header = "invoice 42".toByteArray()
+val sealed = cb.xchacha20Encrypt(plaintext, key, aad = header)
+val opened = cb.xchacha20Decrypt(sealed, key, aad = header)
+```
+
+XChaCha20-Poly1305 with a random 24-byte nonce: the output is nonce,
+ciphertext and 16-byte tag. The associated data is authenticated but not
+encrypted, and decryption needs the same bytes. A wrong key, a wrong `aad`
+or any changed byte throws `CipherBirdException` with status `VERIFY`.
+`molecularSealWithKey` and `molecularOpenWithKey` layer three AEADs under
+one 32-byte key.
+
+### Encrypt a stream
+
+```kotlin
+val streamKey = cb.randomBytes(32)
+val chunks = mutableListOf<ByteArray>()
+val header = cb.secretStreamEncryptor(streamKey).use { enc ->
+    chunks += enc.push("part one".toByteArray())
+    chunks += enc.finish("part two".toByteArray())
+    enc.header
+}
+cb.secretStreamDecryptor(streamKey, header).use { dec ->
+    for (chunk in chunks) {
+        val pulled = dec.pull(chunk)
+        if (pulled.isFinal) break
+    }
+}
+```
+
+Send the 24-byte `header` first. Each `pull` fails on a forged, reordered or
+dropped chunk; a stream whose last chunk is not `isFinal` was truncated.
+
+### Sign and verify
+
+```kotlin
+val signature = cb.ed25519Keygen().use { signer ->
+    val sig = cb.ed25519Sign(document, signer.secretKey)
+    check(cb.ed25519Verify(document, sig, signer.publicKey))
+    sig
+}
+```
+
+### Passwords with Argon2id
+
+```kotlin
+val stored = cb.argon2idHashStr("correct horse battery staple", ops = 2, mem = 64L shl 20)
+val ok = cb.argon2idVerifyStr("correct horse battery staple", stored)
+
+val salt = cb.randomBytes(16)
+val fileKey = cb.argon2idDerive("correct horse battery staple", salt, keyLen = 32, ops = 3, mem = 64L shl 20)
+```
+
+Argon2id costs `ops` passes over `mem` bytes of memory, and every guess an
+attacker makes costs the same. Memory is the expensive part for them, so use
+as much as the device can spare for one call: 64 MiB (`64L shl 20`) with 2
+or 3 passes suits most phones, while a watch or an old 32-bit phone may need
+less. Measure on your slowest supported device. The PHC string records its
+costs and salt, so `argon2idVerifyStr` needs nothing else; store the salt of
+`argon2idDerive` next to what the key protects. `molecularSeal` with a
+passphrase takes the same `ops` and `mem` and refuses 0, because the engine's
+default would be 1 GiB.
+
+### Key exchange
+
+```kotlin
+val sessionKey = cb.x25519Keygen().use { alice ->
+    cb.x25519Keygen().use { bob ->
+        val shared = cb.x25519SharedSecret(alice.secretKey, bob.publicKey)
+        cb.hkdfDerive(shared, info = "chat v1".toByteArray())
+    }
+}
+```
+
+Both sides compute the same shared secret; derive keys from it with
+`hkdfDerive` rather than using it directly.
+
+### Post-quantum and hybrid
+
+```kotlin
+cb.hybridKemKeygen().use { recipient ->
+    cb.hybridKemEncapsulate(recipient.publicKey).use { sent ->
+        val received = cb.hybridKemDecapsulate(sent.ciphertext, recipient.secretKey)
+        check(received.contentEquals(sent.sharedSecret))
+    }
+}
+
+cb.hybridSigKeygen().use { signer ->
+    val sig = cb.hybridSigSign(document, signer.secretKey)
+    check(cb.hybridSigVerify(document, sig, signer.publicKey))
+}
+```
+
+The hybrid KEM is X25519 plus ML-KEM-768 and the hybrid signature Ed25519
+plus ML-DSA-65: each stays secure while either family is unbroken. The plain
+FIPS 203 and 204 primitives are `mlKemKeygen`, `mlKemEncapsulate`,
+`mlKemDecapsulate`, `mlDsaKeygen`, `mlDsaSign` and `mlDsaVerify`, at
+ML-KEM-768 and ML-DSA-65 unless you pass another `MlKemLevel` or
+`MlDsaLevel`.
+
+### Decompress zstd safely
+
+```kotlin
+val text = cb.zstdDecompress(compressed, maxOutput = 1 shl 20)
+```
+
+The engine's bounded decoder never returns more than `maxOutput` bytes and
+checks every frame header first. A refused input is a `ZstdException` whose
+`refusal` is `MALFORMED`, `TOO_LARGE` or `DICTIONARY`.
+
+## Errors
+
+Engine failures are `cipherbird.CipherBirdException`, a `RuntimeException`.
+Branch on `status`, one of the `CipherBirdStatus` codes of the C ABI v4;
+`statusName` is the C constant's name and the message is the engine's own
+description in plain ASCII.
+
+| Status | Value | Meaning |
+|---|---|---|
+| `ARGUMENT` | 1 | a key, nonce or length is wrong |
+| `VERIFY` | 2 | a tag, signature or MAC did not check; a wrong key or password |
+| `FORMAT` | 3 | the input is malformed or truncated |
+| `UNAVAILABLE` | 4 | this engine lacks the feature |
+| `NOMEM` | 5 | an allocation failed |
+| `BUFFER` | 6 | a caller buffer is too small |
+| `STATE` | 7 | a handle is in the wrong state |
+| `IO` | 8 | a file could not be read or written |
+| `LIMIT` | 9 | a size or counter limit was exceeded |
+| `FAILED` | 10 | another failure; the message says which |
+| `INTERNAL` | 11 | an unexpected internal error |
+
+```kotlin
+try {
+    cb.xchacha20Decrypt(tampered, key)
+} catch (e: CipherBirdException) {
+    if (e.status == CipherBirdStatus.VERIFY) Log.w("app", "rejected: ${e.statusName}")
+}
+```
+
+A wrong argument caught before the native call, such as a 31-byte key or a
+text containing U+0000, is `IllegalArgumentException`. Using a closed hasher
+or stream is `IllegalStateException`. The `*Verify` methods and
+`secureEqual` return `false` when the check does not hold or an argument is
+malformed, and throw only when the check could not be made.
+
+## Threads
+
+Every `CipherBird` method is safe from any thread, including the main
+thread, although Argon2id and the post-quantum key generation are slow enough
+to belong on a background dispatcher. `Blake3Hasher`, `SecretStreamEncryptor`
+and `SecretStreamDecryptor` synchronize their own use, so a handle is never
+used after it is freed.
+
+## Secrets
+
 - Every input is copied into native memory for the call and that copy is
-  wiped afterwards. Every engine result is copied into a Java array and then
-  wiped and freed by `cipherbird_buffer_free`. String passwords and
-  passphrases are encoded to UTF-8 bytes, and those bytes are wiped after the
-  call. The returned arrays live on the Java heap, so overwrite secret keys,
-  shared secrets and plaintexts with `fill(0)` when you are done with them.
-- Text parameters (`context`, passwords, passphrases) must not contain U+0000,
-  because the engine takes them as C strings.
-- All methods are thread safe. `Blake3Hasher`, `SecretStreamEncryptor` and
-  `SecretStreamDecryptor` are `Closeable` and synchronize their own use, so a
-  handle is never used after it is freed. Close them, or use `use {}`. A
-  handle dropped without `close()` is still freed, and its state wiped, after
-  the garbage collector finds it unreachable, but that can be much later.
-- `zstdDecompress(src, maxOutput, oneFrame, requireContentSize)` decodes zstd
-  frames with the engine's vendored zstd 1.6.0 decoder and never returns more
-  than `maxOutput` bytes. A refused input is a `ZstdException`, a
-  `CipherBirdException` whose `refusal` is a `ZstdRefusal`: `MALFORMED`
-  (status `FORMAT`), `TOO_LARGE` (`LIMIT`) or `DICTIONARY` (`UNAVAILABLE`).
-  A v4 engine reports a missing content size, trailing data and a second
-  frame as `MALFORMED` too, and its message names which; the
-  `NO_CONTENT_SIZE`, `TRAILING_DATA` and `FRAME_COUNT` values remain for
-  source compatibility. Every frame header is checked before decoding, so a frame
-  that declares more than `maxOutput` costs nothing; a frame that declares no
-  size is decoded into a `maxOutput` byte buffer. A cipherpack chunk body is
-  read with `oneFrame = true` and `maxOutput` set to the file's `chunk_size`.
-- `molecularSeal` takes its Argon2id costs (`ops` passes, `mem` bytes) as
-  required arguments and refuses 0. The engine's own default is libsodium's
-  SENSITIVE preset, 1 GiB per call, which a watch or a 32-bit phone cannot
-  spare. `ops = 3, mem = 64L shl 20` (64 MiB) suits most phones; a watch may
-  need less. `mem` must be a multiple of 1024.
+  wiped afterwards. Every engine result is copied into a Java array, and the
+  engine's copy is wiped and freed.
+- String passwords and passphrases are encoded to UTF-8 and those bytes are
+  wiped after the call; pass a `ByteArray` to avoid the `String` altogether.
+- Returned arrays live on the Java heap. Overwrite keys, shared secrets and
+  plaintexts with `fill(0)` when done. `CipherBird.KeyPair` and
+  `CipherBird.Encaps` are `Closeable`: `use {}` wipes the secret key or the
+  shared secret.
+- `Blake3Hasher`, `SecretStreamEncryptor` and `SecretStreamDecryptor` hold
+  native state, including the stream key. Close them, or use `use {}`. A
+  dropped handle is still freed and wiped once the garbage collector finds
+  it unreachable, but that can be much later.
 
-## Build
+## What this AAR does not wrap
+
+It covers the functions above, which are what Android apps have asked for so
+far. The engine has more, which the [Dart package](../cipherbird_dart/README.md)
+exposes and this AAR does not yet: AES-256-GCM, the committing AEAD and
+AES-256-GCM-SIV; BLAKE2b; P-256 (the mobile engines are built without
+OpenSSL's EC code, so it is unavailable on Android in any binding);
+secp256k1 and BLS; the `Recipe` and `SecurityProfile` pipeline of
+cipherbird-jvm; forward error correction, steganography and media entropy;
+Box and SealedBox; SLH-DSA, X-Wing and HPKE; Noise XX and the session
+ratchet; sealed messaging, the vault and the keyring; FROST, ECVRF, OPRF,
+OPAQUE and BBS; PASETO v4, cb1 and the token API; the engine's ABI version
+and feature queries. Open an issue if you need one of them on Android.
+
+## API reference and more
+
+- KDoc: the `-javadoc.jar` next to the AAR on Maven Central (javadoc.io
+  renders it), or `./gradlew javaDocReleaseGeneration` here.
+- [Changelog](CHANGELOG.md)
+- The C ABI and its status codes: [docs/ABI_V4.md](../../../docs/ABI_V4.md)
+- [Threat model](../../../docs/THREAT_MODEL.md) and
+  [security policy](../../../SECURITY.md)
+- Source and issues: <https://github.com/Crdzbird/CipherBird>
+
+## Build from source
 
 ```bash
 scripts/android/build_aar.sh
 ```
 
-That builds the dependencies and engines for the three ABIs
-(`build_all.sh arm64-v8a armeabi-v7a x86_64`), stages each engine into
-`engines/<abi>/` (ignored by git), runs `./gradlew assembleRelease` and
-publishes to a local Maven repository in `build/maven`. With the engines
-already in `build/android/<abi>/`, `SKIP_ENGINES=1 scripts/android/build_aar.sh`
-skips straight to Gradle. It needs the NDK pinned in
-`scripts/lib/toolchain_pins.sh` (30.0.16248370), the SDK with platform 36 and
-CMake 3.22.1, and JDK 17 or later. Outputs:
+From the repository root, this builds the dependencies and engines for the
+three ABIs, stages each engine into `engines/<abi>/` (ignored by git), runs
+`./gradlew assembleRelease` and publishes to the local Maven repository in
+`build/maven`. With the engines already in `build/android/<abi>/`,
+`SKIP_ENGINES=1 scripts/android/build_aar.sh` skips straight to Gradle. The
+release engines can also be taken from the Engines workflow's
+`engine-android` artifact: copy each `libcipherbird.so` to
+`engines/<abi>/libcipherbird_c.so`. It needs the NDK pinned in
+`scripts/lib/toolchain_pins.sh` (30.0.16248370), the SDK with platform 36
+and CMake 3.22.1, and JDK 17 or later. Outputs:
 
 - `build/outputs/aar/cipherbird-android-release.aar`
-- `build/maven/io/github/crdzbird/cipherbird-android/1.6.0/`
+- `build/maven/io/github/crdzbird/cipherbird-android/2.0.0/`
 
-## Using it from an app
-
-Either form works; ojo's Wear OS app can use the first.
-
-**Local Maven repository.** In the app's `settings.gradle.kts`:
-
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("/path/to/cryptolib/bridge/bindings/cipherbird-android/build/maven") }
-    }
-}
-```
-
-and in the module:
-
-```kotlin
-dependencies {
-    implementation("io.github.crdzbird:cipherbird-android:1.6.0")
-}
-```
-
-The Kotlin standard library comes in through the POM.
-
-**File dependency.** Copy the AAR into the app (for example `libs/`) and:
-
-```kotlin
-dependencies {
-    implementation(files("libs/cipherbird-android-release.aar"))
-}
-```
-
-A file dependency carries no POM, so the app must already depend on the
-Kotlin standard library (every Kotlin app does).
-
-To ship one ABI only, filter in the app, for example a Wear OS app on 64-bit
-watches only: `android { defaultConfig { ndk { abiFilters += "arm64-v8a" } } }`.
-Many Wear OS watches run a 32-bit userspace, so keep `armeabi-v7a` unless the
-app targets 64-bit watches only.
-
-Do not put this AAR and the Flutter `cipherbird` plugin in the same APK: both
-carry an engine with the SONAME `libcipherbird_c.so`.
+To try a local build in an app, add
+`maven { url = uri("/path/to/cipherbird-android/build/maven") }` to the app's
+repositories, or depend on the AAR file directly with
+`implementation(files("libs/cipherbird-android-release.aar"))` (a file
+dependency has no POM, so the app must depend on the Kotlin standard library
+itself).
 
 ## Tests
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest lintRelease
 ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
 ```
 
 - `src/test`: JVM unit tests against a fake native layer. Every argument check
   refuses before any native call, inputs reach the native layer unchanged,
-  password copies are wiped, and handles are freed exactly once and refuse use
-  after close.
+  password copies are wiped, key holders wipe on close, and handles are freed
+  exactly once and refuse use after close.
 - `src/androidTest`: on a device or emulator, through the real engine:
-  - known answers: SHA-256 (`tests/test_hash.cpp`), Ed25519 RFC 8032 test 1
-    (`tests/test_kat.cpp`), HMAC-SHA256 RFC 4231 case 6, every case of the
-    official BLAKE3 `test_vectors.json` (plain, keyed, derive_key, extended
-    output and incremental), extracted at build time from the pinned
-    `third_party/android/src/blake3-1.8.9.tar.gz`, and the NIST ACVP
-    ML-KEM-768 decapsulation and ML-DSA-65 verification vectors from
-    `tests/vectors/pqc_kat_vectors.hpp`, read on the device from the asset
-    packaged straight from `tests/vectors`;
-  - round trips and refusals: hybrid KEM, hybrid signature (each half
-    broken separately), Ed25519, ML-KEM and ML-DSA at every level,
-    XChaCha20-Poly1305, SecretStream (order, key, final tag), MolecularVault,
-    Argon2id, and 64 calls on 8 threads.
+  known answers for SHA-256 and SHA-512, HMAC-SHA256 and HMAC-SHA512
+  (RFC 4231 case 6), HKDF (RFC 5869), X25519 (RFC 7748), Ed25519 (RFC 8032),
+  every case of the official BLAKE3 `test_vectors.json`, and the NIST ACVP
+  ML-KEM-768 and ML-DSA-65 vectors; round trips and refusals for every
+  family; 64 calls on 8 threads; the quick start and every README snippet.
+
+## License
+
+MIT; see [LICENSE](LICENSE).

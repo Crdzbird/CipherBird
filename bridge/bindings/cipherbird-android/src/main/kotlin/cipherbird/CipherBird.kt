@@ -1,5 +1,7 @@
 package cipherbird
 
+import java.io.Closeable
+
 /**
  * CipherBird for Android, over JNI. The same names and shapes as the JVM
  * binding (`bridge/bindings/cipherbird-jvm`), which Android cannot use because
@@ -29,13 +31,39 @@ public class CipherBird internal constructor(private val native: NativeApi) {
         init()
     }
 
-    /** A public key and its secret key, as raw bytes. */
-    public class KeyPair(public val publicKey: ByteArray, public val secretKey: ByteArray)
+    /**
+     * A public key and its secret key, as raw bytes. Closing it overwrites the
+     * secret key with zeros, so `use {}` wipes it when the block ends.
+     *
+     * @property publicKey the public key, safe to share
+     * @property secretKey the secret key; keep it private
+     */
+    public class KeyPair(public val publicKey: ByteArray, public val secretKey: ByteArray) : Closeable {
+        /** Overwrites [secretKey] with zeros. */
+        override fun close() {
+            secretKey.fill(0)
+        }
+    }
 
-    /** A KEM ciphertext for the recipient and the shared secret it carries. */
-    public class Encaps(public val ciphertext: ByteArray, public val sharedSecret: ByteArray)
+    /**
+     * A KEM ciphertext for the recipient and the shared secret it carries.
+     * Closing it overwrites the shared secret with zeros.
+     *
+     * @property ciphertext the ciphertext to send to the owner of the public key
+     * @property sharedSecret the 32 byte shared secret, which the receiver recovers by decapsulating
+     */
+    public class Encaps(public val ciphertext: ByteArray, public val sharedSecret: ByteArray) : Closeable {
+        /** Overwrites [sharedSecret] with zeros. */
+        override fun close() {
+            sharedSecret.fill(0)
+        }
+    }
 
-    /** Initialises the engine. Called by the constructor; calling it again is harmless. */
+    /**
+     * Initialises the engine. Called by the constructor; calling it again is harmless.
+     *
+     * @throws CipherBirdException when the engine cannot start
+     */
     public fun init() {
         val status = native.init()
         if (status != CipherBirdStatus.OK) throw CipherBirdException(status, "cipherbird: engine initialisation failed")
@@ -56,6 +84,9 @@ public class CipherBird internal constructor(private val native: NativeApi) {
     /** SHA-256 of [msg], 32 bytes. */
     public fun sha256(msg: ByteArray): ByteArray = native.sha256(msg)
 
+    /** SHA-512 of [msg], 64 bytes. */
+    public fun sha512(msg: ByteArray): ByteArray = native.sha512(msg)
+
     /** HMAC-SHA256 of [msg] under [key], which is at least 32 bytes. */
     public fun hmacSha256(msg: ByteArray, key: ByteArray): ByteArray {
         Checks.atLeast(key, Checks.HMAC_MIN_KEY_BYTES, "HMAC-SHA256 key")
@@ -65,6 +96,25 @@ public class CipherBird internal constructor(private val native: NativeApi) {
     /** True when [mac] is the HMAC-SHA256 of [msg] under [key], compared in constant time. */
     public fun hmacSha256Verify(msg: ByteArray, mac: ByteArray, key: ByteArray): Boolean =
         native.hmacSha256Verify(msg, mac, key)
+
+    /** HMAC-SHA512 of [msg] under [key], 64 bytes. */
+    public fun hmacSha512(msg: ByteArray, key: ByteArray): ByteArray = native.hmacSha512(msg, key)
+
+    /** True when [mac] is the HMAC-SHA512 of [msg] under [key], compared in constant time. */
+    public fun hmacSha512Verify(msg: ByteArray, mac: ByteArray, key: ByteArray): Boolean =
+        native.hmacSha512Verify(msg, mac, key)
+
+    /**
+     * HKDF-SHA256 (RFC 5869), extract then expand: [outLen] bytes of key
+     * material from [ikm], with an optional [salt] and context [info].
+     *
+     * @throws IllegalArgumentException when [outLen] is not positive
+     * @throws CipherBirdException with [CipherBirdStatus.ARGUMENT] when [outLen] is over 8160
+     */
+    public fun hkdfDerive(ikm: ByteArray, salt: ByteArray = EMPTY, info: ByteArray = EMPTY, outLen: Int = KEY_BYTES): ByteArray {
+        Checks.positive(outLen, "HKDF output length")
+        return native.hkdfDerive(ikm, salt, info, outLen)
+    }
 
     /** BLAKE3 of [msg], [outLen] bytes (32 by default; longer is the extendable output). */
     public fun blake3(msg: ByteArray, outLen: Int = HASH_BYTES): ByteArray {
@@ -125,13 +175,22 @@ public class CipherBird internal constructor(private val native: NativeApi) {
         return native.argon2idDerive(password, salt, keyLen, ops, mem)
     }
 
-    /** XChaCha20-Poly1305 under a 32 byte [key]: nonce (24) || ciphertext || tag (16). */
+    /**
+     * XChaCha20-Poly1305 under a 32 byte [key] with a random nonce, binding
+     * [aad]: nonce (24 bytes), ciphertext and tag (16 bytes).
+     *
+     * @throws IllegalArgumentException when [key] is not 32 bytes
+     */
     public fun xchacha20Encrypt(pt: ByteArray, key: ByteArray, aad: ByteArray = EMPTY): ByteArray {
         Checks.size(key, Checks.KEY_BYTES, "XChaCha20-Poly1305 key")
         return native.xchacha20Encrypt(pt, key, aad)
     }
 
-    /** Opens [xchacha20Encrypt] output; fails on a wrong key, wrong [aad] or any change. */
+    /**
+     * Opens [xchacha20Encrypt] output.
+     *
+     * @throws CipherBirdException with [CipherBirdStatus.VERIFY] for a wrong key, wrong [aad] or any change
+     */
     public fun xchacha20Decrypt(ct: ByteArray, key: ByteArray, aad: ByteArray = EMPTY): ByteArray {
         Checks.size(key, Checks.KEY_BYTES, "XChaCha20-Poly1305 key")
         return native.xchacha20Decrypt(ct, key, aad)
@@ -186,6 +245,22 @@ public class CipherBird internal constructor(private val native: NativeApi) {
         Checks.size(key, Checks.KEY_BYTES, "SecretStream key")
         Checks.size(header, Checks.STREAM_HEADER_BYTES, "SecretStream header")
         return SecretStreamDecryptor(native, native.streamDecCreate(key, header))
+    }
+
+    /** An X25519 key pair for Diffie-Hellman key agreement: both keys 32 bytes. */
+    public fun x25519Keygen(): KeyPair = pair(native.x25519Keygen())
+
+    /**
+     * The 32 byte X25519 shared secret of [ourSecret] and [theirPublic]. Both
+     * sides compute the same value; derive keys from it with [hkdfDerive].
+     *
+     * @throws IllegalArgumentException when a key is not 32 bytes
+     * @throws CipherBirdException for a low-order public key
+     */
+    public fun x25519SharedSecret(ourSecret: ByteArray, theirPublic: ByteArray): ByteArray {
+        Checks.size(ourSecret, Checks.KEY_BYTES, "X25519 secret key")
+        Checks.size(theirPublic, Checks.KEY_BYTES, "X25519 public key")
+        return native.x25519SharedSecret(ourSecret, theirPublic)
     }
 
     /** An Ed25519 key pair: public key 32 bytes, secret key 64 bytes. */
@@ -296,6 +371,7 @@ public class CipherBird internal constructor(private val native: NativeApi) {
             bytes.fill(0)
         }
 
+    /** Sizes of the values this class takes and returns. */
     public companion object {
         /** Bytes in a default BLAKE3 or SHA-256 digest. */
         public const val HASH_BYTES: Int = 32

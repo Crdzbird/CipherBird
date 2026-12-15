@@ -14,6 +14,10 @@ internal class Jni private constructor() : NativeApi {
     external override fun sha256(msg: ByteArray): ByteArray
     external override fun hmacSha256(msg: ByteArray, key: ByteArray): ByteArray
     external override fun hmacSha256Verify(msg: ByteArray, mac: ByteArray, key: ByteArray): Boolean
+    external override fun sha512(msg: ByteArray): ByteArray
+    external override fun hmacSha512(msg: ByteArray, key: ByteArray): ByteArray
+    external override fun hmacSha512Verify(msg: ByteArray, mac: ByteArray, key: ByteArray): Boolean
+    external override fun hkdfDerive(ikm: ByteArray, salt: ByteArray, info: ByteArray, outLen: Int): ByteArray
     external override fun blake3(msg: ByteArray, outLen: Int): ByteArray
     external override fun blake3Keyed(msg: ByteArray, key: ByteArray, outLen: Int): ByteArray
     external override fun blake3DeriveKey(context: ByteArray, ikm: ByteArray, outLen: Int): ByteArray
@@ -64,6 +68,8 @@ internal class Jni private constructor() : NativeApi {
     external override fun mlDsaSign(msg: ByteArray, secretKey: ByteArray, level: Int): ByteArray
     external override fun mlDsaVerify(msg: ByteArray, sig: ByteArray, publicKey: ByteArray, level: Int): Boolean
 
+    external override fun x25519Keygen(): Array<ByteArray>
+    external override fun x25519SharedSecret(ourSecret: ByteArray, theirPublic: ByteArray): ByteArray
     external override fun hybridKemKeygen(): Array<ByteArray>
     external override fun hybridKemEncapsulate(publicKey: ByteArray): Array<ByteArray>
     external override fun hybridKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray): ByteArray

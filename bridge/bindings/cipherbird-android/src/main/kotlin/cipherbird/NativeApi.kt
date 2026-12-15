@@ -25,6 +25,10 @@ internal interface NativeApi {
     fun sha256(msg: ByteArray): ByteArray
     fun hmacSha256(msg: ByteArray, key: ByteArray): ByteArray
     fun hmacSha256Verify(msg: ByteArray, mac: ByteArray, key: ByteArray): Boolean
+    fun sha512(msg: ByteArray): ByteArray
+    fun hmacSha512(msg: ByteArray, key: ByteArray): ByteArray
+    fun hmacSha512Verify(msg: ByteArray, mac: ByteArray, key: ByteArray): Boolean
+    fun hkdfDerive(ikm: ByteArray, salt: ByteArray, info: ByteArray, outLen: Int): ByteArray
     fun blake3(msg: ByteArray, outLen: Int): ByteArray
     fun blake3Keyed(msg: ByteArray, key: ByteArray, outLen: Int): ByteArray
     fun blake3DeriveKey(context: ByteArray, ikm: ByteArray, outLen: Int): ByteArray
@@ -63,6 +67,8 @@ internal interface NativeApi {
     fun mlDsaSign(msg: ByteArray, secretKey: ByteArray, level: Int): ByteArray
     fun mlDsaVerify(msg: ByteArray, sig: ByteArray, publicKey: ByteArray, level: Int): Boolean
 
+    fun x25519Keygen(): Array<ByteArray>
+    fun x25519SharedSecret(ourSecret: ByteArray, theirPublic: ByteArray): ByteArray
     fun hybridKemKeygen(): Array<ByteArray>
     fun hybridKemEncapsulate(publicKey: ByteArray): Array<ByteArray>
     fun hybridKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray): ByteArray

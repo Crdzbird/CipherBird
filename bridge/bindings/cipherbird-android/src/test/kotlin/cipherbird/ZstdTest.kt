@@ -44,7 +44,7 @@ class ZstdTest {
             assertEquals(status, thrown.status)
             assertEquals("fake zstd refusal", thrown.message)
         }
-        assertEquals(listOf(-2, -3, -4, -5, -6, -7), ZstdRefusal.entries.map { it.code })
+        assertEquals(listOf(ZstdRefusal.MALFORMED, ZstdRefusal.TOO_LARGE, ZstdRefusal.DICTIONARY), ZstdRefusal.entries)
     }
 
     @Test

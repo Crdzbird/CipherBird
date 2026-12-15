@@ -70,6 +70,48 @@ jboolean hmac_sha256_verify(JNIEnv* env, jobject, jbyteArray msg, jbyteArray mac
     return holds(env, cipherbird_hmac_sha256_verify(m.data(), m.size(), t.data(), t.size(), k.data(), k.size()));
 }
 
+jbyteArray sha512(JNIEnv* env, jobject, jbyteArray msg) {
+    Bytes m(env, msg);
+    if (!m.ok()) return nullptr;
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_sha512(m.data(), m.size(), &out);
+    return take(env, status, out);
+}
+
+jbyteArray hmac_sha512(JNIEnv* env, jobject, jbyteArray msg, jbyteArray key) {
+    Bytes m(env, msg);
+    if (!m.ok()) return nullptr;
+    Bytes k(env, key);
+    if (!k.ok()) return nullptr;
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_hmac_sha512(m.data(), m.size(), k.data(), k.size(), &out);
+    return take(env, status, out);
+}
+
+jboolean hmac_sha512_verify(JNIEnv* env, jobject, jbyteArray msg, jbyteArray mac, jbyteArray key) {
+    Bytes m(env, msg);
+    if (!m.ok()) return JNI_FALSE;
+    Bytes t(env, mac);
+    if (!t.ok()) return JNI_FALSE;
+    Bytes k(env, key);
+    if (!k.ok()) return JNI_FALSE;
+    return holds(env, cipherbird_hmac_sha512_verify(m.data(), m.size(), t.data(), t.size(), k.data(), k.size()));
+}
+
+jbyteArray hkdf_derive(JNIEnv* env, jobject, jbyteArray ikm, jbyteArray salt, jbyteArray info, jint out_len) {
+    if (!positive_length(env, out_len, "cipherbird: HKDF output length must be positive")) return nullptr;
+    Bytes i(env, ikm);
+    if (!i.ok()) return nullptr;
+    Bytes s(env, salt);
+    if (!s.ok()) return nullptr;
+    Bytes n(env, info);
+    if (!n.ok()) return nullptr;
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_hkdf_derive(i.data(), i.size(), s.data(), s.size(), n.data(), n.size(),
+                                                       static_cast<std::size_t>(out_len), &out);
+    return take(env, status, out);
+}
+
 jbyteArray blake3(JNIEnv* env, jobject, jbyteArray msg, jint out_len) {
     if (!positive_length(env, out_len, "cipherbird: BLAKE3 output length must be positive")) return nullptr;
     Bytes m(env, msg);
@@ -186,6 +228,10 @@ const JNINativeMethod kMethods[] = {
     {"sha256", "([B)[B", reinterpret_cast<void*>(sha256)},
     {"hmacSha256", "([B[B)[B", reinterpret_cast<void*>(hmac_sha256)},
     {"hmacSha256Verify", "([B[B[B)Z", reinterpret_cast<void*>(hmac_sha256_verify)},
+    {"sha512", "([B)[B", reinterpret_cast<void*>(sha512)},
+    {"hmacSha512", "([B[B)[B", reinterpret_cast<void*>(hmac_sha512)},
+    {"hmacSha512Verify", "([B[B[B)Z", reinterpret_cast<void*>(hmac_sha512_verify)},
+    {"hkdfDerive", "([B[B[BI)[B", reinterpret_cast<void*>(hkdf_derive)},
     {"blake3", "([BI)[B", reinterpret_cast<void*>(blake3)},
     {"blake3Keyed", "([B[BI)[B", reinterpret_cast<void*>(blake3_keyed)},
     {"blake3DeriveKey", "([B[BI)[B", reinterpret_cast<void*>(blake3_derive_key)},
