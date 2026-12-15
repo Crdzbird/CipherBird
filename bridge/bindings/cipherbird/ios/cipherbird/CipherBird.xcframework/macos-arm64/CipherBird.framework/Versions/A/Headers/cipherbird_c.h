@@ -11,17 +11,25 @@
  *   - Everything the library returns belongs to the caller and is released
  *     with the library's own function, never with free():
  *       CryptoBuffer                  cipherbird_buffer_free (wipes it first)
- *       char* (errors, text)          cipherbird_str_free
  *       a struct of buffers/strings   its cipherbird_*_free, which frees
  *                                     every member
  *       a handle                      its cipherbird_*_free
  *   - Every free function accepts NULL. The struct and buffer frees also
  *     reset what they freed, so freeing the same struct twice is harmless.
- *   - cipherbird_version() returns a static string: do not free it.
- *   - out_error: set *out_error to NULL before the call; on failure it
- *     receives a message to free with cipherbird_str_free.
+ *   - cipherbird_version(), cipherbird_last_error() and
+ *     cipherbird_status_name() return strings the caller must not free.
  *   - Output buffers the caller passes in (the *_into and token functions)
  *     stay the caller's.
+ *
+ * Errors (ABI v4, see docs/ABI_V4.md):
+ *   - Every function that can fail returns a CryptoStatus: CIPHERBIRD_OK, or
+ *     a CIPHERBIRD_E_* code. Results go to out-parameters, which must not be
+ *     NULL; on failure they are zeroed, so freeing them is always safe.
+ *   - Checks (*_verify, secure_equal, ...) return CIPHERBIRD_OK when the
+ *     check holds and CIPHERBIRD_E_VERIFY when it does not.
+ *   - cipherbird_last_error() describes the last failure on this thread.
+ *   - Functions that cannot fail (versions, capability queries, size
+ *     calculators, handle counters, frees) return their value directly.
  *
  * Thread safety:
  *   - All functions are safe to call from multiple threads after cipherbird_init().
@@ -61,27 +69,31 @@ extern "C" {
 /* Core types */
 
 /** Heap-allocated byte buffer returned by library functions. A successful
- *  result always has non-NULL data, even when len is 0, so NULL data means an
- *  error; release it with cipherbird_buffer_free(), which wipes it.
+ *  result always has non-NULL data, even when len is 0; a failed call leaves
+ *  the buffer zeroed. Release it with cipherbird_buffer_free(), which wipes it.
  *  Arguments: a NULL pointer is accepted only with a length of 0; with any
  *  other length the call fails with an "invalid argument" error. A failed
  *  allocation is reported as "out of memory". */
 typedef struct {
-    uint8_t* data;   /**< Pointer to bytes (malloc'd). NULL on error. */
-    size_t   len;    /**< Byte count. 0 on error. */
+    uint8_t* data;   /**< Pointer to bytes (malloc'd); NULL only in a zeroed buffer. */
+    size_t   len;    /**< Byte count. */
 } CryptoBuffer;
 
-/** Result of operations that may fail. */
-typedef struct {
-    int   ok;        /**< 1 = success, 0 = failure */
-    char* error;     /**< Error message (heap-allocated). NULL on success. */
-} CryptoResult;
+/** The outcome of a call: CIPHERBIRD_OK or one CIPHERBIRD_E_* code. */
+typedef int32_t CryptoStatus;
 
-/** Result carrying a buffer + possible error. */
-typedef struct {
-    CryptoBuffer buf;  /**< Output data. data=NULL on error. */
-    char*        error; /**< Error message. NULL on success. */
-} CryptoBufferResult;
+#define CIPHERBIRD_OK            0  /**< Success; every out-parameter is set. */
+#define CIPHERBIRD_E_ARGUMENT    1  /**< A NULL, size, range, selector or name argument is wrong. */
+#define CIPHERBIRD_E_VERIFY      2  /**< A check did not hold: bad signature, MAC, tag, key, passphrase or token. */
+#define CIPHERBIRD_E_FORMAT      3  /**< Input is malformed: magic, version, length or encoding. */
+#define CIPHERBIRD_E_UNAVAILABLE 4  /**< Not in this build profile, or the platform lacks it. */
+#define CIPHERBIRD_E_NOMEM       5  /**< An allocation failed. */
+#define CIPHERBIRD_E_BUFFER      6  /**< A caller buffer is too small; the required size is in *out_len. */
+#define CIPHERBIRD_E_STATE       7  /**< A handle is in the wrong state, or the engine is not initialized. */
+#define CIPHERBIRD_E_IO          8  /**< A file could not be read or written. */
+#define CIPHERBIRD_E_LIMIT       9  /**< A size, counter or capacity limit was exceeded. */
+#define CIPHERBIRD_E_FAILED      10 /**< The operation failed for another reason; see the message. */
+#define CIPHERBIRD_E_INTERNAL    11 /**< An unexpected internal error. */
 
 /** Opaque handle types. Each one points to an incomplete struct of its own,
  *  so a C or C++ compiler rejects a handle passed to a function of another
@@ -142,14 +154,14 @@ typedef struct {
 /** Free a CryptoBuffer (securely zeroises before freeing). */
 CRYPTO_API void cipherbird_buffer_free(CryptoBuffer* buf);
 
-/** Free a heap-allocated error string. */
-CRYPTO_API void cipherbird_str_free(char* str);
+/** The message of the last failure on the calling thread, or "" after a
+ *  success. Valid until the next CipherBird call on this thread; never
+ *  NULL, never secret, and not a stable interface: branch on the status. */
+CRYPTO_API const char* cipherbird_last_error(void);
 
-/** Free the error message of a CryptoResult. */
-CRYPTO_API void cipherbird_result_free(CryptoResult* r);
-
-/** Free a CryptoBufferResult: wipes and frees its buffer, frees its error. */
-CRYPTO_API void cipherbird_buffer_result_free(CryptoBufferResult* r);
+/** The name of a status code, such as "CIPHERBIRD_E_VERIFY"; a static
+ *  string, "CIPHERBIRD_E_UNKNOWN" for a code this engine does not define. */
+CRYPTO_API const char* cipherbird_status_name(CryptoStatus status);
 
 /** Free a CryptoKeyPair. */
 CRYPTO_API void cipherbird_keypair_free(CryptoKeyPair* kp);
@@ -168,21 +180,22 @@ CRYPTO_API void cipherbird_entropy_info_free(CryptoEntropyInfo* info);
 
 /* Initialisation & utilities */
 
-/** Initialise libsodium. Call once at program start. Returns 0 on success. */
-CRYPTO_API int cipherbird_init(void);
+/** Initialise libsodium. Call once at program start. */
+CRYPTO_API CryptoStatus cipherbird_init(void);
 
 /** Generate n cryptographically secure random bytes. */
-CRYPTO_API CryptoBufferResult cipherbird_random_bytes(size_t n);
+CRYPTO_API CryptoStatus cipherbird_random_bytes(size_t n, CryptoBuffer* out);
 
-/** Constant-time comparison. Returns 1 if equal, 0 if not. */
-CRYPTO_API int cipherbird_secure_equal(const uint8_t* a, size_t a_len,
+/** Constant-time comparison: CIPHERBIRD_OK if equal, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_secure_equal(const uint8_t* a, size_t a_len,
                                        const uint8_t* b, size_t b_len);
 
 /* Hashing */
 
 /** BLAKE2b-512 hash. key/key_len may be NULL/0 for unkeyed. */
-CRYPTO_API CryptoBufferResult cipherbird_blake2b(const uint8_t* msg, size_t msg_len,
-                                                 const uint8_t* key, size_t key_len);
+CRYPTO_API CryptoStatus cipherbird_blake2b(const uint8_t* msg, size_t msg_len,
+                                                 const uint8_t* key, size_t key_len,
+                                                 CryptoBuffer* out);
 
 /** BLAKE2b with a caller-chosen output length, computed natively at that
  *  length (BLAKE2b's output length is a parameter, so this differs from a
@@ -190,65 +203,71 @@ CRYPTO_API CryptoBufferResult cipherbird_blake2b(const uint8_t* msg, size_t msg_
  *  For PASETO tokens use cipherbird_paseto_v4_local_encrypt and _decrypt.
  *  out_len: 1 to 64. key_len: 0 (unkeyed, key may be NULL) or 16 to 64.
  *  msg may be NULL only when msg_len is 0. Any other length, or a NULL
- *  pointer with a non-zero length, fails closed with an error and no buffer.
- *  On success buf holds exactly out_len bytes, malloc'd by the library and
+ *  pointer with a non-zero length, is CIPHERBIRD_E_ARGUMENT with no buffer.
+ *  On success *out holds exactly out_len bytes, malloc'd by the library and
  *  written in place (no intermediate copy, no page locking); the caller owns
- *  it and must release it with cipherbird_buffer_free(), which wipes it. On
- *  error free the message with cipherbird_str_free(). */
-CRYPTO_API CryptoBufferResult cipherbird_blake2b_keyed(const uint8_t* msg, size_t msg_len,
+ *  it and must release it with cipherbird_buffer_free(), which wipes it. */
+CRYPTO_API CryptoStatus cipherbird_blake2b_keyed(const uint8_t* msg, size_t msg_len,
                                                        const uint8_t* key, size_t key_len,
-                                                       size_t out_len);
+                                                       size_t out_len,
+                                                       CryptoBuffer* out);
 
 /** SHA-256 hash. */
-CRYPTO_API CryptoBufferResult cipherbird_sha256(const uint8_t* msg, size_t msg_len);
+CRYPTO_API CryptoStatus cipherbird_sha256(const uint8_t* msg, size_t msg_len, CryptoBuffer* out);
 
 /** SHA-512 hash. */
-CRYPTO_API CryptoBufferResult cipherbird_sha512(const uint8_t* msg, size_t msg_len);
+CRYPTO_API CryptoStatus cipherbird_sha512(const uint8_t* msg, size_t msg_len, CryptoBuffer* out);
 
 /** HMAC-SHA512. */
-CRYPTO_API CryptoBufferResult cipherbird_hmac_sha512(const uint8_t* msg, size_t msg_len,
-                                                     const uint8_t* key, size_t key_len);
+CRYPTO_API CryptoStatus cipherbird_hmac_sha512(const uint8_t* msg, size_t msg_len,
+                                                     const uint8_t* key, size_t key_len,
+                                                     CryptoBuffer* out);
 
-/** HMAC-SHA512 verify. Returns 1 if valid, 0 if not. */
-CRYPTO_API int cipherbird_hmac_sha512_verify(const uint8_t* msg, size_t msg_len,
+/** HMAC-SHA512 verify: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_hmac_sha512_verify(const uint8_t* msg, size_t msg_len,
                                              const uint8_t* mac, size_t mac_len,
                                              const uint8_t* key, size_t key_len);
 
 /* Argon2id */
 /** Hash a password to PHC string format (e.g. "$argon2id$v=19$..."). */
-CRYPTO_API CryptoBufferResult cipherbird_argon2id_hash_str(const char* password,
-                                                           uint64_t ops, size_t mem);
+CRYPTO_API CryptoStatus cipherbird_argon2id_hash_str(const char* password,
+                                                           uint64_t ops, size_t mem,
+                                                           CryptoBuffer* out);
 
-/** Verify password against PHC string. Returns 1 if correct, 0 if not. */
-CRYPTO_API int cipherbird_argon2id_verify_str(const char* password, const char* phc_str);
+/** Verify password against PHC string: CIPHERBIRD_OK if correct,
+ *  CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_argon2id_verify_str(const char* password, const char* phc_str);
 
 /** Derive a key from password + salt. */
-CRYPTO_API CryptoBufferResult cipherbird_argon2id_derive(const char* password,
+CRYPTO_API CryptoStatus cipherbird_argon2id_derive(const char* password,
                                                          const uint8_t* salt, size_t salt_len,
-                                                         size_t key_len, uint64_t ops, size_t mem);
+                                                         size_t key_len, uint64_t ops, size_t mem,
+                                                         CryptoBuffer* out);
 
 /* Symmetric encryption */
 
 /** Generate a 32-byte random key. */
-CRYPTO_API CryptoBufferResult cipherbird_sym_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_sym_keygen(CryptoBuffer* out);
 
 /** XChaCha20-Poly1305 encrypt. Output: [nonce(24) | ciphertext | MAC(16)]. */
-CRYPTO_API CryptoBufferResult cipherbird_xchacha20_encrypt(
+CRYPTO_API CryptoStatus cipherbird_xchacha20_encrypt(
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** XChaCha20-Poly1305 decrypt. Input must include nonce prefix. */
-CRYPTO_API CryptoBufferResult cipherbird_xchacha20_decrypt(
+CRYPTO_API CryptoStatus cipherbird_xchacha20_decrypt(
     const uint8_t* ciphertext, size_t ct_len,
     const uint8_t* key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
-/* PASETO v4.local, natively. Return codes of the functions below. */
-#define CIPHERBIRD_PASETO_OK            0
-#define CIPHERBIRD_PASETO_ERR_INVALID  (-1)
-#define CIPHERBIRD_PASETO_ERR_ARGUMENT (-2)
-#define CIPHERBIRD_PASETO_ERR_INTERNAL (-3)
+/* PASETO v4.local, natively. Every failure that depends on a token's
+ * content (header, encoding, footer, length, tag) is CIPHERBIRD_E_VERIFY with
+ * no further detail, so a rejected token reveals nothing about which check
+ * failed. An out_cap below the required size is CIPHERBIRD_E_BUFFER with the
+ * required size in *out_len; on every other failure *out_len is 0. */
 #define CIPHERBIRD_PASETO_V4_LOCAL_KEY_BYTES 32
 #define CIPHERBIRD_PASETO_V4_MAX_INPUT_BYTES ((size_t)1 << 26)
 
@@ -272,10 +291,9 @@ CRYPTO_API size_t cipherbird_paseto_v4_local_decrypt_cap(size_t token_len);
  *  must be at least cipherbird_paseto_v4_local_encrypt_len(msg_len,
  *  footer_len) and out must overlap no input. An empty footer is omitted
  *  from the token; implicit is authenticated but never stored.
- *  Returns CIPHERBIRD_PASETO_OK, CIPHERBIRD_PASETO_ERR_ARGUMENT or
- *  CIPHERBIRD_PASETO_ERR_INTERNAL; *out_len is 0 on any failure. Allocates
- *  nothing; derived keys are on the stack and wiped before return. */
-CRYPTO_API int cipherbird_paseto_v4_local_encrypt(
+ *  Returns CIPHERBIRD_OK, CIPHERBIRD_E_ARGUMENT, CIPHERBIRD_E_BUFFER or
+ *  CIPHERBIRD_E_INTERNAL. Allocates nothing; derived keys are on the stack and wiped before return. */
+CRYPTO_API CryptoStatus cipherbird_paseto_v4_local_encrypt(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* key, size_t key_len,
     const uint8_t* msg, size_t msg_len,
@@ -291,14 +309,13 @@ CRYPTO_API int cipherbird_paseto_v4_local_encrypt(
  *  with a zero length; out may be NULL only when out_cap is 0. out_cap must
  *  be at least cipherbird_paseto_v4_local_decrypt_cap(token_len) and out must
  *  overlap no input.
- *  Returns CIPHERBIRD_PASETO_OK; CIPHERBIRD_PASETO_ERR_INVALID for every
- *  failure that depends on the token (format, header, encoding, footer,
- *  length, tag), with no further detail; CIPHERBIRD_PASETO_ERR_ARGUMENT for a
- *  caller error that does not (key length, pointers, out_cap, oversize
- *  expected_footer or implicit); or CIPHERBIRD_PASETO_ERR_INTERNAL. On any
- *  failure *out_len is 0 and the first decrypt_cap bytes of out are zero.
+ *  Returns CIPHERBIRD_OK; CIPHERBIRD_E_VERIFY for every failure that depends
+ *  on the token; CIPHERBIRD_E_ARGUMENT for a caller error that does not (key
+ *  length, pointers, oversize expected_footer or implicit);
+ *  CIPHERBIRD_E_BUFFER; or CIPHERBIRD_E_INTERNAL. On any failure the first
+ *  decrypt_cap bytes of out are zero.
  *  Allocates nothing; derived keys are on the stack and wiped. */
-CRYPTO_API int cipherbird_paseto_v4_local_decrypt(
+CRYPTO_API CryptoStatus cipherbird_paseto_v4_local_decrypt(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* token, size_t token_len,
     const uint8_t* key, size_t key_len,
@@ -310,7 +327,7 @@ CRYPTO_API int cipherbird_paseto_v4_local_decrypt(
  *  the bank and fips profiles): cipherbird_paseto_v4_local_encrypt with a
  *  caller-chosen 32-byte nonce, for the official test vectors. Reusing a
  *  nonce under one key reuses the keystream. */
-CRYPTO_API int cipherbird_paseto_v4_local_encrypt_with_nonce_for_testing(
+CRYPTO_API CryptoStatus cipherbird_paseto_v4_local_encrypt_with_nonce_for_testing(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* key, size_t key_len,
     const uint8_t* msg, size_t msg_len,
@@ -321,10 +338,10 @@ CRYPTO_API int cipherbird_paseto_v4_local_encrypt_with_nonce_for_testing(
 
 /** cipherbird_blake2b_keyed written straight into out (out_len bytes, 1 to
  *  64) with the same argument rules, so a short keyed digest costs one call
- *  and no allocation. Returns CIPHERBIRD_PASETO_OK, CIPHERBIRD_PASETO_ERR_ARGUMENT
- *  (a bad length or a NULL pointer with a non-zero length) or
- *  CIPHERBIRD_PASETO_ERR_INTERNAL; out is zeroed on failure. */
-CRYPTO_API int cipherbird_blake2b_keyed_into(uint8_t* out, size_t out_len,
+ *  and no allocation. Returns CIPHERBIRD_OK, CIPHERBIRD_E_ARGUMENT (a bad
+ *  length or a NULL pointer with a non-zero length) or
+ *  CIPHERBIRD_E_INTERNAL; out is zeroed on failure. */
+CRYPTO_API CryptoStatus cipherbird_blake2b_keyed_into(uint8_t* out, size_t out_len,
                                             const uint8_t* msg, size_t msg_len,
                                             const uint8_t* key, size_t key_len);
 
@@ -335,12 +352,11 @@ CRYPTO_API int cipherbird_blake2b_keyed_into(uint8_t* out, size_t out_len,
  * PAE("cb1.local.", n, c, f, i)); cb1.public is v4.public with the
  * Ed25519 + ML-DSA-65 hybrid signature (cipherbird_hybrid_sig_keygen) over
  * PAE("cb1.public.", m, f, i) in place of Ed25519. The functions take and
- * return exactly what the v4.local ones do, with the same return codes, and
- * are library-native: they exist in every profile and report
- * CIPHERBIRD_PASETO_ERR_UNAVAILABLE outside the full one. A cb1 token is
- * rejected by every PASETO parser by its header and
- * these functions reject PASETO tokens the same way. */
-#define CIPHERBIRD_PASETO_ERR_UNAVAILABLE (-4)
+ * return exactly what the v4.local ones do, with the same statuses, and are
+ * library-native: they exist in every profile and report
+ * CIPHERBIRD_E_UNAVAILABLE outside the full one. A cb1 token is rejected by
+ * every PASETO parser by its header and these functions reject PASETO tokens
+ * the same way. */
 #define CIPHERBIRD_CB1_LOCAL_KEY_BYTES 32
 #define CIPHERBIRD_CB1_PUBLIC_KEY_BYTES 1984
 #define CIPHERBIRD_CB1_SECRET_KEY_BYTES 4096
@@ -356,7 +372,7 @@ CRYPTO_API size_t cipherbird_cb1_local_encrypt_len(size_t msg_len, size_t footer
 CRYPTO_API size_t cipherbird_cb1_local_decrypt_cap(size_t token_len);
 
 /** cb1.local encrypt; the contract of cipherbird_paseto_v4_local_encrypt. */
-CRYPTO_API int cipherbird_cb1_local_encrypt(
+CRYPTO_API CryptoStatus cipherbird_cb1_local_encrypt(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* key, size_t key_len,
     const uint8_t* msg, size_t msg_len,
@@ -366,8 +382,8 @@ CRYPTO_API int cipherbird_cb1_local_encrypt(
 /** cb1.local decrypt; the contract of cipherbird_paseto_v4_local_decrypt:
  *  header, canonical base64url, footer and tag (in constant time) are all
  *  checked before anything is decrypted, every token-dependent failure is
- *  CIPHERBIRD_PASETO_ERR_INVALID, and the output region is zero on failure. */
-CRYPTO_API int cipherbird_cb1_local_decrypt(
+ *  CIPHERBIRD_E_VERIFY, and the output region is zero on failure. */
+CRYPTO_API CryptoStatus cipherbird_cb1_local_decrypt(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* token, size_t token_len,
     const uint8_t* key, size_t key_len,
@@ -385,9 +401,9 @@ CRYPTO_API size_t cipherbird_cb1_public_verify_cap(size_t token_len);
 /** cb1.public sign with a 4096-byte hybrid secret key. Writes the token
  *  text to out; out_cap must be at least cipherbird_cb1_public_sign_len.
  *  The footer is appended in clear and signed; implicit is signed but never
- *  stored. Returns CIPHERBIRD_PASETO_OK, CIPHERBIRD_PASETO_ERR_ARGUMENT or
- *  CIPHERBIRD_PASETO_ERR_INTERNAL; *out_len is 0 on failure. */
-CRYPTO_API int cipherbird_cb1_public_sign(
+ *  stored. Returns CIPHERBIRD_OK, CIPHERBIRD_E_ARGUMENT, CIPHERBIRD_E_BUFFER,
+ *  CIPHERBIRD_E_UNAVAILABLE or CIPHERBIRD_E_INTERNAL. */
+CRYPTO_API CryptoStatus cipherbird_cb1_public_sign(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* secret_key, size_t sk_len,
     const uint8_t* msg, size_t msg_len,
@@ -398,8 +414,8 @@ CRYPTO_API int cipherbird_cb1_public_sign(
  *  the encoding and the footer, then both signature halves over
  *  PAE("cb1.public.", m, expected_footer, implicit), and writes the message
  *  to out only when everything verifies. Every token-dependent failure is
- *  CIPHERBIRD_PASETO_ERR_INVALID; the output region is zero on failure. */
-CRYPTO_API int cipherbird_cb1_public_verify(
+ *  CIPHERBIRD_E_VERIFY; the output region is zero on failure. */
+CRYPTO_API CryptoStatus cipherbird_cb1_public_verify(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* token, size_t token_len,
     const uint8_t* public_key, size_t pk_len,
@@ -409,7 +425,7 @@ CRYPTO_API int cipherbird_cb1_public_verify(
 #ifdef CIPHERBIRD_PASETO_TEST_NONCE
 /** Test builds only: cipherbird_cb1_local_encrypt with a caller-chosen
  *  32-byte nonce, for the pinned vectors. */
-CRYPTO_API int cipherbird_cb1_local_encrypt_with_nonce_for_testing(
+CRYPTO_API CryptoStatus cipherbird_cb1_local_encrypt_with_nonce_for_testing(
     uint8_t* out, size_t out_cap, size_t* out_len,
     const uint8_t* key, size_t key_len,
     const uint8_t* msg, size_t msg_len,
@@ -424,41 +440,40 @@ CRYPTO_API int cipherbird_cb1_local_encrypt_with_nonce_for_testing(
  * a ".public" format signs with the secret half of a pair and verifies with
  * the public half. These functions exist in every profile; a format that is
  * not in the profile is listed as unavailable and its calls report
- * CIPHERBIRD_TOKEN_ERR_UNAVAILABLE. The per-format functions above are the
- * same calls with the format fixed and are kept for compatibility. */
-#define CIPHERBIRD_TOKEN_OK              CIPHERBIRD_PASETO_OK
-#define CIPHERBIRD_TOKEN_ERR_INVALID     CIPHERBIRD_PASETO_ERR_INVALID
-#define CIPHERBIRD_TOKEN_ERR_ARGUMENT    CIPHERBIRD_PASETO_ERR_ARGUMENT
-#define CIPHERBIRD_TOKEN_ERR_INTERNAL    CIPHERBIRD_PASETO_ERR_INTERNAL
-#define CIPHERBIRD_TOKEN_ERR_UNAVAILABLE CIPHERBIRD_PASETO_ERR_UNAVAILABLE
-#define CIPHERBIRD_TOKEN_ERR_FORMAT      (-5)
+ * CIPHERBIRD_E_UNAVAILABLE; a name no engine knows is CIPHERBIRD_E_ARGUMENT.
+ * The per-format functions above are the same calls with the format fixed.
+ * Statuses follow the PASETO functions: every token-dependent failure is
+ * CIPHERBIRD_E_VERIFY, and a small out_cap is CIPHERBIRD_E_BUFFER with the
+ * required size in *out_len. */
 
 /** The format table as a JSON array, one object per format with "format",
  *  "purpose" ("local" or "public"), "standard" ("PASETO v4" or
  *  "library-native"), "key_bytes", "public_key_bytes", "secret_key_bytes",
  *  "signature_bytes", "max_input_bytes" and "available". Writes the text
- *  (not NUL-terminated) to out when out_cap holds it and returns the length
- *  the full text needs, so a call with out_cap 0 sizes the buffer. */
-CRYPTO_API size_t cipherbird_token_formats(char* out, size_t out_cap);
+ *  (not NUL-terminated) to out and its length to *out_len; when out_cap is
+ *  smaller (0 to ask) it returns CIPHERBIRD_E_BUFFER with the length in
+ *  *out_len. */
+CRYPTO_API CryptoStatus cipherbird_token_formats(char* out, size_t out_cap, size_t* out_len);
 
 /** Exact token length the format produces for a payload_len-byte payload
- *  and a footer_len-byte footer; 0 for an unknown or unavailable format or
- *  a length over the format's maximum. format is NUL-terminated ASCII. */
-CRYPTO_API size_t cipherbird_token_issue_len(const char* format, size_t payload_len, size_t footer_len);
+ *  and a footer_len-byte footer, in *out_len. CIPHERBIRD_E_ARGUMENT for an
+ *  unknown format, CIPHERBIRD_E_UNAVAILABLE for one outside this profile,
+ *  CIPHERBIRD_E_LIMIT for a length over the format's maximum. format is
+ *  NUL-terminated ASCII. */
+CRYPTO_API CryptoStatus cipherbird_token_issue_len(const char* format, size_t payload_len, size_t footer_len, size_t* out_len);
 
 /** Output capacity cipherbird_token_accept requires for a token of token_len
- *  bytes; 0 for an unknown or unavailable format or a length no valid token
- *  of that format has. */
-CRYPTO_API size_t cipherbird_token_accept_cap(const char* format, size_t token_len);
+ *  bytes, in *out_cap; 0 for a length no valid token of that format has.
+ *  Unknown and unavailable formats fail as in cipherbird_token_issue_len. */
+CRYPTO_API CryptoStatus cipherbird_token_accept_cap(const char* format, size_t token_len, size_t* out_cap);
 
 /** A fresh key for the format: a local format writes key_bytes of CSPRNG
  *  output to secret and sets *pub_len to 0 (pub may be NULL with pub_cap 0,
  *  pub_len may be NULL); a public format writes the secret half to secret
- *  and the public half to pub. Capacities come from the table. Returns
- *  CIPHERBIRD_TOKEN_OK, CIPHERBIRD_TOKEN_ERR_FORMAT, _UNAVAILABLE, _ARGUMENT
- *  (a NULL with a non-zero capacity, a capacity below the key size) or
- *  _INTERNAL; both lengths are 0 on any failure. */
-CRYPTO_API int cipherbird_token_keygen(const char* format,
+ *  and the public half to pub. Capacities come from the table. A capacity
+ *  below the key size is CIPHERBIRD_E_BUFFER; both lengths are 0 on any
+ *  other failure. */
+CRYPTO_API CryptoStatus cipherbird_token_keygen(const char* format,
                                       uint8_t* secret, size_t secret_cap, size_t* secret_len,
                                       uint8_t* pub, size_t pub_cap, size_t* pub_len);
 
@@ -468,10 +483,8 @@ CRYPTO_API int cipherbird_token_keygen(const char* format,
  *  those of cipherbird_paseto_v4_local_encrypt: NULL only with a zero length,
  *  inputs up to the format's maximum, out_cap at least
  *  cipherbird_token_issue_len, out overlapping no input, an empty footer
- *  omitted, implicit authenticated but never stored. Returns
- *  CIPHERBIRD_TOKEN_OK, CIPHERBIRD_TOKEN_ERR_FORMAT, _UNAVAILABLE, _ARGUMENT
- *  or _INTERNAL; *out_len is 0 on any failure. */
-CRYPTO_API int cipherbird_token_issue(const char* format,
+ *  omitted, implicit authenticated but never stored. */
+CRYPTO_API CryptoStatus cipherbird_token_issue(const char* format,
                                      uint8_t* out, size_t out_cap, size_t* out_len,
                                      const uint8_t* key, size_t key_len,
                                      const uint8_t* payload, size_t payload_len,
@@ -481,13 +494,11 @@ CRYPTO_API int cipherbird_token_issue(const char* format,
 /** Accepts a token: decrypts it (local) or verifies it (public; key is the
  *  public half) and writes the payload to out. The token's header must be
  *  the named format; any other header is invalid, decided before the key is
- *  used, so the header inside a token never chooses the algorithm. Returns
- *  CIPHERBIRD_TOKEN_OK; CIPHERBIRD_TOKEN_ERR_INVALID for every token-dependent
- *  failure (header, base64url, length, tag or signature, footer), with no
- *  further detail; _FORMAT, _UNAVAILABLE, _ARGUMENT (a caller error that does
- *  not depend on token content) or _INTERNAL. On any failure *out_len is 0
- *  and out holds no plaintext. */
-CRYPTO_API int cipherbird_token_accept(const char* format,
+ *  used, so the header inside a token never chooses the algorithm. Every
+ *  token-dependent failure (header, base64url, length, tag or signature,
+ *  footer) is CIPHERBIRD_E_VERIFY with no further detail; on any failure out
+ *  holds no plaintext. */
+CRYPTO_API CryptoStatus cipherbird_token_accept(const char* format,
                                       uint8_t* out, size_t out_cap, size_t* out_len,
                                       const uint8_t* token, size_t token_len,
                                       const uint8_t* key, size_t key_len,
@@ -495,34 +506,38 @@ CRYPTO_API int cipherbird_token_accept(const char* format,
                                       const uint8_t* implicit, size_t implicit_len);
 
 /** The header of token as a format name ("cb1.local"), UNVERIFIED: writes it
- *  (not NUL-terminated) to out when out_cap holds it and returns its length,
- *  or 0 when the text does not start with <version>.<local|public>. The name
+ *  (not NUL-terminated) to out and its length to *out_len, or returns
+ *  CIPHERBIRD_E_FORMAT when the text does not start with
+ *  <version>.<local|public>. The name
  *  need not be a format this engine knows; nothing it says is trusted until
  *  cipherbird_token_accept succeeds with that format. */
-CRYPTO_API size_t cipherbird_token_peek_format(const uint8_t* token, size_t token_len,
-                                              char* out, size_t out_cap);
+CRYPTO_API CryptoStatus cipherbird_token_peek_format(const uint8_t* token, size_t token_len,
+                                              char* out, size_t out_cap,
+                                              size_t* out_len);
 
 /** The decoded footer of token, UNVERIFIED, for choosing a key by its id.
  *  Writes the bytes to out and the length to *out_len (0 when the token has
- *  no footer). Returns CIPHERBIRD_TOKEN_OK; _INVALID when the text has no
- *  header of the known shape or the footer is not base64url; _ARGUMENT when
- *  out is too small (about 3/4 of the footer text). The footer accept
+ *  no footer). CIPHERBIRD_E_FORMAT when the text has no header of the known
+ *  shape or the footer is not base64url; CIPHERBIRD_E_BUFFER when out is too
+ *  small (about 3/4 of the footer text). The footer accept
  *  compares is the caller's expected_footer, never the one read here. */
-CRYPTO_API int cipherbird_token_peek_footer(const uint8_t* token, size_t token_len,
+CRYPTO_API CryptoStatus cipherbird_token_peek_footer(const uint8_t* token, size_t token_len,
                                            uint8_t* out, size_t out_cap, size_t* out_len);
 
 /** Committing AEAD (UtC) encrypt. Output: [commitment(32) | nonce | ct | MAC].
  *  Commits to (key, AAD), closes the partitioning-oracle / non-committal gap. */
-CRYPTO_API CryptoBufferResult cipherbird_committing_encrypt(
+CRYPTO_API CryptoStatus cipherbird_committing_encrypt(
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Committing AEAD (UtC) decrypt. Fails closed on commitment OR auth mismatch. */
-CRYPTO_API CryptoBufferResult cipherbird_committing_decrypt(
+CRYPTO_API CryptoStatus cipherbird_committing_decrypt(
     const uint8_t* ciphertext, size_t ct_len,
     const uint8_t* key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /* MolecularVault: max-assurance layered encryption
  * Cascade of XChaCha20-Poly1305 over AES-256-GCM-SIV under a key-committing outer
@@ -531,29 +546,33 @@ CRYPTO_API CryptoBufferResult cipherbird_committing_decrypt(
 
 /** Seal under a passphrase. ops/mem are Argon2id work factors; pass 0,0 for the
  *  SENSITIVE preset. Higher mem (e.g. 1<<30 = 1 GiB) makes guessing far costlier. */
-CRYPTO_API CryptoBufferResult cipherbird_molecular_seal(
+CRYPTO_API CryptoStatus cipherbird_molecular_seal(
     const uint8_t* plaintext, size_t pt_len,
     const char* passphrase,
     const uint8_t* aad, size_t aad_len,
-    uint64_t ops, size_t mem);
+    uint64_t ops, size_t mem,
+    CryptoBuffer* out);
 
 /** Open a passphrase-sealed envelope. AAD must match exactly; fails closed. */
-CRYPTO_API CryptoBufferResult cipherbird_molecular_open(
+CRYPTO_API CryptoStatus cipherbird_molecular_open(
     const uint8_t* envelope, size_t env_len,
     const char* passphrase,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Seal under a 32-byte full-entropy master key (e.g. from the hybrid KEM). */
-CRYPTO_API CryptoBufferResult cipherbird_molecular_seal_with_key(
+CRYPTO_API CryptoStatus cipherbird_molecular_seal_with_key(
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* master_key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Open a raw-key-sealed envelope. */
-CRYPTO_API CryptoBufferResult cipherbird_molecular_open_with_key(
+CRYPTO_API CryptoStatus cipherbird_molecular_open_with_key(
     const uint8_t* envelope, size_t env_len,
     const uint8_t* master_key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /* Suite: one-call advanced combinations
  * High-level facade composing hybrid KEM, hybrid signatures, MolecularVault,
@@ -564,89 +583,106 @@ CRYPTO_API CryptoBufferResult cipherbird_molecular_open_with_key(
 
 /** Post-quantum message: encapsulate to the recipient's hybrid KEM public key,
  *  then MolecularVault-seal under the shared secret. Envelope carries the KEM ct. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_pq(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_pq(
     const uint8_t* pt, size_t pt_len,
     const uint8_t* recipient_kem_public, size_t kem_pub_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 /** Same, but with the X25519+sntrup761 hybrid KEM (a different lattice family).
  *  open_pq below auto-detects which KEM from the envelope's suite id. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_pq_sntrup(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_pq_sntrup(
     const uint8_t* pt, size_t pt_len,
     const uint8_t* recipient_kem_public, size_t kem_pub_len,
-    const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_pq(
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_pq(
     const uint8_t* envelope, size_t env_len,
     const uint8_t* recipient_kem_secret, size_t kem_sec_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Signed + PQ-sealed (flagship): PQ confidentiality + hybrid-signature
  *  authenticity. open_* returns plaintext ONLY if the signature verifies. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_signed_pq(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_signed_pq(
     const uint8_t* pt, size_t pt_len,
     const uint8_t* recipient_kem_public, size_t kem_pub_len,
     const uint8_t* signer_sig_secret, size_t sig_sec_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 /** Same, but with the X25519+sntrup761 hybrid KEM. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_signed_pq_sntrup(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_signed_pq_sntrup(
     const uint8_t* pt, size_t pt_len,
     const uint8_t* recipient_kem_public, size_t kem_pub_len,
     const uint8_t* signer_sig_secret, size_t sig_sec_len,
-    const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_signed_pq(
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_signed_pq(
     const uint8_t* envelope, size_t env_len,
     const uint8_t* recipient_kem_secret, size_t kem_sec_len,
     const uint8_t* signer_sig_public, size_t sig_pub_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** File-as-key: deterministic media entropy from `path` derives the master. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_file(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_with_file(
     const uint8_t* pt, size_t pt_len, const char* path,
-    const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_file(
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_with_file(
     const uint8_t* envelope, size_t env_len, const char* path,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** File-as-key with the key media held in memory: the same bytes as a file
  *  give the same master. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_media(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_with_media(
     const uint8_t* pt, size_t pt_len, const uint8_t* key_media, size_t media_len,
-    const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_media(
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_with_media(
     const uint8_t* envelope, size_t env_len, const uint8_t* key_media, size_t media_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Keyring-guarded: a Keyring slot unlock provides the MolecularVault master. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_keyring_device(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_with_keyring_device(
     const uint8_t* pt, size_t pt_len, CryptoKeyringHandle kr,
     const uint8_t* factor_key, size_t factor_len,
-    const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_keyring_device(
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_with_keyring_device(
     const uint8_t* envelope, size_t env_len, CryptoKeyringHandle kr,
     const uint8_t* factor_key, size_t factor_len,
-    const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_with_keyring_passphrase(
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_seal_with_keyring_passphrase(
     const uint8_t* pt, size_t pt_len, CryptoKeyringHandle kr,
-    const char* passphrase, const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_with_keyring_passphrase(
+    const char* passphrase, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_with_keyring_passphrase(
     const uint8_t* envelope, size_t env_len, CryptoKeyringHandle kr,
-    const char* passphrase, const uint8_t* aad, size_t aad_len);
+    const char* passphrase, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Threshold (k-of-n): seal under a fresh master, split it into `n` Shamir
  *  shares of which any `k` reconstruct. Returns the envelope; `out_shares`
  *  receives the `n` shares concatenated, each framed [index(1)|ylen(4 LE)|y].
  *  To open, concatenate any >= k of those share records and pass them below.
  *  Free `out_shares` with cipherbird_buffer_free. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_seal_threshold(
+CRYPTO_API CryptoStatus cipherbird_suite_seal_threshold(
     const uint8_t* pt, size_t pt_len, uint8_t n, uint8_t k,
-    const uint8_t* aad, size_t aad_len, CryptoBuffer* out_shares);
-CRYPTO_API CryptoBufferResult cipherbird_suite_open_threshold(
+    const uint8_t* aad, size_t aad_len, CryptoBuffer* out_shares,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite_open_threshold(
     const uint8_t* envelope, size_t env_len,
     const uint8_t* shares, size_t shares_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** EVM address (20 bytes) from a 65-byte uncompressed secp256k1 public key. */
-CRYPTO_API CryptoBufferResult cipherbird_suite_evm_address(
-    const uint8_t* public_key, size_t pk_len);
+CRYPTO_API CryptoStatus cipherbird_suite_evm_address(
+    const uint8_t* public_key, size_t pk_len,
+    CryptoBuffer* out);
 
 /* Flagship / Fortress: state-of-the-art sealed messaging
  *   Two tiers of one construction: encapsulate, then sign-then-encrypt inside a
@@ -658,7 +694,8 @@ CRYPTO_API CryptoBufferResult cipherbird_suite_evm_address(
 typedef struct cipherbird_sealed_sealer_s* CryptoSealedSealer;
 typedef struct cipherbird_sealed_opener_s* CryptoSealedOpener;
 
-/** Public envelope metadata (no secrets). ok=0 if the envelope is unrecognizable. */
+/** Public envelope metadata (no secrets). ok is 1 on success; an
+ *  unrecognizable envelope is CIPHERBIRD_E_FORMAT. */
 typedef struct {
     uint8_t ok;
     uint8_t version;
@@ -677,96 +714,111 @@ typedef struct {
 #define CIPHERBIRD_SEALED_SUITE_FORTRESS 0x02
 
 /** Create a recipient (KEM) / sender (signature) keypair for the given tier. */
-CRYPTO_API CryptoKeyPair cipherbird_sealed_generate_recipient(int tier);
-CRYPTO_API CryptoKeyPair cipherbird_sealed_generate_sender(int tier);
+CRYPTO_API CryptoStatus cipherbird_sealed_generate_recipient(int tier, CryptoKeyPair* out);
+CRYPTO_API CryptoStatus cipherbird_sealed_generate_sender(int tier, CryptoKeyPair* out);
 
 /** One-shot seal (sign-then-encrypt, recipient-bound). purpose may be NULL. */
-CRYPTO_API CryptoBufferResult cipherbird_sealed_seal(
+CRYPTO_API CryptoStatus cipherbird_sealed_seal(
     int tier, const uint8_t* pt, size_t pt_len,
     const uint8_t* recipient_public, size_t rpub_len,
     const uint8_t* sender_secret, size_t ssec_len,
     const uint8_t* aad, size_t aad_len,
-    const uint8_t* purpose, size_t purpose_len);
+    const uint8_t* purpose, size_t purpose_len,
+    CryptoBuffer* out);
 /** One-shot open (auth-first). Needs the recipient's OWN public key for the binding. */
-CRYPTO_API CryptoBufferResult cipherbird_sealed_open(
+CRYPTO_API CryptoStatus cipherbird_sealed_open(
     int tier, const uint8_t* envelope, size_t env_len,
     const uint8_t* recipient_secret, size_t rsec_len,
     const uint8_t* recipient_public, size_t rpub_len,
     const uint8_t* sender_public, size_t spub_len,
     const uint8_t* aad, size_t aad_len,
-    const uint8_t* purpose, size_t purpose_len);
+    const uint8_t* purpose, size_t purpose_len,
+    CryptoBuffer* out);
 
-/** Inspect public metadata (no secrets); addressed_to returns 1 on fingerprint match. */
-CRYPTO_API CryptoSealedInfo cipherbird_sealed_inspect(const uint8_t* envelope, size_t env_len);
-CRYPTO_API int cipherbird_sealed_addressed_to(
+/** Inspect public metadata (no secrets); addressed_to returns CIPHERBIRD_OK
+ *  on a fingerprint match and CIPHERBIRD_E_VERIFY otherwise. */
+CRYPTO_API CryptoStatus cipherbird_sealed_inspect(const uint8_t* envelope, size_t env_len, CryptoSealedInfo* out);
+CRYPTO_API CryptoStatus cipherbird_sealed_addressed_to(
     const uint8_t* envelope, size_t env_len,
     const uint8_t* recipient_public, size_t rpub_len);
 
 /* Streaming: begin, (preamble), push*, then finalize(+trailer); free when done. */
-CRYPTO_API CryptoSealedSealer cipherbird_sealed_sealer_begin(
+CRYPTO_API CryptoStatus cipherbird_sealed_sealer_begin(
     int tier, const uint8_t* recipient_public, size_t rpub_len,
     const uint8_t* sender_secret, size_t ssec_len,
-    const uint8_t* purpose, size_t purpose_len, char** out_error);
-CRYPTO_API CryptoBufferResult cipherbird_sealed_sealer_preamble(CryptoSealedSealer h);
-CRYPTO_API CryptoBufferResult cipherbird_sealed_sealer_push(
-    CryptoSealedSealer h, const uint8_t* chunk, size_t chunk_len);
+    const uint8_t* purpose, size_t purpose_len,
+    CryptoSealedSealer* out);
+CRYPTO_API CryptoStatus cipherbird_sealed_sealer_preamble(CryptoSealedSealer h, CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_sealed_sealer_push(
+    CryptoSealedSealer h, const uint8_t* chunk, size_t chunk_len,
+    CryptoBuffer* out);
 /** Final ciphertext returned; the signed trailer is written to out_trailer. */
-CRYPTO_API CryptoBufferResult cipherbird_sealed_sealer_finalize(
-    CryptoSealedSealer h, const uint8_t* last_chunk, size_t last_len, CryptoBuffer* out_trailer);
+CRYPTO_API CryptoStatus cipherbird_sealed_sealer_finalize(
+    CryptoSealedSealer h, const uint8_t* last_chunk, size_t last_len, CryptoBuffer* out_trailer,
+    CryptoBuffer* out);
 CRYPTO_API void cipherbird_sealed_sealer_free(CryptoSealedSealer h);
 
 /* Streaming open: begin, pull* (out_final=1 on the last chunk), then finalize(trailer). */
-CRYPTO_API CryptoSealedOpener cipherbird_sealed_opener_begin(
+CRYPTO_API CryptoStatus cipherbird_sealed_opener_begin(
     int tier, const uint8_t* preamble, size_t pre_len,
     const uint8_t* recipient_secret, size_t rsec_len,
     const uint8_t* recipient_public, size_t rpub_len,
     const uint8_t* sender_public, size_t spub_len,
-    const uint8_t* purpose, size_t purpose_len, char** out_error);
-CRYPTO_API CryptoBufferResult cipherbird_sealed_opener_pull(
-    CryptoSealedOpener h, const uint8_t* ct, size_t ct_len, int* out_final);
-/** Verify the sender signature over the whole stream. Empty buf + no error = OK. */
-CRYPTO_API CryptoBufferResult cipherbird_sealed_opener_finalize(
-    CryptoSealedOpener h, const uint8_t* trailer, size_t trailer_len);
+    const uint8_t* purpose, size_t purpose_len,
+    CryptoSealedOpener* out);
+CRYPTO_API CryptoStatus cipherbird_sealed_opener_pull(
+    CryptoSealedOpener h, const uint8_t* ct, size_t ct_len, int* out_final,
+    CryptoBuffer* out);
+/** Verify the sender signature over the whole stream; *out is an empty
+ *  buffer on success. */
+CRYPTO_API CryptoStatus cipherbird_sealed_opener_finalize(
+    CryptoSealedOpener h, const uint8_t* trailer, size_t trailer_len,
+    CryptoBuffer* out);
 CRYPTO_API void cipherbird_sealed_opener_free(CryptoSealedOpener h);
 
 /** AES-256-GCM encrypt. Output: [nonce(12) | ciphertext | MAC(16)]. */
-CRYPTO_API CryptoBufferResult cipherbird_aes256gcm_encrypt(
+CRYPTO_API CryptoStatus cipherbird_aes256gcm_encrypt(
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** AES-256-GCM decrypt. */
-CRYPTO_API CryptoBufferResult cipherbird_aes256gcm_decrypt(
+CRYPTO_API CryptoStatus cipherbird_aes256gcm_decrypt(
     const uint8_t* ciphertext, size_t ct_len,
     const uint8_t* key, size_t key_len,
-    const uint8_t* aad, size_t aad_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Check if AES-256-GCM is available on this CPU. */
 CRYPTO_API int cipherbird_aes256gcm_available(void);
 
 /* SecretStream (chunked streaming AEAD) */
 /** Create an encryptor. Returns handle. key must be 32 bytes. */
-CRYPTO_API CryptoStreamEncHandle cipherbird_stream_enc_create(const uint8_t* key);
+CRYPTO_API CryptoStatus cipherbird_stream_enc_create(const uint8_t* key, CryptoStreamEncHandle* out);
 
 /** Get the stream header (24 bytes). Must be sent to the decryptor. */
-CRYPTO_API CryptoBufferResult cipherbird_stream_enc_header(CryptoStreamEncHandle h);
+CRYPTO_API CryptoStatus cipherbird_stream_enc_header(CryptoStreamEncHandle h, CryptoBuffer* out);
 
 /** Push a chunk. tag: 0=MESSAGE, 3=FINAL. */
-CRYPTO_API CryptoBufferResult cipherbird_stream_enc_push(
+CRYPTO_API CryptoStatus cipherbird_stream_enc_push(
     CryptoStreamEncHandle h,
-    const uint8_t* plaintext, size_t pt_len, uint8_t tag);
+    const uint8_t* plaintext, size_t pt_len, uint8_t tag,
+    CryptoBuffer* out);
 
 /** Destroy encryptor handle. */
 CRYPTO_API void cipherbird_stream_enc_free(CryptoStreamEncHandle h);
 
 /** Create a decryptor. key=32B, header=24B. */
-CRYPTO_API CryptoStreamDecHandle cipherbird_stream_dec_create(
-    const uint8_t* key, const uint8_t* header);
+CRYPTO_API CryptoStatus cipherbird_stream_dec_create(
+    const uint8_t* key, const uint8_t* header,
+    CryptoStreamDecHandle* out);
 
 /** Pull a chunk. Returns plaintext. Sets *out_tag to the tag byte. */
-CRYPTO_API CryptoBufferResult cipherbird_stream_dec_pull(
+CRYPTO_API CryptoStatus cipherbird_stream_dec_pull(
     CryptoStreamDecHandle h,
-    const uint8_t* ciphertext, size_t ct_len, uint8_t* out_tag);
+    const uint8_t* ciphertext, size_t ct_len, uint8_t* out_tag,
+    CryptoBuffer* out);
 
 /** Destroy decryptor handle. */
 CRYPTO_API void cipherbird_stream_dec_free(CryptoStreamDecHandle h);
@@ -775,58 +827,65 @@ CRYPTO_API void cipherbird_stream_dec_free(CryptoStreamDecHandle h);
 
 /* Ed25519 */
 /** Generate an Ed25519 signing keypair. */
-CRYPTO_API CryptoKeyPair cipherbird_ed25519_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_ed25519_keygen(CryptoKeyPair* out);
 
 /** Generate Ed25519 keypair from a 32-byte seed (deterministic). */
-CRYPTO_API CryptoKeyPair cipherbird_ed25519_keygen_from_seed(const uint8_t* seed, size_t seed_len);
+CRYPTO_API CryptoStatus cipherbird_ed25519_keygen_from_seed(const uint8_t* seed, size_t seed_len, CryptoKeyPair* out);
 
 /** Sign a message. Returns 64-byte detached signature. */
-CRYPTO_API CryptoBufferResult cipherbird_ed25519_sign(
+CRYPTO_API CryptoStatus cipherbird_ed25519_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len);
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
 
-/** Verify a detached signature. Returns 1 if valid, 0 if not. */
-CRYPTO_API int cipherbird_ed25519_verify(
+/** Verify a detached signature: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if
+ *  not; a public key that is not 32 bytes is CIPHERBIRD_E_ARGUMENT. */
+CRYPTO_API CryptoStatus cipherbird_ed25519_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len);
 
 /* X25519 */
 /** Generate an X25519 key agreement keypair. */
-CRYPTO_API CryptoKeyPair cipherbird_x25519_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_x25519_keygen(CryptoKeyPair* out);
 
 /** Compute X25519 shared secret (32 bytes). */
-CRYPTO_API CryptoBufferResult cipherbird_x25519_shared_secret(
+CRYPTO_API CryptoStatus cipherbird_x25519_shared_secret(
     const uint8_t* our_secret, size_t our_len,
-    const uint8_t* their_public, size_t their_len);
+    const uint8_t* their_public, size_t their_len,
+    CryptoBuffer* out);
 
 /* Box (authenticated encryption) */
 /** Generate a Box keypair (X25519). */
-CRYPTO_API CryptoKeyPair cipherbird_box_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_box_keygen(CryptoKeyPair* out);
 
 /** Box encrypt: sender to recipient authenticated encryption. */
-CRYPTO_API CryptoBufferResult cipherbird_box_encrypt(
+CRYPTO_API CryptoStatus cipherbird_box_encrypt(
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* recipient_pub, size_t rpub_len,
-    const uint8_t* sender_sec, size_t ssec_len);
+    const uint8_t* sender_sec, size_t ssec_len,
+    CryptoBuffer* out);
 
 /** Box decrypt. */
-CRYPTO_API CryptoBufferResult cipherbird_box_decrypt(
+CRYPTO_API CryptoStatus cipherbird_box_decrypt(
     const uint8_t* ciphertext, size_t ct_len,
     const uint8_t* sender_pub, size_t spub_len,
-    const uint8_t* recipient_sec, size_t rsec_len);
+    const uint8_t* recipient_sec, size_t rsec_len,
+    CryptoBuffer* out);
 
 /* SealedBox (anonymous sender) */
 /** SealedBox encrypt (anonymous sender). */
-CRYPTO_API CryptoBufferResult cipherbird_sealedbox_encrypt(
+CRYPTO_API CryptoStatus cipherbird_sealedbox_encrypt(
     const uint8_t* plaintext, size_t pt_len,
-    const uint8_t* recipient_pub, size_t rpub_len);
+    const uint8_t* recipient_pub, size_t rpub_len,
+    CryptoBuffer* out);
 
 /** SealedBox decrypt. */
-CRYPTO_API CryptoBufferResult cipherbird_sealedbox_decrypt(
+CRYPTO_API CryptoStatus cipherbird_sealedbox_decrypt(
     const uint8_t* ciphertext, size_t ct_len,
     const uint8_t* recipient_pub, size_t rpub_len,
-    const uint8_t* recipient_sec, size_t rsec_len);
+    const uint8_t* recipient_sec, size_t rsec_len,
+    CryptoBuffer* out);
 
 /* Vault: 4-layer pipeline (Argon2id, BLAKE2b, XChaCha20, Ed25519) */
 
@@ -855,48 +914,55 @@ CRYPTO_API CryptoBufferResult cipherbird_sealedbox_decrypt(
 
 /** Create a vault from a master key of at least 32 bytes and a kdf_preset
  *  (CIPHERBIRD_KDF_INTERACTIVE, CIPHERBIRD_KDF_SENSITIVE or
- *  CIPHERBIRD_KDF_WITHOUT_ARGON2). Returns NULL for a null or shorter key or
- *  an unknown preset. */
-CRYPTO_API CryptoVaultHandle cipherbird_vault_create(
-    const uint8_t* master_key, size_t mk_len, int kdf_preset);
+ *  CIPHERBIRD_KDF_WITHOUT_ARGON2). CIPHERBIRD_E_ARGUMENT for a null or
+ *  shorter key or an unknown preset. */
+CRYPTO_API CryptoStatus cipherbird_vault_create(
+    const uint8_t* master_key, size_t mk_len, int kdf_preset,
+    CryptoVaultHandle* out);
 
 /** Create a vault from a media entropy handle (file = key) and a kdf_preset
- *  (any CIPHERBIRD_KDF_ value). Returns NULL for an unknown preset. */
-CRYPTO_API CryptoVaultHandle cipherbird_vault_from_entropy(
-    CryptoEntropyHandle entropy, int kdf_preset);
+ *  (any CIPHERBIRD_KDF_ value). CIPHERBIRD_E_ARGUMENT for an unknown preset. */
+CRYPTO_API CryptoStatus cipherbird_vault_from_entropy(
+    CryptoEntropyHandle entropy, int kdf_preset,
+    CryptoVaultHandle* out);
 
 /** Seal plaintext through the vault pipeline. Returns a packet. */
-CRYPTO_API CryptoPacket cipherbird_vault_seal(
+CRYPTO_API CryptoStatus cipherbird_vault_seal(
     CryptoVaultHandle vault,
     const uint8_t* plaintext, size_t pt_len,
-    const char* aad, char** out_error);
+    const char* aad,
+    CryptoPacket* out);
 
 /** Seal with entropy boost (two-factor: master key + media file). */
-CRYPTO_API CryptoPacket cipherbird_vault_seal_boosted(
+CRYPTO_API CryptoStatus cipherbird_vault_seal_boosted(
     CryptoVaultHandle vault,
     const uint8_t* plaintext, size_t pt_len,
-    const char* aad, CryptoEntropyHandle boost, char** out_error);
+    const char* aad, CryptoEntropyHandle boost,
+    CryptoPacket* out);
 
 /** Open a vault packet. */
-CRYPTO_API CryptoBufferResult cipherbird_vault_open(
-    CryptoVaultHandle vault,
-    const CryptoPacket* packet, const char* aad);
-
-/** Open with entropy boost. */
-CRYPTO_API CryptoBufferResult cipherbird_vault_open_boosted(
+CRYPTO_API CryptoStatus cipherbird_vault_open(
     CryptoVaultHandle vault,
     const CryptoPacket* packet, const char* aad,
-    CryptoEntropyHandle boost);
+    CryptoBuffer* out);
+
+/** Open with entropy boost. */
+CRYPTO_API CryptoStatus cipherbird_vault_open_boosted(
+    CryptoVaultHandle vault,
+    const CryptoPacket* packet, const char* aad,
+    CryptoEntropyHandle boost,
+    CryptoBuffer* out);
 
 /** Get the vault's Ed25519 public key. Caller must free the buffer. */
-CRYPTO_API CryptoBufferResult cipherbird_vault_public_key(CryptoVaultHandle vault);
+CRYPTO_API CryptoStatus cipherbird_vault_public_key(CryptoVaultHandle vault, CryptoBuffer* out);
 
 /** Serialise a packet to flat bytes. */
-CRYPTO_API CryptoBufferResult cipherbird_packet_serialise(const CryptoPacket* packet);
+CRYPTO_API CryptoStatus cipherbird_packet_serialise(const CryptoPacket* packet, CryptoBuffer* out);
 
 /** Deserialise flat bytes to a packet. */
-CRYPTO_API CryptoPacket cipherbird_packet_deserialise(
-    const uint8_t* data, size_t len, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_packet_deserialise(
+    const uint8_t* data, size_t len,
+    CryptoPacket* out);
 
 /** Destroy a vault handle. */
 CRYPTO_API void cipherbird_vault_free(CryptoVaultHandle vault);
@@ -904,21 +970,23 @@ CRYPTO_API void cipherbird_vault_free(CryptoVaultHandle vault);
 /* Asymmetric Vault: Alice to Bob authenticated encryption */
 
 /** Generate a full asymmetric key bundle (X25519 + Ed25519). */
-CRYPTO_API CryptoAsymBundle cipherbird_asym_bundle_generate(void);
+CRYPTO_API CryptoStatus cipherbird_asym_bundle_generate(CryptoAsymBundle* out);
 
 /** Seal: sender encrypts for recipient with signature. */
-CRYPTO_API CryptoPacket cipherbird_asym_vault_seal(
+CRYPTO_API CryptoStatus cipherbird_asym_vault_seal(
     const CryptoAsymBundle* sender,
     const uint8_t* recipient_box_pub, size_t rpub_len,
     const uint8_t* plaintext, size_t pt_len,
-    const char* aad, char** out_error);
+    const char* aad,
+    CryptoPacket* out);
 
 /** Open: recipient decrypts and verifies sender's signature. */
-CRYPTO_API CryptoBufferResult cipherbird_asym_vault_open(
+CRYPTO_API CryptoStatus cipherbird_asym_vault_open(
     const CryptoPacket* packet,
     const CryptoAsymBundle* recipient,
     const uint8_t* sender_sign_pub, size_t spub_len,
-    const char* aad);
+    const char* aad,
+    CryptoBuffer* out);
 
 /* Media Entropy: LavaRand-inspired key derivation from files
  *
@@ -931,131 +999,147 @@ CRYPTO_API CryptoBufferResult cipherbird_asym_vault_open(
  * Mixes system entropy, different keys every call.
  * Best for session keys.
  */
-CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file(
-    const char* path, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_entropy_from_file(
+    const char* path,
+    CryptoEntropyHandle* out);
 
 /**
  * Harvest entropy from a file (deterministic mode).
  * Same file always produces same keys, cross-process reproducible.
  * Best for key agreement: "we both have the same photo."
  */
-CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file_deterministic(
-    const char* path, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_entropy_from_file_deterministic(
+    const char* path,
+    CryptoEntropyHandle* out);
 
 /** Harvest with an explicit source policy. deterministic != 0 skips the
  *  system-entropy mix. min_bits_per_byte is the SP 800-90B min-entropy
  *  floor (the default harvest uses 1.0; 0 accepts any file) and
  *  require_rct != 0 refuses a file that fails the repetition-count test.
  *  The adaptive-proportion test is always reported, never required here. */
-CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_file_with_policy(
-    const char* path, int deterministic, double min_bits_per_byte, int require_rct, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_entropy_from_file_with_policy(
+    const char* path, int deterministic, double min_bits_per_byte, int require_rct,
+    CryptoEntropyHandle* out);
 
 /**
  * Harvest entropy from multiple files (LavaRand mode).
  * Combined entropy exceeds any single source.
  */
-CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_files(
-    const char** paths, size_t count, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_entropy_from_files(
+    const char** paths, size_t count,
+    CryptoEntropyHandle* out);
 
 /**
  * Harvest entropy from multiple files (deterministic mode).
  */
-CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_files_deterministic(
-    const char** paths, size_t count, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_entropy_from_files_deterministic(
+    const char** paths, size_t count,
+    CryptoEntropyHandle* out);
 
 /** Get all 6 domain-separated keys at once. */
-CRYPTO_API CryptoDerivedKeys cipherbird_entropy_derive_all(CryptoEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_entropy_derive_all(CryptoEntropyHandle h, CryptoDerivedKeys* out);
 
 /** Get a single 32-byte symmetric key. */
-CRYPTO_API CryptoBufferResult cipherbird_entropy_symmetric_key(CryptoEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_entropy_symmetric_key(CryptoEntropyHandle h, CryptoBuffer* out);
 
 /** Get the 64-byte raw mixed entropy. */
-CRYPTO_API CryptoBufferResult cipherbird_entropy_raw(CryptoEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_entropy_raw(CryptoEntropyHandle h, CryptoBuffer* out);
 
 /** Get the 32-byte entropy boost key (for two-factor vault). */
-CRYPTO_API CryptoBufferResult cipherbird_entropy_boost(CryptoEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_entropy_boost(CryptoEntropyHandle h, CryptoBuffer* out);
 
 /** Get entropy info (file path, size, bits). */
-CRYPTO_API CryptoEntropyInfo cipherbird_entropy_info(CryptoEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_entropy_info(CryptoEntropyHandle h, CryptoEntropyInfo* out);
 
 /** Get a full asymmetric bundle (X25519 + Ed25519) from entropy. */
-CRYPTO_API CryptoAsymBundle cipherbird_entropy_asym_bundle(
-    CryptoEntropyHandle h, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_entropy_asym_bundle(
+    CryptoEntropyHandle h,
+    CryptoAsymBundle* out);
 
 /** Refresh system entropy in-place (for long-lived sessions). */
-CRYPTO_API void cipherbird_entropy_refresh(CryptoEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_entropy_refresh(CryptoEntropyHandle h);
 
 /** Destroy an entropy handle. */
 CRYPTO_API void cipherbird_entropy_free(CryptoEntropyHandle h);
 
 /* Entropy convenience functions (no handle needed) */
 /** One-liner: get a 32-byte key from a file. */
-CRYPTO_API CryptoBufferResult cipherbird_key_from_file(const char* path);
+CRYPTO_API CryptoStatus cipherbird_key_from_file(const char* path, CryptoBuffer* out);
 
 /**
  * One-liner: encrypt plaintext using a file as the key.
  * Uses deterministic mode internally so the same file can decrypt.
  */
-CRYPTO_API CryptoPacket cipherbird_seal_from_file(
-    const char* path, const char* plaintext, const char* aad, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_seal_from_file(
+    const char* path, const char* plaintext, const char* aad,
+    CryptoPacket* out);
 
 /** One-liner: decrypt a packet using a file as the key. */
-CRYPTO_API CryptoBufferResult cipherbird_open_from_file(
-    const char* path, const CryptoPacket* packet, const char* aad);
+CRYPTO_API CryptoStatus cipherbird_open_from_file(
+    const char* path, const CryptoPacket* packet, const char* aad,
+    CryptoBuffer* out);
 
 /* Media entropy on bytes: the key media is read from memory, never from a
  * file, and the same bytes as a file give the same deterministic keys. */
 
 /** cipherbird_entropy_from_file_with_policy over bytes held in memory. */
-CRYPTO_API CryptoEntropyHandle cipherbird_entropy_from_bytes(
+CRYPTO_API CryptoStatus cipherbird_entropy_from_bytes(
     const uint8_t* media, size_t media_len, int deterministic,
-    double min_bits_per_byte, int require_rct, char** out_error);
+    double min_bits_per_byte, int require_rct,
+    CryptoEntropyHandle* out);
 
 /** cipherbird_key_from_file over bytes held in memory. */
-CRYPTO_API CryptoBufferResult cipherbird_key_from_bytes(const uint8_t* media, size_t media_len);
+CRYPTO_API CryptoStatus cipherbird_key_from_bytes(const uint8_t* media, size_t media_len, CryptoBuffer* out);
 
 /** cipherbird_seal_from_file with the key media held in memory. */
-CRYPTO_API CryptoPacket cipherbird_seal_with_bytes(
+CRYPTO_API CryptoStatus cipherbird_seal_with_bytes(
     const uint8_t* media, size_t media_len, const char* plaintext, const char* aad,
-    char** out_error);
+    CryptoPacket* out);
 
 /** cipherbird_open_from_file with the key media held in memory. */
-CRYPTO_API CryptoBufferResult cipherbird_open_with_bytes(
-    const uint8_t* media, size_t media_len, const CryptoPacket* packet, const char* aad);
+CRYPTO_API CryptoStatus cipherbird_open_with_bytes(
+    const uint8_t* media, size_t media_len, const CryptoPacket* packet, const char* aad,
+    CryptoBuffer* out);
 
 /* BLAKE3: fast parallelizable hash (requires libblake3, -DCIPHERBIRD_BLAKE3=ON) */
 
 /** BLAKE3 hash. out_len=0 defaults to 32 bytes. Extendable output. */
-CRYPTO_API CryptoBufferResult cipherbird_blake3(const uint8_t* msg, size_t msg_len,
-                                                size_t out_len);
+CRYPTO_API CryptoStatus cipherbird_blake3(const uint8_t* msg, size_t msg_len,
+                                                size_t out_len,
+                                                CryptoBuffer* out);
 
 /** BLAKE3 keyed MAC. key must be exactly 32 bytes. */
-CRYPTO_API CryptoBufferResult cipherbird_blake3_keyed(const uint8_t* msg, size_t msg_len,
+CRYPTO_API CryptoStatus cipherbird_blake3_keyed(const uint8_t* msg, size_t msg_len,
                                                       const uint8_t* key, size_t key_len,
-                                                      size_t out_len);
+                                                      size_t out_len,
+                                                      CryptoBuffer* out);
 
 /** BLAKE3 key derivation. context is a domain string. */
-CRYPTO_API CryptoBufferResult cipherbird_blake3_derive_key(const char* context,
+CRYPTO_API CryptoStatus cipherbird_blake3_derive_key(const char* context,
                                                            const uint8_t* ikm, size_t ikm_len,
-                                                           size_t out_len);
+                                                           size_t out_len,
+                                                           CryptoBuffer* out);
 
 /** Create an incremental BLAKE3 hasher. Pass key=NULL (key_len ignored) for
- *  plain hashing, or a 32-byte key for keyed (MAC) mode. Returns NULL when
- *  BLAKE3 is not enabled or the key length is wrong. Not thread-safe, one
+ *  plain hashing, or a 32-byte key for keyed (MAC) mode.
+ *  CIPHERBIRD_E_UNAVAILABLE when BLAKE3 is not enabled, CIPHERBIRD_E_ARGUMENT
+ *  when the key length is wrong. Not thread-safe, one
  *  handle per thread. Free with cipherbird_blake3_hasher_free(). */
-CRYPTO_API CryptoBlake3Handle cipherbird_blake3_hasher_create(const uint8_t* key,
-                                                              size_t key_len);
+CRYPTO_API CryptoStatus cipherbird_blake3_hasher_create(const uint8_t* key,
+                                                              size_t key_len,
+                                                              CryptoBlake3Handle* out);
 
-/** Feed bytes into the hasher. Returns 1 on success; 0 on a NULL handle or
- *  after finalize. */
-CRYPTO_API int cipherbird_blake3_hasher_update(CryptoBlake3Handle h,
+/** Feed bytes into the hasher. CIPHERBIRD_E_ARGUMENT on a NULL handle,
+ *  CIPHERBIRD_E_STATE after finalize. */
+CRYPTO_API CryptoStatus cipherbird_blake3_hasher_update(CryptoBlake3Handle h,
                                                const uint8_t* data, size_t len);
 
 /** Produce the digest. out_len=0 defaults to 32 bytes (extendable output).
  *  The handle accepts no further updates but must still be freed. Calling
  *  finalize twice is an error. */
-CRYPTO_API CryptoBufferResult cipherbird_blake3_hasher_finalize(
-    CryptoBlake3Handle h, size_t out_len);
+CRYPTO_API CryptoStatus cipherbird_blake3_hasher_finalize(
+    CryptoBlake3Handle h, size_t out_len,
+    CryptoBuffer* out);
 
 /** Free an incremental hasher. Safe on NULL. */
 CRYPTO_API void cipherbird_blake3_hasher_free(CryptoBlake3Handle h);
@@ -1072,47 +1156,52 @@ CRYPTO_API void cipherbird_blake3_hasher_free(CryptoBlake3Handle h);
 /** Create a Noise XX state. initiator: 1 = initiator, 0 = responder.
  *  static_* is the local X25519 keypair (32-byte public, 32-byte secret;
  *  see cipherbird_x25519_keygen). prologue may be NULL/0, both sides must
- *  use identical bytes. Returns NULL on bad key lengths. Free with
+ *  use identical bytes. CIPHERBIRD_E_ARGUMENT on bad key lengths. Free with
  *  cipherbird_noise_free(). */
-CRYPTO_API CryptoNoiseHandle cipherbird_noise_create(
+CRYPTO_API CryptoStatus cipherbird_noise_create(
     int initiator,
     const uint8_t* static_public, size_t static_public_len,
     const uint8_t* static_secret, size_t static_secret_len,
-    const uint8_t* prologue, size_t prologue_len);
+    const uint8_t* prologue, size_t prologue_len,
+    CryptoNoiseHandle* out);
 
 /** Produce the next handshake message (this side's turn), embedding an
  *  optional payload. */
-CRYPTO_API CryptoBufferResult cipherbird_noise_write_message(
-    CryptoNoiseHandle h, const uint8_t* payload, size_t payload_len);
+CRYPTO_API CryptoStatus cipherbird_noise_write_message(
+    CryptoNoiseHandle h, const uint8_t* payload, size_t payload_len,
+    CryptoBuffer* out);
 
 /** Consume the peer's handshake message; returns its embedded payload. */
-CRYPTO_API CryptoBufferResult cipherbird_noise_read_message(
-    CryptoNoiseHandle h, const uint8_t* message, size_t message_len);
+CRYPTO_API CryptoStatus cipherbird_noise_read_message(
+    CryptoNoiseHandle h, const uint8_t* message, size_t message_len,
+    CryptoBuffer* out);
 
 /** 1 once all three handshake messages are processed. */
 CRYPTO_API int cipherbird_noise_handshake_finished(CryptoNoiseHandle h);
 
 /** The 32-byte handshake hash (channel binding). Valid any time; both
  *  sides agree on it after the handshake completes. */
-CRYPTO_API CryptoBufferResult cipherbird_noise_handshake_hash(CryptoNoiseHandle h);
+CRYPTO_API CryptoStatus cipherbird_noise_handshake_hash(CryptoNoiseHandle h, CryptoBuffer* out);
 
 /** The peer's static X25519 public key learned during the handshake
  *  (32 bytes). Pin/verify it to prevent MITM. Errors before it is known. */
-CRYPTO_API CryptoBufferResult cipherbird_noise_remote_static(CryptoNoiseHandle h);
+CRYPTO_API CryptoStatus cipherbird_noise_remote_static(CryptoNoiseHandle h, CryptoBuffer* out);
 
-/** Derive the transport cipher states (Noise Split). Returns 1 on success,
- *  0 if the handshake is not finished or split was already called. */
-CRYPTO_API int cipherbird_noise_split(CryptoNoiseHandle h);
+/** Derive the transport cipher states (Noise Split). CIPHERBIRD_E_STATE if
+ *  the handshake is not finished or split was already called. */
+CRYPTO_API CryptoStatus cipherbird_noise_split(CryptoNoiseHandle h);
 
 /** Encrypt one transport record (after split). Output = ciphertext|tag. */
-CRYPTO_API CryptoBufferResult cipherbird_noise_encrypt(
+CRYPTO_API CryptoStatus cipherbird_noise_encrypt(
     CryptoNoiseHandle h, const uint8_t* plaintext, size_t pt_len,
-    const uint8_t* ad, size_t ad_len);
+    const uint8_t* ad, size_t ad_len,
+    CryptoBuffer* out);
 
 /** Decrypt one transport record (after split). */
-CRYPTO_API CryptoBufferResult cipherbird_noise_decrypt(
+CRYPTO_API CryptoStatus cipherbird_noise_decrypt(
     CryptoNoiseHandle h, const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* ad, size_t ad_len);
+    const uint8_t* ad, size_t ad_len,
+    CryptoBuffer* out);
 
 /** Decrypt the transport record that was sent at `nonce_counter`, without
  *  advancing the session's own counter.
@@ -1141,10 +1230,11 @@ CRYPTO_API CryptoBufferResult cipherbird_noise_decrypt(
  *  inside the library where it cannot repeat. Opening carries no such
  *  risk, the tag binds the counter, so a record only authenticates
  *  under the counter its sender actually used. */
-CRYPTO_API CryptoBufferResult cipherbird_noise_decrypt_at(
+CRYPTO_API CryptoStatus cipherbird_noise_decrypt_at(
     CryptoNoiseHandle h, uint64_t nonce_counter,
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* ad, size_t ad_len);
+    const uint8_t* ad, size_t ad_len,
+    CryptoBuffer* out);
 
 /** Free a Noise state. Safe on NULL. */
 CRYPTO_API void cipherbird_noise_free(CryptoNoiseHandle h);
@@ -1152,28 +1242,32 @@ CRYPTO_API void cipherbird_noise_free(CryptoNoiseHandle h);
 /* HMAC-SHA256 & HKDF-SHA256 */
 
 /** HMAC-SHA256 compute. Key must be >= 32 bytes. */
-CRYPTO_API CryptoBufferResult cipherbird_hmac_sha256(const uint8_t* msg, size_t msg_len,
-                                                     const uint8_t* key, size_t key_len);
+CRYPTO_API CryptoStatus cipherbird_hmac_sha256(const uint8_t* msg, size_t msg_len,
+                                                     const uint8_t* key, size_t key_len,
+                                                     CryptoBuffer* out);
 
-/** HMAC-SHA256 verify. Returns 1 if valid, 0 if not. */
-CRYPTO_API int cipherbird_hmac_sha256_verify(const uint8_t* msg, size_t msg_len,
+/** HMAC-SHA256 verify: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_hmac_sha256_verify(const uint8_t* msg, size_t msg_len,
                                              const uint8_t* mac, size_t mac_len,
                                              const uint8_t* key, size_t key_len);
 
 /** HKDF-SHA256 extract: PRK = HMAC(salt, IKM). salt may be NULL for default. */
-CRYPTO_API CryptoBufferResult cipherbird_hkdf_extract(const uint8_t* salt, size_t salt_len,
-                                                      const uint8_t* ikm, size_t ikm_len);
+CRYPTO_API CryptoStatus cipherbird_hkdf_extract(const uint8_t* salt, size_t salt_len,
+                                                      const uint8_t* ikm, size_t ikm_len,
+                                                      CryptoBuffer* out);
 
 /** HKDF-SHA256 expand: OKM from PRK + info. */
-CRYPTO_API CryptoBufferResult cipherbird_hkdf_expand(const uint8_t* prk, size_t prk_len,
+CRYPTO_API CryptoStatus cipherbird_hkdf_expand(const uint8_t* prk, size_t prk_len,
                                                      const uint8_t* info, size_t info_len,
-                                                     size_t out_len);
+                                                     size_t out_len,
+                                                     CryptoBuffer* out);
 
 /** HKDF-SHA256 one-shot: extract + expand. */
-CRYPTO_API CryptoBufferResult cipherbird_hkdf_derive(const uint8_t* ikm, size_t ikm_len,
+CRYPTO_API CryptoStatus cipherbird_hkdf_derive(const uint8_t* ikm, size_t ikm_len,
                                                      const uint8_t* salt, size_t salt_len,
                                                      const uint8_t* info, size_t info_len,
-                                                     size_t out_len);
+                                                     size_t out_len,
+                                                     CryptoBuffer* out);
 
 /* Post-Quantum: ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA (FIPS 205)
  * Requires liboqs, -DCIPHERBIRD_PQ=ON */
@@ -1195,16 +1289,18 @@ CRYPTO_API void cipherbird_kem_encaps_free(CryptoKemEncapsResult* r);
 #define CIPHERBIRD_ML_KEM_1024 2
 
 /** ML-KEM keygen at a CIPHERBIRD_ML_KEM_* level. */
-CRYPTO_API CryptoKeyPair cipherbird_ml_kem_keygen(int level);
+CRYPTO_API CryptoStatus cipherbird_ml_kem_keygen(int level, CryptoKeyPair* out);
 
 /** ML-KEM encapsulate. Produces ciphertext + shared_secret. */
-CRYPTO_API CryptoKemEncapsResult cipherbird_ml_kem_encapsulate(
-    const uint8_t* public_key, size_t pk_len, int level, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_ml_kem_encapsulate(
+    const uint8_t* public_key, size_t pk_len, int level,
+    CryptoKemEncapsResult* out);
 
 /** ML-KEM decapsulate. Returns shared_secret (32 bytes). */
-CRYPTO_API CryptoBufferResult cipherbird_ml_kem_decapsulate(
+CRYPTO_API CryptoStatus cipherbird_ml_kem_decapsulate(
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* secret_key, size_t sk_len, int level);
+    const uint8_t* secret_key, size_t sk_len, int level,
+    CryptoBuffer* out);
 
 /* Hybrid KEM (X25519 + ML-KEM-768)
  *   One shared secret from both a classical (X25519) and a post-quantum
@@ -1213,16 +1309,18 @@ CRYPTO_API CryptoBufferResult cipherbird_ml_kem_decapsulate(
  *   the pairing is fixed to NIST L3. NOT wire-compatible with TLS/X-Wing. */
 
 /** Hybrid KEM keygen: returns public_key/secret_key (concatenated layout). */
-CRYPTO_API CryptoKeyPair cipherbird_hybrid_kem_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_hybrid_kem_keygen(CryptoKeyPair* out);
 
 /** Hybrid KEM encapsulate. Produces ciphertext + 32-byte shared_secret. */
-CRYPTO_API CryptoKemEncapsResult cipherbird_hybrid_kem_encapsulate(
-    const uint8_t* public_key, size_t pk_len, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_hybrid_kem_encapsulate(
+    const uint8_t* public_key, size_t pk_len,
+    CryptoKemEncapsResult* out);
 
 /** Hybrid KEM decapsulate. Returns shared_secret (32 bytes). */
-CRYPTO_API CryptoBufferResult cipherbird_hybrid_kem_decapsulate(
+CRYPTO_API CryptoStatus cipherbird_hybrid_kem_decapsulate(
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* secret_key, size_t sk_len);
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
 
 /* Hybrid KEM (X25519 + sntrup761)
  *   A SECOND hybrid, using Streamlined NTRU Prime 761 (a different lattice
@@ -1231,16 +1329,18 @@ CRYPTO_API CryptoBufferResult cipherbird_hybrid_kem_decapsulate(
  *   with OpenSSH's sntrup761x25519-sha512. */
 
 /** sntrup761 hybrid keygen: returns public_key/secret_key (concatenated layout). */
-CRYPTO_API CryptoKeyPair cipherbird_sntrup_x25519_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_sntrup_x25519_keygen(CryptoKeyPair* out);
 
 /** sntrup761 hybrid encapsulate. Produces ciphertext + 32-byte shared_secret. */
-CRYPTO_API CryptoKemEncapsResult cipherbird_sntrup_x25519_encapsulate(
-    const uint8_t* public_key, size_t pk_len, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_sntrup_x25519_encapsulate(
+    const uint8_t* public_key, size_t pk_len,
+    CryptoKemEncapsResult* out);
 
 /** sntrup761 hybrid decapsulate. Returns shared_secret (32 bytes). */
-CRYPTO_API CryptoBufferResult cipherbird_sntrup_x25519_decapsulate(
+CRYPTO_API CryptoStatus cipherbird_sntrup_x25519_decapsulate(
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* secret_key, size_t sk_len);
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
 
 /* Session: PQ forward-secret ratchet (hybrid KEM Double Ratchet)
  *   A live channel with forward secrecy + post-compromise security, all
@@ -1252,29 +1352,33 @@ CRYPTO_API CryptoBufferResult cipherbird_sntrup_x25519_decapsulate(
 typedef struct cipherbird_session_s* CryptoSession;
 
 /** Responder: generate a prekey (hybrid-KEM keypair). Publish public_key. */
-CRYPTO_API CryptoKeyPair cipherbird_session_generate_prekey(void);
+CRYPTO_API CryptoStatus cipherbird_session_generate_prekey(CryptoKeyPair* out);
 
 /** Initiator: start a session to responder_prekey_public. The returned handle's
  *  cipherbird_session_handshake() is the message to send to the responder. */
-CRYPTO_API CryptoSession cipherbird_session_initiate(
-    const uint8_t* responder_prekey_public, size_t pk_len, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_session_initiate(
+    const uint8_t* responder_prekey_public, size_t pk_len,
+    CryptoSession* out);
 
 /** The handshake message an initiator session must send (empty on a responder). */
-CRYPTO_API CryptoBufferResult cipherbird_session_handshake(CryptoSession h);
+CRYPTO_API CryptoStatus cipherbird_session_handshake(CryptoSession h, CryptoBuffer* out);
 
 /** Responder: accept an incoming handshake with your prekey (public + secret). */
-CRYPTO_API CryptoSession cipherbird_session_accept(
+CRYPTO_API CryptoStatus cipherbird_session_accept(
     const uint8_t* handshake, size_t hs_len,
     const uint8_t* prekey_public, size_t pk_len,
-    const uint8_t* prekey_secret, size_t sk_len, char** out_error);
+    const uint8_t* prekey_secret, size_t sk_len,
+    CryptoSession* out);
 
 /** Encrypt the next outgoing message (advances the sending ratchet). */
-CRYPTO_API CryptoBufferResult cipherbird_session_encrypt(
-    CryptoSession h, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len);
+CRYPTO_API CryptoStatus cipherbird_session_encrypt(
+    CryptoSession h, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Decrypt an incoming message (handles ratchet turns + out-of-order; transactional). */
-CRYPTO_API CryptoBufferResult cipherbird_session_decrypt(
-    CryptoSession h, const uint8_t* msg, size_t msg_len, const uint8_t* aad, size_t aad_len);
+CRYPTO_API CryptoStatus cipherbird_session_decrypt(
+    CryptoSession h, const uint8_t* msg, size_t msg_len, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 
 /** Free a session handle. */
 CRYPTO_API void cipherbird_session_free(CryptoSession h);
@@ -1287,26 +1391,28 @@ CRYPTO_API void cipherbird_session_free(CryptoSession h);
 #define CIPHERBIRD_ML_DSA_87 2
 
 /** ML-DSA keygen at a CIPHERBIRD_ML_DSA_* level. */
-CRYPTO_API CryptoKeyPair cipherbird_ml_dsa_keygen(int level);
+CRYPTO_API CryptoStatus cipherbird_ml_dsa_keygen(int level, CryptoKeyPair* out);
 
 /** ML-DSA sign. Returns detached signature. */
-CRYPTO_API CryptoBufferResult cipherbird_ml_dsa_sign(
+CRYPTO_API CryptoStatus cipherbird_ml_dsa_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len, int level);
+    const uint8_t* secret_key, size_t sk_len, int level,
+    CryptoBuffer* out);
 
-/** ML-DSA verify. Returns 1 if valid, 0 if not. */
-CRYPTO_API int cipherbird_ml_dsa_verify(
+/** ML-DSA verify: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_ml_dsa_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len, int level);
 
 /* Hybrid signature (Ed25519 + ML-DSA-65)
  *   Both must verify. Keys/sig concatenated: ed25519_part || ml_dsa_part. */
-CRYPTO_API CryptoKeyPair cipherbird_hybrid_sig_keygen(void);
-CRYPTO_API CryptoBufferResult cipherbird_hybrid_sig_sign(
+CRYPTO_API CryptoStatus cipherbird_hybrid_sig_keygen(CryptoKeyPair* out);
+CRYPTO_API CryptoStatus cipherbird_hybrid_sig_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len);
-CRYPTO_API int cipherbird_hybrid_sig_verify(
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_hybrid_sig_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len);
@@ -1325,15 +1431,16 @@ CRYPTO_API int cipherbird_hybrid_sig_verify(
 #define CIPHERBIRD_SLH_DSA_SHAKE 1
 
 /** SLH-DSA keygen at a CIPHERBIRD_SLH_DSA_* level and hash family. */
-CRYPTO_API CryptoKeyPair cipherbird_slh_dsa_keygen(int level, int hash_family);
+CRYPTO_API CryptoStatus cipherbird_slh_dsa_keygen(int level, int hash_family, CryptoKeyPair* out);
 
 /** SLH-DSA sign. Returns signature. */
-CRYPTO_API CryptoBufferResult cipherbird_slh_dsa_sign(
+CRYPTO_API CryptoStatus cipherbird_slh_dsa_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len, int level, int hash_family);
+    const uint8_t* secret_key, size_t sk_len, int level, int hash_family,
+    CryptoBuffer* out);
 
-/** SLH-DSA verify. Returns 1 if valid, 0 if not. */
-CRYPTO_API int cipherbird_slh_dsa_verify(
+/** SLH-DSA verify: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_slh_dsa_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len, int level, int hash_family);
@@ -1341,30 +1448,31 @@ CRYPTO_API int cipherbird_slh_dsa_verify(
 /* BLS12-381: Aggregate signatures (requires blst, -DCIPHERBIRD_BLS=ON) */
 
 /** BLS keygen (random). sk=32B, pk=48B. */
-CRYPTO_API CryptoKeyPair cipherbird_bls_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_bls_keygen(CryptoKeyPair* out);
 
 /** BLS keygen from IKM (deterministic). ikm must be >= 32 bytes. A shorter or
- *  null ikm returns an empty pair (both buffers NULL, length 0) with no error
- *  text; callers must check the lengths. */
-CRYPTO_API CryptoKeyPair cipherbird_bls_keygen_from_ikm(const uint8_t* ikm, size_t ikm_len);
+ *  null ikm is CIPHERBIRD_E_ARGUMENT and leaves *out zeroed. */
+CRYPTO_API CryptoStatus cipherbird_bls_keygen_from_ikm(const uint8_t* ikm, size_t ikm_len, CryptoKeyPair* out);
 
 /** BLS sign. Returns 96-byte compressed G2 signature. */
-CRYPTO_API CryptoBufferResult cipherbird_bls_sign(
+CRYPTO_API CryptoStatus cipherbird_bls_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len);
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
 
-/** BLS verify. Returns 1 if valid, 0 if not. */
-CRYPTO_API int cipherbird_bls_verify(
+/** BLS verify: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_bls_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len);
 
 /** BLS aggregate N signatures into 1. sigs = array of 96-byte signatures. */
-CRYPTO_API CryptoBufferResult cipherbird_bls_aggregate(
-    const uint8_t* const* sigs, const size_t* sig_lens, size_t count);
+CRYPTO_API CryptoStatus cipherbird_bls_aggregate(
+    const uint8_t* const* sigs, const size_t* sig_lens, size_t count,
+    CryptoBuffer* out);
 
 /** BLS aggregate verify. msgs/pks = arrays of messages/public keys. */
-CRYPTO_API int cipherbird_bls_aggregate_verify(
+CRYPTO_API CryptoStatus cipherbird_bls_aggregate_verify(
     const uint8_t* const* msgs, const size_t* msg_lens,
     const uint8_t* const* pks,  const size_t* pk_lens,
     size_t count,
@@ -1385,7 +1493,6 @@ typedef struct {
     CryptoBuffer secret_shares;     /**< count * 32 B, secret scalars sk_i */
     CryptoBuffer public_shares;     /**< count * 32 B, points PK_i (verify_share) */
     size_t       count;             /**< number of participants (n) */
-    char*        error;             /**< heap-allocated; NULL on success */
 } CryptoFrostKeyGen;
 
 /** Free a CryptoFrostKeyGen (zeroises secret shares). */
@@ -1397,27 +1504,28 @@ typedef struct {
     CryptoBuffer binding_nonce;   /**< 32 B secret scalar */
     CryptoBuffer hiding_commit;   /**< 32 B point (share to coordinator) */
     CryptoBuffer binding_commit;  /**< 32 B point (share to coordinator) */
-    char*        error;           /**< heap-allocated; NULL on success */
 } CryptoFrostCommit;
 
 /** Free a CryptoFrostCommit (zeroises nonces). */
 CRYPTO_API void cipherbird_frost_commit_free(CryptoFrostCommit* c);
 
 /** keygen(n,t): split a random group key into n shares, any t of which sign. */
-CRYPTO_API CryptoFrostKeyGen cipherbird_frost_keygen(uint16_t n, uint16_t t);
+CRYPTO_API CryptoStatus cipherbird_frost_keygen(uint16_t n, uint16_t t, CryptoFrostKeyGen* out);
 
 /** Round 1: fresh random nonce pair + public commitment for a share. */
-CRYPTO_API CryptoFrostCommit cipherbird_frost_commit(
-    const uint8_t* share_secret, size_t sk_len, uint16_t identifier);
+CRYPTO_API CryptoStatus cipherbird_frost_commit(
+    const uint8_t* share_secret, size_t sk_len, uint16_t identifier,
+    CryptoFrostCommit* out);
 
 /** Deterministic round-1 commit from caller-supplied nonces (test vectors). */
-CRYPTO_API CryptoFrostCommit cipherbird_frost_commit_with_nonces(
+CRYPTO_API CryptoStatus cipherbird_frost_commit_with_nonces(
     uint16_t identifier,
     const uint8_t* hiding_nonce, size_t hn_len,
-    const uint8_t* binding_nonce, size_t bn_len);
+    const uint8_t* binding_nonce, size_t bn_len,
+    CryptoFrostCommit* out);
 
 /** Round 2: this participant's 32-byte signature share. */
-CRYPTO_API CryptoBufferResult cipherbird_frost_sign(
+CRYPTO_API CryptoStatus cipherbird_frost_sign(
     uint16_t identifier,
     const uint8_t* share_secret, size_t sk_len,
     const uint8_t* group_public_key, size_t gpk_len,
@@ -1427,26 +1535,28 @@ CRYPTO_API CryptoBufferResult cipherbird_frost_sign(
     const uint16_t* ids,
     const uint8_t* hiding_commits,
     const uint8_t* binding_commits,
-    size_t count);
+    size_t count,
+    CryptoBuffer* out);
 
 /** Aggregate `count` signature shares into one 64-byte Ed25519 signature. */
-CRYPTO_API CryptoBufferResult cipherbird_frost_aggregate(
+CRYPTO_API CryptoStatus cipherbird_frost_aggregate(
     const uint8_t* group_public_key, size_t gpk_len,
     const uint8_t* msg, size_t msg_len,
     const uint16_t* ids,
     const uint8_t* hiding_commits,
     const uint8_t* binding_commits,
     size_t count,
-    const uint8_t* sig_shares /* count * 32 B */);
+    const uint8_t* sig_shares /* count * 32 B */,
+    CryptoBuffer* out);
 
-/** Verify an aggregate signature with standard Ed25519. Returns 1/0. */
-CRYPTO_API int cipherbird_frost_verify(
+/** Verify an aggregate signature with standard Ed25519: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_frost_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* group_public_key, size_t gpk_len);
 
-/** Verify one participant's signature share. Returns 1 valid, 0 invalid. */
-CRYPTO_API int cipherbird_frost_verify_share(
+/** Verify one participant's signature share: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_frost_verify_share(
     uint16_t identifier,
     const uint8_t* public_share, size_t ps_len,
     const uint8_t* sig_share, size_t ss_len,
@@ -1487,25 +1597,26 @@ CRYPTO_API int cipherbird_frost_verify_share(
 typedef struct cipherbird_hpke_context_s* CryptoHpkeContext;
 
 /** Random X25519 key pair (pk 32 B, sk 32 B) for HPKE. */
-CRYPTO_API CryptoKeyPair cipherbird_hpke_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_hpke_keygen(CryptoKeyPair* out);
 
 /** Deterministic DHKEM(X25519).DeriveKeyPair from input keying material. */
-CRYPTO_API CryptoKeyPair cipherbird_hpke_derive_keypair(const uint8_t* ikm, size_t ikm_len);
+CRYPTO_API CryptoStatus cipherbird_hpke_derive_keypair(const uint8_t* ikm, size_t ikm_len, CryptoKeyPair* out);
 
 /** Sender setup. On success returns a context handle and writes the KEM
- *  encapsulation to *out_enc (free with cipherbird_buffer_free). On failure
- *  returns NULL and sets *out_error (free with cipherbird_str_free). */
-CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_s(
+ *  encapsulation to *out_enc (free with cipherbird_buffer_free) and the
+ *  context to *out. */
+CRYPTO_API CryptoStatus cipherbird_hpke_setup_s(
     int kdf, int aead, int mode,
     const uint8_t* pkR, size_t pkR_len,
     const uint8_t* info, size_t info_len,
     const uint8_t* psk, size_t psk_len,
     const uint8_t* psk_id, size_t psk_id_len,
     const uint8_t* skS, size_t skS_len,
-    CryptoBuffer* out_enc, char** out_error);
+    CryptoBuffer* out_enc,
+    CryptoHpkeContext* out);
 
-/** Receiver setup. Returns a context handle, or NULL + *out_error on failure. */
-CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r(
+/** Receiver setup: the context handle in *out. */
+CRYPTO_API CryptoStatus cipherbird_hpke_setup_r(
     int kdf, int aead, int mode,
     const uint8_t* enc, size_t enc_len,
     const uint8_t* skR, size_t skR_len,
@@ -1513,19 +1624,22 @@ CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r(
     const uint8_t* psk, size_t psk_len,
     const uint8_t* psk_id, size_t psk_id_len,
     const uint8_t* pkS, size_t pkS_len,
-    char** out_error);
+    CryptoHpkeContext* out);
 
 /** Sender: AEAD-seal the next message (advances the context sequence). */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_seal(
-    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* pt, size_t pt_len);
+CRYPTO_API CryptoStatus cipherbird_hpke_seal(
+    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* pt, size_t pt_len,
+    CryptoBuffer* out);
 
 /** Receiver: AEAD-open the next message (advances the context sequence). */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_open(
-    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* ct, size_t ct_len);
+CRYPTO_API CryptoStatus cipherbird_hpke_open(
+    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* ct, size_t ct_len,
+    CryptoBuffer* out);
 
 /** Derive a `length`-byte secret bound to this context (RFC 9180 section 5.3). */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_export(
-    CryptoHpkeContext h, const uint8_t* exporter_context, size_t ctx_len, size_t length);
+CRYPTO_API CryptoStatus cipherbird_hpke_export(
+    CryptoHpkeContext h, const uint8_t* exporter_context, size_t ctx_len, size_t length,
+    CryptoBuffer* out);
 
 /** Release an HPKE context (zeroises its key material). */
 CRYPTO_API void cipherbird_hpke_context_free(CryptoHpkeContext h);
@@ -1536,23 +1650,25 @@ CRYPTO_API void cipherbird_hpke_context_free(CryptoHpkeContext h);
  * anyone can verify with the public key. libsodium only, no build guard. */
 
 /** Fresh Ed25519-style key pair (pk 32 B, sk = 32-byte seed). */
-CRYPTO_API CryptoKeyPair cipherbird_ecvrf_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_ecvrf_keygen(CryptoKeyPair* out);
 
 /** Derive the public key Y = x*B from a 32-byte secret seed. */
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_public_key(const uint8_t* sk, size_t sk_len);
+CRYPTO_API CryptoStatus cipherbird_ecvrf_public_key(const uint8_t* sk, size_t sk_len, CryptoBuffer* out);
 
 /** Prove: returns the 80-byte proof pi for (sk, alpha). */
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_prove(
-    const uint8_t* sk, size_t sk_len, const uint8_t* alpha, size_t alpha_len);
+CRYPTO_API CryptoStatus cipherbird_ecvrf_prove(
+    const uint8_t* sk, size_t sk_len, const uint8_t* alpha, size_t alpha_len,
+    CryptoBuffer* out);
 
 /** proof_to_hash: returns the 64-byte VRF output beta for a proof. */
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_proof_to_hash(const uint8_t* pi, size_t pi_len);
+CRYPTO_API CryptoStatus cipherbird_ecvrf_proof_to_hash(const uint8_t* pi, size_t pi_len, CryptoBuffer* out);
 
-/** Verify: returns the 64-byte beta on success, or an error if the proof is
- *  invalid (check .error). */
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_verify(
+/** Verify: the 64-byte beta in *out when the proof is valid,
+ *  CIPHERBIRD_E_VERIFY when it is not. */
+CRYPTO_API CryptoStatus cipherbird_ecvrf_verify(
     const uint8_t* pk, size_t pk_len, const uint8_t* alpha, size_t alpha_len,
-    const uint8_t* pi, size_t pi_len);
+    const uint8_t* pi, size_t pi_len,
+    CryptoBuffer* out);
 
 /* BBS Signatures: multi-message signatures + zero-knowledge selective
  *   disclosure (draft-irtf-cfrg-bbs-signatures, BLS12-381-SHA-256).
@@ -1564,21 +1680,23 @@ CRYPTO_API CryptoBufferResult cipherbird_ecvrf_verify(
  *   into the message vector (0-based). Sizes: sk 32 B, pk 96 B, signature 80 B. */
 
 /** BBS KeyGen from key material (>= 32 B) + optional key info. pk 96 B, sk 32 B.
- *  Returns an empty key pair (data=NULL) on failure. */
-CRYPTO_API CryptoKeyPair cipherbird_bbs_keygen(
-    const uint8_t* key_material, size_t km_len, const uint8_t* key_info, size_t ki_len);
+ *  On failure *out stays zeroed. */
+CRYPTO_API CryptoStatus cipherbird_bbs_keygen(
+    const uint8_t* key_material, size_t km_len, const uint8_t* key_info, size_t ki_len,
+    CryptoKeyPair* out);
 
 /** Derive the 96-byte public key from a 32-byte secret key. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_sk_to_pk(const uint8_t* sk, size_t sk_len);
+CRYPTO_API CryptoStatus cipherbird_bbs_sk_to_pk(const uint8_t* sk, size_t sk_len, CryptoBuffer* out);
 
 /** Sign a vector of messages into an 80-byte signature. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_sign(
+CRYPTO_API CryptoStatus cipherbird_bbs_sign(
     const uint8_t* sk, size_t sk_len, const uint8_t* pk, size_t pk_len,
     const uint8_t* header, size_t header_len,
-    const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count);
+    const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count,
+    CryptoBuffer* out);
 
-/** Verify a signature over a vector of messages. Returns 1 valid, 0 invalid. */
-CRYPTO_API int cipherbird_bbs_verify(
+/** Verify a signature over a vector of messages: CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_bbs_verify(
     const uint8_t* pk, size_t pk_len, const uint8_t* signature, size_t sig_len,
     const uint8_t* header, size_t header_len,
     const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count);
@@ -1587,15 +1705,16 @@ CRYPTO_API int cipherbird_bbs_verify(
  *  `disclosed_indexes` (uint64, 0-based) selects which to reveal. An index
  *  out of range, a repeated index or a signature that does not decode is an
  *  error. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_proof_gen(
+CRYPTO_API CryptoStatus cipherbird_bbs_proof_gen(
     const uint8_t* pk, size_t pk_len, const uint8_t* signature, size_t sig_len,
     const uint8_t* header, size_t header_len, const uint8_t* ph, size_t ph_len,
     const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count,
-    const uint64_t* disclosed_indexes, size_t disclosed_count);
+    const uint64_t* disclosed_indexes, size_t disclosed_count,
+    CryptoBuffer* out);
 
 /** Verify a selective-disclosure proof. `disclosed_msgs` are the revealed
- *  messages, aligned with `disclosed_indexes`. Returns 1 valid, 0 invalid. */
-CRYPTO_API int cipherbird_bbs_proof_verify(
+ *  messages, aligned with `disclosed_indexes`. CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_bbs_proof_verify(
     const uint8_t* pk, size_t pk_len, const uint8_t* proof, size_t proof_len,
     const uint8_t* header, size_t header_len, const uint8_t* ph, size_t ph_len,
     const uint8_t* const* disclosed_msgs, const size_t* disclosed_lens, size_t disclosed_count,
@@ -1605,39 +1724,43 @@ CRYPTO_API int cipherbird_bbs_proof_verify(
  * draft-irtf-cfrg-bbs-per-verifier-linkability-02 (coupled with blind issuance).
  * Pseudonym-suite api_id is applied internally. Scalars (prover_nyms,
  * nym_secrets, secret_prover_blind, signer_nym_entropy) are 32-byte big-endian.
- * All require blst; without it the buffer fns return an error and verify returns 0. */
+ * All require blst; without it every call returns CIPHERBIRD_E_UNAVAILABLE. */
 
 /** Holder: commit to committed_messages + prover_nyms (scalars the issuer must
  *  not learn). Returns commitment_with_proof; secret_prover_blind (32 B) via the
  *  out-param, the holder keeps it to finalize/prove later. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_commit_with_nym(
+CRYPTO_API CryptoStatus cipherbird_bbs_commit_with_nym(
     const uint8_t* const* committed_msgs, const size_t* committed_lens, size_t committed_count,
     const uint8_t* const* prover_nyms, const size_t* nym_lens, size_t nym_count,
-    CryptoBuffer* secret_prover_blind);
+    CryptoBuffer* secret_prover_blind,
+    CryptoBuffer* out);
 
 /** Issuer: blind-sign over the commitment + own messages, adding
  *  signer_nym_entropy to the last nym slot. Returns an 80-byte signature.
  *  The commitment's proof of knowledge is verified first; a malformed or
  *  forged commitment, a key of the wrong size or entropy that is not 32 bytes
  *  returns an error and signs nothing. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_blind_sign_with_nym(
+CRYPTO_API CryptoStatus cipherbird_bbs_blind_sign_with_nym(
     const uint8_t* sk, size_t sk_len, const uint8_t* pk, size_t pk_len,
     const uint8_t* commitment_with_proof, size_t commit_len,
     const uint8_t* header, size_t header_len,
     const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count,
-    const uint8_t* signer_nym_entropy, size_t entropy_len, uint64_t length_nym_vector);
+    const uint8_t* signer_nym_entropy, size_t entropy_len, uint64_t length_nym_vector,
+    CryptoBuffer* out);
 
 /** Holder: nym_secrets = prover_nyms with the last element += signer_nym_entropy.
  *  Returns the concatenated 32-byte scalars. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_finalize_nym_secrets(
+CRYPTO_API CryptoStatus cipherbird_bbs_finalize_nym_secrets(
     const uint8_t* const* prover_nyms, const size_t* nym_lens, size_t nym_count,
-    const uint8_t* signer_nym_entropy, size_t entropy_len);
+    const uint8_t* signer_nym_entropy, size_t entropy_len,
+    CryptoBuffer* out);
 
 /** Deterministic pseudonym for a context from the nym_secrets. Returns a
  *  compressed G1 point (48 B). */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_calculate_pseudonym(
+CRYPTO_API CryptoStatus cipherbird_bbs_calculate_pseudonym(
     const uint8_t* context_id, size_t ctx_len,
-    const uint8_t* const* nym_secrets, const size_t* nym_lens, size_t nym_count);
+    const uint8_t* const* nym_secrets, const size_t* nym_lens, size_t nym_count,
+    CryptoBuffer* out);
 
 /** Holder: generate a pseudonym-bound selective-disclosure proof. Returns the
  *  proof; the pseudonym (48 B) via the out-param. disclosed_*_indexes select the
@@ -1645,7 +1768,7 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_calculate_pseudonym(
  *  The secret prover blind and every nym secret must be 32 bytes, at least one
  *  nym secret is required, and an index out of range, a repeated index or a
  *  signature that does not decode is an error. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_proof_gen_with_pseudonym(
+CRYPTO_API CryptoStatus cipherbird_bbs_proof_gen_with_pseudonym(
     const uint8_t* pk, size_t pk_len, const uint8_t* signature, size_t sig_len,
     const uint8_t* header, size_t header_len, const uint8_t* ph, size_t ph_len,
     const uint8_t* context_id, size_t ctx_len,
@@ -1655,12 +1778,13 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_proof_gen_with_pseudonym(
     const uint8_t* const* nym_secrets, const size_t* nym_lens, size_t nym_count,
     const uint64_t* disclosed_signer_indexes, size_t disclosed_signer_count,
     const uint64_t* disclosed_committed_indexes, size_t disclosed_committed_count,
-    CryptoBuffer* pseudonym_out);
+    CryptoBuffer* pseudonym_out,
+    CryptoBuffer* out);
 
 /** Verifier: check a pseudonym-bound proof. `disclosed_msgs`/`disclosed_indexes`
  *  are the COMBINED signer+committed disclosures (committed index j passed as
- *  j + L + 1). Returns 1 valid, 0 invalid. */
-CRYPTO_API int cipherbird_bbs_proof_verify_with_pseudonym(
+ *  j + L + 1). CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_bbs_proof_verify_with_pseudonym(
     const uint8_t* pk, size_t pk_len, const uint8_t* proof, size_t proof_len,
     const uint8_t* header, size_t header_len, const uint8_t* ph, size_t ph_len,
     const uint8_t* context_id, size_t ctx_len, const uint8_t* pseudonym, size_t nym_len,
@@ -1677,23 +1801,25 @@ CRYPTO_API int cipherbird_bbs_proof_verify_with_pseudonym(
 
 /* Commit to committed_msgs, giving commitment_with_proof (return value) +
  * secret_prover_blind (out-param, 32 bytes). */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_blind_commit(
+CRYPTO_API CryptoStatus cipherbird_bbs_blind_commit(
     const uint8_t* const* committed_msgs, const size_t* committed_lens, size_t committed_count,
-    CryptoBuffer* secret_prover_blind);
+    CryptoBuffer* secret_prover_blind,
+    CryptoBuffer* out);
 
 /* Blind-sign over the commitment_with_proof + signer messages, giving an 80-byte
  * signature. No pseudonym / nym entropy. The commitment's proof of knowledge
  * is verified first; a malformed or forged commitment, or a key of the wrong
  * size, returns an error and signs nothing. */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_blind_sign(
+CRYPTO_API CryptoStatus cipherbird_bbs_blind_sign(
     const uint8_t* sk, size_t sk_len, const uint8_t* pk, size_t pk_len,
     const uint8_t* commitment_with_proof, size_t commit_len,
     const uint8_t* header, size_t header_len,
-    const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count);
+    const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count,
+    CryptoBuffer* out);
 
 /* Verify a blind signature over signer messages + committed_msgs using the
- * secret_prover_blind. Returns 1 (VALID) / 0 (INVALID). */
-CRYPTO_API int cipherbird_bbs_verify_blind_sign(
+ * secret_prover_blind. CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not. */
+CRYPTO_API CryptoStatus cipherbird_bbs_verify_blind_sign(
     const uint8_t* pk, size_t pk_len, const uint8_t* signature, size_t sig_len,
     const uint8_t* header, size_t header_len,
     const uint8_t* const* msgs, const size_t* msg_lens, size_t msg_count,
@@ -1705,16 +1831,17 @@ CRYPTO_API int cipherbird_bbs_verify_blind_sign(
  * order r, feed them directly as prover_nyms / signer_nym_entropy / nym_secrets
  * (a raw 32-byte value exceeds r ~55% of the time and silently breaks the
  * round-trip). Same conventions as the rest of cipherbird_bbs_*: malloc'd, freed
- * via cipherbird_buffer_free, error string on failure, require blst. */
+ * via cipherbird_buffer_free, status on failure, require blst. */
 
 /* Deterministically map (msg, dst) to a canonical scalar in [0, r): the BBS
  * hash_to_scalar primitive. Suitable for a stable per-holder nym seed
  * (nym_seed = hash_to_scalar(member_secret, dst)). */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_hash_to_scalar(
-    const uint8_t* msg, size_t msg_len, const uint8_t* dst, size_t dst_len);
+CRYPTO_API CryptoStatus cipherbird_bbs_hash_to_scalar(
+    const uint8_t* msg, size_t msg_len, const uint8_t* dst, size_t dst_len,
+    CryptoBuffer* out);
 
 /* A fresh cryptographically-random canonical scalar in [0, r). */
-CRYPTO_API CryptoBufferResult cipherbird_bbs_random_scalar(void);
+CRYPTO_API CryptoStatus cipherbird_bbs_random_scalar(CryptoBuffer* out);
 
 /* OPRF: Oblivious Pseudorandom Function (RFC 9497, ristretto255-SHA-512) A
  * two-party PRF: the client blinds its input, the server evaluates under its
@@ -1722,39 +1849,43 @@ CRYPTO_API CryptoBufferResult cipherbird_bbs_random_scalar(void);
  * Building block for Privacy Pass, PSI, password hardening, OPAQUE.
  * Elements/scalars are 32 B; the PRF output is 64 B. libsodium only. */
 
-/** OPRF key pair from a seed (+ optional info). pk 32 B, sk 32 B. Empty on error. */
-CRYPTO_API CryptoKeyPair cipherbird_oprf_derive_keypair(
-    const uint8_t* seed, size_t seed_len, const uint8_t* info, size_t info_len);
+/** OPRF key pair from a seed (+ optional info). pk 32 B, sk 32 B. */
+CRYPTO_API CryptoStatus cipherbird_oprf_derive_keypair(
+    const uint8_t* seed, size_t seed_len, const uint8_t* info, size_t info_len,
+    CryptoKeyPair* out);
 
 /** Client Blind output: the secret blind + the blinded element to send. */
 typedef struct {
     CryptoBuffer blind;            /**< 32 B secret scalar (keep for finalize) */
     CryptoBuffer blinded_element;  /**< 32 B, send to the server */
-    char*        error;            /**< heap-allocated; NULL on success */
 } CryptoOprfBlind;
 
 /** Free a CryptoOprfBlind (zeroises the blind). */
 CRYPTO_API void cipherbird_oprf_blind_free(CryptoOprfBlind* b);
 
 /** Client: blind an input with a fresh random scalar. */
-CRYPTO_API CryptoOprfBlind cipherbird_oprf_blind(const uint8_t* input, size_t input_len);
+CRYPTO_API CryptoStatus cipherbird_oprf_blind(const uint8_t* input, size_t input_len, CryptoOprfBlind* out);
 
 /** Deterministic blind with a caller-supplied 32-byte scalar (test vectors). */
-CRYPTO_API CryptoOprfBlind cipherbird_oprf_blind_with_scalar(
-    const uint8_t* input, size_t input_len, const uint8_t* blind, size_t blind_len);
+CRYPTO_API CryptoStatus cipherbird_oprf_blind_with_scalar(
+    const uint8_t* input, size_t input_len, const uint8_t* blind, size_t blind_len,
+    CryptoOprfBlind* out);
 
 /** Server: evaluate a blinded element under the secret key, giving the evaluated element. */
-CRYPTO_API CryptoBufferResult cipherbird_oprf_blind_evaluate(
-    const uint8_t* sk, size_t sk_len, const uint8_t* blinded_element, size_t be_len);
+CRYPTO_API CryptoStatus cipherbird_oprf_blind_evaluate(
+    const uint8_t* sk, size_t sk_len, const uint8_t* blinded_element, size_t be_len,
+    CryptoBuffer* out);
 
 /** Client: unblind the evaluated element into the 64-byte PRF output. */
-CRYPTO_API CryptoBufferResult cipherbird_oprf_finalize(
+CRYPTO_API CryptoStatus cipherbird_oprf_finalize(
     const uint8_t* input, size_t input_len, const uint8_t* blind, size_t blind_len,
-    const uint8_t* evaluated_element, size_t ee_len);
+    const uint8_t* evaluated_element, size_t ee_len,
+    CryptoBuffer* out);
 
 /** Server one-shot: compute the PRF output directly from the key + input. */
-CRYPTO_API CryptoBufferResult cipherbird_oprf_evaluate(
-    const uint8_t* sk, size_t sk_len, const uint8_t* input, size_t input_len);
+CRYPTO_API CryptoStatus cipherbird_oprf_evaluate(
+    const uint8_t* sk, size_t sk_len, const uint8_t* input, size_t input_len,
+    CryptoBuffer* out);
 
 /* OPAQUE: asymmetric PAKE (draft-irtf-cfrg-opaque, OPAQUE-3DH,
  * ristretto255-SHA-512). A client and server agree on a session key from a
@@ -1766,7 +1897,6 @@ CRYPTO_API CryptoBufferResult cipherbird_oprf_evaluate(
 typedef struct {
     CryptoBuffer record;      /**< 192 B, store on the server */
     CryptoBuffer export_key;  /**< 64 B, client-side derived key */
-    char*        error;
 } CryptoOpaqueRecord;
 CRYPTO_API void cipherbird_opaque_record_free(CryptoOpaqueRecord* r);
 
@@ -1774,7 +1904,6 @@ CRYPTO_API void cipherbird_opaque_record_free(CryptoOpaqueRecord* r);
 typedef struct {
     CryptoBuffer ke1;          /**< 96 B, send to server */
     CryptoBuffer client_state; /**< opaque; keep for client_finish */
-    char*        error;
 } CryptoOpaqueKe1;
 CRYPTO_API void cipherbird_opaque_ke1_free(CryptoOpaqueKe1* k);
 
@@ -1782,7 +1911,6 @@ CRYPTO_API void cipherbird_opaque_ke1_free(CryptoOpaqueKe1* k);
 typedef struct {
     CryptoBuffer ke2;          /**< 320 B, send to client */
     CryptoBuffer server_state; /**< opaque; keep for server_finish */
-    char*        error;
 } CryptoOpaqueKe2;
 CRYPTO_API void cipherbird_opaque_ke2_free(CryptoOpaqueKe2* k);
 
@@ -1791,83 +1919,92 @@ typedef struct {
     CryptoBuffer ke3;          /**< 64 B, send to server */
     CryptoBuffer session_key;  /**< 64 B, the shared session key */
     CryptoBuffer export_key;   /**< 64 B */
-    char*        error;        /**< set on wrong password / server auth failure */
 } CryptoOpaqueKe3;
 CRYPTO_API void cipherbird_opaque_ke3_free(CryptoOpaqueKe3* k);
 
 /** Client registration step 1: blind the password. Returns {blind, request}
  *  in a CryptoOprfBlind (send blinded_element as the request; keep blind). */
-CRYPTO_API CryptoOprfBlind cipherbird_opaque_registration_request(
-    const uint8_t* password, size_t password_len);
+CRYPTO_API CryptoStatus cipherbird_opaque_registration_request(
+    const uint8_t* password, size_t password_len,
+    CryptoOprfBlind* out);
 
 /** Server registration step: returns the 64-byte registration response. */
-CRYPTO_API CryptoBufferResult cipherbird_opaque_registration_response(
+CRYPTO_API CryptoStatus cipherbird_opaque_registration_response(
     const uint8_t* request, size_t request_len, const uint8_t* server_public_key, size_t spk_len,
-    const uint8_t* credential_identifier, size_t ci_len, const uint8_t* oprf_seed, size_t seed_len);
+    const uint8_t* credential_identifier, size_t ci_len, const uint8_t* oprf_seed, size_t seed_len,
+    CryptoBuffer* out);
 
 /** Client registration step 2: returns record + export_key. */
-CRYPTO_API CryptoOpaqueRecord cipherbird_opaque_finalize_request(
+CRYPTO_API CryptoStatus cipherbird_opaque_finalize_request(
     const uint8_t* password, size_t password_len, const uint8_t* blind, size_t blind_len,
     const uint8_t* response, size_t response_len,
-    const uint8_t* server_identity, size_t sid_len, const uint8_t* client_identity, size_t cid_len);
+    const uint8_t* server_identity, size_t sid_len, const uint8_t* client_identity, size_t cid_len,
+    CryptoOpaqueRecord* out);
 
 /** Client login step 1: returns KE1 + client_state. */
-CRYPTO_API CryptoOpaqueKe1 cipherbird_opaque_client_init(const uint8_t* password, size_t password_len);
+CRYPTO_API CryptoStatus cipherbird_opaque_client_init(const uint8_t* password, size_t password_len, CryptoOpaqueKe1* out);
 
 /** Server login step 1: returns KE2 + server_state. */
-CRYPTO_API CryptoOpaqueKe2 cipherbird_opaque_server_respond(
+CRYPTO_API CryptoStatus cipherbird_opaque_server_respond(
     const uint8_t* context, size_t context_len,
     const uint8_t* server_private_key, size_t sk_len, const uint8_t* server_public_key, size_t pk_len,
     const uint8_t* record, size_t record_len, const uint8_t* credential_identifier, size_t ci_len,
     const uint8_t* oprf_seed, size_t seed_len, const uint8_t* ke1, size_t ke1_len,
-    const uint8_t* server_identity, size_t sid_len, const uint8_t* client_identity, size_t cid_len);
+    const uint8_t* server_identity, size_t sid_len, const uint8_t* client_identity, size_t cid_len,
+    CryptoOpaqueKe2* out);
 
 /** Client login step 2: authenticate the server; returns KE3 + session_key + export_key. */
-CRYPTO_API CryptoOpaqueKe3 cipherbird_opaque_client_finish(
+CRYPTO_API CryptoStatus cipherbird_opaque_client_finish(
     const uint8_t* client_state, size_t cs_len, const uint8_t* ke2, size_t ke2_len,
     const uint8_t* context, size_t context_len,
-    const uint8_t* server_identity, size_t sid_len, const uint8_t* client_identity, size_t cid_len);
+    const uint8_t* server_identity, size_t sid_len, const uint8_t* client_identity, size_t cid_len,
+    CryptoOpaqueKe3* out);
 
 /** Server login step 2: verify KE3; returns the session key (error on auth failure). */
-CRYPTO_API CryptoBufferResult cipherbird_opaque_server_finish(
-    const uint8_t* server_state, size_t ss_len, const uint8_t* ke3, size_t ke3_len);
+CRYPTO_API CryptoStatus cipherbird_opaque_server_finish(
+    const uint8_t* server_state, size_t ss_len, const uint8_t* ke3, size_t ke3_len,
+    CryptoBuffer* out);
 
 /* EVM / Bitcoin interop: Keccak-256, RIPEMD-160, secp256k1 ECDSA secp256k1
  * functions require CIPHERBIRD_HAS_SECP256K1 (libsecp256k1 w/ recovery
- * module). When disabled they return an error result / 0 rather than
+ * module). When disabled they return CIPHERBIRD_E_UNAVAILABLE rather than
  * vanishing from the ABI. */
 
 /** Keccak-256, ORIGINAL Keccak padding (Ethereum). 32-byte output.
  *  NOT NIST SHA3-256 (different padding, different digest). */
-CRYPTO_API CryptoBufferResult cipherbird_keccak256(const uint8_t* msg, size_t msg_len);
+CRYPTO_API CryptoStatus cipherbird_keccak256(const uint8_t* msg, size_t msg_len, CryptoBuffer* out);
 
 /** RIPEMD-160. 20-byte output. Bitcoin HASH160(x) = ripemd160(sha256(x)). */
-CRYPTO_API CryptoBufferResult cipherbird_ripemd160(const uint8_t* msg, size_t msg_len);
+CRYPTO_API CryptoStatus cipherbird_ripemd160(const uint8_t* msg, size_t msg_len, CryptoBuffer* out);
 
 /** secp256k1 keypair. sk = 32 bytes; pk = 65 bytes uncompressed (0x04 || X || Y). */
-CRYPTO_API CryptoKeyPair cipherbird_secp256k1_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_secp256k1_keygen(CryptoKeyPair* out);
 
 /** Derive the public key from a 32-byte secret key.
  *  compressed: 1 gives 33 bytes (0x02/0x03 || X), 0 gives 65 bytes (0x04 || X || Y). */
-CRYPTO_API CryptoBufferResult cipherbird_secp256k1_pubkey(
-    const uint8_t* secret_key, size_t sk_len, int compressed);
+CRYPTO_API CryptoStatus cipherbird_secp256k1_pubkey(
+    const uint8_t* secret_key, size_t sk_len, int compressed,
+    CryptoBuffer* out);
 
 /** Sign a 32-byte digest. RFC6979 deterministic nonce, low-S normalized.
  *  Returns 65 bytes: r(32) || s(32) || recovery_id(1, value 0..3). */
-CRYPTO_API CryptoBufferResult cipherbird_secp256k1_sign(
-    const uint8_t* digest32, const uint8_t* secret_key, size_t sk_len);
+CRYPTO_API CryptoStatus cipherbird_secp256k1_sign(
+    const uint8_t* digest32, const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
 
 /** Verify. sig is 64 bytes (r || s); pk is 33 or 65 bytes. Low-S enforced.
- *  Returns 1 if valid, 0 otherwise. */
-CRYPTO_API int cipherbird_secp256k1_verify(
+ *  CIPHERBIRD_OK if valid, CIPHERBIRD_E_VERIFY if not; a public key of any
+ *  other length is CIPHERBIRD_E_ARGUMENT. */
+CRYPTO_API CryptoStatus cipherbird_secp256k1_verify(
     const uint8_t* digest32,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len);
 
 /** Recover the public key (65-byte uncompressed) from a 32-byte digest and a
  *  65-byte recoverable signature (r || s || recovery_id). Ethereum ecrecover. */
-CRYPTO_API CryptoBufferResult cipherbird_secp256k1_recover(
-    const uint8_t* digest32, const uint8_t* sig65);
+CRYPTO_API CryptoStatus cipherbird_secp256k1_recover(
+    const uint8_t* digest32, const uint8_t* sig65,
+    CryptoBuffer* out);
 
 /* P-256 (secp256r1) ECDSA with SHA-256: ES256
  *   The JWS ES256 signature (RFC 7518), the one Apple push authenticates a
@@ -1875,7 +2012,7 @@ CRYPTO_API CryptoBufferResult cipherbird_secp256k1_recover(
  *   operation runs in OpenSSL libcrypto. The functions never vanish from
  *   the ABI: where libcrypto is absent or was configured without EC (the
  *   trimmed libcrypto of the mobile and web engines), cipherbird_p256_available
- *   returns 0 and each call reports the feature as not enabled. The fips
+ *   returns 0 and each call returns CIPHERBIRD_E_UNAVAILABLE. The fips
  *   profile keeps its own cipherbird_fips_p256_* functions (DER signatures,
  *   inside the validated module) and does not carry these.
  *
@@ -1897,23 +2034,26 @@ CRYPTO_API CryptoBufferResult cipherbird_secp256k1_recover(
  *  are deterministic (RFC 6979). */
 CRYPTO_API int cipherbird_p256_available(void);
 
-/** A fresh key pair: secret_key 32 bytes, public_key 65 bytes. Both buffers
- *  are NULL when P-256 is not in this build. */
-CRYPTO_API CryptoKeyPair cipherbird_p256_keygen(void);
+/** A fresh key pair: secret_key 32 bytes, public_key 65 bytes.
+ *  CIPHERBIRD_E_UNAVAILABLE when P-256 is not in this build. */
+CRYPTO_API CryptoStatus cipherbird_p256_keygen(CryptoKeyPair* out);
 
 /** The 65-byte public key of a 32-byte secret key; an error for a length
  *  other than 32 or a scalar outside 1..n-1. */
-CRYPTO_API CryptoBufferResult cipherbird_p256_public_key(const uint8_t* secret_key, size_t sk_len);
+CRYPTO_API CryptoStatus cipherbird_p256_public_key(const uint8_t* secret_key, size_t sk_len, CryptoBuffer* out);
 
 /** ECDSA over SHA-256(message): 64 bytes, r || s. message may be NULL only
  *  with a zero length. */
-CRYPTO_API CryptoBufferResult cipherbird_p256_sign(
-    const uint8_t* secret_key, size_t sk_len, const uint8_t* message, size_t msg_len);
+CRYPTO_API CryptoStatus cipherbird_p256_sign(
+    const uint8_t* secret_key, size_t sk_len, const uint8_t* message, size_t msg_len,
+    CryptoBuffer* out);
 
-/** 1 when signature (64 bytes, r || s, each in 1..n-1) verifies over
- *  SHA-256(message) under public_key (65 bytes, uncompressed, on the
- *  curve); 0 for anything else, a wrong length included. */
-CRYPTO_API int cipherbird_p256_verify(
+/** CIPHERBIRD_OK when signature (64 bytes, r || s, each in 1..n-1) verifies
+ *  over SHA-256(message) under public_key (65 bytes, uncompressed, on the
+ *  curve); CIPHERBIRD_E_VERIFY for anything else, a wrong signature length
+ *  or an off-curve key included. A public key that is not 65 bytes is
+ *  CIPHERBIRD_E_ARGUMENT. */
+CRYPTO_API CryptoStatus cipherbird_p256_verify(
     const uint8_t* public_key, size_t pk_len, const uint8_t* message, size_t msg_len,
     const uint8_t* signature, size_t sig_len);
 
@@ -1926,30 +2066,31 @@ CRYPTO_API int cipherbird_p256_verify(
  *  embedded public key that is not the uncompressed point of that scalar,
  *  and any indefinite or non-minimal length are all errors. Input is capped
  *  at CIPHERBIRD_P256_MAX_PKCS8_BYTES. Wipe the result when done. */
-CRYPTO_API CryptoBufferResult cipherbird_p256_import_pkcs8_der(const uint8_t* der, size_t der_len);
+CRYPTO_API CryptoStatus cipherbird_p256_import_pkcs8_der(const uint8_t* der, size_t der_len, CryptoBuffer* out);
 
 /** cipherbird_p256_import_pkcs8_der on one PEM block labelled PRIVATE KEY
  *  (the .p8 file Apple issues). Only whitespace may surround the block and
  *  the body is padded base64; ENCRYPTED PRIVATE KEY and EC PRIVATE KEY
  *  blocks are refused by name. pem need not be NUL-terminated. */
-CRYPTO_API CryptoBufferResult cipherbird_p256_import_pkcs8_pem(const uint8_t* pem, size_t pem_len);
+CRYPTO_API CryptoStatus cipherbird_p256_import_pkcs8_pem(const uint8_t* pem, size_t pem_len, CryptoBuffer* out);
 
 /* Steganography: hide data inside media files */
 
 /** Embed raw bytes into a media file. Format auto-detected from extension. */
-CRYPTO_API CryptoResult cipherbird_stego_embed(
+CRYPTO_API CryptoStatus cipherbird_stego_embed(
     const char* cover_path,
     const uint8_t* payload, size_t payload_len,
     const char* output_path);
 
 /** Extract raw bytes from a stego media file. */
-CRYPTO_API CryptoBufferResult cipherbird_stego_extract(const char* stego_path);
+CRYPTO_API CryptoStatus cipherbird_stego_extract(const char* stego_path, CryptoBuffer* out);
 
 /** Get the steganographic capacity of a cover file (in bytes): the largest
  *  payload cipherbird_stego_embed accepts for it. Reported for PPM, BMP, PNG,
  *  GIF, JPEG, WAV, MP3 and CRVF, and a nominal figure for MP4; 0 for FLAC and
- *  AVI, and 0 when the file cannot be read (missing, truncated or malformed). */
-CRYPTO_API size_t cipherbird_stego_capacity(const char* cover_path);
+ *  AVI. A file that cannot be read is CIPHERBIRD_E_IO, one that is truncated
+ *  or malformed CIPHERBIRD_E_FORMAT. */
+CRYPTO_API CryptoStatus cipherbird_stego_capacity(const char* cover_path, size_t* out_capacity);
 
 /* Keyed steganography (whitened, no 'CSTG' signature)
  * A non-empty key whitens the embedded stream for EVERY carrier format and, for
@@ -1958,16 +2099,17 @@ CRYPTO_API size_t cipherbird_stego_capacity(const char* cover_path);
  * concealment, not confidentiality. */
 
 /** Embed with key-derived whitening (+ permutation on .ppm). */
-CRYPTO_API CryptoResult cipherbird_stego_embed_keyed(
+CRYPTO_API CryptoStatus cipherbird_stego_embed_keyed(
     const char* cover_path,
     const uint8_t* payload, size_t payload_len,
     const char* output_path,
     const uint8_t* key, size_t key_len);
 
 /** Extract a keyed-embedded payload. Wrong key gives an error (CRC fast-fail). */
-CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed(
+CRYPTO_API CryptoStatus cipherbird_stego_extract_keyed(
     const char* stego_path,
-    const uint8_t* key, size_t key_len);
+    const uint8_t* key, size_t key_len,
+    CryptoBuffer* out);
 
 /* Always-encrypt stego (AEAD-then-hide)
  * One master key derives domain-separated XChaCha20-Poly1305 (confidentiality +
@@ -1975,16 +2117,17 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed(
  * carrier as cleartext. .ppm carrier. */
 
 /** AEAD-seal then hide the ciphertext. */
-CRYPTO_API CryptoResult cipherbird_stego_embed_encrypted(
+CRYPTO_API CryptoStatus cipherbird_stego_embed_encrypted(
     const char* cover_path,
     const uint8_t* plaintext, size_t pt_len,
     const char* output_path,
     const uint8_t* master_key, size_t key_len);
 
 /** Extract + AEAD-open. Wrong key or tamper gives an error. */
-CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt(
+CRYPTO_API CryptoStatus cipherbird_stego_extract_decrypt(
     const char* stego_path,
-    const uint8_t* master_key, size_t key_len);
+    const uint8_t* master_key, size_t key_len,
+    CryptoBuffer* out);
 
 /* PhysicalSeal: two-factor "the photo is the key"
  * A key-media file (conditioned via deterministic MediaEntropy) seeds an AEAD
@@ -1992,7 +2135,7 @@ CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt(
  * carrier. Both files are required to recover the message. */
 
 /** Seal `plaintext` (binds `aad`) using `key_media`, hiding it in `cover`. */
-CRYPTO_API CryptoResult cipherbird_physical_seal(
+CRYPTO_API CryptoStatus cipherbird_physical_seal(
     const char* key_media_path,
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* aad, size_t aad_len,
@@ -2000,25 +2143,28 @@ CRYPTO_API CryptoResult cipherbird_physical_seal(
     const char* output_path);
 
 /** Recover: reconstruct keys from `key_media`, extract from `stego`, open. */
-CRYPTO_API CryptoBufferResult cipherbird_physical_open(
+CRYPTO_API CryptoStatus cipherbird_physical_open(
     const char* key_media_path,
     const uint8_t* aad, size_t aad_len,
-    const char* stego_path);
+    const char* stego_path,
+    CryptoBuffer* out);
 
 /** cipherbird_physical_seal with the key media and the cover held in memory;
  *  `cover_format` is the cover's MediaFormat wire value. Returns the
  *  carrier. */
-CRYPTO_API CryptoBufferResult cipherbird_physical_seal_bytes(
+CRYPTO_API CryptoStatus cipherbird_physical_seal_bytes(
     const uint8_t* key_media, size_t media_len,
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* aad, size_t aad_len,
-    const uint8_t* cover, size_t cover_len, uint8_t cover_format);
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format,
+    CryptoBuffer* out);
 
 /** cipherbird_physical_open with the key media and the carrier in memory. */
-CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(
+CRYPTO_API CryptoStatus cipherbird_physical_open_bytes(
     const uint8_t* key_media, size_t media_len,
     const uint8_t* aad, size_t aad_len,
-    const uint8_t* stego, size_t stego_len, uint8_t stego_format);
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format,
+    CryptoBuffer* out);
 
 /* Forward error correction (stego robustness knob)
  * scheme: one of the CIPHERBIRD_FEC_* constants; any other value is an
@@ -2029,8 +2175,9 @@ CRYPTO_API CryptoBufferResult cipherbird_physical_open_bytes(
 #define CIPHERBIRD_FEC_HAMMING_7_4  3
 
 /** FEC-encode `data` under `scheme`. */
-CRYPTO_API CryptoBufferResult cipherbird_fec_encode(
-    const uint8_t* data, size_t len, int scheme);
+CRYPTO_API CryptoStatus cipherbird_fec_encode(
+    const uint8_t* data, size_t len, int scheme,
+    CryptoBuffer* out);
 
 /** FEC-decode `original_len` bytes from `data`, correcting within the scheme's
  *  bound (Repetition-3: 1 flip per 3-bit group, Repetition-5: 2 per 5-bit
@@ -2042,15 +2189,16 @@ CRYPTO_API CryptoBufferResult cipherbird_fec_encode(
  *  codeword and cannot be detected by any decoder. Never treat a successful
  *  decode as proof the bytes are right; carry a MAC or AEAD tag inside the
  *  payload and verify it after decoding. */
-CRYPTO_API CryptoBufferResult cipherbird_fec_decode(
-    const uint8_t* data, size_t len, int scheme, size_t original_len);
+CRYPTO_API CryptoStatus cipherbird_fec_decode(
+    const uint8_t* data, size_t len, int scheme, size_t original_len,
+    CryptoBuffer* out);
 
 /* Carrier analysis: validity, tamper, hidden-data (heuristic)
  * Honest probes; NONE is a proof. See the notes below and the C++ header. */
 
 /** File-validity / format inspection. `format` is the MediaFormat inferred from
  *  CONTENT (magic bytes), 0xFF = unknown; `ext_matches`=1 iff it matches the
- *  file extension. On error, `error` is set (free with cipherbird_str_free). */
+ *  file extension. Free with cipherbird_file_inspection_free. */
 /*  `parses` = 1 only when the content is a recognised format AND the engine's
  *  reader accepts the whole file: PPM, BMP, PNG and GIF must hold every pixel
  *  their header declares, WAV a data chunk that fits, CRVF every frame, and
@@ -2065,40 +2213,38 @@ typedef struct {
     uint64_t width;        /**< images only (0 otherwise) */
     uint64_t height;
     uint64_t file_size;
-    char*    detail;       /**< human summary (heap-allocated), free with cipherbird_str_free */
-    char*    error;        /**< NULL on success */
+    char*    detail;       /**< human summary (heap-allocated), freed by cipherbird_file_inspection_free */
 } CryptoFileInspection;
 
-/** Free the detail and error strings of a CryptoFileInspection. */
+/** Free the detail string of a CryptoFileInspection. */
 CRYPTO_API void cipherbird_file_inspection_free(CryptoFileInspection* r);
 
 /** Heuristic hidden-data report. `cipherbird_payload`=1 is definitive (an UNKEYED
  *  cipherbird payload was recovered); `lsb_embedding_likelihood` is a 0..1
  *  heuristic (Westfeld-Pfitzmann LSB attack), NOT proof, false-positives on
  *  high-entropy carriers, blind to keyed/whitened & DCT payloads. `note` states
- *  the limits. Free `note`/`error` with cipherbird_str_free. */
+ *  the limits. Free with cipherbird_hidden_data_report_free. */
 typedef struct {
     int      cipherbird_payload;         /**< 1 = an unkeyed cipherbird payload is recoverable */
     double   lsb_chi_square;            /**< raw statistic */
     double   lsb_embedding_likelihood;  /**< 0..1 heuristic */
     uint64_t samples_analysed;
     char*    note;                      /**< honesty caveat (heap-allocated) */
-    char*    error;                     /**< NULL on success */
 } CryptoHiddenDataReport;
 
-/** Free the note and error strings of a CryptoHiddenDataReport. */
+/** Free the note string of a CryptoHiddenDataReport. */
 CRYPTO_API void cipherbird_hidden_data_report_free(CryptoHiddenDataReport* r);
 
 /** Inspect a media file's structural validity + format. */
-CRYPTO_API CryptoFileInspection cipherbird_stego_inspect(const char* path);
+CRYPTO_API CryptoStatus cipherbird_stego_inspect(const char* path, CryptoFileInspection* out);
 
 /** 32-byte BLAKE2b digest of the whole file, store it, recompute later, and
  *  compare with cipherbird_secure_equal to detect ANY change (reference-based
  *  tamper detection). */
-CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest(const char* path);
+CRYPTO_API CryptoStatus cipherbird_stego_content_digest(const char* path, CryptoBuffer* out);
 
 /** Heuristic hidden-data probe (see caveats above). */
-CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char* path);
+CRYPTO_API CryptoStatus cipherbird_stego_detect_hidden(const char* path, CryptoHiddenDataReport* out);
 
 /** Carrier formats: the MediaFormat wire values that the *_format arguments
  *  take and CryptoFileInspection.format reports. */
@@ -2120,76 +2266,85 @@ CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char* pat
  * returning the carrier it writes instead of using files, so neither the
  * cover, the payload nor the result reaches the disk. `format` is the
  * carrier's MediaFormat (the values CryptoFileInspection.format reports);
- * an unknown value is an error, or 0 for the capacity. As with files, a GIF
+ * an unknown value is CIPHERBIRD_E_ARGUMENT. As with files, a GIF
  * cover yields a PNG carrier and a FLAC cover a WAV carrier. Free returned
  * buffers with cipherbird_buffer_free. */
 
-CRYPTO_API CryptoBufferResult cipherbird_stego_embed_bytes(
-    const uint8_t* cover, size_t cover_len, uint8_t format,
-    const uint8_t* payload, size_t payload_len);
-
-CRYPTO_API CryptoBufferResult cipherbird_stego_extract_bytes(
-    const uint8_t* stego, size_t stego_len, uint8_t format);
-
-CRYPTO_API size_t cipherbird_stego_capacity_bytes(
-    const uint8_t* cover, size_t cover_len, uint8_t format);
-
-CRYPTO_API CryptoBufferResult cipherbird_stego_embed_keyed_bytes(
+CRYPTO_API CryptoStatus cipherbird_stego_embed_bytes(
     const uint8_t* cover, size_t cover_len, uint8_t format,
     const uint8_t* payload, size_t payload_len,
-    const uint8_t* key, size_t key_len);
+    CryptoBuffer* out);
 
-CRYPTO_API CryptoBufferResult cipherbird_stego_extract_keyed_bytes(
+CRYPTO_API CryptoStatus cipherbird_stego_extract_bytes(
     const uint8_t* stego, size_t stego_len, uint8_t format,
-    const uint8_t* key, size_t key_len);
+    CryptoBuffer* out);
 
-CRYPTO_API CryptoBufferResult cipherbird_stego_embed_encrypted_bytes(
+CRYPTO_API CryptoStatus cipherbird_stego_capacity_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    size_t* out_capacity);
+
+CRYPTO_API CryptoStatus cipherbird_stego_embed_keyed_bytes(
+    const uint8_t* cover, size_t cover_len, uint8_t format,
+    const uint8_t* payload, size_t payload_len,
+    const uint8_t* key, size_t key_len,
+    CryptoBuffer* out);
+
+CRYPTO_API CryptoStatus cipherbird_stego_extract_keyed_bytes(
+    const uint8_t* stego, size_t stego_len, uint8_t format,
+    const uint8_t* key, size_t key_len,
+    CryptoBuffer* out);
+
+CRYPTO_API CryptoStatus cipherbird_stego_embed_encrypted_bytes(
     const uint8_t* cover, size_t cover_len, uint8_t format,
     const uint8_t* plaintext, size_t pt_len,
-    const uint8_t* master_key, size_t key_len);
+    const uint8_t* master_key, size_t key_len,
+    CryptoBuffer* out);
 
-CRYPTO_API CryptoBufferResult cipherbird_stego_extract_decrypt_bytes(
+CRYPTO_API CryptoStatus cipherbird_stego_extract_decrypt_bytes(
     const uint8_t* stego, size_t stego_len, uint8_t format,
-    const uint8_t* master_key, size_t key_len);
+    const uint8_t* master_key, size_t key_len,
+    CryptoBuffer* out);
 
-CRYPTO_API CryptoFileInspection cipherbird_stego_inspect_bytes(
-    const uint8_t* media, size_t media_len, uint8_t format);
+CRYPTO_API CryptoStatus cipherbird_stego_inspect_bytes(
+    const uint8_t* media, size_t media_len, uint8_t format,
+    CryptoFileInspection* out);
 
-CRYPTO_API CryptoBufferResult cipherbird_stego_content_digest_bytes(
-    const uint8_t* media, size_t media_len);
+CRYPTO_API CryptoStatus cipherbird_stego_content_digest_bytes(
+    const uint8_t* media, size_t media_len,
+    CryptoBuffer* out);
 
-CRYPTO_API CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(
-    const uint8_t* media, size_t media_len, uint8_t format);
+CRYPTO_API CryptoStatus cipherbird_stego_detect_hidden_bytes(
+    const uint8_t* media, size_t media_len, uint8_t format,
+    CryptoHiddenDataReport* out);
 
 /** NIST SP 800-90B source-health report for a media file (A1). `min_entropy_per_byte`
  *  is the Most-Common-Value lower bound (0..8); `rct_passed`/`apt_passed` are the
  *  Repetition-Count / Adaptive-Proportion local tests. A source is "healthy" when
- *  min_entropy_per_byte >= your threshold AND both tests passed. On error, `error`
- *  is set (free with cipherbird_str_free). */
+ *  min_entropy_per_byte >= your threshold AND both tests passed. */
 typedef struct {
     double   min_entropy_per_byte;
     uint64_t longest_run;
     uint64_t max_window_count;
     int      rct_passed;   /**< 1 = passed */
     int      apt_passed;   /**< 1 = passed */
-    char*    error;        /**< NULL on success */
 } CryptoHealthReport;
 
-/** Free the error string of a CryptoHealthReport. */
+/** Release a CryptoHealthReport (it owns no strings; kept for symmetry). */
 CRYPTO_API void cipherbird_health_report_free(CryptoHealthReport* r);
 
 /** Assess a media file against the SP 800-90B health tests. `max_bytes` caps the
  *  sample size; pass 0 for the default (1 MiB). Use BEFORE trusting a file as a
  *  deterministic key source. */
-CRYPTO_API CryptoHealthReport cipherbird_entropy_assess_file_health(
-    const char* path, size_t max_bytes);
+CRYPTO_API CryptoStatus cipherbird_entropy_assess_file_health(
+    const char* path, size_t max_bytes,
+    CryptoHealthReport* out);
 
 /** The full SP 800-90B verdict with every number behind it. `floor_bits_per_byte`
  *  is the min-entropy the caller intends to claim (the plain harvests use 1.0);
  *  the two cutoffs are calibrated against it, so `rct_cutoff` = 1 + ceil(30 /
  *  floor) and a run that long fails the repetition-count test. `summary` is a
- *  human-readable explanation, one line per signal. Free `summary` and `error`
- *  with cipherbird_str_free. */
+ *  human-readable explanation, one line per signal. Free with
+ *  cipherbird_health_report2_free. */
 typedef struct {
     double   min_entropy_per_byte; /**< min of the two estimates, 0..8 */
     double   mcv_bits_per_byte;    /**< Most-Common-Value estimate (6.3.1) */
@@ -2203,20 +2358,21 @@ typedef struct {
     uint64_t apt_window;           /**< window size, 512 */
     int      rct_passed;           /**< 1 = passed */
     int      apt_passed;           /**< 1 = passed */
-    char*    summary;              /**< one line per signal; NULL on error */
-    char*    error;                /**< NULL on success */
+    char*    summary;              /**< one line per signal */
 } CryptoHealthReport2;
 
-/** Free the summary and error strings of a CryptoHealthReport2. */
+/** Free the summary string of a CryptoHealthReport2. */
 CRYPTO_API void cipherbird_health_report2_free(CryptoHealthReport2* r);
 
 /** Assess a media file under a floor; `max_bytes` 0 means 1 MiB. */
-CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_file_health_v2(
-    const char* path, size_t max_bytes, double floor_bits_per_byte);
+CRYPTO_API CryptoStatus cipherbird_entropy_assess_file_health_v2(
+    const char* path, size_t max_bytes, double floor_bits_per_byte,
+    CryptoHealthReport2* out);
 
 /** cipherbird_entropy_assess_file_health_v2 over bytes held in memory. */
-CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(
-    const uint8_t* media, size_t media_len, size_t max_bytes, double floor_bits_per_byte);
+CRYPTO_API CryptoStatus cipherbird_entropy_assess_health_bytes(
+    const uint8_t* media, size_t media_len, size_t max_bytes, double floor_bits_per_byte,
+    CryptoHealthReport2* out);
 
 /* LiveEntropy: a continuous source fed by a live stream
  * Feed chunks as they arrive (camera frames, audio buffers, packets). Each
@@ -2228,7 +2384,7 @@ CRYPTO_API CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(
  * reseeded every time that much credit arrives again. Generate fails closed
  * before the first seed. Not thread-safe. */
 
-/** What one feed did. Free `reason` and `error` with cipherbird_str_free. */
+/** What one feed did. Free with cipherbird_live_feed_report_free. */
 typedef struct {
     int      accepted;             /**< 1 = credited under the policy */
     double   credited_bits;        /**< this chunk's credit */
@@ -2240,13 +2396,12 @@ typedef struct {
     int      rct_passed;
     int      apt_passed;
     char*    reason;               /**< why the chunk was not credited; NULL when accepted */
-    char*    error;                /**< NULL on success */
 } CryptoLiveFeedReport;
 
-/** Free the reason and error strings of a CryptoLiveFeedReport. */
+/** Free the reason string of a CryptoLiveFeedReport. */
 CRYPTO_API void cipherbird_live_feed_report_free(CryptoLiveFeedReport* r);
 
-/** Where the source stands. Free `last_reason` and `error` with cipherbird_str_free. */
+/** Where the source stands. Free with cipherbird_live_status_free. */
 typedef struct {
     uint64_t chunks_fed;
     uint64_t chunks_accepted;
@@ -2261,27 +2416,29 @@ typedef struct {
     uint64_t last_longest_run;
     uint64_t last_rct_cutoff;
     char*    last_reason;                /**< NULL when the last chunk was credited */
-    char*    error;                      /**< NULL on success */
 } CryptoLiveStatus;
 
-/** Free the last_reason and error strings of a CryptoLiveStatus. */
+/** Free the last_reason string of a CryptoLiveStatus. */
 CRYPTO_API void cipherbird_live_status_free(CryptoLiveStatus* r);
 
 /** Create a source under a policy (floor in bits per byte, whether the
  *  repetition-count test refuses) that seeds after `min_credited_bits`
  *  (0 means 256). Free with cipherbird_live_entropy_free. */
-CRYPTO_API CryptoLiveEntropyHandle cipherbird_live_entropy_new(
-    double min_bits_per_byte, int require_rct, double min_credited_bits, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_live_entropy_new(
+    double min_bits_per_byte, int require_rct, double min_credited_bits,
+    CryptoLiveEntropyHandle* out);
 
 /** Feed one chunk from logical source `source_id`. */
-CRYPTO_API CryptoLiveFeedReport cipherbird_live_entropy_feed(
-    CryptoLiveEntropyHandle h, const uint8_t* data, size_t len, uint8_t source_id);
+CRYPTO_API CryptoStatus cipherbird_live_entropy_feed(
+    CryptoLiveEntropyHandle h, const uint8_t* data, size_t len, uint8_t source_id,
+    CryptoLiveFeedReport* out);
 
 /** Draw `num_bytes` (at most 65536); errs until the first seed is earned. */
-CRYPTO_API CryptoBufferResult cipherbird_live_entropy_generate(
-    CryptoLiveEntropyHandle h, size_t num_bytes);
+CRYPTO_API CryptoStatus cipherbird_live_entropy_generate(
+    CryptoLiveEntropyHandle h, size_t num_bytes,
+    CryptoBuffer* out);
 
-CRYPTO_API CryptoLiveStatus cipherbird_live_entropy_status(CryptoLiveEntropyHandle h);
+CRYPTO_API CryptoStatus cipherbird_live_entropy_status(CryptoLiveEntropyHandle h, CryptoLiveStatus* out);
 
 CRYPTO_API void cipherbird_live_entropy_free(CryptoLiveEntropyHandle h);
 
@@ -2291,7 +2448,7 @@ CRYPTO_API void cipherbird_live_entropy_free(CryptoLiveEntropyHandle h);
 
 /** Seal `plaintext` (binds `aad`) under OPRF(oprf_secret_seed, reference_image),
  *  hiding the ciphertext in `cover`. */
-CRYPTO_API CryptoResult cipherbird_image_factor_seal(
+CRYPTO_API CryptoStatus cipherbird_image_factor_seal(
     const uint8_t* oprf_secret_seed, size_t seed_len,
     const char* reference_image_path,
     const uint8_t* plaintext, size_t pt_len,
@@ -2300,28 +2457,31 @@ CRYPTO_API CryptoResult cipherbird_image_factor_seal(
 
 /** Recover: re-derive the keys from the OPRF secret + reference image, extract,
  *  AEAD-open. Wrong secret / wrong image / tamper gives an error. */
-CRYPTO_API CryptoBufferResult cipherbird_image_factor_open(
+CRYPTO_API CryptoStatus cipherbird_image_factor_open(
     const uint8_t* oprf_secret_seed, size_t seed_len,
     const char* reference_image_path,
     const uint8_t* aad, size_t aad_len,
-    const char* stego_path);
+    const char* stego_path,
+    CryptoBuffer* out);
 
 /** cipherbird_image_factor_seal with the reference image and the cover held
  *  in memory; returns the carrier. */
-CRYPTO_API CryptoBufferResult cipherbird_image_factor_seal_bytes(
+CRYPTO_API CryptoStatus cipherbird_image_factor_seal_bytes(
     const uint8_t* oprf_secret_seed, size_t seed_len,
     const uint8_t* reference_image, size_t image_len,
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* aad, size_t aad_len,
-    const uint8_t* cover, size_t cover_len, uint8_t cover_format);
+    const uint8_t* cover, size_t cover_len, uint8_t cover_format,
+    CryptoBuffer* out);
 
 /** cipherbird_image_factor_open with the reference image and the carrier
  *  held in memory. */
-CRYPTO_API CryptoBufferResult cipherbird_image_factor_open_bytes(
+CRYPTO_API CryptoStatus cipherbird_image_factor_open_bytes(
     const uint8_t* oprf_secret_seed, size_t seed_len,
     const uint8_t* reference_image, size_t image_len,
     const uint8_t* aad, size_t aad_len,
-    const uint8_t* stego, size_t stego_len, uint8_t stego_format);
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format,
+    CryptoBuffer* out);
 
 /* HpkeStegoSeal: keyed stego bound to an HPKE session (RFC 9180)
  * One HPKE session (DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305) governs both
@@ -2331,61 +2491,66 @@ CRYPTO_API CryptoBufferResult cipherbird_image_factor_open_bytes(
 /** Seal `plaintext` to recipient public key `pkR`, hiding the ciphertext in
  *  `cover`. Returns the PUBLIC KEM encapsulation `enc`, transmit it alongside
  *  the carrier (the receiver needs it). */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal(
+CRYPTO_API CryptoStatus cipherbird_hpke_stego_seal(
     const uint8_t* pkR, size_t pkR_len,
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* aad, size_t aad_len,
     const uint8_t* info, size_t info_len,
-    const char* cover_path, const char* output_path);
+    const char* cover_path, const char* output_path,
+    CryptoBuffer* out);
 
 /** Recover: rebuild the session from `enc` + recipient secret `skR`, extract,
  *  AEAD-open. Only the holder of skR can. */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open(
+CRYPTO_API CryptoStatus cipherbird_hpke_stego_open(
     const uint8_t* skR, size_t skR_len,
     const uint8_t* enc, size_t enc_len,
     const uint8_t* aad, size_t aad_len,
     const uint8_t* info, size_t info_len,
-    const char* stego_path);
+    const char* stego_path,
+    CryptoBuffer* out);
 
 /** cipherbird_hpke_stego_seal with the cover held in memory. Returns the
  *  carrier and writes the public encapsulation to *out_enc (free both with
  *  cipherbird_buffer_free); on failure *out_enc is empty. */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_seal_bytes(
+CRYPTO_API CryptoStatus cipherbird_hpke_stego_seal_bytes(
     const uint8_t* pkR, size_t pkR_len,
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* aad, size_t aad_len,
     const uint8_t* info, size_t info_len,
     const uint8_t* cover, size_t cover_len, uint8_t cover_format,
-    CryptoBuffer* out_enc);
+    CryptoBuffer* out_enc,
+    CryptoBuffer* out);
 
 /** cipherbird_hpke_stego_open with the carrier held in memory. */
-CRYPTO_API CryptoBufferResult cipherbird_hpke_stego_open_bytes(
+CRYPTO_API CryptoStatus cipherbird_hpke_stego_open_bytes(
     const uint8_t* skR, size_t skR_len,
     const uint8_t* enc, size_t enc_len,
     const uint8_t* aad, size_t aad_len,
     const uint8_t* info, size_t info_len,
-    const uint8_t* stego, size_t stego_len, uint8_t stego_format);
+    const uint8_t* stego, size_t stego_len, uint8_t stego_format,
+    CryptoBuffer* out);
 
 /* HMAC-DRBG (SP 800-90A): stateful accumulator/beacon
  * Instantiate once from >= 32 bytes of entropy, then pull a forward-secure
  * keystream. Free the handle with cipherbird_drbg_free. */
 
 /** Instantiate from entropy (>=32 B) + optional nonce + optional personalization.
- *  Returns NULL on failure (out_error set; free with cipherbird_str_free). */
-CRYPTO_API CryptoDrbgHandle cipherbird_drbg_instantiate(
+ *  The handle goes to *out. */
+CRYPTO_API CryptoStatus cipherbird_drbg_instantiate(
     const uint8_t* entropy, size_t entropy_len,
     const uint8_t* nonce, size_t nonce_len,
     const uint8_t* personalization, size_t perso_len,
-    char** out_error);
+    CryptoDrbgHandle* out);
 
 /** Generate `num_bytes` (<= 65536) pseudo-random bytes, optional additional input. */
-CRYPTO_API CryptoBufferResult cipherbird_drbg_generate(
+CRYPTO_API CryptoStatus cipherbird_drbg_generate(
     CryptoDrbgHandle h, size_t num_bytes,
-    const uint8_t* additional, size_t additional_len);
+    const uint8_t* additional, size_t additional_len,
+    CryptoBuffer* out);
 
 /** Reseed with fresh entropy (>= 32 B, the same floor as instantiate) + optional
  *  additional input. Shorter entropy is refused and the state is left unchanged. */
-CRYPTO_API CryptoResult cipherbird_drbg_reseed(
+CRYPTO_API CryptoStatus cipherbird_drbg_reseed(
     CryptoDrbgHandle h,
     const uint8_t* entropy, size_t entropy_len,
     const uint8_t* additional, size_t additional_len);
@@ -2398,18 +2563,19 @@ CRYPTO_API void cipherbird_drbg_free(CryptoDrbgHandle h);
  * pool 0 fills, then yields a forward-secret ChaCha20 keystream. */
 
 /** Create a new (unseeded) pool. Free with cipherbird_fortuna_free. */
-CRYPTO_API CryptoFortunaHandle cipherbird_fortuna_new(void);
+CRYPTO_API CryptoStatus cipherbird_fortuna_new(CryptoFortunaHandle* out);
 
 /** Add an entropy event from logical source `source_id`. */
-CRYPTO_API void cipherbird_fortuna_add_entropy(
+CRYPTO_API CryptoStatus cipherbird_fortuna_add_entropy(
     CryptoFortunaHandle h, uint8_t source_id, const uint8_t* data, size_t len);
 
 /** Generate `num_bytes`. Errors if the pool has never been seeded. */
-CRYPTO_API CryptoBufferResult cipherbird_fortuna_generate(
-    CryptoFortunaHandle h, size_t num_bytes);
+CRYPTO_API CryptoStatus cipherbird_fortuna_generate(
+    CryptoFortunaHandle h, size_t num_bytes,
+    CryptoBuffer* out);
 
 /** Force a reseed now (folds in the catch-up-scheduled pools). */
-CRYPTO_API void cipherbird_fortuna_reseed(CryptoFortunaHandle h);
+CRYPTO_API CryptoStatus cipherbird_fortuna_reseed(CryptoFortunaHandle h);
 
 /** Number of reseeds so far (0 = never seeded). */
 CRYPTO_API uint64_t cipherbird_fortuna_reseed_count(CryptoFortunaHandle h);
@@ -2426,40 +2592,42 @@ CRYPTO_API void cipherbird_fortuna_free(CryptoFortunaHandle h);
  * Default = 1 device slot; add a passphrase slot to enable cross-device. */
 
 /** Create a keyring with a fresh random master key (unlocked, no slots). */
-CRYPTO_API CryptoKeyringHandle cipherbird_keyring_create(void);
+CRYPTO_API CryptoStatus cipherbird_keyring_create(CryptoKeyringHandle* out);
 
-/** Add a device slot from a >=32-byte hardware factor key. Returns 1 on success. */
-CRYPTO_API int cipherbird_keyring_add_device_slot(
+/** Add a device slot from a >=32-byte hardware factor key. */
+CRYPTO_API CryptoStatus cipherbird_keyring_add_device_slot(
     CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len);
 
 /** Add a passphrase slot. kdf_preset: CIPHERBIRD_KDF_INTERACTIVE or
  *  CIPHERBIRD_KDF_SENSITIVE; CIPHERBIRD_KDF_WITHOUT_ARGON2 and unknown presets
- *  fail. Returns 1 on success. */
-CRYPTO_API int cipherbird_keyring_add_passphrase_slot(
+ *  are CIPHERBIRD_E_ARGUMENT. */
+CRYPTO_API CryptoStatus cipherbird_keyring_add_passphrase_slot(
     CryptoKeyringHandle kr, const char* passphrase, int kdf_preset);
 
 /** Number of slots. */
 CRYPTO_API size_t cipherbird_keyring_slot_count(CryptoKeyringHandle kr);
 
-/** Revoke a slot by index. Returns 1 on success, 0 for a bad index.
+/** Revoke a slot by index; CIPHERBIRD_E_ARGUMENT for a bad index.
  *  Works on a locked keyring with no unlock factor, by design: the envelope is
  *  an unsigned list of independently sealed slots, so anyone who can write the
  *  stored blob can drop a slot anyway. Removal never reveals the master key or
  *  adds a way in; removing the last slot makes the master key unrecoverable.
  *  Protect the stored envelope (and unlock first in your own flow) when
  *  revocation must be an authorised act. */
-CRYPTO_API int cipherbird_keyring_remove_slot(CryptoKeyringHandle kr, size_t index);
+CRYPTO_API CryptoStatus cipherbird_keyring_remove_slot(CryptoKeyringHandle kr, size_t index);
 
 /** Serialise the envelope blob (no plaintext key). Caller frees the buffer. */
-CRYPTO_API CryptoBufferResult cipherbird_keyring_serialise(CryptoKeyringHandle kr);
+CRYPTO_API CryptoStatus cipherbird_keyring_serialise(CryptoKeyringHandle kr, CryptoBuffer* out);
 
-/** Parse an envelope blob into a new (locked) handle. NULL on error. */
-CRYPTO_API CryptoKeyringHandle cipherbird_keyring_deserialise(
-    const uint8_t* blob, size_t len, char** out_error);
+/** Parse an envelope blob into a new (locked) handle in *out. */
+CRYPTO_API CryptoStatus cipherbird_keyring_deserialise(
+    const uint8_t* blob, size_t len,
+    CryptoKeyringHandle* out);
 
 /** Unlock with a device factor key. Returns the 32-byte master key (caller frees). */
-CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_device(
-    CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len);
+CRYPTO_API CryptoStatus cipherbird_keyring_unlock_with_device(
+    CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len,
+    CryptoBuffer* out);
 
 /** Hardware slots: a platform key module (Secure Enclave, Android Keystore)
  *  wraps the slot's 32-byte factor; the keyring never sees the module key.
@@ -2472,34 +2640,38 @@ CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_device(
 
 /** Add a hardware slot named by `key_id` (1..255 bytes). Returns the fresh
  *  32-byte factor for the module to wrap (caller frees, which wipes it). */
-CRYPTO_API CryptoBufferResult cipherbird_keyring_add_hardware_slot(
-    CryptoKeyringHandle kr, const uint8_t* key_id, size_t key_id_len);
+CRYPTO_API CryptoStatus cipherbird_keyring_add_hardware_slot(
+    CryptoKeyringHandle kr, const uint8_t* key_id, size_t key_id_len,
+    CryptoBuffer* out);
 
 /** Store the module-wrapped factor (1..4096 bytes) for the hardware slot at
- *  `index`. Returns 1 on success. */
-CRYPTO_API int cipherbird_keyring_set_hardware_blob(
+ *  `index`. */
+CRYPTO_API CryptoStatus cipherbird_keyring_set_hardware_blob(
     CryptoKeyringHandle kr, size_t index, const uint8_t* blob, size_t blob_len);
 
 #define CIPHERBIRD_SLOT_PASSPHRASE 0
 #define CIPHERBIRD_SLOT_DEVICE     1
 #define CIPHERBIRD_SLOT_HARDWARE   2
 
-/** Slot type at `index`, a CIPHERBIRD_SLOT_* value; -1 for a bad index. */
-CRYPTO_API int cipherbird_keyring_slot_type(CryptoKeyringHandle kr, size_t index);
+/** Slot type at `index`, a CIPHERBIRD_SLOT_* value, in *out_type;
+ *  CIPHERBIRD_E_ARGUMENT for a bad index. */
+CRYPTO_API CryptoStatus cipherbird_keyring_slot_type(CryptoKeyringHandle kr, size_t index, int* out_type);
 
 /** Key id and module-wrapped factor of the hardware slot at `index`. Both
- *  outputs are caller-freed buffers. Returns 1 on success. */
-CRYPTO_API int cipherbird_keyring_hardware_slot(
+ *  outputs are caller-freed buffers. */
+CRYPTO_API CryptoStatus cipherbird_keyring_hardware_slot(
     CryptoKeyringHandle kr, size_t index, CryptoBuffer* out_key_id, CryptoBuffer* out_blob);
 
 /** Unlock the hardware slot at `index` with the factor the module unwrapped.
  *  Returns the 32-byte master key (caller frees). */
-CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_hardware(
-    CryptoKeyringHandle kr, size_t index, const uint8_t* factor, size_t factor_len);
+CRYPTO_API CryptoStatus cipherbird_keyring_unlock_with_hardware(
+    CryptoKeyringHandle kr, size_t index, const uint8_t* factor, size_t factor_len,
+    CryptoBuffer* out);
 
 /** Unlock with a passphrase. Returns the 32-byte master key (caller frees). */
-CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_passphrase(
-    CryptoKeyringHandle kr, const char* passphrase);
+CRYPTO_API CryptoStatus cipherbird_keyring_unlock_with_passphrase(
+    CryptoKeyringHandle kr, const char* passphrase,
+    CryptoBuffer* out);
 
 /** Destroy a keyring handle. */
 CRYPTO_API void cipherbird_keyring_free(CryptoKeyringHandle kr);
@@ -2511,38 +2683,40 @@ CRYPTO_API void cipherbird_keyring_free(CryptoKeyringHandle kr);
 /* X-Wing (draft-connolly-cfrg-xwing-kem-11): ML-KEM-768 + X25519 with the
  * draft's combiner. Public key 1216 B, secret key 32 B (the seed),
  * ciphertext 1120 B, shared secret 32 B. */
-CRYPTO_API CryptoKeyPair cipherbird_xwing_keygen(void);
+CRYPTO_API CryptoStatus cipherbird_xwing_keygen(CryptoKeyPair* out);
 /** Deterministic X-Wing key pair from a 32-byte seed. Any other seed length
- *  returns an empty pair (both buffers NULL, length 0) with no error text;
- *  callers must check the lengths. */
-CRYPTO_API CryptoKeyPair cipherbird_xwing_keypair_from_seed(const uint8_t* seed, size_t seed_len);
-CRYPTO_API CryptoKemEncapsResult cipherbird_xwing_encapsulate(
-    const uint8_t* public_key, size_t pk_len, char** out_error);
-CRYPTO_API CryptoBufferResult cipherbird_xwing_decapsulate(
-    const uint8_t* ciphertext, size_t ct_len, const uint8_t* secret_key, size_t sk_len);
+ *  is CIPHERBIRD_E_ARGUMENT and leaves *out zeroed. */
+CRYPTO_API CryptoStatus cipherbird_xwing_keypair_from_seed(const uint8_t* seed, size_t seed_len, CryptoKeyPair* out);
+CRYPTO_API CryptoStatus cipherbird_xwing_encapsulate(
+    const uint8_t* public_key, size_t pk_len,
+    CryptoKemEncapsResult* out);
+CRYPTO_API CryptoStatus cipherbird_xwing_decapsulate(
+    const uint8_t* ciphertext, size_t ct_len, const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out);
 
 /* HPKE with a selectable KEM. kem is the IANA HPKE KEM id:
  *   0x0020 DHKEM(X25519, HKDF-SHA256)   pk 32, sk 32, enc 32, all four modes
  *   0x0041 ML-KEM-768                   pk 1184, sk 64 (seed), enc 1088, base and psk
  *   0x647A X-Wing                       pk 1216, sk 32 (seed), enc 1120, base and psk
  * The kdf, aead, mode and remaining arguments follow cipherbird_hpke_setup_s /
- * cipherbird_hpke_setup_r; the returned context works with cipherbird_hpke_seal,
+ * cipherbird_hpke_setup_r (out_enc is required); the context in *out works with cipherbird_hpke_seal,
  * cipherbird_hpke_open, cipherbird_hpke_export and cipherbird_hpke_context_free. */
 #define CIPHERBIRD_HPKE_KEM_X25519     0x0020
 #define CIPHERBIRD_HPKE_KEM_ML_KEM_768 0x0041
 #define CIPHERBIRD_HPKE_KEM_XWING      0x647A
 CRYPTO_API int cipherbird_hpke_kem_available(int kem);
-CRYPTO_API CryptoKeyPair cipherbird_hpke_keygen_kem(int kem);
-CRYPTO_API CryptoKeyPair cipherbird_hpke_derive_keypair_kem(int kem, const uint8_t* ikm, size_t ikm_len);
-CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_s_kem(
+CRYPTO_API CryptoStatus cipherbird_hpke_keygen_kem(int kem, CryptoKeyPair* out);
+CRYPTO_API CryptoStatus cipherbird_hpke_derive_keypair_kem(int kem, const uint8_t* ikm, size_t ikm_len, CryptoKeyPair* out);
+CRYPTO_API CryptoStatus cipherbird_hpke_setup_s_kem(
     int kem, int kdf, int aead, int mode,
     const uint8_t* pkR, size_t pkR_len,
     const uint8_t* info, size_t info_len,
     const uint8_t* psk, size_t psk_len,
     const uint8_t* psk_id, size_t psk_id_len,
     const uint8_t* skS, size_t skS_len,
-    CryptoBuffer* out_enc, char** out_error);
-CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r_kem(
+    CryptoBuffer* out_enc,
+    CryptoHpkeContext* out);
+CRYPTO_API CryptoStatus cipherbird_hpke_setup_r_kem(
     int kem, int kdf, int aead, int mode,
     const uint8_t* enc, size_t enc_len,
     const uint8_t* skR, size_t skR_len,
@@ -2550,7 +2724,7 @@ CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r_kem(
     const uint8_t* psk, size_t psk_len,
     const uint8_t* psk_id, size_t psk_id_len,
     const uint8_t* pkS, size_t pkS_len,
-    char** out_error);
+    CryptoHpkeContext* out);
 
 /* Suite v2 ("CSV2"): signed sealed envelopes whose Ed25519 + ML-DSA-65
  * signature binds the recipient KEM public key, the KEM ciphertext and the
@@ -2558,19 +2732,22 @@ CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r_kem(
  * another recipient. Suite ids: */
 #define CIPHERBIRD_SUITE2_XWING_SIG  0x11  /* X-Wing (default, every profile) */
 #define CIPHERBIRD_SUITE2_HYBRID_SIG 0x12  /* library-native X25519 + ML-KEM-768 combiner, full profile only */
-CRYPTO_API CryptoBufferResult cipherbird_suite2_seal(
+CRYPTO_API CryptoStatus cipherbird_suite2_seal(
     const uint8_t* plaintext, size_t pt_len,
     const uint8_t* recipient_kem_public, size_t rpk_len,
     const uint8_t* signer_sig_secret, size_t ssk_len,
-    const uint8_t* aad, size_t aad_len, int suite);
-CRYPTO_API CryptoBufferResult cipherbird_suite2_open(
+    const uint8_t* aad, size_t aad_len, int suite,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_suite2_open(
     const uint8_t* envelope, size_t env_len,
     const uint8_t* recipient_kem_secret, size_t rsk_len,
     const uint8_t* recipient_kem_public, size_t rpk_len,
     const uint8_t* signer_sig_public, size_t spk_len,
-    const uint8_t* aad, size_t aad_len);
-/** The suite id of a v2 envelope, or 0 when it is not one. */
-CRYPTO_API int cipherbird_suite2_suite_of(const uint8_t* envelope, size_t env_len);
+    const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+/** The suite id of a v2 envelope in *out_suite; CIPHERBIRD_E_FORMAT when
+ *  it is not one. */
+CRYPTO_API CryptoStatus cipherbird_suite2_suite_of(const uint8_t* envelope, size_t env_len, int* out_suite);
 
 /* Session v2 ("RTC2"): the forward-secret ratchet over X-Wing with an
  * authenticated handshake. The responder's prekey is signed by its identity
@@ -2582,43 +2759,51 @@ CRYPTO_API int cipherbird_suite2_suite_of(const uint8_t* envelope, size_t env_le
  *  the 32-byte X-Wing seed to keep until the handshake arrives. */
 /** Opaque Session v2 handle; free it with cipherbird_session2_free. */
 typedef struct cipherbird_session2_s* CryptoSession2;
-CRYPTO_API CryptoKeyPair cipherbird_session2_generate_prekey(
-    const uint8_t* responder_sig_secret, size_t ssk_len);
+CRYPTO_API CryptoStatus cipherbird_session2_generate_prekey(
+    const uint8_t* responder_sig_secret, size_t ssk_len,
+    CryptoKeyPair* out);
 /** The X-Wing public key inside a bundle, after its signature verified. */
-CRYPTO_API CryptoBufferResult cipherbird_session2_verify_prekey(
+CRYPTO_API CryptoStatus cipherbird_session2_verify_prekey(
     const uint8_t* bundle, size_t bundle_len,
-    const uint8_t* responder_sig_public, size_t rpk_len);
+    const uint8_t* responder_sig_public, size_t rpk_len,
+    CryptoBuffer* out);
 /** Initiator: verify the bundle, key to it, and sign the handshake. The
  *  returned handle's cipherbird_session2_handshake() goes to the responder. */
-CRYPTO_API CryptoSession2 cipherbird_session2_initiate(
+CRYPTO_API CryptoStatus cipherbird_session2_initiate(
     const uint8_t* bundle, size_t bundle_len,
     const uint8_t* responder_sig_public, size_t rpk_len,
     const uint8_t* initiator_sig_public, size_t ipk_len,
-    const uint8_t* initiator_sig_secret, size_t isk_len, char** out_error);
-CRYPTO_API CryptoBufferResult cipherbird_session2_handshake(CryptoSession2 h);
+    const uint8_t* initiator_sig_secret, size_t isk_len,
+    CryptoSession2* out);
+CRYPTO_API CryptoStatus cipherbird_session2_handshake(CryptoSession2 h, CryptoBuffer* out);
 /** The initiator identity a handshake claims, before any verification. Use it
  *  to look up the expected identity, never to trust it. */
-CRYPTO_API CryptoBufferResult cipherbird_session2_claimed_initiator(
-    const uint8_t* handshake, size_t hs_len);
+CRYPTO_API CryptoStatus cipherbird_session2_claimed_initiator(
+    const uint8_t* handshake, size_t hs_len,
+    CryptoBuffer* out);
 /** Responder: accept a handshake only from expected_initiator_sig_public. */
-CRYPTO_API CryptoSession2 cipherbird_session2_accept(
+CRYPTO_API CryptoStatus cipherbird_session2_accept(
     const uint8_t* handshake, size_t hs_len,
     const uint8_t* bundle, size_t bundle_len,
     const uint8_t* prekey_secret, size_t psk_len,
     const uint8_t* responder_sig_public, size_t rpk_len,
     const uint8_t* responder_sig_secret, size_t rsk_len,
-    const uint8_t* expected_initiator_sig_public, size_t ipk_len, char** out_error);
-CRYPTO_API CryptoBufferResult cipherbird_session2_encrypt(
-    CryptoSession2 h, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_session2_decrypt(
-    CryptoSession2 h, const uint8_t* msg, size_t msg_len, const uint8_t* aad, size_t aad_len);
+    const uint8_t* expected_initiator_sig_public, size_t ipk_len,
+    CryptoSession2* out);
+CRYPTO_API CryptoStatus cipherbird_session2_encrypt(
+    CryptoSession2 h, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_session2_decrypt(
+    CryptoSession2 h, const uint8_t* msg, size_t msg_len, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 CRYPTO_API void cipherbird_session2_free(CryptoSession2 h);
 
 /* FIPS profile (assessment r2: C3) Built with -DCIPHERBIRD_PROFILE=fips,
  * every operation below runs inside the OpenSSL FIPS Provider (CMVP
  * certificate #5586, OpenSSL 3.5.9) fetched with "fips=yes"; nothing
  * libsodium-backed is compiled in. In the other profiles
- * cipherbird_fips_available() returns 0 and every call fails. The provider
+ * cipherbird_fips_available() returns 0 and every call returns
+ * CIPHERBIRD_E_UNAVAILABLE. The provider
  * must be initialised once with cipherbird_fips_init before any other call. */
 
 typedef struct {
@@ -2637,8 +2822,8 @@ CRYPTO_API int cipherbird_fips_available(void);
  *  OpenSSL config file that includes its fipsmodule.cnf, run the self tests
  *  and enter approved mode. NULL arguments fall back to the environment
  *  variables CIPHERBIRD_FIPS_MODULE_DIR and CIPHERBIRD_FIPS_CONFIG. */
-CRYPTO_API CryptoResult cipherbird_fips_init(const char* module_dir, const char* config_file);
-CRYPTO_API CryptoFipsStatus cipherbird_fips_status(void);
+CRYPTO_API CryptoStatus cipherbird_fips_init(const char* module_dir, const char* config_file);
+CRYPTO_API CryptoStatus cipherbird_fips_status(CryptoFipsStatus* out);
 CRYPTO_API void cipherbird_fips_status_free(CryptoFipsStatus* s);
 
 /** Hash selectors for every hash argument of the fips functions; any other
@@ -2647,70 +2832,82 @@ CRYPTO_API void cipherbird_fips_status_free(CryptoFipsStatus* s);
 #define CIPHERBIRD_FIPS_SHA384   1
 #define CIPHERBIRD_FIPS_SHA512   2
 #define CIPHERBIRD_FIPS_SHA3_256 3
-CRYPTO_API CryptoBufferResult cipherbird_fips_digest(int hash, const uint8_t* data, size_t len);
-CRYPTO_API CryptoBufferResult cipherbird_fips_hmac(int hash,
-    const uint8_t* key, size_t key_len, const uint8_t* data, size_t len);
-CRYPTO_API int cipherbird_fips_hmac_verify(int hash,
+CRYPTO_API CryptoStatus cipherbird_fips_digest(int hash, const uint8_t* data, size_t len, CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_hmac(int hash,
+    const uint8_t* key, size_t key_len, const uint8_t* data, size_t len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_hmac_verify(int hash,
     const uint8_t* key, size_t key_len, const uint8_t* data, size_t len, const uint8_t* tag, size_t tag_len);
-CRYPTO_API CryptoBufferResult cipherbird_fips_hkdf(int hash,
+CRYPTO_API CryptoStatus cipherbird_fips_hkdf(int hash,
     const uint8_t* ikm, size_t ikm_len, const uint8_t* salt, size_t salt_len,
-    const uint8_t* info, size_t info_len, size_t out_len);
+    const uint8_t* info, size_t info_len, size_t out_len,
+    CryptoBuffer* out);
 /** PBKDF2 (SP 800-132): salt at least 16 B, iterations at least 1000, output at least 14 B. */
-CRYPTO_API CryptoBufferResult cipherbird_fips_pbkdf2(int hash,
+CRYPTO_API CryptoStatus cipherbird_fips_pbkdf2(int hash,
     const uint8_t* password, size_t password_len, const uint8_t* salt, size_t salt_len,
-    unsigned iterations, size_t out_len);
+    unsigned iterations, size_t out_len,
+    CryptoBuffer* out);
 /** Bytes from the module's CTR_DRBG. */
-CRYPTO_API CryptoBufferResult cipherbird_fips_random(size_t n);
+CRYPTO_API CryptoStatus cipherbird_fips_random(size_t n, CryptoBuffer* out);
 /** AES-256-GCM with the IV constructed inside the module: wire = iv(12) | ct | tag(16). */
-CRYPTO_API CryptoBufferResult cipherbird_fips_aes_gcm_encrypt(
-    const uint8_t* key, size_t key_len, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len);
-CRYPTO_API CryptoBufferResult cipherbird_fips_aes_gcm_decrypt(
-    const uint8_t* key, size_t key_len, const uint8_t* wire, size_t wire_len, const uint8_t* aad, size_t aad_len);
+CRYPTO_API CryptoStatus cipherbird_fips_aes_gcm_encrypt(
+    const uint8_t* key, size_t key_len, const uint8_t* pt, size_t pt_len, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_aes_gcm_decrypt(
+    const uint8_t* key, size_t key_len, const uint8_t* wire, size_t wire_len, const uint8_t* aad, size_t aad_len,
+    CryptoBuffer* out);
 /** P-256: public key 65 B uncompressed, private key 32 B; ECDH shared secret
  *  32 B; ECDSA with SHA-256, DER signatures. */
-CRYPTO_API CryptoKeyPair cipherbird_fips_p256_keygen(void);
-CRYPTO_API CryptoBufferResult cipherbird_fips_p256_ecdh(
-    const uint8_t* private_key, size_t sk_len, const uint8_t* peer_public, size_t pk_len);
-CRYPTO_API CryptoBufferResult cipherbird_fips_p256_sign(
-    const uint8_t* private_key, size_t sk_len, const uint8_t* message, size_t msg_len);
-CRYPTO_API int cipherbird_fips_p256_verify(
+CRYPTO_API CryptoStatus cipherbird_fips_p256_keygen(CryptoKeyPair* out);
+CRYPTO_API CryptoStatus cipherbird_fips_p256_ecdh(
+    const uint8_t* private_key, size_t sk_len, const uint8_t* peer_public, size_t pk_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_p256_sign(
+    const uint8_t* private_key, size_t sk_len, const uint8_t* message, size_t msg_len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_p256_verify(
     const uint8_t* public_key, size_t pk_len, const uint8_t* message, size_t msg_len,
     const uint8_t* signature, size_t sig_len);
 /** The public point of a private scalar, computed by libcrypto outside the
  *  module boundary; keep the public key the module exported instead when
  *  the deployment forbids that. */
-CRYPTO_API CryptoBufferResult cipherbird_fips_p256_public_key(const uint8_t* private_key, size_t sk_len);
+CRYPTO_API CryptoStatus cipherbird_fips_p256_public_key(const uint8_t* private_key, size_t sk_len, CryptoBuffer* out);
 
 /** Key envelope ("FKR1"): a 32-byte master secret wrapped by up to 16 slots
  *  (PBKDF2-SHA256 passphrases or HKDF-SHA256 key factors), AES-256-GCM.
  *  Opaque handle; free with cipherbird_fips_envelope_free. */
 typedef struct cipherbird_fips_envelope_s* CryptoFipsEnvelope;
-CRYPTO_API CryptoFipsEnvelope cipherbird_fips_envelope_create(char** out_error);
-CRYPTO_API CryptoFipsEnvelope cipherbird_fips_envelope_deserialise(
-    const uint8_t* blob, size_t blob_len, char** out_error);
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_create(CryptoFipsEnvelope* out);
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_deserialise(
+    const uint8_t* blob, size_t blob_len,
+    CryptoFipsEnvelope* out);
 /** Adding a slot needs an unlocked envelope (freshly created, or unlocked). */
-CRYPTO_API CryptoResult cipherbird_fips_envelope_add_passphrase_slot(
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_add_passphrase_slot(
     CryptoFipsEnvelope h, const uint8_t* passphrase, size_t len, unsigned iterations);
-CRYPTO_API CryptoResult cipherbird_fips_envelope_add_key_slot(
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_add_key_slot(
     CryptoFipsEnvelope h, const uint8_t* factor, size_t len);
-CRYPTO_API CryptoBufferResult cipherbird_fips_envelope_unlock_with_passphrase(
-    CryptoFipsEnvelope h, const uint8_t* passphrase, size_t len);
-CRYPTO_API CryptoBufferResult cipherbird_fips_envelope_unlock_with_key(
-    CryptoFipsEnvelope h, const uint8_t* factor, size_t len);
-CRYPTO_API CryptoResult cipherbird_fips_envelope_remove_slot(CryptoFipsEnvelope h, size_t index);
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_unlock_with_passphrase(
+    CryptoFipsEnvelope h, const uint8_t* passphrase, size_t len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_unlock_with_key(
+    CryptoFipsEnvelope h, const uint8_t* factor, size_t len,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_remove_slot(CryptoFipsEnvelope h, size_t index);
 CRYPTO_API size_t cipherbird_fips_envelope_slot_count(CryptoFipsEnvelope h);
-CRYPTO_API CryptoBufferResult cipherbird_fips_envelope_serialise(CryptoFipsEnvelope h);
+CRYPTO_API CryptoStatus cipherbird_fips_envelope_serialise(CryptoFipsEnvelope h, CryptoBuffer* out);
 CRYPTO_API void cipherbird_fips_envelope_free(CryptoFipsEnvelope h);
 
 /** HPKE (RFC 9180) base mode, DHKEM(P-256, HKDF-SHA256) + HKDF-SHA256 +
  *  AES-256-GCM, one shot. seal writes the 65-byte enc to *out_enc. */
-CRYPTO_API CryptoBufferResult cipherbird_fips_hpke_p256_seal(
+CRYPTO_API CryptoStatus cipherbird_fips_hpke_p256_seal(
     const uint8_t* pkR, size_t pkR_len, const uint8_t* info, size_t info_len,
-    const uint8_t* aad, size_t aad_len, const uint8_t* pt, size_t pt_len, CryptoBuffer* out_enc);
-CRYPTO_API CryptoBufferResult cipherbird_fips_hpke_p256_open(
+    const uint8_t* aad, size_t aad_len, const uint8_t* pt, size_t pt_len, CryptoBuffer* out_enc,
+    CryptoBuffer* out);
+CRYPTO_API CryptoStatus cipherbird_fips_hpke_p256_open(
     const uint8_t* enc, size_t enc_len, const uint8_t* skR, size_t skR_len,
     const uint8_t* pkR, size_t pkR_len, const uint8_t* info, size_t info_len,
-    const uint8_t* aad, size_t aad_len, const uint8_t* ct, size_t ct_len);
+    const uint8_t* aad, size_t aad_len, const uint8_t* ct, size_t ct_len,
+    CryptoBuffer* out);
 
 /* Version */
 
@@ -2718,8 +2915,8 @@ CRYPTO_API CryptoBufferResult cipherbird_fips_hpke_p256_open(
  *  a new minor version only adds functions and constants, a new major
  *  version may change or remove them. CMake and the build scripts read these
  *  three numbers, so this is the one place the version is set. */
-#define CIPHERBIRD_VERSION_MAJOR 3
-#define CIPHERBIRD_VERSION_MINOR 1
+#define CIPHERBIRD_VERSION_MAJOR 4
+#define CIPHERBIRD_VERSION_MINOR 0
 #define CIPHERBIRD_VERSION_PATCH 0
 #define CIPHERBIRD_STRINGIFY_(x) #x
 #define CIPHERBIRD_STRINGIFY(x) CIPHERBIRD_STRINGIFY_(x)
@@ -2765,47 +2962,30 @@ CRYPTO_API uint32_t cipherbird_features(void);
  * of the official zstd library (vendored, third_party/zstd). Not cryptography:
  * it is here so that a platform without a zstd decoder (watchOS, Android) can
  * read data that was compressed before it was encrypted, such as cipherpack
- * chunks. Present in every build profile. Return codes of the call below. */
-#define CIPHERBIRD_ZSTD_OK                    0
-#define CIPHERBIRD_ZSTD_ERR_ARGUMENT        (-1)
-#define CIPHERBIRD_ZSTD_ERR_MALFORMED       (-2)
-#define CIPHERBIRD_ZSTD_ERR_TOO_LARGE       (-3)
-#define CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE (-4)
-#define CIPHERBIRD_ZSTD_ERR_TRAILING_DATA   (-5)
-#define CIPHERBIRD_ZSTD_ERR_FRAME_COUNT     (-6)
-#define CIPHERBIRD_ZSTD_ERR_DICTIONARY      (-7)
-#define CIPHERBIRD_ZSTD_ERR_INTERNAL        (-8)
+ * chunks. Present in every build profile. */
 
 /* Flags of cipherbird_zstd_decompress. */
 #define CIPHERBIRD_ZSTD_ONE_FRAME            1u
 #define CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE 2u
 
 /** Decompresses src, a sequence of zstd frames, into at most max_output bytes.
- *  Every frame header is checked before anything is decoded or allocated, and
- *  each check that fails returns its own code:
- *    CIPHERBIRD_ZSTD_ERR_ARGUMENT        out is NULL, src is NULL with a
- *                                        non-zero src_len, or flags has an
- *                                        unknown bit.
- *    CIPHERBIRD_ZSTD_ERR_MALFORMED       src is empty, does not start with a
- *                                        frame, or holds a frame that is
- *                                        truncated, corrupt, uses a reserved
- *                                        value, or fails its content checksum
- *                                        or declared content size.
- *    CIPHERBIRD_ZSTD_ERR_TOO_LARGE       the output would exceed max_output,
- *                                        by the sizes the frames declare (then
- *                                        nothing is decoded) or while decoding
- *                                        a frame that declares none.
- *    CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE with CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE,
- *                                        a frame does not declare its size.
- *    CIPHERBIRD_ZSTD_ERR_TRAILING_DATA   bytes after the last frame that do not
- *                                        start another frame.
- *    CIPHERBIRD_ZSTD_ERR_FRAME_COUNT     with CIPHERBIRD_ZSTD_ONE_FRAME, src is
- *                                        not exactly one zstd frame: a second
- *                                        frame follows, or a skippable frame
- *                                        comes anywhere.
- *    CIPHERBIRD_ZSTD_ERR_DICTIONARY      a frame needs a dictionary; none is
- *                                        supported.
- *    CIPHERBIRD_ZSTD_ERR_INTERNAL        out of memory.
+ *  Every frame header is checked before anything is decoded or allocated:
+ *    CIPHERBIRD_E_ARGUMENT     out is NULL, src is NULL with a non-zero
+ *                              src_len, or flags has an unknown bit.
+ *    CIPHERBIRD_E_FORMAT       src is empty or not a frame; a frame is
+ *                              truncated, corrupt, uses a reserved value or
+ *                              fails its checksum or declared size; with
+ *                              CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE a frame
+ *                              declares no size; bytes follow the last frame;
+ *                              or with CIPHERBIRD_ZSTD_ONE_FRAME src is not
+ *                              exactly one zstd frame (a second frame, or a
+ *                              skippable frame anywhere). The message names
+ *                              which.
+ *    CIPHERBIRD_E_LIMIT        the output would exceed max_output, by the
+ *                              sizes the frames declare (then nothing is
+ *                              decoded) or while decoding an unsized frame.
+ *    CIPHERBIRD_E_UNAVAILABLE  a frame needs a dictionary; none is supported.
+ *    CIPHERBIRD_E_NOMEM        out of memory.
  *  Without CIPHERBIRD_ZSTD_ONE_FRAME, zstd frames and skippable frames may
  *  follow one another (skippable frames are passed over) and the output is
  *  the frames' outputs joined. A cipherpack chunk is read with
@@ -2818,11 +2998,11 @@ CRYPTO_API uint32_t cipherbird_features(void);
  *  max_output; an unsized frame of many blocks can still need max_output
  *  bytes, so pass a max_output the device can hold, or require the content
  *  size.
- *  On CIPHERBIRD_ZSTD_OK, *out holds the output, malloc'd by the library
- *  (data is never NULL, len may be 0); release it with cipherbird_buffer_free(),
- *  which wipes it. On any other code *out is {NULL, 0}; partial output and the
- *  decoder context are wiped before the call returns. */
-CRYPTO_API int cipherbird_zstd_decompress(const uint8_t* src, size_t src_len,
+ *  On CIPHERBIRD_OK, *out holds the output, malloc'd by the library (data
+ *  is never NULL, len may be 0); release it with cipherbird_buffer_free(),
+ *  which wipes it. On any other status *out is {NULL, 0}; partial output and
+ *  the decoder context are wiped before the call returns. */
+CRYPTO_API CryptoStatus cipherbird_zstd_decompress(const uint8_t* src, size_t src_len,
                                           size_t max_output, uint32_t flags,
                                           CryptoBuffer* out);
 

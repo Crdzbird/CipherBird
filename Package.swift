@@ -16,7 +16,7 @@ let package = Package(
         .binaryTarget(
             name: "CipherBird",
             url: "https://github.com/Crdzbird/CipherBird/releases/download/v\(version)/CipherBird.xcframework.zip",
-            checksum: "464b20cd0020ec2d174a998d52c740d3236e71c74ef07553441cf26e54994b7a"
+            checksum: "16aa19b25caeccd24a17573bb5e98e03f597b8168255c65ca27d9a06b3f33b1b"
         ),
     ]
 )
