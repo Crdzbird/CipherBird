@@ -1,18 +1,3 @@
-/// Measures how many times [op] completes per second within [budget].
-Future<double> opsPerSecond(
-  Future<void> Function() op, {
-  Duration budget = const Duration(seconds: 2),
-}) async {
-  await op();
-  final stopwatch = Stopwatch()..start();
-  var runs = 0;
-  while (stopwatch.elapsed < budget) {
-    await op();
-    runs++;
-  }
-  return runs / (stopwatch.elapsedMicroseconds / 1e6);
-}
-
 /// Formats a throughput figure for a payload of [size] bytes.
 String megabytesPerSecond(double ops, int size) =>
     '${(ops * size / (1 << 20)).toStringAsFixed(0)} MB/s';
@@ -21,6 +6,10 @@ String megabytesPerSecond(double ops, int size) =>
 String operationsPerSecond(double value) => value >= 100
     ? '${value.toStringAsFixed(0)} ops/s'
     : '${value.toStringAsFixed(1)} ops/s';
+
+/// A cell's rate (MB/s when [size] is given) and time per operation.
+String cellText(double value, int? size) =>
+    '${size == null ? operationsPerSecond(value) : megabytesPerSecond(value, size)}, ${timePerOperation(value)}';
 
 /// The mean time one operation took, from its rate.
 String timePerOperation(double ops) {
@@ -40,6 +29,10 @@ String changeSince(double previous, double value) {
   final sign = pct >= 0 ? '+' : '';
   return '$sign${pct.toStringAsFixed(0)}%';
 }
+
+/// The change column: [value] against [before], or `new` without both.
+String changeCell(double? before, double? value) =>
+    before == null || value == null ? 'new' : changeSince(before, value);
 
 /// How much longer or shorter one operation takes at [value] than at the
 /// [reference] rate, signed from the reference's point of view.

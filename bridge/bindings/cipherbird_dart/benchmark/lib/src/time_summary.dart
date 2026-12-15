@@ -1,4 +1,5 @@
 import 'package:cipherbird_benchmark/src/benchmark_table.dart';
+import 'package:cipherbird_benchmark/src/table_rates.dart';
 import 'package:cipherbird_benchmark/src/timing.dart';
 
 /// A second table that answers the time question directly: for each

@@ -3,14 +3,16 @@ import 'dart:typed_data';
 
 import 'package:cipherbird_benchmark/src/bank_rows.dart';
 import 'package:cipherbird_benchmark/src/benchmark_table.dart';
+import 'package:cipherbird_benchmark/src/budget.dart';
 import 'package:cipherbird_benchmark/src/hash_rows.dart';
+import 'package:cipherbird_benchmark/src/pc_helpers.dart';
 import 'package:cipherbird_benchmark/src/slow_rows.dart';
 import 'package:cipherbird_dart/cipherbird_dart.dart';
-import 'package:crypto/crypto.dart' as crypto;
 import 'package:cryptography/cryptography.dart' as cg;
 import 'package:pointycastle/export.dart' as pc;
 
-/// Runs the comparison suite against [lib] and returns the finished table.
+/// Runs the comparison suite against [lib], timing each cell under
+/// [budget], and returns the finished table.
 Future<BenchmarkTable> runSuite(
   CipherBird lib, {
   required String label,
@@ -18,6 +20,7 @@ Future<BenchmarkTable> runSuite(
   Map<String, double> previous = const {},
   String previousLabel = '1.1.0',
   bool bank = true,
+  Budget budget = Budget.full,
 }) async {
   final rng = Random(7);
   Uint8List bytes(int n) =>
@@ -32,6 +35,7 @@ Future<BenchmarkTable> runSuite(
     log: log,
     previous: previous,
     previousLabel: previousLabel,
+    budget: budget,
   );
   pc.AEADParameters<pc.KeyParameter> aead() =>
       pc.AEADParameters(pc.KeyParameter(key), 128, nonce12, Uint8List(0));
@@ -53,36 +57,33 @@ Future<BenchmarkTable> runSuite(
   await addHashRows(table, lib, mib: mib);
   await table.row('XChaCha20/ChaCha20-Poly1305 encrypt, 1 MiB', [
     () async => lib.xchacha20Encrypt(mib, key),
-    () async => (pc.ChaCha20Poly1305(
-      pc.ChaCha7539Engine(),
-      pc.Poly1305(),
-    )..init(true, aead())).process(mib),
-    () async => cgChacha.encrypt(mib, secretKey: cgKey, nonce: nonce12),
+    () async => pcFinish(pcChacha(key, nonce12, encrypt: true), mib),
+    () => cgChacha.encrypt(mib, secretKey: cgKey, nonce: nonce12),
     null,
   ], size: 1 << 20);
   await table.row('AES-256-GCM encrypt, 1 MiB', [
     () async => lib.aes256gcmEncrypt(mib, key),
     () async =>
         (pc.GCMBlockCipher(pc.AESEngine())..init(true, aead())).process(mib),
-    () async => cgAes.encrypt(mib, secretKey: cgKey, nonce: nonce12),
+    () => cgAes.encrypt(mib, secretKey: cgKey, nonce: nonce12),
     null,
   ], size: 1 << 20);
   await table.row('Ed25519 sign, 1 KiB', [
     () async => lib.ed25519Sign(kib, edKeys.secretKey),
     null,
-    () async => ed.sign(kib, keyPair: edPair),
+    () => ed.sign(kib, keyPair: edPair),
     null,
   ]);
   await table.row('Ed25519 verify, 1 KiB', [
     () async => lib.ed25519Verify(kib, edSig, edKeys.publicKey),
     null,
-    () async => ed.verify(kib, signature: cgSig),
+    () => ed.verify(kib, signature: cgSig),
     null,
   ]);
   await table.row('X25519 shared secret', [
     () async => lib.x25519SharedSecret(xKeys.secretKey, xPeerKeys.publicKey),
     null,
-    () async => x.sharedSecretKey(keyPair: xPair, remotePublicKey: xPeer),
+    () => x.sharedSecretKey(keyPair: xPair, remotePublicKey: xPeer),
     null,
   ]);
   await addSlowRows(table, lib, salt: salt, passphrase: passphrase);

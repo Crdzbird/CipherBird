@@ -1,3 +1,6 @@
+import 'package:cipherbird_benchmark/src/budget.dart';
+import 'package:cipherbird_benchmark/src/measure.dart';
+import 'package:cipherbird_benchmark/src/sample.dart';
 import 'package:cipherbird_benchmark/src/timing.dart';
 
 /// Collects comparison rows and renders them as Markdown. Every cell
@@ -11,6 +14,7 @@ final class BenchmarkTable {
     required this.log,
     this.previous = const {},
     this.previousLabel = 'previous',
+    this.budget = Budget.full,
   });
 
   /// Column headers after the operation name; the first is the reference.
@@ -25,9 +29,11 @@ final class BenchmarkTable {
   /// How the previous release is named in the change column.
   final String previousLabel;
 
+  /// How long each cell is timed.
+  final Budget budget;
+
   final List<List<String>> _rows = [];
-  final List<List<double?>> _rates = [];
-  final List<String> _names = [];
+  final List<List<Sample?>> _samples = [];
 
   /// The reference column's operations per second by row name.
   final Map<String, double> referenceFigures = {};
@@ -40,19 +46,19 @@ final class BenchmarkTable {
     int? size,
   }) async {
     final cells = <String>[name];
-    final rates = <double?>[];
+    final samples = <Sample?>[];
     double? reference;
     for (final implementation in implementations) {
       if (implementation == null) {
         cells.add('n/a');
-        rates.add(null);
+        samples.add(null);
         continue;
       }
       try {
-        final value = await opsPerSecond(implementation);
-        rates.add(value);
-        final text =
-            '${size == null ? operationsPerSecond(value) : megabytesPerSecond(value, size)}, ${timePerOperation(value)}';
+        final sample = await measureAsync(implementation, budget);
+        final value = sample.opsPerSecond;
+        samples.add(sample);
+        final text = cellText(value, size);
         if (reference == null) {
           reference = value;
           referenceFigures[name] = value;
@@ -62,21 +68,13 @@ final class BenchmarkTable {
         cells.add('$text (${compareRates(reference, value)})');
       } on Object catch (error) {
         cells.add('error: ${error.runtimeType}');
-        rates.add(null);
+        samples.add(null);
       }
     }
-    cells.insert(2, _change(name, reference));
+    cells.insert(2, changeCell(previous[name], reference));
     _rows.add(cells);
-    _rates.add(rates);
-    _names.add(name);
+    _samples.add(samples);
     log(cells.join(' | '));
-  }
-
-  String _change(String name, double? reference) {
-    final before = previous[name];
-    return before == null || reference == null
-        ? 'new'
-        : changeSince(before, reference);
   }
 
   /// The Markdown rendering of every row so far.
@@ -91,8 +89,8 @@ final class BenchmarkTable {
     return out.toString();
   }
 
-  /// Rates by row for the time summary.
-  List<(String, List<double?>)> get measurements => [
-    for (var i = 0; i < _names.length; i++) (_names[i], _rates[i]),
+  /// Every cell's measurement by row, null where a cell has none.
+  List<(String, List<Sample?>)> get samples => [
+    for (var i = 0; i < _rows.length; i++) (_rows[i].first, _samples[i]),
   ];
 }

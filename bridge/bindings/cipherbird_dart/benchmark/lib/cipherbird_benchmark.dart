@@ -4,6 +4,8 @@
 library;
 
 export 'src/benchmark_table.dart';
-export 'src/suite.dart';
+export 'src/budget.dart';
 export 'src/previous_results.dart';
+export 'src/suite.dart';
+export 'src/table_rates.dart';
 export 'src/time_summary.dart';
