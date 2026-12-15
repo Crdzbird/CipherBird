@@ -71,6 +71,7 @@ SPEED_ORDER = [
 ]
 
 NO_VERDICT = {"hybrid-kem-x25519-mlkem768"}
+BUSY_LOAD = 50
 
 LANG_NAMES = {
     "cpp": "C++", "c": "C", "go": "Go", "node": "Node.js", "python": "Python",
@@ -253,6 +254,12 @@ def main():
     doc.append("")
     if machine:
         doc.append("Measured on " + ", ".join(f"{k}: {v}" for k, v in machine.items()) + ".")
+        doc.append("")
+    if machine.get("cpu_load_percent", 0) > BUSY_LOAD:
+        doc.append("The machine was in use during this run (`cpu_load_percent` is summed over all cores).")
+        doc.append("Every library ran under that load, one after another, so large differences are")
+        doc.append("meaningful; treat differences under about 20 percent as a tie. Absolute times may be")
+        doc.append("slower than on an idle machine.")
         doc.append("")
     doc.append("Times are the median per operation; sizes of 1 KiB and more are shown as throughput.")
     doc.append("\"CipherBird vs fastest other\" compares CipherBird with the fastest other library in the")

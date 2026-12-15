@@ -124,4 +124,6 @@ documentation or source at the version measured, and `source` says where.
   binding's bundled engine).
 - One harness at a time on an idle machine (`ps -Ao %cpu -r | head` shows
   nothing busy); `bench/run_all.sh` enforces the order and records the
-  machine, OS and load in `bench/results/raw/machine.json`.
+  machine, OS and load in `bench/results/raw/machine.json`. `--force`
+  runs on a busy machine: comparisons still hold when the gap is large, and
+  the report then says to treat gaps under about 20 percent as a tie.
