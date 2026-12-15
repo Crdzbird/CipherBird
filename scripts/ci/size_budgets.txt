@@ -11,8 +11,8 @@ CipherBird-ios-arm64                          3290000
 CipherBird-core-ios-arm64                     2940000
 CipherBird-ios-arm64-simulator                3340000
 CipherBird-core-ios-arm64-simulator           2960000
-CipherBird-macos-arm64                        4010000
-CipherBird-core-macos-arm64                   3680000
+CipherBird-macos-arm64                        4300000
+CipherBird-core-macos-arm64                   3910000
 libcipherbird-darwin-arm64.dylib              3860000
 libcipherbird-core-darwin-arm64.dylib         3500000
 libcipherbird-android-arm64-v8a.so            4210000
@@ -21,8 +21,8 @@ libcipherbird-android-x86_64.so               5610000
 libcipherbird-core-android-x86_64.so          4960000
 libcipherbird-linux-x64.so                    6850000
 libcipherbird-core-linux-x64.so               6090000
-libcipherbird-linux-arm64.so                  5100000
-libcipherbird-core-linux-arm64.so             4340000
+libcipherbird-linux-arm64.so                  5430000
+libcipherbird-core-linux-arm64.so             4630000
 cipherbird-windows-x64.dll                    8210000
 cipherbird-core-windows-x64.dll               7400000
 cipherbird.wasm                               3040000
