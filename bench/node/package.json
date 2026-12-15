@@ -1,0 +1,20 @@
+{
+  "name": "cipherbird-bench-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Benchmarks of the cipherbird npm package against node:crypto, the noble libraries, libsodium-wrappers and hash-wasm.",
+  "type": "module",
+  "main": "bench.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "cipherbird": "file:../../bridge/bindings/cipherbird-node",
+    "hash-wasm": "4.13.0",
+    "libsodium-wrappers": "0.8.4"
+  }
+}
