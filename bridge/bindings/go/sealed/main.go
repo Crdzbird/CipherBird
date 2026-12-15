@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"os"
 
-	cl "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	cl "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 var pass, fail int

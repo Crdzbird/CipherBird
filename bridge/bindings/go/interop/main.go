@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 func die(msg string) {

@@ -21,7 +21,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 func must[T any](v T, err error) T {

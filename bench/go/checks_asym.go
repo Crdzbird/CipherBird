@@ -10,7 +10,7 @@ import (
 	"crypto/sha256"
 	"math/big"
 
-	cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	secpecdsa "github.com/decred/dcrd/dcrec/secp256k1/v4/ecdsa"
 	"golang.org/x/crypto/curve25519"

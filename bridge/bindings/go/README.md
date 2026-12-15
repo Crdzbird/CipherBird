@@ -10,7 +10,7 @@ keyring, steganography, media-derived entropy, and **EVM/Bitcoin** primitives
 (Keccak-256, RIPEMD-160, secp256k1 ECDSA).
 
 ```go
-import "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+import "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 ```
 
 > Uses **cgo**. You need `CGO_ENABLED=1` (the default) and a built copy of the
@@ -21,7 +21,7 @@ import "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
 ## Install
 
 ```sh
-go get github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird
+go get github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird
 ```
 
 ## Prerequisites: build the native library
@@ -77,7 +77,7 @@ the header the same way.
 
 `go get` resolves the module to a pseudo-version of the default branch (no
 `bridge/bindings/go/v*` tags are published), so pin a commit with
-`go get github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird@<commit>`
+`go get github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird@<commit>`
 for a reproducible build.
 
 ### 3. pkg-config (system install)
@@ -149,7 +149,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 func main() {

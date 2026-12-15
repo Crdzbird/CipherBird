@@ -1,6 +1,6 @@
 package main
 
-import cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+import cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 
 const (
 	cbMlkem768 = 1

@@ -5,7 +5,7 @@ import (
 	"crypto/mlkem"
 	"crypto/rand"
 
-	cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 	"github.com/cloudflare/circl/kem/hybrid"
 	"github.com/cloudflare/circl/kem/mlkem/mlkem768"
 	"github.com/cloudflare/circl/sign/bls"

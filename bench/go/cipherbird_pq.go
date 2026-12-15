@@ -1,6 +1,6 @@
 package main
 
-import cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+import cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 
 func cipherbirdPQ() []Bench {
 	kem := cb.MlKemKeygen(cbMlkem768)

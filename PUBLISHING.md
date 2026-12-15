@@ -238,7 +238,8 @@ public module. Until then a consumer sets `CGO_CFLAGS` to the repository's
 `bridge` directory, because `cipherbird_c.h` sits outside the module
 (`bridge/bindings/go/README.md`).
 
-The module path is `github.com/Crdzbird/CipherBird/bridge/bindings/go`. Go
-accepts tags of major version 2 or more only for a path ending in `/v2`, so
-either tag the Go module on its own v0 or v1 line, or move it to
-`.../bridge/bindings/go/v2` (and every import) before a `v2.x.y` tag.
+The module path is `github.com/Crdzbird/CipherBird/bridge/bindings/go/v2`: Go
+accepts tags of major version 2 only for a path that ends in `/v2`. The folder
+stays `bridge/bindings/go`, and so does the tag prefix, so version 2.0.0 is the
+tag `bridge/bindings/go/v2.0.0`. A future 3.0.0 changes the path to `/v3` in
+`go.mod` and in every import.

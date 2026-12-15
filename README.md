@@ -571,7 +571,7 @@ vendored merged static archive (see `PUBLISHING.md`).
    ```
 3. **Use from your code:**
    ```go
-   import "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+   import "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 
    func main() {
        if err := cipherbird.Init(); err != nil { panic(err) }

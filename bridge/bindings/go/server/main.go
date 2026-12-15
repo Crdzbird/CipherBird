@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 // ═══════════════════════════════════════════════════════════════════════════════

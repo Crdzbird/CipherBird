@@ -7,7 +7,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 
-	cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 	"github.com/zeebo/blake3"
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/blake2b"

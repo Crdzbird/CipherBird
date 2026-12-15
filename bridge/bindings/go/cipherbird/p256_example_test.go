@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 // An ES256 JSON Web Token as Apple push expects from a provider: the header

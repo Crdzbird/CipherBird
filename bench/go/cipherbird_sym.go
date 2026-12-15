@@ -1,6 +1,6 @@
 package main
 
-import cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+import cb "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 
 const cbNote = "Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer"
 

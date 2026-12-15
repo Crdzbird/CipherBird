@@ -16,7 +16,7 @@ import "C"
 import (
 	"path/filepath"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 // CheckEngine initialises the engine and stops the run unless the image the

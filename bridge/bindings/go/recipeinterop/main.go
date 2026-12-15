@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Crdzbird/CipherBird/bridge/bindings/go/cipherbird"
+	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
 // Fixed inputs so every language derives identical keys.
