@@ -270,6 +270,9 @@ jobs:
       - name: cipherbird (.NET) checks
         working-directory: bridge/bindings/cipherbird-dotnet
         run: CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" dotnet run --project CipherBird.Demo
+      - name: cipherbird (.NET) tests
+        working-directory: bridge/bindings/cipherbird-dotnet
+        run: CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" dotnet test
       - name: cipherbird (.NET) package installs and loads its bundled engine
         run: |
           CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh dotnet bridge/bindings/cipherbird-dotnet/CipherBird
@@ -280,6 +283,10 @@ jobs:
           java-version: 25
       - name: Swift package manifest and framework
         run: bash scripts/ci/swift_package_test.sh
+      - name: Swift package tests
+        env:
+          CIPHERBIRD_XCFRAMEWORK: bridge/bindings/cipherbird/macos/cipherbird/CipherBird.xcframework
+        run: swift test
       - name: Swift callers typecheck against the header
         run: bash scripts/ci/swift_typecheck.sh
       - name: cipherbird-jvm checks

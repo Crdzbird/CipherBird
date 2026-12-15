@@ -15,7 +15,7 @@ workstation is committed or published.
 | .NET `bridge/bindings/cipherbird-dotnet/CipherBird` | NuGet `CipherBird` | `runtimes/<rid>/native/` for osx-arm64, osx-x64, linux-x64, linux-arm64, win-x64 (staged before pack) | CI `bindings` (package test), Engines `desktop-check` |
 | JVM `bridge/bindings/cipherbird-jvm` | Maven `io.github.crdzbird:cipherbird-jvm` | `/native/<os>-<arch>/` in the jar for darwin-arm64, darwin-x64, linux-x64, linux-arm64, windows-x64 (staged before the build) | CI `bindings` (jar test), Engines `desktop-check` |
 | Android `bridge/bindings/cipherbird-android` | Maven `io.github.crdzbird:cipherbird-android` | AAR with arm64-v8a, armeabi-v7a and x86_64 engines and the JNI glue | Engines `aar` (lint, unit tests, emulator suite) |
-| Swift, the repository root `Package.swift` | SwiftPM, this repository | `CipherBird.xcframework.zip` attached to the release, pinned by SHA-256 in the manifest | CI `bindings` (package test, typecheck) |
+| Swift (`CipherBirdKit`), the repository root `Package.swift` | SwiftPM, this repository | `CipherBird.xcframework.zip` attached to the release, pinned by SHA-256 in the manifest | CI `bindings` (package test, `swift test`, typecheck) |
 | Go `bridge/bindings/go` | Go module | links the engine at the consumer's build; see "Go note" | CI `bindings`, Engines `desktop-check` |
 
 ## One version
@@ -100,10 +100,16 @@ hold, so these are run by hand after the release exists.
   -p:CipherBirdSigningCertificate=<code-signing.pfx>`. The project's
   `SignCipherBirdPackage` target runs `dotnet nuget sign` after the pack with
   an RFC 3161 timestamp (`-p:CipherBirdTimestamper=<url>` picks another
-  authority) and keeps the password out of the build log. Check it with
-  `dotnet nuget verify --all <nupkg>`, then `dotnet nuget push <nupkg> -k
+  authority) and keeps the password out of the build log. Run `dotnet test
+  bridge/bindings/cipherbird-dotnet` before packing. `dotnet pack` also
+  writes `CipherBird.<version>.snupkg`, the symbols package, which `dotnet
+  nuget push` uploads with the .nupkg when both are in the same folder.
+  Check the package with `dotnet nuget verify --all <nupkg>`, then `dotnet nuget push <nupkg> -k
   <API_KEY> -s https://api.nuget.org/v3/index.json`. Without the property the
   package is packed unsigned, which nuget.org accepts and repository-signs.
+  Once a version is on nuget.org, set `<PackageValidationBaselineVersion>`
+  in CipherBird.csproj to it, so the next pack fails on an unintended
+  breaking change.
 - **Maven Central, JVM:** `bash scripts/release/stage_desktop.sh jvm
   bridge/bindings/cipherbird-jvm`, then in that directory, with the
   ASCII-armoured PGP key of the `io.github.crdzbird` namespace in the
@@ -218,12 +224,21 @@ module must carry what the build needs. Two options:
    */
    import "C"
    ```
-   The merged static archives already produced for iOS/macOS
-   (`CipherBird.xcframework/macos-arm64/libcipherbird_c_merged.a`) are exactly the
-   self-contained inputs this needs; the same must be produced per Go target on CI.
+   The Engines workflow already produces these inputs: every release attaches
+   the self-contained static archives `libcipherbird_c-darwin-arm64.a`,
+   `libcipherbird_c-darwin-x64.a`, `libcipherbird_c-linux-x64.a`,
+   `libcipherbird_c-linux-arm64.a` and `libcipherbird_c-windows-x64-mingw.a`,
+   pinned in `desktop_engines.sha256` like the shared engines.
 2. **Require a system install** of `libcipherbird_c` + headers (Homebrew/apt) and
    link via `pkg-config`. Simpler module, heavier consumer setup.
 
 The current `bridge/bindings/go` binding uses a local build path (option for
 development); switch it to vendored static archives (option 1) before tagging a
-public module.
+public module. Until then a consumer sets `CGO_CFLAGS` to the repository's
+`bridge` directory, because `cipherbird_c.h` sits outside the module
+(`bridge/bindings/go/README.md`).
+
+The module path is `github.com/Crdzbird/CipherBird/bridge/bindings/go`. Go
+accepts tags of major version 2 or more only for a path ending in `/v2`, so
+either tag the Go module on its own v0 or v1 line, or move it to
+`.../bridge/bindings/go/v2` (and every import) before a `v2.x.y` tag.

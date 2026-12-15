@@ -502,16 +502,16 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
 
 ### Swift (Swift Package Manager)
 
-The repository root is a Swift package. Its one product, `CipherBird`, is a
-binary target: the attested `CipherBird.xcframework.zip` of the release that
-names the version, with iOS 15+ (device and Apple-silicon simulator) and
-macOS 14+ (arm64) slices, checked by SwiftPM against the SHA-256 in
+The repository root is a Swift package. Its product, `CipherBird`, gives the
+`CipherBirdKit` Swift API over the attested `CipherBird.xcframework.zip` of
+the release that names the version (iOS 15+ device and Apple-silicon
+simulator, macOS 12+ arm64), checked by SwiftPM against the SHA-256 in
 `Package.swift`.
 
 1. **Add the package.** In your app's `Package.swift`:
    ```swift
    dependencies: [
-     .package(url: "https://github.com/Crdzbird/CipherBird", from: "1.7.1"),
+     .package(url: "https://github.com/Crdzbird/CipherBird", from: "2.0.0"),
    ],
    targets: [
      .target(name: "YourApp", dependencies: [
@@ -520,17 +520,18 @@ macOS 14+ (arm64) slices, checked by SwiftPM against the SHA-256 in
    ]
    ```
    In Xcode: File, Add Package Dependencies, and the same URL.
-2. **Build.** The framework is dynamic; an app target embeds it with no
-   further steps.
-3. **Use.** The module is the C ABI of `cipherbird_c.h`.
+2. **Use.** Functions take and return `Data`, throw `CipherBirdError` with
+   the engine's status and message, and secrets come back as `SecretBytes`,
+   which zeroes itself when released.
    ```swift
-   import CipherBird
-   guard cipherbird_init() == 0 else { exit(1) }
-   let v = String(cString: cipherbird_version())
-   let kp = cipherbird_hybrid_kem_keygen()
-   var err: UnsafeMutablePointer<CChar>? = nil
-   let enc = cipherbird_hybrid_kem_encapsulate(kp.public_key.data, kp.public_key.len, &err)
+   import CipherBirdKit
+   let key = try CipherBird.symKeygen()
+   let sealed = try CipherBird.xchacha20Encrypt(Data("hello".utf8), key: key)
    ```
+   `CipherBirdKit` also re-exports the C ABI of `cipherbird_c.h` for the
+   families it does not wrap yet. The guide, with the platform table,
+   recipes, errors and thread safety, is
+   [Sources/CipherBirdKit/README.md](Sources/CipherBirdKit/README.md).
 
 `bridge/bindings/swift` holds a macOS SwiftUI demo over a locally built
 `CipherBird.xcframework` (`./scripts/ios/build_all.sh`), which can also add

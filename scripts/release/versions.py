@@ -28,12 +28,28 @@ PATTERNS = [
     ('README.md', r'^ +cipherbird: \^(\S+)$'),
     ('README.md', r'io\.github\.crdzbird:cipherbird-android:([0-9][^`\s]*)'),
     ('README.md', r'io\.github\.crdzbird:cipherbird-jvm:([0-9][^`\s]*)'),
+    (f'{B}/cipherbird-jvm/README.md', r'io\.github\.crdzbird:cipherbird-jvm:([0-9][^"\s]*)'),
+    (f'{B}/cipherbird-jvm/README.md', r'^  <version>([^<]+)</version>$'),
+    (f'{B}/cipherbird-android/README.md', r'io\.github\.crdzbird:cipherbird-android:([0-9][^"\s]*)'),
+    (f'{B}/cipherbird-android/README.md', r'^  <version>([^<]+)</version>$'),
+    (f'{B}/cipherbird-python/pyproject.toml', r'^version = "([^"]+)"$'),
+    (f'{B}/cipherbird-python/cipherbird/__init__.py', r'^__version__ = "([^"]+)"$'),
+    (f'{B}/cipherbird-rust/Cargo.toml', r'^version = "([^"]+)"$'),
+    (f'{B}/cipherbird-rust/Cargo.lock', r'^name = "cipherbird"\nversion = "([^"]+)"$'),
+    (f'{B}/cipherbird-ruby/cipherbird.gemspec', r"^  s\.version += '([^']+)'$"),
+    (f'{B}/cipherbird-ruby/lib/cipherbird.rb', r"^  VERSION = '([^']+)'$"),
 ]
 
 CHANGELOGS = [
     f'{B}/cipherbird/CHANGELOG.md',
     f'{B}/cipherbird_dart/CHANGELOG.md',
     f'{B}/cipherbird-node/CHANGELOG.md',
+    f'{B}/cipherbird-jvm/CHANGELOG.md',
+    f'{B}/cipherbird-android/CHANGELOG.md',
+    'Sources/CipherBirdKit/CHANGELOG.md',
+    f'{B}/cipherbird-python/CHANGELOG.md',
+    f'{B}/cipherbird-rust/CHANGELOG.md',
+    f'{B}/cipherbird-ruby/CHANGELOG.md',
 ]
 
 NPM = f'{B}/cipherbird-node/package.json'

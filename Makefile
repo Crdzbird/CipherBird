@@ -282,7 +282,7 @@ rust-security: lib
 dotnet-security: lib
 	$(call hdr,.NET security profiles + recipes)
 	@if command -v dotnet >/dev/null 2>&1; then \
-		cd bridge/bindings/cipherbird-dotnet && dotnet run --project CipherBird.Demo -v q | tail -3; \
+		cd bridge/bindings/cipherbird-dotnet && CIPHERBIRD_LIBRARY=$(DYLIB) dotnet test -v q; \
 	else echo "dotnet not found, skipping"; fi
 
 # Every binding seals a fixed set of recipe configurations; every OTHER binding

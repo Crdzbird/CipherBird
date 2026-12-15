@@ -30,6 +30,7 @@ bridge/bindings/*/prebuilds/
 !bridge/bindings/cipherbird-node/prebuilds/**
 bridge/bindings/cipherbird-node/prebuilds/linux-*/
 bridge/bindings/cipherbird-node/prebuilds/win32-*/
+bridge/bindings/cipherbird-node/prebuilds/darwin-x64/
 bridge/bindings/*/out/
 bridge/bindings/cipherbird-python/cipherbird/_native/
 bridge/bindings/cipherbird-ruby/lib/cipherbird/native/
