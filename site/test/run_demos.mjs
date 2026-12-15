@@ -31,6 +31,11 @@ engine.call = (name, ...args) => {
   reached.add(name);
   return call(name, ...args);
 };
+const status = engine.status.bind(engine);
+engine.status = (name, ...args) => {
+  reached.add(name);
+  return status(name, ...args);
+};
 const cb = demoContext(engine);
 
 const chapterDir = join(site, 'js/chapters');

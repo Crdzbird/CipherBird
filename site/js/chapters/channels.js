@@ -49,7 +49,7 @@ export default {
         let other;
         try {
           pair = noisePair(cb, prologue, prologue);
-          const early = cb.call('noise_split', pair.i);
+          const early = cb.status('noise_split', pair.i);
           const flow = noiseHandshake(cb, pair.i, pair.r, ['', hello, 'hello back']);
           const hi = cb.call('noise_handshake_hash', pair.i);
           const hr = cb.call('noise_handshake_hash', pair.r);
@@ -65,7 +65,7 @@ export default {
             row.check('Both sides hold the same handshake hash', same(hi, hr), 'identical'),
             row.check('The initiator learned the responder\'s static key', same(seenByI, pair.b.public_key), 'matches'),
             row.check('The responder learned the initiator\'s static key', same(seenByR, pair.a.public_key), 'matches'),
-            row.check('Split is refused before the handshake ends', early === 0, `returned ${early}`),
+            row.check('Split is refused before the handshake ends', early === 7, `status ${early} (CIPHERBIRD_E_STATE)`),
             mustRefuse('A peer with a different prologue cannot finish the handshake', () => noiseHandshake(cb, other.i, other.r)),
           ];
         } finally {

@@ -179,7 +179,6 @@ export default {
         const k1 = cb.call('bls_keygen_from_ikm', ikm);
         const k2 = cb.call('bls_keygen_from_ikm', ikm);
         const other = cb.call('bls_keygen_from_ikm', cb.call('sha256', `${seed}.`));
-        const short = cb.call('bls_keygen_from_ikm', ikm.subarray(0, 16));
         const s1 = cb.call('bls_sign', 'epoch 9', k1.secret_key);
         const s2 = cb.call('bls_sign', 'epoch 9', k2.secret_key);
         return [
@@ -188,7 +187,7 @@ export default {
           row.check('Same material, same key', same(k1.public_key, k2.public_key) && same(k1.secret_key, k2.secret_key), 'identical'),
           row.check('Other material, unrelated key', !same(k1.public_key, other.public_key), 'distinct'),
           row.check('Same key and message, same signature', same(s1, s2), 'deterministic'),
-          row.check('Material under 32 bytes yields no key', short.public_key.length === 0 && short.secret_key.length === 0, 'empty key pair'),
+          mustRefuse('Material under 32 bytes is refused', () => cb.call('bls_keygen_from_ikm', ikm.subarray(0, 16))),
         ];
       },
     },

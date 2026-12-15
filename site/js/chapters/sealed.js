@@ -78,7 +78,7 @@ export default {
         const fortS = cb.call('sealed_generate_sender', 1);
         const fort = cb.call('sealed_seal', 1, message, fortR.public_key, fortS.secret_key, null, null);
         const fortInfo = cb.call('sealed_inspect', fort);
-        const junk = cb.call('sealed_inspect', utf8.encode('not an envelope at all'));
+        const junkBytes = utf8.encode('not an envelope at all');
         return [
           row.table('Public header', ['Field', 'Flagship envelope', 'Fortress envelope'], [
             ['version', String(info.version), String(fortInfo.version)],
@@ -93,7 +93,7 @@ export default {
             info.ok === 1 && info.version === 1 && info.suite === 1 && fortInfo.suite === 2, 'parsed'),
           row.check('Addressed to Alice', cb.call('sealed_addressed_to', env, alice.public_key) === 1, 'yes'),
           mustRefuse('Not addressed to Carol', () => cb.call('sealed_addressed_to', env, carol.public_key)),
-          row.check('Arbitrary bytes are not an envelope', junk.ok === 0, 'ok = 0'),
+          mustRefuse('Arbitrary bytes are not an envelope', () => cb.call('sealed_inspect', junkBytes)),
           mustRefuse('A Fortress envelope does not open as Flagship',
             () => cb.call('sealed_open', 0, fort, alice.secret_key, alice.public_key, sender.public_key, null, null)),
         ];
@@ -301,8 +301,8 @@ export default {
           row.bytes('Envelope', env.subarray(0, 48), `first 48 of ${env.length} bytes`),
           row.text('suite_of', `0x${cb.call('suite2_suite_of', env).toString(16)} (X-Wing, signed)`),
           row.check('Bob opens it', opened === message, opened),
-          row.check('suite_of is 0x11 for X-Wing and 0 for a v1 envelope',
-            cb.call('suite2_suite_of', env) === 0x11 && cb.call('suite2_suite_of', v1) === 0, '0x11, then 0'),
+          row.check('suite_of is 0x11 for X-Wing and refuses a v1 envelope',
+            cb.call('suite2_suite_of', env) === 0x11 && cb.status('suite2_suite_of', v1) === 3, '0x11, then CIPHERBIRD_E_FORMAT'),
           nativeRow,
           mustRefuse('Carol cannot open it', () => open(env, carol, alice.public_key)),
           mustRefuse('A different sender key is refused', () => open(env, bob, mallory.public_key)),

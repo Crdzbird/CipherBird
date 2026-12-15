@@ -184,8 +184,7 @@ export default {
             hex(cb.call('sha256', vector.public_key)) === XWING_PK_SHA256, 'known answer'),
           row.check('Encapsulate then decapsulate agree', same(back, enc.shared_secret), 'identical'),
           row.check('A random key pair cannot recover the secret', wrong.ok, wrong.text),
-          row.check('A 31-byte seed gives no key pair at all', cb.call('xwing_keypair_from_seed', seed.subarray(0, 31)).public_key.length === 0,
-            'empty keys'),
+          mustRefuse('A 31-byte seed is refused', () => cb.call('xwing_keypair_from_seed', seed.subarray(0, 31))),
         ];
       },
     },

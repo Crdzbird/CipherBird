@@ -50,7 +50,7 @@ export default {
             mustRefuse('A wrong passphrase is refused', () => cb.call('keyring_unlock_with_passphrase', kr, `${passphrase}s`)),
             mustRefuse('Another device key is refused', () => cb.call('keyring_unlock_with_device', kr, cb.call('random_bytes', 32))),
             mustRefuse('A device factor under 32 bytes is refused', () => cb.call('keyring_add_device_slot', kr, cb.call('random_bytes', 16))),
-            row.check('An index past the last slot has type -1', cb.call('keyring_slot_type', kr, 9) === -1, '-1'),
+            mustRefuse('An index past the last slot has no type', () => cb.call('keyring_slot_type', kr, 9)),
           ];
         });
       },
@@ -70,7 +70,7 @@ export default {
           return cb.call('keyring_serialise', kr);
         });
         return withKeyring(cb, () => cb.call('keyring_deserialise', blob), (kr) => {
-          const lockedAdd = cb.call('keyring_add_device_slot', kr, cb.call('random_bytes', 32));
+          const lockedAdd = cb.status('keyring_add_device_slot', kr, cb.call('random_bytes', 32));
           const back = cb.call('keyring_unlock_with_device', kr, device);
           const again = cb.call('keyring_serialise', kr);
           return [
@@ -78,7 +78,7 @@ export default {
             row.text('Magic', utf8.decode(blob.subarray(0, 4))),
             row.check('The master key does not appear in the envelope', !hex(blob).includes(hex(master)), 'not found'),
             row.check('Slots survive the round trip', slotTypes(cb, kr).join(',') === 'passphrase,device', slotTypes(cb, kr).join(', ')),
-            row.check('A locked keyring refuses a new slot', lockedAdd === 0, 'returned 0'),
+            row.check('A locked keyring refuses a new slot', lockedAdd === 7, `status ${lockedAdd} (CIPHERBIRD_E_STATE)`),
             row.check('The device factor recovers the master key', same(back, master), 'identical'),
             row.check('The passphrase does too', same(cb.call('keyring_unlock_with_passphrase', kr, passphrase), master), 'identical'),
             row.check('Serialised again, the envelope is unchanged', same(again, blob), 'byte for byte'),

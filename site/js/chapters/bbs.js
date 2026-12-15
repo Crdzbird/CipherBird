@@ -45,7 +45,6 @@ export default {
         const b = cb.call('bbs_keygen', material, info);
         const other = cb.call('bbs_keygen', material, `${info}/rotated`);
         const derived = cb.call('bbs_sk_to_pk', a.secret_key);
-        const short = cb.call('bbs_keygen', material.subarray(0, 16), info);
         return [
           row.bytes('Secret key', a.secret_key),
           row.bytes('Public key (BLS12-381 G2)', a.public_key),
@@ -54,7 +53,7 @@ export default {
           row.check('Same material and info, same keys', same(a.public_key, b.public_key), 'deterministic'),
           row.check('SkToPk recovers the public key', same(derived, a.public_key), 'identical'),
           row.check('Another key info gives an unrelated key', !same(other.public_key, a.public_key), 'distinct'),
-          row.check('Key material under 32 bytes is refused', short.public_key.length === 0, 'empty key pair'),
+          mustRefuse('Key material under 32 bytes is refused', () => cb.call('bbs_keygen', material.subarray(0, 16), info)),
         ];
       },
     },

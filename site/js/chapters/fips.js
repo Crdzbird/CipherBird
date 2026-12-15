@@ -5,7 +5,9 @@ import { plain } from '../media.js';
 /** Whether this engine has the fips profile, and whether its provider is loaded. */
 function gate(cb) {
   const available = cb.call('fips_available') === 1;
-  const status = cb.call('fips_status');
+  const status = available ? cb.call('fips_status')
+    : { loaded: 0, self_tests_passed: 0, approved_mode: 0, provider_name: null, provider_version: null,
+      module_directory: null, config_file: null };
   return { available, status, ready: available && status.loaded === 1 };
 }
 
@@ -157,7 +159,7 @@ export default {
     {
       id: 'p256',
       title: 'P-256 signatures and key agreement',
-      statement: 'The fips profile signs with ECDSA P-256 and SHA-256 (DER signatures) and agrees keys with ECDH inside the module. Without it, keygen hands back no key material and verify says no.',
+      statement: 'The fips profile signs with ECDSA P-256 and SHA-256 (DER signatures) and agrees keys with ECDH inside the module. Without it, keygen and verify report the profile is not available.',
       inputs: [{ name: 'message', label: 'Message', kind: 'text', value: 'approve invoice 5521' }],
       run(cb, { message }) {
         const { ready } = gate(cb);
@@ -176,13 +178,10 @@ export default {
             row.check('Both sides of ECDH agree', same(ab, ba), hex(ab).slice(0, 16)),
           ];
         }
-        const kp = cb.call('fips_p256_keygen');
-        const verified = cb.call('fips_p256_verify', new Uint8Array(65), message, new Uint8Array(72));
         return [
           row.text('Why these refuse', notHere),
-          row.check('fips_p256_keygen returns no key material', kp.public_key.length === 0 && kp.secret_key.length === 0,
-            `${kp.public_key.length} and ${kp.secret_key.length} bytes`),
-          row.check('fips_p256_verify says no', verified === 0, 'returned 0'),
+          mustRefuse('fips_p256_keygen hands back no key material', () => cb.call('fips_p256_keygen')),
+          mustRefuse('fips_p256_verify says no', () => cb.call('fips_p256_verify', new Uint8Array(65), message, new Uint8Array(72))),
           ...refusedAll('Sign, ECDH and public-key derivation refuse', [
             ['fips_p256_sign', () => cb.call('fips_p256_sign', new Uint8Array(32), message)],
             ['fips_p256_ecdh', () => cb.call('fips_p256_ecdh', new Uint8Array(32), new Uint8Array(65))],

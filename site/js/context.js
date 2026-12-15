@@ -6,6 +6,7 @@ export function demoContext(engine) {
     engine,
     Out,
     call: (name, ...args) => engine.call(name, ...args),
+    status: (name, ...args) => engine.status(name, ...args),
     writeFile: (path, bytes) => engine.writeFile(path, bytes),
     readFile: (path) => engine.readFile(path),
   };

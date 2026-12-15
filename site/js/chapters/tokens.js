@@ -1,14 +1,14 @@
 import { row } from '../kit.js';
 import { same, utf8, base64 } from '../bytes.js';
 
-const CODES = { 0: 'OK', '-1': 'INVALID', '-2': 'ARGUMENT', '-3': 'INTERNAL', '-4': 'UNAVAILABLE', '-5': 'FORMAT' };
+const CODES = { 0: 'OK', 1: 'E_ARGUMENT', 2: 'E_VERIFY', 3: 'E_FORMAT', 4: 'E_UNAVAILABLE', 6: 'E_BUFFER', 9: 'E_LIMIT', 11: 'E_INTERNAL' };
 const CLAIMS = '{"sub":"alice@example.com","scope":"invoices:read","iat":"2026-11-20T09:00:00Z","exp":"2026-11-20T10:00:00Z"}';
 
 const code = (rc) => `${rc} (${CODES[rc] || 'unknown'})`;
 
-/** A check row for a token call that must return CIPHERBIRD_TOKEN_ERR_INVALID; 0 means accepted here. */
+/** A check row for a token call that must return CIPHERBIRD_E_VERIFY; 0 means accepted here. */
 function rejected(label, rc) {
-  return row.check(label, rc === -1, rc === 0 ? 'accepted' : `refused: ${code(rc)}`);
+  return row.check(label, rc === 2, rc === 0 ? 'accepted' : `refused: ${code(rc)}`);
 }
 
 function b64url(bytes) {
@@ -24,26 +24,39 @@ function keygen(cb, format) {
   const table = formats(cb).find((f) => f.format === format);
   const secret = cb.Out.bytes(table.key_bytes || table.secret_key_bytes);
   const pub = cb.Out.bytes(table.public_key_bytes);
-  const rc = cb.call('token_keygen', format, secret, pub);
+  const rc = cb.status('token_keygen', format, secret, pub);
   return { rc, secret: secret.value, pub: pub.value };
 }
 
 function formats(cb) {
-  const need = cb.call('token_formats', cb.Out.text(0));
-  const out = cb.Out.text(need);
+  const probe = cb.Out.text(0);
+  cb.status('token_formats', probe);
+  const out = cb.Out.text(probe.needed);
   cb.call('token_formats', out);
   return JSON.parse(out.value);
 }
 
 function issue(cb, format, key, payload, footer, implicit) {
-  const out = cb.Out.bytes(cb.call('token_issue_len', format, utf8.encode(payload).length, utf8.encode(footer || '').length));
-  const rc = cb.call('token_issue', format, out, key, payload, footer || null, implicit || null);
+  let size;
+  try {
+    size = cb.call('token_issue_len', format, utf8.encode(payload).length, utf8.encode(footer || '').length);
+  } catch (error) {
+    return { rc: error.status, token: new Uint8Array(0) };
+  }
+  const out = cb.Out.bytes(size);
+  const rc = cb.status('token_issue', format, out, key, payload, footer || null, implicit || null);
   return { rc, token: out.value };
 }
 
 function accept(cb, format, token, key, footer, implicit) {
-  const out = cb.Out.bytes(cb.call('token_accept_cap', format, token.length));
-  const rc = cb.call('token_accept', format, out, token, key, footer || null, implicit || null);
+  let size;
+  try {
+    size = cb.call('token_accept_cap', format, token.length);
+  } catch (error) {
+    return { rc: error.status, payload: new Uint8Array(0) };
+  }
+  const out = cb.Out.bytes(size);
+  const rc = cb.status('token_accept', format, out, token, key, footer || null, implicit || null);
   return { rc, payload: out.value };
 }
 
@@ -72,8 +85,8 @@ export default {
             cb.call('token_issue_len', 'v4.local', n, 12) === cb.call('paseto_v4_local_encrypt_len', n, 12)
             && cb.call('token_issue_len', 'cb1.local', n, 12) === cb.call('cb1_local_encrypt_len', n, 12)
             && cb.call('token_issue_len', 'cb1.public', n, 12) === cb.call('cb1_public_sign_len', n, 12), 'identical'),
-          row.check('An unknown format has no size', cb.call('token_issue_len', 'v9.local', n, 0) === 0, '0'),
-          row.check('An unknown format is refused by name', issue(cb, 'v9.local', new Uint8Array(32), payload).rc === -5, code(-5)),
+          row.check('An unknown format has no size', cb.status('token_issue_len', 'v9.local', n, 0) === 1, code(1)),
+          row.check('An unknown format is refused by name', issue(cb, 'v9.local', new Uint8Array(32), payload).rc === 1, code(1)),
         ];
       },
     },
@@ -91,7 +104,7 @@ export default {
         const text = utf8.decode(issued.token);
         const ok = accept(cb, 'v4.local', issued.token, key.secret, '', implicit);
         const viaPaseto = cb.Out.bytes(cb.call('paseto_v4_local_decrypt_cap', issued.token.length));
-        const prc = cb.call('paseto_v4_local_decrypt', viaPaseto, issued.token, key.secret, null, implicit);
+        const prc = cb.status('paseto_v4_local_decrypt', viaPaseto, issued.token, key.secret, null, implicit);
         const direct = cb.Out.bytes(cb.call('paseto_v4_local_encrypt_len', utf8.encode(claims).length, 0));
         cb.call('paseto_v4_local_encrypt', direct, key.secret, claims, null, implicit);
         const changed = utf8.encode(text.slice(0, 20) + (text[20] === 'A' ? 'B' : 'A') + text.slice(21));
@@ -123,7 +136,7 @@ export default {
         const key = keygen(cb, 'v4.local').secret;
         const { token } = issue(cb, 'v4.local', key, claims, footer);
         const peek = cb.Out.bytes(token.length);
-        const prc = cb.call('token_peek_footer', token, peek);
+        const prc = cb.status('token_peek_footer', token, peek);
         const fmt = cb.Out.text(32);
         cb.call('token_peek_format', token, fmt);
         const parts = utf8.decode(token).split('.');
@@ -150,10 +163,10 @@ export default {
         const v4 = issue(cb, 'v4.local', key, claims).token;
         const cbLen = cb.call('cb1_local_encrypt_len', utf8.encode(claims).length, 0);
         const cbOut = cb.Out.bytes(cbLen);
-        const crc = cb.call('cb1_local_encrypt', cbOut, key, claims, null, null);
+        const crc = cb.status('cb1_local_encrypt', cbOut, key, claims, null, null);
         const cb1 = cbOut.value;
         const back = cb.Out.bytes(cb.call('cb1_local_decrypt_cap', cb1.length));
-        const brc = cb.call('cb1_local_decrypt', back, cb1, key, null, null);
+        const brc = cb.status('cb1_local_decrypt', back, cb1, key, null, null);
         const relabelled = utf8.encode(utf8.decode(v4).replace(/^v4\.local\./, 'cb1.local.'));
         const v4Into = cb.Out.bytes(cb.call('cb1_local_decrypt_cap', v4.length));
         const allow = ['cb1.local'];
@@ -165,7 +178,7 @@ export default {
           row.check('cb1_local_encrypt and _decrypt round trip', crc === 0 && brc === 0 && same(back.value, utf8.encode(claims)), code(brc)),
           row.check('The generic accept takes the cb1 token as cb1.local', accept(cb, 'cb1.local', cb1, key).rc === 0, 'valid'),
           rejected('The v4.local token offered as cb1.local is refused', accept(cb, 'cb1.local', v4, key).rc),
-          rejected('cb1_local_decrypt refuses it too', cb.call('cb1_local_decrypt', v4Into, v4, key, null, null)),
+          rejected('cb1_local_decrypt refuses it too', cb.status('cb1_local_decrypt', v4Into, v4, key, null, null)),
           rejected('The cb1 token offered as v4.local is refused', accept(cb, 'v4.local', cb1, key).rc),
           rejected('Relabelling the header to cb1.local is refused', accept(cb, 'cb1.local', relabelled, key).rc),
           row.check('A rotation-time verifier peeks, then checks its allow-list', !allow.includes(fmt.value),
@@ -186,10 +199,10 @@ export default {
         const footer = JSON.stringify({ kid });
         const n = utf8.encode(claims).length;
         const out = cb.Out.bytes(cb.call('cb1_public_sign_len', n, utf8.encode(footer).length));
-        const src = cb.call('cb1_public_sign', out, pair.secret, claims, footer, null);
+        const src = cb.status('cb1_public_sign', out, pair.secret, claims, footer, null);
         const token = out.value;
         const verified = cb.Out.bytes(cb.call('cb1_public_verify_cap', token.length));
-        const vrc = cb.call('cb1_public_verify', verified, token, pair.pub, footer, null);
+        const vrc = cb.status('cb1_public_verify', verified, token, pair.pub, footer, null);
         const parts = utf8.decode(token).split('.');
         const body = fromB64url(parts[2]);
         const edited = Uint8Array.from(body);

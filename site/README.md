@@ -55,10 +55,17 @@ export default {
 
 - `cb.call(name, ...args)` calls `cipherbird_<name>`. A `(pointer, length)`
   pair is one argument (a `Uint8Array` or a string, UTF-8 encoded); a list of
-  byte strings is one array; `char**` error slots are handled and turn into a
-  thrown `EngineError`; a returned `CryptoBufferResult` becomes its bytes, a
-  `CryptoResult` becomes `true`, other structs become plain objects whose
-  buffers are `Uint8Array`s. Engine memory is freed and wiped after every call.
+  byte strings is one array. The trailing result parameter (`CryptoBuffer* out`,
+  a struct, a handle or a scalar) is hidden and becomes the return value: bytes
+  as a `Uint8Array`, structs as plain objects whose buffers are `Uint8Array`s,
+  handles as numbers. A function with no result returns 1. A failed call
+  throws `EngineError` with `status`, `statusName` and the engine's message
+  from `cipherbird_last_error()`, except a check that does not hold
+  (`CIPHERBIRD_E_VERIFY`), which returns 0. Engine memory is freed and wiped
+  after every call.
+- `cb.status(name, ...args)` makes the same call but returns the status (0 on
+  success) instead of throwing; after `CIPHERBIRD_E_BUFFER` an `Out` reports
+  the size it needs in `.needed`.
 - Outputs the engine writes through a pointer take an `Out`: `cb.Out.bytes(n)`,
   `cb.Out.text(n)`, `cb.Out.scalar()`, `cb.Out.buffer()`; read `.value` after.
 - Handles (vault, keyring, Noise, session and so on) are numbers; free them with

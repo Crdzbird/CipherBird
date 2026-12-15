@@ -238,11 +238,10 @@ export default {
       run(cb, { message }) {
         const mode = cb.call('p256_available');
         if (mode === 0) {
-          const kp = cb.call('p256_keygen');
           const sk = fromHex(P256_FIXTURE_SK);
           return [
             row.text('Available in this engine', 'no: this WebAssembly engine is built with a trimmed libcrypto without elliptic curves'),
-            row.check('Key generation returns no key rather than a fake one', kp.public_key.length === 0 && kp.secret_key.length === 0, 'empty'),
+            mustRefuse('Key generation reports the feature as missing rather than a fake key', () => cb.call('p256_keygen')),
             mustRefuse('Deriving a public key reports the feature as missing', () => cb.call('p256_public_key', sk)),
             mustRefuse('Signing reports the feature as missing', () => cb.call('p256_sign', sk, message)),
             mustRefuse('Verification answers no', () => cb.call('p256_verify', fromHex(P256_FIXTURE_PK), message, new Uint8Array(64))),

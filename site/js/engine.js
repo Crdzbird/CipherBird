@@ -1,13 +1,21 @@
 import { utf8, toBytes } from './bytes.js';
 
-/** Thrown when the engine reports an error; message is the engine's text. */
+/** Thrown when the engine reports an error: `status` is the CIPHERBIRD_E_*
+ *  code, `statusName` its name, and the message is the engine's text. */
 export class EngineError extends Error {
-  constructor(fn, message) {
+  constructor(fn, message, status = 10, statusName = 'CIPHERBIRD_E_FAILED') {
     super(message || 'failed');
     this.name = 'EngineError';
     this.fn = fn;
+    this.status = status;
+    this.statusName = statusName;
   }
 }
+
+/** The status a check returns when it does not hold. */
+export const E_VERIFY = 2;
+
+const RESULT_NAMES = /^out(_type|_suite|_len|_cap|_capacity)?$/;
 
 /** An output slot passed in place of a pointer the engine writes to. */
 export class Out {
@@ -42,7 +50,7 @@ const isLenName = (name) => /len$/.test(name);
 const PTR_ARRAY = 'const uint8_t* const*';
 
 /** Groups a C parameter list into the arguments a JavaScript caller passes. */
-export function argPlan(fn) {
+export function argPlan(fn, structs) {
   const plan = [];
   const params = fn.params;
   for (let i = 0; i < params.length; i++) {
@@ -64,8 +72,6 @@ export function argPlan(fn) {
     } else if (t === 'const char**' && next && next.ctype === 'size_t') {
       plan.push({ type: 'textList', name: p.name, params: [i, i + 1] });
       i++;
-    } else if (t === 'char**') {
-      plan.push({ type: 'error', name: p.name, params: [i], hidden: true });
     } else if ((t === 'uint8_t*' || t === 'char*') && next && next.ctype === 'size_t') {
       const lenOut = params[i + 2] && params[i + 2].ctype === 'size_t*';
       plan.push({ type: t === 'char*' ? 'outText' : 'outBytes', name: p.name,
@@ -75,6 +81,10 @@ export function argPlan(fn) {
       plan.push({ type: 'outScalar', name: p.name, params: [i] });
     } else if (t === 'CryptoBuffer*') {
       plan.push({ type: 'outBuffer', name: p.name, params: [i] });
+    } else if (/^Crypto\w+\*$/.test(t) && structs && structs[t.slice(0, -1)]) {
+      plan.push({ type: 'outStruct', struct: t.slice(0, -1), name: p.name, params: [i] });
+    } else if (/^Crypto\w+\*$/.test(t)) {
+      plan.push({ type: 'outHandle', name: p.name, params: [i] });
     } else if (t === 'const uint8_t*') {
       plan.push({ type: 'fixedBytes', name: p.name, params: [i] });
     } else if (t === 'const char*') {
@@ -90,6 +100,12 @@ export function argPlan(fn) {
     } else {
       plan.push({ type: 'int', name: p.name, ctype: t, params: [i] });
     }
+  }
+  const last = plan[plan.length - 1];
+  if (fn.ret === 'CryptoStatus' && last && last.params.length === 1 && RESULT_NAMES.test(last.name)
+      && ['outBuffer', 'outStruct', 'outHandle', 'outScalar'].includes(last.type)) {
+    last.hidden = true;
+    last.result = true;
   }
   return plan;
 }
@@ -128,58 +144,79 @@ export class Engine {
     if (!this.plans.has(short)) {
       const fn = this.fns.get(short);
       if (!fn) throw new EngineError(short, 'no such function');
-      this.plans.set(short, argPlan(fn));
+      this.plans.set(short, argPlan(fn, this.abi.structs));
     }
     return this.plans.get(short);
   }
 
-  /** Calls cipherbird_<short> with JavaScript values; see argPlan for shapes. */
+  /** Calls cipherbird_<short> with JavaScript values; see argPlan for shapes.
+   *  A failure throws EngineError, except a check that does not hold
+   *  (CIPHERBIRD_E_VERIFY from a function with no result), which returns 0. */
   call(short, ...args) {
+    return this.invoke(short, args, false);
+  }
+
+  /** Like call, but returns the CryptoStatus (0 on success) instead of
+   *  throwing. On CIPHERBIRD_E_BUFFER an output's `needed` holds the size. */
+  status(short, ...args) {
+    return this.invoke(short, args, true);
+  }
+
+  invoke(short, args, raw) {
     const fn = this.fns.get(short);
     if (!fn) throw new EngineError(short, 'no such function');
     const plan = this.plan(short);
     const mem = new Scratch(this);
     try {
-      const raw = new Array(fn.params.length);
+      const slots = new Array(fn.params.length);
       const after = [];
+      const sized = [];
       let next = 0;
       for (const step of plan) {
         const value = step.hidden ? undefined : args[next++];
-        this.place(step, value, raw, mem, after, fn);
+        this.place(step, value, slots, mem, after, fn, sized);
       }
       const words = [];
       let retSlot = 0;
-      if (fn.retKind === 'struct') {
-        retSlot = mem.alloc(this.abi.structs[fn.ret].size);
-        words.push(retSlot);
-      } else if (fn.retKind === 'u64') {
+      if (fn.retKind === 'u64') {
         retSlot = mem.alloc(8);
         words.push(retSlot);
       }
       fn.params.forEach((p, i) => {
         if (p.kind === 'u64') {
-          const big = BigInt(raw[i] ?? 0);
+          const big = BigInt(slots[i] ?? 0);
           words.push(Number(big & 0xffffffffn), Number(big >> 32n));
         } else {
-          words.push(raw[i] ?? 0);
+          words.push(slots[i] ?? 0);
         }
       });
       this.calls++;
       const result = this.module['_cbw_' + fn.name](...words);
+      if (fn.ret === 'CryptoStatus' && result !== 0) {
+        if (raw) {
+          for (const report of sized) report();
+          return result;
+        }
+        if (result === E_VERIFY && !plan.some((step) => step.result)) return 0;
+        throw this.failure(short, result);
+      }
       let value;
-      if (fn.retKind === 'struct') value = this.readStruct(fn.ret, retSlot, true);
+      if (fn.ret === 'CryptoStatus') value = raw ? 0 : 1;
       else if (fn.retKind === 'u64') value = Number(BigInt(this.u32(retSlot)) | (BigInt(this.u32(retSlot + 4)) << 32n));
       else if (fn.ret === 'const char*') value = this.cString(result);
       else if (fn.retKind === 'ptr') value = result >>> 0;
       else if (fn.retKind === 'i32') value = /size_t|uint/.test(fn.ret) ? result >>> 0 : result;
-      for (const finish of after) finish(value);
-      return unwrap(short, fn, value);
+      for (const finish of after) {
+        const produced = finish(value);
+        if (produced !== undefined) value = produced;
+      }
+      return raw ? 0 : value;
     } finally {
       mem.release();
     }
   }
 
-  place(step, value, raw, mem, after, fn) {
+  place(step, value, raw, mem, after, fn, sized) {
     const [a, b, c] = step.params;
     switch (step.type) {
       case 'bytes': {
@@ -238,19 +275,6 @@ export class Engine {
         raw[b] = list.length;
         break;
       }
-      case 'error': {
-        const slot = mem.alloc(4);
-        raw[a] = slot;
-        after.push(() => {
-          const ptr = this.u32(slot);
-          if (ptr) {
-            const message = this.cString(ptr);
-            this.module._cbw_cipherbird_str_free(ptr);
-            throw new EngineError(fn.name.replace(/^cipherbird_/, ''), message);
-          }
-        });
-        break;
-      }
       case 'outBytes':
       case 'outText': {
         const out = value instanceof Out ? value : Out.bytes(Number(value) || 0);
@@ -258,7 +282,13 @@ export class Engine {
         raw[a] = ptr;
         raw[b] = out.capacity;
         const lenSlot = c !== undefined ? mem.alloc(4) : 0;
-        if (c !== undefined) raw[c] = lenSlot;
+        if (c !== undefined) {
+          raw[c] = lenSlot;
+          sized.push(() => {
+            out.value = step.type === 'outText' ? '' : new Uint8Array(0);
+            out.needed = this.u32(lenSlot);
+          });
+        }
         after.push((ret) => {
           const exact = /len$/.test(fn.params[b].name);
           const n = c !== undefined ? this.u32(lenSlot)
@@ -272,9 +302,12 @@ export class Engine {
         const out = value instanceof Out ? value : Out.scalar();
         const slot = mem.alloc(8);
         raw[a] = slot;
-        const width = fn.params[a].ctype === 'uint8_t*' ? 1 : 4;
+        const ctype = fn.params[a].ctype;
         after.push(() => {
-          out.value = width === 1 ? this.heap[slot] : this.u32(slot);
+          if (ctype === 'uint8_t*') out.value = this.heap[slot];
+          else if (ctype === 'int*') out.value = new DataView(this.heap.buffer).getInt32(slot, true);
+          else out.value = this.u32(slot);
+          return step.result ? out.value : undefined;
         });
         break;
       }
@@ -284,6 +317,27 @@ export class Engine {
         raw[a] = slot;
         after.push(() => {
           out.value = this.takeBuffer(slot);
+          return step.result ? out.value : undefined;
+        });
+        break;
+      }
+      case 'outStruct': {
+        const slot = mem.alloc(this.abi.structs[step.struct].size);
+        raw[a] = slot;
+        after.push(() => {
+          const read = this.readStruct(step.struct, slot, true);
+          if (value instanceof Out) value.value = read;
+          return step.result ? read : undefined;
+        });
+        break;
+      }
+      case 'outHandle': {
+        const slot = mem.alloc(4);
+        raw[a] = slot;
+        after.push(() => {
+          const handle = this.u32(slot);
+          if (value instanceof Out) value.value = handle;
+          return step.result ? handle : undefined;
         });
         break;
       }
@@ -308,18 +362,30 @@ export class Engine {
     return bytes;
   }
 
+  failure(short, status) {
+    const message = this.cString(this.module._cbw_cipherbird_last_error());
+    const name = this.cString(this.module._cbw_cipherbird_status_name(status));
+    return new EngineError(short, message, status, name);
+  }
+
+  structFree(name) {
+    const snake = name.replace(/^Crypto/, '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+    const fn = this.module['_cbw_cipherbird_' + snake + '_free'];
+    return typeof fn === 'function' ? fn : null;
+  }
+
   readStruct(name, ptr, owned) {
     const struct = this.abi.structs[name];
+    const strings = struct.fields.some((f) => f.ctype === 'char*');
+    const free = owned && strings ? this.structFree(name) : null;
     const out = {};
     const dv = () => new DataView(this.heap.buffer);
     for (const f of struct.fields) {
       const at = ptr + f.offset;
       if (f.ctype === 'CryptoBuffer') {
-        out[f.name] = owned ? this.takeBuffer(at) : this.heap.slice(this.u32(at), this.u32(at) + this.u32(at + 4));
+        out[f.name] = owned && !free ? this.takeBuffer(at) : this.heap.slice(this.u32(at), this.u32(at) + this.u32(at + 4));
       } else if (f.ctype === 'char*') {
-        const p = this.u32(at);
-        out[f.name] = this.cString(p);
-        if (p && owned) this.module._cbw_cipherbird_str_free(p);
+        out[f.name] = this.cString(this.u32(at));
       } else if (f.count) {
         out[f.name] = this.heap.slice(at, at + f.size);
       } else if (f.ctype === 'double') {
@@ -332,6 +398,7 @@ export class Engine {
         out[f.name] = f.ctype === 'int' ? dv().getInt32(at, true) : this.u32(at);
       }
     }
+    if (free) free(ptr);
     return out;
   }
 
@@ -363,17 +430,6 @@ export class Engine {
   readFile(path) {
     return this.module.FS.readFile(path);
   }
-}
-
-function unwrap(short, fn, value) {
-  if (fn.retKind !== 'struct') return value;
-  if (value && typeof value.error === 'string') {
-    throw new EngineError(short, value.error);
-  }
-  if (fn.ret === 'CryptoBufferResult') return value.buf;
-  if (fn.ret === 'CryptoResult') return value.ok === 1;
-  if (value && 'error' in value) delete value.error;
-  return value;
 }
 
 class Scratch {
