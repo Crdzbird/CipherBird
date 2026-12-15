@@ -8,6 +8,12 @@ mod cb;
 mod checks_asym;
 mod checks_sym;
 mod engine;
+mod flow_benches;
+mod flows;
+mod flows_awslc;
+mod flows_cipherbird;
+mod flows_ring;
+mod flows_rustcrypto;
 mod measure;
 mod record;
 mod ring_ops;
@@ -39,9 +45,27 @@ fn lib_and_version(lib: &'static str) -> (&'static str, String) {
         "x25519-dalek" => env!("LOCKED_X25519_DALEK"),
         "blake3" => return (family, env!("LOCKED_BLAKE3").to_string()),
         "ring" => return (family, env!("LOCKED_RING").to_string()),
+        "RustCrypto + dalek" => return (family, rustcrypto_stack_version()),
+        "aws-lc-rs + argon2" => return (family, format!("{} with argon2 {}", env!("LOCKED_AWS_LC_RS"), env!("LOCKED_ARGON2"))),
         other => panic!("no version for {other}"),
     };
     (family, format!("{krate} {locked}"))
+}
+
+/// The versions of the crates the RustCrypto workflows use.
+fn rustcrypto_stack_version() -> String {
+    [
+        ("aes-gcm", env!("LOCKED_AES_GCM")),
+        ("sha2", env!("LOCKED_SHA2")),
+        ("hmac", env!("LOCKED_HMAC")),
+        ("argon2", env!("LOCKED_ARGON2")),
+        ("p256", env!("LOCKED_P256")),
+        ("ml-kem", env!("LOCKED_ML_KEM")),
+        ("ed25519-dalek", env!("LOCKED_ED25519_DALEK")),
+        ("x25519-dalek", env!("LOCKED_X25519_DALEK")),
+    ]
+    .map(|(krate, version)| format!("{krate} {version}"))
+    .join(", ")
 }
 
 fn arg(args: &[String], name: &str) -> Option<String> {
@@ -56,6 +80,7 @@ fn main() {
     eprintln!("engine {}", engine::check(&engine));
     checks_sym::run();
     checks_asym::run();
+    flow_benches::check();
     eprintln!("correctness checks passed");
     let mut benches = cb::benches();
     benches.extend(rustcrypto_sym::benches());
@@ -63,6 +88,7 @@ fn main() {
     benches.extend(rustcrypto_pq::benches());
     benches.extend(ring_ops::benches());
     benches.extend(awslc_ops::benches());
+    benches.extend(flow_benches::benches());
     let mut lines = String::new();
     for mut b in benches {
         let m = measure::measure(plan, &mut b.run);

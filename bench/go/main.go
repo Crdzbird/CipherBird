@@ -27,16 +27,20 @@ func main() {
 	}
 	versions := Versions()
 	var records []Record
-	for _, b := range allBenches() {
-		r := Measure(plan, b.Run)
-		rec := NewRecord(b, versions[b.Lib], r)
-		fmt.Fprintf(os.Stderr, "%-20s %-28s %8d %14.1f ns\n", b.Lib, b.Op, b.Size, rec.NsPerOp)
-		records = append(records, rec)
+	for _, group := range []func() []Bench{allBenches, Flows} {
+		for _, b := range group() {
+			r := Measure(plan, b.Run)
+			rec := NewRecord(b, versions[b.Lib], r)
+			fmt.Fprintf(os.Stderr, "%-20s %-28s %8d %14.1f ns\n", b.Lib, b.Op, b.Size, rec.NsPerOp)
+			records = append(records, rec)
+		}
 	}
 	must(WriteRecords(*out, records), "write "+*out)
 	fmt.Fprintf(os.Stderr, "wrote %d records to %s\n", len(records), *out)
 }
 
+// allBenches lists the single operations. The workflows are built after they
+// ran, so their 16 MiB input does not change how often the collector runs.
 func allBenches() []Bench {
 	var all []Bench
 	for _, group := range [][]Bench{

@@ -94,4 +94,5 @@ func CheckAll() {
 	checkMlkem()
 	checkMldsa()
 	checkHybridAndBls()
+	checkFlows()
 }

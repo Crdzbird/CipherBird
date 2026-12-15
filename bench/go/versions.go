@@ -14,6 +14,7 @@ const (
 	libCircl      = "circl"
 	libBlake3     = "zeebo/blake3"
 	libSecp256k1  = "decred secp256k1"
+	libStdStack   = "go stdlib + x/crypto"
 )
 
 var modulePaths = map[string]string{
@@ -46,5 +47,6 @@ func Versions() map[string]string {
 		}
 		v[lib] = ver
 	}
+	v[libStdStack] = v[libStdlib] + " with x/crypto " + v[libXCrypto]
 	return v
 }
