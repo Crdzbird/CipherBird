@@ -13,6 +13,9 @@ public sealed class CipherBirdSuite
 
     private readonly string version;
 
+    /// <summary>The versions of the binding and the engine, as the records name them.</summary>
+    public string Version => version;
+
     /// <summary>Loads the engine CIPHERBIRD_LIBRARY names.</summary>
     public CipherBirdSuite()
     {

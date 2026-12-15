@@ -23,6 +23,12 @@ public final class Bench implements AutoCloseable {
         long run() throws Exception;
     }
 
+    /** {@code n} iterations run by the body itself, for work its own threads share. */
+    @FunctionalInterface
+    public interface Batch {
+        long run(long n) throws Exception;
+    }
+
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int MIN_BATCHES = 5;
 
@@ -60,11 +66,23 @@ public final class Bench implements AutoCloseable {
 
     /** Times {@code body} and writes its record. */
     public void measure(String lib, String version, String op, int size, String notes, Op body) throws Exception {
+        measureBatch(lib, version, op, size, notes, 1, n -> {
+            long sum = 0;
+            for (long i = 0; i < n; i++) {
+                sum += body.run();
+            }
+            return sum;
+        });
+    }
+
+    /** Like {@link #measure}, with a body that runs a batch; it warms up {@code step} iterations at a time. */
+    public void measureBatch(String lib, String version, String op, int size, String notes, long step, Batch body)
+            throws Exception {
         long start = System.nanoTime();
         long warm = 0;
         while (System.nanoTime() - start < warmupNs) {
-            sink += body.run();
-            warm++;
+            sink += body.run(step);
+            warm += step;
         }
         double estimate = (double) (System.nanoTime() - start) / warm;
         long iters = Math.max(1, Math.round(batchNs / estimate));
@@ -72,9 +90,7 @@ public final class Bench implements AutoCloseable {
         long begin = System.nanoTime();
         while (System.nanoTime() - begin < durationNs || perOp.size() < MIN_BATCHES) {
             long t0 = System.nanoTime();
-            for (long i = 0; i < iters; i++) {
-                sink += body.run();
-            }
+            sink += body.run(iters);
             perOp.add((double) (System.nanoTime() - t0) / iters);
         }
         write(lib, version, op, size, iters, median(perOp), notes);

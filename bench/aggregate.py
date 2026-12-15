@@ -90,6 +90,7 @@ FLOW_OPS = [f[0] for f in FLOWS]
 
 NO_VERDICT = {"hybrid-kem-x25519-mlkem768"}
 BUSY_LOAD = 50
+TIE = 1.2
 
 LANG_NAMES = {
     "cpp": "C++", "c": "C", "go": "Go", "node": "Node.js", "python": "Python",
@@ -154,7 +155,9 @@ def verdict(ours, others):
     """CipherBird against the fastest of the others, as text."""
     best = min(others, key=lambda r: r["ns_per_op"])
     ratio = best["ns_per_op"] / ours["ns_per_op"]
-    text = f"{ratio:.2f}x faster" if ratio >= 1 else f"{1 / ratio:.2f}x slower"
+    if 1 / TIE < ratio < TIE:
+        return f"about the same ({best['lib']})"
+    text = f"{ratio:.1f}x faster" if ratio >= 1 else f"{1 / ratio:.1f}x slower"
     return f"{text} ({best['lib']})"
 
 
@@ -306,12 +309,11 @@ def main():
     if machine.get("cpu_load_percent", 0) > BUSY_LOAD:
         doc.append("The machine was in use during this run (`cpu_load_percent` is summed over all cores).")
         doc.append("Every library ran under that load, one after another, so large differences are")
-        doc.append("meaningful; treat differences under about 20 percent as a tie. Absolute times may be")
-        doc.append("slower than on an idle machine.")
+        doc.append("meaningful. Absolute times may be slower than on an idle machine.")
         doc.append("")
     doc.append("Times are the median per operation, for every library; from 1 MiB the throughput follows.")
     doc.append("\"CipherBird vs fastest other\" compares CipherBird with the fastest other library in the")
-    doc.append("same harness for that row.")
+    doc.append("same harness for that row; a gap under 20 percent counts as \"about the same\".")
     doc.append("")
     doc.append("## Real-world scenarios\n")
     doc.append("Whole workflows, with the same steps for every library. A library that lacks a step is left")

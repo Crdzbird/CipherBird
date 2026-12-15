@@ -73,11 +73,13 @@ public final class BouncyAsymmetric {
         return s;
     }
 
-    private static ECDSASigner ecdsa() {
+    /** ECDSA with RFC 6979 nonces. */
+    static ECDSASigner ecdsa() {
         return new ECDSASigner(new HMacDSAKCalculator(new SHA256Digest()));
     }
 
-    private static AsymmetricCipherKeyPair ecKeys(String curve) {
+    /** A key pair on {@code curve}. */
+    static AsymmetricCipherKeyPair ecKeys(String curve) {
         X9ECParameters x9 = CustomNamedCurves.getByName(curve);
         ECKeyPairGenerator g = new ECKeyPairGenerator();
         g.init(new ECKeyGenerationParameters(new ECDomainParameters(x9), RANDOM));

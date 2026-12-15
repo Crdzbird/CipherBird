@@ -52,13 +52,28 @@ public sealed class Bench : IDisposable
 
     /// <summary>Times <paramref name="body"/> and writes its record.</summary>
     public void Measure(string lib, string version, string op, int size, string notes, Func<long> body)
+        => MeasureBatch(lib, version, op, size, notes, 1, n =>
+        {
+            long sum = 0;
+            for (long i = 0; i < n; i++)
+            {
+                sum += body();
+            }
+            return sum;
+        });
+
+    /// <summary>
+    /// Like <see cref="Measure"/>, with a body that runs the number of iterations it is given,
+    /// for work its own threads share; it warms up <paramref name="step"/> iterations at a time.
+    /// </summary>
+    public void MeasureBatch(string lib, string version, string op, int size, string notes, long step, Func<long, long> body)
     {
         long start = Stopwatch.GetTimestamp();
         long warm = 0;
         while ((Stopwatch.GetTimestamp() - start) * NsPerTick < warmupNs)
         {
-            sink += body();
-            warm++;
+            sink += body(step);
+            warm += step;
         }
         double estimate = (Stopwatch.GetTimestamp() - start) * NsPerTick / warm;
         long iters = Math.Max(1, (long)Math.Round(batchNs / estimate));
@@ -67,10 +82,7 @@ public sealed class Bench : IDisposable
         while ((Stopwatch.GetTimestamp() - begin) * NsPerTick < durationNs || perOp.Count < MinBatches)
         {
             long t0 = Stopwatch.GetTimestamp();
-            for (long i = 0; i < iters; i++)
-            {
-                sink += body();
-            }
+            sink += body(iters);
             perOp.Add((Stopwatch.GetTimestamp() - t0) * NsPerTick / iters);
         }
         Write(lib, version, op, size, iters, Median(perOp), notes);

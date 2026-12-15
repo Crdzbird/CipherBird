@@ -39,7 +39,8 @@ public sealed class BouncyAsymmetric
         return s;
     }
 
-    private static IAsymmetricCipherKeyPairGenerator Ed25519Generator()
+    /// <summary>A generator of Ed25519 key pairs.</summary>
+    public static IAsymmetricCipherKeyPairGenerator Ed25519Generator()
     {
         var g = new Ed25519KeyPairGenerator();
         g.Init(new Ed25519KeyGenerationParameters(Rng));
@@ -53,7 +54,8 @@ public sealed class BouncyAsymmetric
         return g.GenerateKeyPair();
     }
 
-    private static AsymmetricCipherKeyPair EcKeys(string curve)
+    /// <summary>A key pair on <paramref name="curve"/>.</summary>
+    public static AsymmetricCipherKeyPair EcKeys(string curve)
     {
         var g = new ECKeyPairGenerator();
         g.Init(new ECKeyGenerationParameters(new ECDomainParameters(CustomNamedCurves.GetByName(curve)), Rng));

@@ -1,7 +1,8 @@
 /**
  * libsodium-wrappers: libsodium compiled to WebAssembly. The standard build
  * exports no SHA-256, HMAC-SHA-256, Argon2id or AES-256-GCM, so those rows
- * are absent; Argon2id (crypto_pwhash) is only in the -sumo package.
+ * are absent; Argon2id (crypto_pwhash) is only in the -sumo package. Without
+ * AES-256-GCM and SHA-256 it can run none of the flow-* workflows.
  */
 import sodium from 'libsodium-wrappers';
 import { fresh, packageVersion, single, sized } from '../lib/cases.js';

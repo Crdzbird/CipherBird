@@ -15,7 +15,8 @@ public final class JdkAsymmetric {
 
     private final String version = Runtime.version().toString();
 
-    private static KeyPairGenerator generator(String name) throws Exception {
+    /** A key pair generator for {@code name}; "P-256" is the EC curve. */
+    static KeyPairGenerator generator(String name) throws Exception {
         KeyPairGenerator g = KeyPairGenerator.getInstance(name.equals("P-256") ? "EC" : name);
         if (name.equals("P-256")) {
             g.initialize(new ECGenParameterSpec("secp256r1"));
@@ -35,12 +36,14 @@ public final class JdkAsymmetric {
         return s;
     }
 
-    private static byte[] sign(Signature s, byte[] msg) throws Exception {
+    /** {@code msg} signed by a Signature set up for signing. */
+    static byte[] sign(Signature s, byte[] msg) throws Exception {
         s.update(msg);
         return s.sign();
     }
 
-    private static boolean verify(Signature s, byte[] msg, byte[] sig) throws Exception {
+    /** True when {@code sig} verifies under a Signature set up for verifying. */
+    static boolean verify(Signature s, byte[] msg, byte[] sig) throws Exception {
         s.update(msg);
         return s.verify(sig);
     }

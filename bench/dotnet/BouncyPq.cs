@@ -25,30 +25,41 @@ public sealed class BouncyPq
         dsaGen.Init(new MLDsaKeyGenerationParameters(Rng, MLDsaParameters.ml_dsa_65));
     }
 
+    /// <summary>Both sides of a fresh ML-KEM-768 key pair.</summary>
+    public static (MLKemEncapsulator Encapsulator, MLKemDecapsulator Decapsulator) KemPair()
+    {
+        var kp = new BouncyPq().kemGen.GenerateKeyPair();
+        return (Encapsulator(kp), Decapsulator(kp));
+    }
+
     private static MLDsaSigner Dsa() => new(MLDsaParameters.ml_dsa_65, deterministic: false);
 
-    private static (byte[] ct, byte[] ss) Encapsulate(MLKemEncapsulator e)
+    /// <summary>A fresh ciphertext and its shared secret.</summary>
+    public static (byte[] ct, byte[] ss) Encapsulate(MLKemEncapsulator e)
     {
         byte[] ct = new byte[e.EncapsulationLength], ss = new byte[e.SecretLength];
         e.Encapsulate(ct, 0, ct.Length, ss, 0, ss.Length);
         return (ct, ss);
     }
 
-    private static byte[] Decapsulate(MLKemDecapsulator d, byte[] ct)
+    /// <summary>The shared secret in <paramref name="ct"/>.</summary>
+    public static byte[] Decapsulate(MLKemDecapsulator d, byte[] ct)
     {
         byte[] ss = new byte[d.SecretLength];
         d.Decapsulate(ct, 0, ct.Length, ss, 0, ss.Length);
         return ss;
     }
 
-    private static MLKemEncapsulator Encapsulator(AsymmetricCipherKeyPair kp)
+    /// <summary>An ML-KEM-768 encapsulator to the public key of <paramref name="kp"/>.</summary>
+    public static MLKemEncapsulator Encapsulator(AsymmetricCipherKeyPair kp)
     {
         var e = new MLKemEncapsulator(MLKemParameters.ml_kem_768);
         e.Init(new ParametersWithRandom(kp.Public, Rng));
         return e;
     }
 
-    private static MLKemDecapsulator Decapsulator(AsymmetricCipherKeyPair kp)
+    /// <summary>An ML-KEM-768 decapsulator for <paramref name="kp"/>.</summary>
+    public static MLKemDecapsulator Decapsulator(AsymmetricCipherKeyPair kp)
     {
         var d = new MLKemDecapsulator(MLKemParameters.ml_kem_768);
         d.Init(kp.Private);

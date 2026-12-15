@@ -8,11 +8,11 @@ import sys
 
 from harness.cases import Case, Suite
 from harness.measure import measure, plan
-from suites import (argon2_cffi_suite, blake3_suite, cipherbird_suite, cryptography_asymmetric,
-                    cryptography_symmetric, hashlib_suite, hmac_suite, pynacl_suite)
+from suites import (argon2_cffi_suite, blake3_suite, cipherbird_flows, cipherbird_suite, cryptography_asymmetric,
+                    cryptography_flows, cryptography_symmetric, hashlib_suite, hmac_suite, pynacl_suite)
 
 MODULES = (cipherbird_suite, hashlib_suite, hmac_suite, cryptography_symmetric, cryptography_asymmetric,
-           pynacl_suite, argon2_cffi_suite, blake3_suite)
+           pynacl_suite, argon2_cffi_suite, blake3_suite, cipherbird_flows, cryptography_flows)
 
 
 def to_record(suite: Suite, case: Case, iters: int, ns_per_op: float) -> dict:

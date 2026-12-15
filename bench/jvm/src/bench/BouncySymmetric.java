@@ -53,17 +53,23 @@ public final class BouncySymmetric {
         return out;
     }
 
-    private static AEADCipher gcm() {
+    /** AES-GCM on Bouncy Castle's own AES engine. */
+    static AEADCipher gcm() {
         return GCMBlockCipher.newInstance(AESEngine.newInstance());
     }
 
     /** The Argon2id key for {@code salt}, for the cross-library check. */
     public static byte[] argon2id(byte[] salt) {
+        return argon2id(Checks.PASSWORD.getBytes(StandardCharsets.US_ASCII), salt);
+    }
+
+    /** The Argon2id key for {@code password} and {@code salt}. */
+    static byte[] argon2id(byte[] password, byte[] salt) {
         Argon2BytesGenerator g = new Argon2BytesGenerator();
         g.init(new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
                 .withIterations(3).withMemoryAsKB(65536).withParallelism(1).withSalt(salt).build());
         byte[] out = new byte[Sizes.KEY];
-        g.generateBytes(Checks.PASSWORD.getBytes(StandardCharsets.US_ASCII), out);
+        g.generateBytes(password, out);
         return out;
     }
 

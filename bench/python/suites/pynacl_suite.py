@@ -1,6 +1,7 @@
 """PyNaCl: its bundled libsodium through cffi. Its libsodium reports no
 AES-256-GCM on Apple silicon (crypto_aead_aes256gcm_is_available() is 0), so
-that row is absent."""
+that row is absent and the flow-* workflows are not run (only the hash tree
+could do without AES)."""
 import platform
 import sys
 from importlib.metadata import version

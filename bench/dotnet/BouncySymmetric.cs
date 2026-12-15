@@ -47,19 +47,24 @@ public sealed class BouncySymmetric
         return output;
     }
 
-    private static IAeadCipher Gcm() => new GcmBlockCipher(AesUtilities.CreateEngine());
+    /// <summary>AES-GCM on the AES engine the library picks for this CPU.</summary>
+    public static IAeadCipher Gcm() => new GcmBlockCipher(AesUtilities.CreateEngine());
 
-    private static string GcmNote(string prefix) =>
+    /// <summary><paramref name="prefix"/> and whether AES runs in hardware.</summary>
+    public static string GcmNote(string prefix) =>
         prefix + (AesUtilities.IsHardwareAccelerated ? "; hardware AES" : "; table AES, no AES intrinsics on arm64");
 
     /// <summary>The Argon2id key for <paramref name="salt"/>, for the cross-library check.</summary>
-    public static byte[] Argon2id(byte[] salt)
+    public static byte[] Argon2id(byte[] salt) => Argon2id(Encoding.ASCII.GetBytes(Checks.Password), salt);
+
+    /// <summary>The Argon2id key for <paramref name="password"/> and <paramref name="salt"/>.</summary>
+    public static byte[] Argon2id(byte[] password, byte[] salt)
     {
         var g = new Argon2BytesGenerator();
         g.Init(new Argon2Parameters.Builder(Argon2Parameters.Argon2id).WithVersion(Argon2Parameters.Version13)
             .WithIterations(3).WithMemoryAsKB(65536).WithParallelism(1).WithSalt(salt).Build());
         byte[] output = new byte[Sizes.Key];
-        g.GenerateBytes(Encoding.ASCII.GetBytes(Checks.Password), output);
+        g.GenerateBytes(password, output);
         return output;
     }
 

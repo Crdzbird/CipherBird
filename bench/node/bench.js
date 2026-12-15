@@ -8,6 +8,9 @@ import { writeFileSync } from 'node:fs';
 import { lastOutput, measure, plan } from './lib/measure.js';
 import cipherbirdAsync from './suites/cipherbird-async.js';
 import cipherbird from './suites/cipherbird.js';
+import flowsCipherbird from './suites/flows-cipherbird.js';
+import flowsNoble from './suites/flows-noble.js';
+import flowsNodeCrypto from './suites/flows-node-crypto.js';
 import hashWasm from './suites/hash-wasm.js';
 import nobleCiphers from './suites/noble-ciphers.js';
 import nobleCurves from './suites/noble-curves.js';
@@ -16,7 +19,10 @@ import noblePostQuantum from './suites/noble-post-quantum.js';
 import nodeCrypto from './suites/node-crypto.js';
 import sodium from './suites/sodium.js';
 
-const LOADERS = [cipherbird, cipherbirdAsync, nodeCrypto, nobleHashes, nobleCiphers, nobleCurves, noblePostQuantum, sodium, hashWasm];
+const LOADERS = [
+  cipherbird, cipherbirdAsync, nodeCrypto, nobleHashes, nobleCiphers, nobleCurves, noblePostQuantum, sodium, hashWasm,
+  flowsCipherbird, flowsNodeCrypto, flowsNoble,
+];
 
 function toRecord(suite, c, { iters, nsPerOp }) {
   return {

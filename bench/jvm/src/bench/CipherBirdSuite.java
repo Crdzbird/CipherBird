@@ -20,6 +20,11 @@ public final class CipherBirdSuite {
         this.version = bindingVersion + " (engine " + cb.version() + ")";
     }
 
+    /** The versions of the binding and the engine, as the records name them. */
+    public String version() {
+        return version;
+    }
+
     /** Aborts unless every operation timed below gives a correct answer. */
     public void check() {
         Checks.sha256Abc(cb.sha256(Checks.ABC), LIB);
