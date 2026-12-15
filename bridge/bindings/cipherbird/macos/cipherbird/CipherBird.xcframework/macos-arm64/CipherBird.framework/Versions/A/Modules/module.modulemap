@@ -1,4 +1,0 @@
-framework module CipherBird {
-    header "cipherbird_c.h"
-    export *
-}

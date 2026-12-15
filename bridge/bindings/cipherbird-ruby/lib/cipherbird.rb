@@ -21,7 +21,7 @@
 require 'ffi'
 
 module CipherBird
-  VERSION = '2.0.0'
+  VERSION = '2.0.1'
 
   module Native
     extend FFI::Library

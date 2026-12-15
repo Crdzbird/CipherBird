@@ -22,7 +22,7 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "CipherBird",
-            path: "CipherBird.xcframework"
+            path: "CipherBird.xcframework.zip"
         ),
         .target(
             name: "cipherbird",

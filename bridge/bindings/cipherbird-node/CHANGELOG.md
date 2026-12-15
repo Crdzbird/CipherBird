@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+
+- No changes in this package. The version follows the Flutter plugin, whose
+  macOS framework changed.
+
 ## 2.0.0
 
 - The binding speaks C ABI 4: every engine call returns a status and the

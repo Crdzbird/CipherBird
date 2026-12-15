@@ -25,5 +25,6 @@ example/android/.gradle/
 !android/src/main/jniLibs/**/*.so
 !ios/cipherbird/CipherBird.xcframework/
 !ios/cipherbird/CipherBird.xcframework/**
-!macos/cipherbird/CipherBird.xcframework/
-!macos/cipherbird/CipherBird.xcframework/**
+# A zip on macOS: pub replaces symbolic links with copies, and a macOS
+# framework without its links cannot be signed.
+!macos/cipherbird/CipherBird.xcframework.zip

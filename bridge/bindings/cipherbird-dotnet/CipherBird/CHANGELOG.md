@@ -4,6 +4,11 @@ All notable changes to the CipherBird NuGet package. The package version
 follows the repository's release line; the engine it bundles is CipherBird
 4.0.0, C ABI 4.
 
+## 2.0.1
+
+- No changes in this package. The version follows the Flutter plugin, whose
+  macOS framework changed.
+
 ## 2.0.0
 
 The first release on NuGet. Earlier CipherBird releases (up to 1.7.1)

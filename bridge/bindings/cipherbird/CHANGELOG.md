@@ -1,3 +1,12 @@
+## 2.0.1
+
+- macOS: a release app built with this package now passes
+  `codesign --verify --deep --strict`. The framework ships as
+  `CipherBird.xcframework.zip`, which keeps its symbolic links; pub.dev
+  replaced them with copies, so Xcode could not sign the framework in 2.0.0
+  and earlier. No code changes are needed. After upgrading, run
+  `flutter clean` once if Xcode still finds the old framework.
+
 ## 2.0.0
 
 - Breaking: built on C ABI 4 (engine 4.0.0). Every engine call reports a

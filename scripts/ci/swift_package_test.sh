@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Swift package. The root Package.swift must parse and name the
 # version in VERSION. Then a small executable package takes the committed
-# xcframework, zipped the way the Engines workflow zips it, as its binary
+# zip of the Flutter plugin, the one the Engines workflow made, as its binary
 # target, imports CipherBird, links and calls the engine. The release gate
 # separately checks the published zip against the checksum in Package.swift.
 set -euo pipefail
@@ -20,7 +20,15 @@ assert len(target['checksum']) == 64, target['checksum']
 print(f'manifest  {url}')
 PY
 mkdir -p "$WORK/app/Sources/App"
-ditto -c -k --keepParent "$ROOT/bridge/bindings/cipherbird/macos/cipherbird/CipherBird.xcframework" "$WORK/app/CipherBird.xcframework.zip"
+ZIP="$ROOT/bridge/bindings/cipherbird/macos/cipherbird/CipherBird.xcframework.zip"
+grep -q "checksum: \"$(shasum -a 256 < "$ZIP" | cut -d' ' -f1)\"" "$ROOT/Package.swift" \
+    || { echo "the Flutter plugin's zip is not the one Package.swift pins" >&2; exit 1; }
+cp "$ZIP" "$WORK/app/CipherBird.xcframework.zip"
+ditto -x -k "$ZIP" "$WORK/zip"
+listing() { (cd "$1" && find . -type f -exec shasum -a 256 {} + | sort -k 2); }
+diff <(listing "$WORK/zip/CipherBird.xcframework") \
+     <(listing "$ROOT/bridge/bindings/cipherbird/ios/cipherbird/CipherBird.xcframework") \
+    || { echo "the iOS framework differs from the macOS zip" >&2; exit 1; }
 cat > "$WORK/app/Package.swift" <<'SWIFT'
 // swift-tools-version: 5.9
 import PackageDescription

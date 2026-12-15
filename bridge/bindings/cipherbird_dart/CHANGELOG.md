@@ -1,3 +1,8 @@
+## 2.0.1
+
+- No changes in this package. The version follows the Flutter plugin, whose
+  macOS framework changed.
+
 ## 2.0.0
 
 - Breaking: built on C ABI 4 (engine 4.0.0). Every engine call reports a

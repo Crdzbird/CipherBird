@@ -1,6 +1,6 @@
 Gem::Specification.new do |s|
   s.name        = 'cipherbird'
-  s.version     = '2.0.0'
+  s.version     = '2.0.1'
   s.summary     = 'CipherBird for Ruby over FFI: AEAD, Argon2id, Ed25519 and the hybrid post-quantum KEM and signature.'
   s.description = 'Ruby FFI bindings to the CipherBird engine: SHA-256, Argon2id, HKDF, ' \
                   'XChaCha20-Poly1305, AES-256-GCM and key-committing AEAD, MolecularVault, ' \

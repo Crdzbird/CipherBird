@@ -1,3 +1,8 @@
+## 2.0.1
+
+- No changes in this package. The version follows the Flutter plugin, whose
+  macOS framework changed.
+
 ## 2.0.0
 
 - The version follows the rest of the CipherBird packages, which are all at

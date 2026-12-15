@@ -95,6 +95,12 @@ PY
 cd "$APP"
 if flutter test integration_test/all_test.dart -d "$DEVICE" 2>&1 | tee "$WORK/test.log" | grep -qE "All tests passed"; then
     echo "✓ consumer test PASSED on $DEVICE ($(grep -oE '\+[0-9]+' "$WORK/test.log" | tail -1 | tr -d +) tests)"
+    if [[ "$DEVICE" == macos ]]; then
+        flutter build macos --release > "$WORK/release.log" 2>&1 || { tail -20 "$WORK/release.log"; exit 1; }
+        codesign --verify --deep --strict build/macos/Build/Products/Release/consumer_app.app \
+            || { echo "the release app's signature does not verify" >&2; exit 1; }
+        echo "the release app's signature verifies"
+    fi
 else
     grep -E "\[E\]|error|Error" "$WORK/test.log" | head -20; echo "✗ consumer test FAILED on $DEVICE (log: $WORK/test.log)"; exit 1
 fi

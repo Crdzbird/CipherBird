@@ -403,7 +403,7 @@ for the full guide, the comparison with other Dart packages and benchmarks.
 1. **Add the plugin.** In your app's `pubspec.yaml`:
    ```yaml
    dependencies:
-     cipherbird: ^2.0.0
+     cipherbird: ^2.0.1
    ```
    To evaluate an unpublished checkout instead, depend on the path
    `bridge/bindings/cipherbird` of this repository.
@@ -463,7 +463,7 @@ under `native/`, and extracts the one for the machine at startup;
    `CIPHERBIRD_STAGE_HOST_ONLY=1` stages only the macOS engine, with no
    network access.
 2. **Depend on it** from `bridge/bindings/cipherbird-jvm/build/maven` as
-   `io.github.crdzbird:cipherbird-jvm:2.0.0`, and call:
+   `io.github.crdzbird:cipherbird-jvm:2.0.1`, and call:
    ```java
    try (var c = new cipherbird.CipherBird()) {
        c.init();
@@ -492,7 +492,7 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
    it and keeps it as the `aar-android` artifact; a release attaches that
    AAR.
 2. **Depend on it** from `bridge/bindings/cipherbird-android/build/maven` as
-   `io.github.crdzbird:cipherbird-android:2.0.0`, or as a file dependency on
+   `io.github.crdzbird:cipherbird-android:2.0.1`, or as a file dependency on
    the AAR, and call:
    ```kotlin
    val cb = cipherbird.CipherBird()

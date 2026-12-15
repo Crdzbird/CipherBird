@@ -301,7 +301,7 @@ jobs:
         run: bash scripts/ci/swift_package_test.sh
       - name: Swift package tests
         env:
-          CIPHERBIRD_XCFRAMEWORK: bridge/bindings/cipherbird/macos/cipherbird/CipherBird.xcframework
+          CIPHERBIRD_XCFRAMEWORK: bridge/bindings/cipherbird/ios/cipherbird/CipherBird.xcframework
         run: swift test
       - name: Swift callers typecheck against the header
         run: bash scripts/ci/swift_typecheck.sh

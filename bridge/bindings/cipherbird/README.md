@@ -1051,9 +1051,9 @@ bash scripts/android/build_all.sh arm64-v8a x86_64
 cp build/android/arm64-v8a/libcipherbird_c.so android/src/main/jniLibs/arm64-v8a/libcipherbird.so
 cp build/android/x86_64/libcipherbird_c.so android/src/main/jniLibs/x86_64/libcipherbird.so
 make ios
-rm -rf ios/cipherbird/CipherBird.xcframework macos/cipherbird/CipherBird.xcframework
+rm -rf ios/cipherbird/CipherBird.xcframework macos/cipherbird/CipherBird.xcframework.zip
 cp -R CipherBird.xcframework ios/cipherbird/CipherBird.xcframework
-cp -R CipherBird.xcframework macos/cipherbird/CipherBird.xcframework
+ditto -c -k --keepParent CipherBird.xcframework macos/cipherbird/CipherBird.xcframework.zip
 ```
 
 The Linux engine is built natively on each architecture (Ubuntu 22.04 or

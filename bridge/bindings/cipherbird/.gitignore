@@ -42,5 +42,4 @@ migrate_working_dir/
 !android/src/main/jniLibs/**/*.so
 !ios/cipherbird/CipherBird.xcframework/
 !ios/cipherbird/CipherBird.xcframework/**
-!macos/cipherbird/CipherBird.xcframework/
-!macos/cipherbird/CipherBird.xcframework/**
+!macos/cipherbird/CipherBird.xcframework.zip

@@ -4,6 +4,11 @@ All notable changes to `io.github.crdzbird:cipherbird-jvm`. Versions follow
 the CipherBird package version; the engine inside has its own version (4.0.0
 for this release) and C ABI version (v4).
 
+## 2.0.1
+
+- No changes in this package. The version follows the Flutter plugin, whose
+  macOS framework changed.
+
 ## 2.0.0
 
 The first release on Maven Central. Until 1.7.1 the JVM binding was source

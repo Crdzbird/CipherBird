@@ -1,6 +1,6 @@
 [package]
 name = "cipherbird"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 rust-version = "1.70"
 description = "CipherBird for Rust over its C ABI: SHA-256, Argon2id, HKDF, AEAD (XChaCha20-Poly1305, AES-256-GCM, key-committing), Ed25519, the hybrid post-quantum KEM and signature, MolecularVault and composable recipes."
