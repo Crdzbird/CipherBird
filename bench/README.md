@@ -63,6 +63,43 @@ binding is missing.
 | `bls12381-verify` | 64 | verify one signature |
 | `argon2id` | 32 | derive 32 bytes from a 32-byte password, t=3, m=65536 KiB, p=1, 16-byte salt |
 
+## The scenarios
+
+Single operations do not show what an application waits for, so every
+harness also runs whole workflows, as operations whose names start with
+`flow-`. AES-256-GCM is always the cipher, with a fresh random 12-byte nonce
+per encryption and no AAD; Argon2id uses the parameters of the `argon2id`
+row.
+
+| `op` | `size` | One iteration |
+|---|---|---|
+| `flow-signed-message` | 1024 | encrypt the message under a shared key, sign the ciphertext with Ed25519; verify, decrypt |
+| `flow-pq-message` | 1024 | encapsulate to the recipient's X25519 and ML-KEM-768 key, encrypt under the new key, sign the ciphertext with Ed25519; verify, decapsulate, decrypt |
+| `flow-token-es256` | 256 | sign a 256-byte token with ECDSA P-256 and SHA-256, verify it |
+| `flow-password-file` | 1048576 | derive a key from the password with Argon2id, encrypt the file; derive the key again, decrypt |
+| `flow-encrypted-backup` | 16777216 | encrypt in 256 chunks of 64 KiB, SHA-256 over all the ciphertext, sign the digest with Ed25519; hash again, verify, decrypt every chunk into one buffer |
+| `flow-merkle-tree` | 65536 | the SHA-256 tree root of 1024 leaves of 64 bytes: hash each leaf, then each pair of digests, 2047 calls in all |
+| `flow-parallel-api` | 1024 | one request of 1 KiB: decrypt it, SHA-256 of the plaintext, encrypt the plaintext again, sign the ciphertext with Ed25519. 8 threads share the requests, so the time per iteration is the elapsed time divided by the requests of all threads |
+
+- The workflow is written once per harness, over a small interface (derive,
+  seal, open, sha256, sign, verify, encaps, decaps, sign and verify with
+  P-256), and every library gets an adapter for it. `bench/core/src/flows.hpp`
+  is the reference. An adapter returns fresh buffers, sets the AEAD key per
+  message and holds signing keys in the form the library recommends.
+- A library without a part of a workflow leaves that row out. Libraries an
+  application would normally combine count as one, named `a + b`, for
+  example `go stdlib + x/crypto`; a part is taken from the second only when
+  the first lacks it, and the note says which part.
+- The hybrid KEM is the library's own when it has one (X-Wing,
+  X25519MLKEM768). Otherwise the adapter does an X25519 exchange with a fresh
+  key and an ML-KEM-768 encapsulation, and derives 32 bytes with
+  HKDF-SHA256 from both secrets. The note says which.
+- Before timing, the adapter's round trips are checked, and the tree root of
+  1024 leaves of 64 zero bytes must be
+  `6cf04127db05441cd833107a52be852868890e4317e6a02ab47683aa75964220`.
+- `flow-parallel-api` is only for languages whose threads run in parallel:
+  C++, C, Go, Rust, Java, .NET and Swift.
+
 ## The record
 
 Each harness writes one JSON object per line to

@@ -53,7 +53,10 @@ add_executable(bench_core
         src/liboqs.cpp
         src/blake3.cpp
         src/blst.cpp
-        src/secp256k1.cpp)
+        src/secp256k1.cpp
+        src/flows_cipherbird.cpp
+        src/flows_openssl.cpp
+        src/flows_libsodium.cpp)
 target_include_directories(bench_core PRIVATE src "${CIPHERBIRD_ROOT}/bridge")
 target_compile_definitions(bench_core PRIVATE
         BENCH_BLST_VERSION="${BENCH_BLST_VERSION}"

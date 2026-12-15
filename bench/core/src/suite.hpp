@@ -45,6 +45,9 @@ inline constexpr const char* HMAC_TC6_MESSAGE = "Test Using Larger Than Block-Si
 inline constexpr const char* HMAC_TC6_SHA256 = "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54";
 inline const std::vector<uint8_t> HMAC_TC6_KEY(131, 0xaa);
 
+/** The SHA-256 tree root of 1024 leaves of 64 zero bytes, computed with Python's hashlib. */
+inline constexpr const char* MERKLE_ZERO_ROOT = "6cf04127db05441cd833107a52be852868890e4317e6a02ab47683aa75964220";
+
 /** "abc" as bytes. */
 inline const std::vector<uint8_t> ABC{'a', 'b', 'c'};
 
@@ -85,5 +88,10 @@ void add_liboqs(Cases& cases);
 void add_blake3(Cases& cases);
 void add_blst(Cases& cases);
 void add_secp256k1(Cases& cases);
+
+/** The flow-* operations: whole workflows, each library behind the same functions. */
+void add_cipherbird_flows(Cases& cases);
+void add_openssl_flows(Cases& cases);
+void add_libsodium_flows(Cases& cases);
 
 }

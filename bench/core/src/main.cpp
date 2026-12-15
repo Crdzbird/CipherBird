@@ -23,6 +23,8 @@ const std::vector<std::string> OP_ORDER = {
     "mlkem768-keygen", "mlkem768-encaps", "mlkem768-decaps",
     "mldsa65-keygen", "mldsa65-sign", "mldsa65-verify",
     "hybrid-kem-x25519-mlkem768", "bls12381-sign", "bls12381-verify", "argon2id",
+    "flow-signed-message", "flow-pq-message", "flow-token-es256", "flow-password-file",
+    "flow-encrypted-backup", "flow-merkle-tree", "flow-parallel-api",
 };
 
 std::size_t rank(const bench::Case& c) {
@@ -66,6 +68,9 @@ int main(int argc, char** argv) {
     bench::add_blake3(cases);
     bench::add_blst(cases);
     bench::add_secp256k1(cases);
+    bench::add_cipherbird_flows(cases);
+    bench::add_openssl_flows(cases);
+    bench::add_libsodium_flows(cases);
     std::stable_sort(cases.begin(), cases.end(), before);
     std::fprintf(stderr, "all correctness checks passed; timing %zu cases\n", cases.size());
 

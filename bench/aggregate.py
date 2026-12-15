@@ -70,6 +70,24 @@ SPEED_ORDER = [
     "hybrid-kem-x25519-mlkem768", "bls12381-sign", "bls12381-verify", "argon2id",
 ]
 
+FLOWS = [
+    ("flow-signed-message", "Signed and encrypted message, 1 KiB",
+     "AES-256-GCM and Ed25519: encrypt, sign, verify, decrypt."),
+    ("flow-pq-message", "Post-quantum message, 1 KiB",
+     "The same under a fresh key from X25519 with ML-KEM-768: encapsulate, encrypt, sign, verify, decapsulate, decrypt."),
+    ("flow-token-es256", "API token, 256 B",
+     "ECDSA P-256 with SHA-256: issue and verify."),
+    ("flow-password-file", "Password-protected file, 1 MiB",
+     "Argon2id (64 MiB, 3 passes) and AES-256-GCM: derive, encrypt, derive again, decrypt."),
+    ("flow-encrypted-backup", "Encrypted and signed backup, 16 MiB",
+     "256 chunks with AES-256-GCM, SHA-256 over the archive and an Ed25519 signature: create, check, restore."),
+    ("flow-merkle-tree", "Hash tree of 1024 records",
+     "2047 small SHA-256 calls, which shows the cost of each call into a library."),
+    ("flow-parallel-api", "API server on 8 threads, per request",
+     "Decrypt 1 KiB, hash, encrypt and sign the answer; elapsed time divided by the requests of all threads."),
+]
+FLOW_OPS = [f[0] for f in FLOWS]
+
 NO_VERDICT = {"hybrid-kem-x25519-mlkem768"}
 BUSY_LOAD = 50
 
@@ -93,7 +111,7 @@ def load_records(raw):
             missing = {"harness", "lang", "lib", "op", "size", "ns_per_op"} - r.keys()
             if missing:
                 sys.exit(f"{path.name}:{n}: missing {sorted(missing)}")
-            if r["op"] not in SPEED_ORDER:
+            if r["op"] not in SPEED_ORDER and r["op"] not in FLOW_OPS:
                 sys.exit(f"{path.name}:{n}: unknown op {r['op']!r}; bench/README.md lists the operations")
             records.append(r)
     return records
@@ -112,8 +130,8 @@ def fmt_time(ns):
 def fmt_cell(r):
     if r is None:
         return "-"
-    if r.get("size") and r.get("size") >= 1024 and r.get("mb_per_s"):
-        return f"{r['mb_per_s']:.0f} MB/s"
+    if r["size"] >= 1048576 and r.get("mb_per_s"):
+        return f"{fmt_time(r['ns_per_op'])} ({r['mb_per_s']:.0f} MB/s)"
     return fmt_time(r["ns_per_op"])
 
 
@@ -130,6 +148,39 @@ def size_label(size):
 def op_key(r):
     op_rank = SPEED_ORDER.index(r["op"]) if r["op"] in SPEED_ORDER else len(SPEED_ORDER)
     return (op_rank, r["op"], r["size"])
+
+
+def verdict(ours, others):
+    """CipherBird against the fastest of the others, as text."""
+    best = min(others, key=lambda r: r["ns_per_op"])
+    ratio = best["ns_per_op"] / ours["ns_per_op"]
+    text = f"{ratio:.2f}x faster" if ratio >= 1 else f"{1 / ratio:.2f}x slower"
+    return f"{text} ({best['lib']})"
+
+
+def flow_tables(records):
+    """One table per scenario: every language, CipherBird and every other library."""
+    out = []
+    for op, title, text in FLOWS:
+        rows = [r for r in records if r["op"] == op]
+        if not rows:
+            continue
+        out += [f"### {title}\n", text + "\n", "| Language | CipherBird | Other libraries | CipherBird vs fastest other |",
+                "|---|---|---|---|"]
+        for h in sorted({r["harness"] for r in rows}, key=lambda h: (h not in ("core", "c-abi"), h)):
+            group = [r for r in rows if r["harness"] == h]
+            ours = next((r for r in group if r["lib"] == "cipherbird"), None)
+            others = sorted((r for r in group if r["lib"] != "cipherbird"), key=lambda r: r["ns_per_op"])
+            listed = ", ".join(f"{r['lib']} {fmt_time(r['ns_per_op'])}" for r in others) or "-"
+            out.append(f"| {LANG_NAMES.get(group[0]['lang'], h)} | {fmt_time(ours['ns_per_op']) if ours else '-'} | {listed} | "
+                       f"{verdict(ours, others) if ours and others else '-'} |")
+        out.append("")
+    notes = sorted({(r["harness"], r["lib"], r["notes"]) for r in records if r["op"] in FLOW_OPS and r.get("notes")})
+    if notes:
+        out.append("How each library was used:\n")
+        out += [f"- {h}, {lib}: {note}" for h, lib, note in notes]
+        out.append("")
+    return out
 
 
 def harness_tables(records):
@@ -159,10 +210,7 @@ def harness_tables(records):
             ours = cells.get((op, size, "cipherbird"))
             others = [cells[(op, size, lib)] for lib in libs if not lib.startswith("cipherbird") and (op, size, lib) in cells]
             if ours and others and op not in NO_VERDICT:
-                best = min(others, key=lambda r: r["ns_per_op"])
-                ratio = best["ns_per_op"] / ours["ns_per_op"]
-                verdict = f"{ratio:.2f}x faster" if ratio >= 1 else f"{1 / ratio:.2f}x slower"
-                line.append(f"{verdict} ({best['lib']})")
+                line.append(verdict(ours, others))
             else:
                 line.append("-")
             out.append("| " + " | ".join(line) + " |")
@@ -261,15 +309,21 @@ def main():
         doc.append("meaningful; treat differences under about 20 percent as a tie. Absolute times may be")
         doc.append("slower than on an idle machine.")
         doc.append("")
-    doc.append("Times are the median per operation; sizes of 1 KiB and more are shown as throughput.")
+    doc.append("Times are the median per operation, for every library; from 1 MiB the throughput follows.")
     doc.append("\"CipherBird vs fastest other\" compares CipherBird with the fastest other library in the")
     doc.append("same harness for that row.")
     doc.append("")
-    doc.append("## CipherBird through each layer\n")
-    doc.extend(binding_table(records))
+    doc.append("## Real-world scenarios\n")
+    doc.append("Whole workflows, with the same steps for every library. A library that lacks a step is left")
+    doc.append("out of that table.")
     doc.append("")
-    doc.append("## Speed by language\n")
-    doc.extend(harness_tables(records))
+    doc.extend(flow_tables(records))
+    single = [r for r in records if r["op"] not in FLOW_OPS]
+    doc.append("## Single operations by language\n")
+    doc.extend(harness_tables(single))
+    doc.append("## CipherBird through each layer\n")
+    doc.extend(binding_table(single))
+    doc.append("")
     doc.append("## What each library can do\n")
     doc.append("\"yes\" means the library offers the feature through its public API; anything else says")
     doc.append("what is missing or partial. The sources list where each answer was checked.")
