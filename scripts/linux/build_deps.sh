@@ -4,6 +4,9 @@
 # third_party/linux/<uname -m> for -DCIPHERBIRD_DEPS_ROOT. Used by the CI
 # constant-time job and scripts/linux/build_so.sh; the recipes mirror
 # scripts/android/deps.
+#
+#   build_deps.sh              every dependency
+#   build_deps.sh libsodium    libsodium only
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
@@ -22,6 +25,8 @@ esac
 PREFIX="$REPO_ROOT/third_party/linux/$ARCH"
 BUILD_ROOT="$REPO_ROOT/build/linux-deps/$ARCH"
 JOBS="$(nproc 2>/dev/null || echo 4)"
+ONLY="${1:-}"
+[[ -z "$ONLY" || "$ONLY" == libsodium ]] || { echo "ERROR: unknown dependency $ONLY" >&2; exit 2; }
 mkdir -p "$SRC_DIR" "$PREFIX/lib" "$PREFIX/include" "$BUILD_ROOT"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -56,6 +61,7 @@ if [[ ! -f "$PREFIX/lib/libsodium.a" ]]; then
     (cd "$W/src" && CFLAGS="-O2 -fPIC $SECTION_CFLAGS" ./configure --prefix="$PREFIX" --disable-shared --enable-static > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -40 "$W"/*.log; die "libsodium failed"; }
 fi
+if [[ "$ONLY" == libsodium ]]; then exit 0; fi
 
 if [[ ! -f "$PREFIX/lib/libblake3.a" ]]; then
     log "blake3 $BLAKE3_VERSION"

@@ -125,6 +125,22 @@ jobs:
           name: ct_probe-valgrind-log
           path: ct_probe.valgrind.log
 
+  # Keccak-256 has no second implementation among the C dependencies (OpenSSL
+  # ships SHA3, whose padding differs), so this job compares it with js-sha3
+  # for every length from 0 to 512. Required by the protection rule of main.
+  keccak_xcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the pinned libsodium (Ubuntu's is older than the library accepts)
+        run: bash scripts/linux/build_deps.sh libsodium
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Compare with js-sha3
+        run: PKG_CONFIG_PATH="$PWD/third_party/linux/x86_64/lib/pkgconfig" bash scripts/ci/keccak_xcheck.sh
+
   # The Dart packages and the Go binding against a freshly built C ABI.
   bank_profile:
     runs-on: macos-15

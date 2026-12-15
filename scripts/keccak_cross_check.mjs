@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// Live differential check: cipherbird's native Keccak-256 vs the independent
-// js-sha3 reference, across every length 0..512 plus a few string vectors.
-//
-// Keccak-256 (Ethereum, original 0x01 padding) has no in-process oracle in our
-// C/C++ deps (OpenSSL ships SHA3, not original Keccak), so this out-of-process
-// check is how CI pins our implementation to a second, widely-deployed one.
-// It complements the offline KATs baked into tests/test_evm_btc.cpp.
-//
-// Usage:
-//   npm i js-sha3 koffi          # in this script's working dir
-//   node scripts/keccak_cross_check.mjs [path-to-libcipherbird_c.dylib]
-//
-// Exit 0 on full agreement, 1 on any mismatch or setup failure.
+/**
+ * Compares cipherbird_keccak256 with the independent js-sha3 package for every
+ * length from 0 to 512 and a few strings. Keccak-256 (Ethereum, the original
+ * 0x01 padding) has no second implementation among the engine's C
+ * dependencies; this complements the fixed vectors in tests/test_evm_btc.cpp.
+ *
+ * scripts/ci/keccak_xcheck.sh builds the library, installs the two packages
+ * and runs this. By hand, with js-sha3 and koffi on NODE_PATH:
+ *
+ *     node scripts/keccak_cross_check.mjs [path-to-libcipherbird_c.dylib]
+ *
+ * Exits 0 when every digest agrees, 1 on a mismatch or a setup failure.
+ */
 
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -56,7 +56,6 @@ function nativeKeccak(buf) {
 
 let checked = 0, mismatches = 0;
 
-// Every length 0..512 with input byte[i] = i & 0xff.
 for (let len = 0; len <= 512; len++) {
   const buf = Buffer.alloc(len);
   for (let i = 0; i < len; i++) buf[i] = i & 0xff;
@@ -69,7 +68,6 @@ for (let len = 0; len <= 512; len++) {
   }
 }
 
-// A few human-readable vectors.
 for (const s of ['', 'abc', 'The quick brown fox jumps over the lazy dog']) {
   const buf = Buffer.from(s, 'utf8');
   const ref = keccak256(buf);
