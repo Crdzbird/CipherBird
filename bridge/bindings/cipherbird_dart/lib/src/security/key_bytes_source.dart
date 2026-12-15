@@ -6,6 +6,7 @@ part of '../cipher_bird.dart';
 /// browser or held in memory; uses the deterministic entropy path for the
 /// same reason.
 final class KeyBytesSource extends KeySource with _Builtin {
+  /// Uses a copy of [bytes] as the key material.
   KeyBytesSource(Uint8List bytes) : _bytes = Uint8List.fromList(bytes);
   final Uint8List _bytes;
   @override

@@ -5,7 +5,10 @@ final class Argon2HashJob extends CipherBirdJob<String> {
   /// Hashes [password] with the given [profile].
   const Argon2HashJob(this.password, {required this.profile});
 
+  /// The password to hash.
   final String password;
+
+  /// The profile whose Argon2id CPU and memory costs are used.
   final SecurityProfile profile;
 
   @override

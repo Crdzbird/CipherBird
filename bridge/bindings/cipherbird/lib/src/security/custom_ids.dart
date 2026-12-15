@@ -12,7 +12,7 @@ void _requireValidId(Object part, int id, String what) {
     throw ArgumentError.value(
       id,
       'id',
-      'custom $what ids must be in $_customIdMin..$_customIdMax (0–127 are reserved)',
+      'custom $what ids must be in $_customIdMin..$_customIdMax (0 to 127 are reserved)',
     );
   }
 }

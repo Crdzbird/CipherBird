@@ -128,7 +128,7 @@ void main(List<String> args) {
   );
   check(!bad, 'wrong-context proof rejected');
 
-  // ── Standalone blind issuance (no pseudonyms) ──────────────────────────────
+  // -- Standalone blind issuance (no pseudonyms) ------------------------------
   final signer2 = [
     Uint8List.fromList('age>=18'.codeUnits),
     Uint8List.fromList('region=EU'.codeUnits),
@@ -153,7 +153,7 @@ void main(List<String> args) {
     'wrong blind rejected',
   );
 
-  // ── Canonical scalar helpers (issue #5) ────────────────────────────────────
+  // -- Canonical scalar helpers (issue #5) ------------------------------------
   final htsMsg = hx(
     '9872ad089e452c7b6e283dfac2a80d58e8d0ff71cc4d5e310a1debdda4a45f02',
   );
@@ -166,7 +166,7 @@ void main(List<String> args) {
       scalar,
       hx('0f90cbee27beb214e6545becb8404640d3612da5d6758dffeccd77ed7169807c'),
     ),
-    'hash_to_scalar KAT (§D.2.3)',
+    'hash_to_scalar KAT (section D.2.3)',
   );
   final r1 = lib.bbsRandomScalar(), r2 = lib.bbsRandomScalar();
   check(r1.length == 32 && !eq(r1, r2), 'random_scalar distinct 32-byte');

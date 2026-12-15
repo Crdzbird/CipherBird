@@ -1,7 +1,9 @@
 part of '../../../cipher_bird.dart';
 
-/// Sealed-messaging methods on CipherBird (tier 0=Flagship, 1=Fortress).
+/// Sealing a stream chunk by chunk.
 extension CipherBirdSealedSealer on CipherBird {
+  /// Starts a sealed stream to [recipientPublic] signed with [senderSecret];
+  /// close the sealer when done.
   SealedStreamSealer sealedSealerBegin(
     SealedTier tier,
     Uint8List recipientPublic,
@@ -32,7 +34,7 @@ extension CipherBirdSealedSealer on CipherBird {
             ),
       ),
     );
-    return SealedStreamSealer(this, h);
+    return SealedStreamSealer._(this, h);
   }
 
   Uint8List _sealedSealerPreamble(Pointer<Void> h) => _buf(

@@ -3,8 +3,10 @@ import 'dart:typed_data';
 /// What a worker sent back for an engine call job: the entry point's value
 /// and the bytes of every output file.
 final class EngineReply {
+  /// Holds the entry point's [value] and the output [files].
   const EngineReply(this.value, this.files);
 
+  /// Reads the map a worker posted back for an engine call job.
   factory EngineReply.from(Object? reply) {
     final m = reply! as Map<Object?, Object?>;
     final files = (m['files'] as List<Object?>? ?? const [])
@@ -13,7 +15,10 @@ final class EngineReply {
     return EngineReply(m['value'], files);
   }
 
+  /// The entry point's value, as the message channel delivered it.
   final Object? value;
+
+  /// The bytes of every output file, in argument order.
   final List<Uint8List> files;
 
   /// The value as bytes.

@@ -3,6 +3,7 @@ part of '../../cipher_bird.dart';
 /// Structural inspection of a media file - is it a valid carrier, and does its
 /// real content match its extension?
 final class StegoFileInspection {
+  /// Holds what the inspection found.
   const StegoFileInspection({
     required this.parses,
     required this.format,

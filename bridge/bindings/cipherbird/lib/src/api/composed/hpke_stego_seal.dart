@@ -3,7 +3,7 @@ part of '../../cipher_bird.dart';
 /// Composed seal/open operations on CipherBird.
 extension CipherBirdComposedHpkeStegoSeal on CipherBird {
   /// Seal [plaintext] to the recipient's HPKE public key [recipientPublic] and
-  /// hide it in [coverPath] -> [outputPath].
+  /// hide it in [coverPath], written to [outputPath].
   ///
   /// Returns the public KEM encapsulation (`enc`) - transmit it alongside the
   /// carrier, since the recipient needs it to open. Get keys from

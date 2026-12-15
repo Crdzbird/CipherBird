@@ -23,6 +23,7 @@ final class FipsStatus {
   /// OpenSSL config file that activated it.
   final String configFile;
 
+  /// Holds what is known about the FIPS provider.
   const FipsStatus({
     required this.loaded,
     required this.selfTestsPassed,

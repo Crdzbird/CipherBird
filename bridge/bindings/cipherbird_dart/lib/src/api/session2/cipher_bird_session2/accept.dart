@@ -19,7 +19,7 @@ extension CipherBirdSession2Accept on CipherBird {
       responderSigSecret,
       expectedInitiatorSigPublic,
     ],
-    (p) => Session2(
+    (p) => Session2._(
       this,
       _handle(
         (out) =>

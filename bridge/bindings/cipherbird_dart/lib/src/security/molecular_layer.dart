@@ -2,6 +2,7 @@ part of '../cipher_bird.dart';
 
 /// A whole MolecularVault as one layer.
 final class MolecularLayer extends ProtectionLayer with _Builtin {
+  /// Creates the MolecularVault layer.
   const MolecularLayer();
   @override
   int get id => 4;

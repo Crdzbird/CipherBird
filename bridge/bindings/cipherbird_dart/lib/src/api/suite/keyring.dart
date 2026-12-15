@@ -23,6 +23,7 @@ extension CipherBirdSuiteKeyring on CipherBird {
     aad,
   );
 
+  /// Opens a [suiteSealWithKeyringDevice] envelope with the device factor.
   Uint8List suiteOpenWithKeyringDevice(
     Uint8List envelope,
     Pointer<Void> keyring,
@@ -50,6 +51,7 @@ extension CipherBirdSuiteKeyring on CipherBird {
     aad,
   );
 
+  /// Opens a [suiteSealWithKeyringPassphrase] envelope with the passphrase.
   Uint8List suiteOpenWithKeyringPassphrase(
     Uint8List envelope,
     Pointer<Void> keyring,

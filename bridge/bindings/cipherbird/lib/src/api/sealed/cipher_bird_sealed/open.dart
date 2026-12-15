@@ -1,7 +1,10 @@
 part of '../../../cipher_bird.dart';
 
-/// Sealed-messaging methods on CipherBird (tier 0=Flagship, 1=Fortress).
+/// Opening a sealed message (the Flagship and Fortress tiers).
 extension CipherBirdSealedOpen on CipherBird {
+  /// Opens [envelope] from [senderPublic] with the recipient's key pair; the
+  /// [aad] and [purpose] must match the seal. Throws [CipherBirdException]
+  /// with [CipherBirdStatus.verify] for a tampered or misaddressed envelope.
   Uint8List sealedOpen(
     SealedTier tier,
     Uint8List envelope,

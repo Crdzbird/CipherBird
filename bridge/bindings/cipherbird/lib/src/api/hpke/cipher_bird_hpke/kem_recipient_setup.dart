@@ -1,5 +1,6 @@
 part of '../../../cipher_bird.dart';
 
+/// The HPKE receiver key schedule for any of the supported KEMs.
 extension CipherBirdHpkeKemRecipientSetup on CipherBird {
   /// Receiver key schedule with a chosen [kem].
   HpkeContext hpkeSetupRKem(
@@ -24,7 +25,7 @@ extension CipherBirdHpkeKemRecipientSetup on CipherBird {
     ];
     return _withNativeAll(
       d,
-      (p) => HpkeContext(
+      (p) => HpkeContext._(
         this,
         _handle(
           (out) =>

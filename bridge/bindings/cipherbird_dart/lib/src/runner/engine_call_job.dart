@@ -7,6 +7,7 @@ import 'package:cipherbird_dart/src/runner/job_return.dart';
 /// calling thread's engine, and [symbol], [args] and [returns] describe the
 /// same call to a worker that holds its own engine; see the job seam.
 final class EngineCallJob<R> extends CipherBirdJob<R> {
+  /// Describes one call; every part is required.
   const EngineCallJob({
     required this.symbol,
     required this.args,
@@ -16,8 +17,13 @@ final class EngineCallJob<R> extends CipherBirdJob<R> {
     required this.decodeReply,
   });
 
+  /// The C ABI symbol to call, such as `cipherbird_sha256`.
   final String symbol;
+
+  /// The call's arguments, in the order the symbol takes them.
   final List<JobArg> args;
+
+  /// What the symbol returns.
   final JobReturn returns;
 
   /// Performs the call on the calling thread's engine.

@@ -3,7 +3,7 @@ part of '../../cipher_bird.dart';
 /// FIPS profile envelope construction on CipherBird.
 extension CipherBirdFipsEnvelope on CipherBird {
   /// A fresh envelope with a module-generated master secret and no slots.
-  FipsEnvelope fipsEnvelopeCreate() => FipsEnvelope(
+  FipsEnvelope fipsEnvelopeCreate() => FipsEnvelope._(
     this,
     _handle(
       (out) => _bind(
@@ -20,7 +20,7 @@ extension CipherBirdFipsEnvelope on CipherBird {
   /// A stored envelope; unlock it before adding slots.
   FipsEnvelope fipsEnvelopeDeserialise(Uint8List blob) => _withNativeBytes(
     blob,
-    (pb, n) => FipsEnvelope(
+    (pb, n) => FipsEnvelope._(
       this,
       _handle(
         (out) => _bind(

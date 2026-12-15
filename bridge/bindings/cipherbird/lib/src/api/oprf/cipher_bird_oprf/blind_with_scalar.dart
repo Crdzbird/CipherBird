@@ -1,5 +1,6 @@
 part of '../../../cipher_bird.dart';
 
+/// OPRF blinding with a chosen scalar, for reproducing test vectors.
 extension CipherBirdOprfBlindWithScalar on CipherBird {
   /// Deterministic blind with a caller-supplied scalar (test vectors).
   OprfBlindResult oprfBlindWithScalar(Uint8List input, Uint8List blind) =>

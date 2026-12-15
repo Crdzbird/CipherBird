@@ -15,6 +15,7 @@ extension SuiteApiPassphraseAndThreshold on SuiteApi {
     aad: aad,
   );
 
+  /// Opens a [sealWithKeyringPassphrase] envelope with the passphrase.
   Uint8List openWithKeyringPassphrase(
     Uint8List envelope,
     Pointer<Void> keyring,

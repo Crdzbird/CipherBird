@@ -1,4 +1,4 @@
-// CipherBird Dart — FULL showcase of every capability family via dart:ffi.
+// CipherBird Dart - FULL showcase of every capability family via dart:ffi.
 //   dart pub get && dart run bin/showcase.dart <path-to-libcipherbird.dylib>
 
 import 'dart:io';
@@ -8,7 +8,7 @@ import 'package:cipherbird_dart/cipherbird_dart.dart';
 
 int pass = 0, fail = 0;
 void ck(String l, bool ok) {
-  print('  ${ok ? "✓" : "✗"} $l');
+  print('  ${ok ? "ok" : "FAIL"} $l');
   ok ? pass++ : fail++;
 }
 
@@ -26,7 +26,7 @@ bool eq(List<int> a, List<int> b) {
 void main(List<String> args) {
   final lib = CipherBird.load(args.isNotEmpty ? args[0] : null);
   lib.init();
-  print('CipherBird ${lib.version()} — Dart full showcase\n');
+  print('CipherBird ${lib.version()} - Dart full showcase\n');
   final abc = u('abc'), msg = u('secret payload');
 
   print('HASHING');

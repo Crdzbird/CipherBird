@@ -5,6 +5,7 @@
 /// engine of the thread it runs on; [op] and [arguments] describe the same
 /// work to the worker script, and [decode] turns the worker's reply into [R].
 abstract base class CipherBirdJob<R> {
+  /// Lets subclasses be const.
   const CipherBirdJob();
 
   /// Estimated cost, compared with the runner's inline threshold.

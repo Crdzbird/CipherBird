@@ -10,6 +10,7 @@ part of '../../cipher_bird.dart';
 /// [floorBitsPerByte], the min-entropy the caller claims, so [rctCutoff] is
 /// 1 + ceil(30 / floor) and a run that long fails the repetition-count test.
 final class HealthReport {
+  /// Holds the estimates and test verdicts the engine reported.
   const HealthReport({
     required this.minEntropyPerByte,
     required this.longestRun,

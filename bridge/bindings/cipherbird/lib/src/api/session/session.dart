@@ -5,7 +5,7 @@ part of '../../cipher_bird.dart';
 final class Session {
   final CipherBird _cl;
   Pointer<Void> _h;
-  Session(this._cl, this._h);
+  Session._(this._cl, this._h);
 
   /// The handshake message to send to the responder (acceptSession). Empty on a responder.
   Uint8List handshake() => _cl._sessionHandshake(_h);
@@ -18,6 +18,8 @@ final class Session {
   Uint8List decrypt(Uint8List message, {Uint8List? aad}) =>
       _cl._sessionMsg('cipherbird_session_decrypt', _h, message, aad);
 
+  /// Frees the native state and wipes its secrets; later calls fail. Safe
+  /// to call more than once.
   void close() {
     if (_h != nullptr) {
       _cl._sessionFree(_h);

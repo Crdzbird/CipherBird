@@ -1,7 +1,8 @@
 part of '../../cipher_bird.dart';
 
-/// PostQuantum operations.
+/// SLH-DSA (FIPS 205) stateless hash-based signatures: keys and signing.
 extension CipherBirdSlhDsa on CipherBird {
+  /// A fresh SLH-DSA key pair for [level] and [hash].
   KeyPairResult slhDsaKeygen(SlhDsaLevel level, SlhDsaHash hash) => _keyPair(
     (out) => _bind(
       'cipherbird_slh_dsa_keygen',
@@ -13,6 +14,7 @@ extension CipherBirdSlhDsa on CipherBird {
     )(level.value, hash.value, out),
   );
 
+  /// Signs [msg] with a [secretKey] of the same [level] and [hash].
   Uint8List slhDsaSign(
     Uint8List msg,
     Uint8List secretKey,

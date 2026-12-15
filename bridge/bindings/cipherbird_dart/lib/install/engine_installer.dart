@@ -1,3 +1,8 @@
+/// Downloads a pinned desktop engine into the package, for the platforms
+/// whose engine is not bundled; `dart run cipherbird_dart:install_engine`
+/// is the command-line front end.
+library;
+
 import 'dart:io';
 
 import 'package:cipherbird_dart/install/desktop_engine.dart';

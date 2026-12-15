@@ -1,5 +1,5 @@
-// The three extension points — custom ProtectionLayer / CascadeLayer, custom
-// KeySource, custom SignatureScheme — and the guardrails around them.
+// The three extension points - custom ProtectionLayer / CascadeLayer, custom
+// KeySource, custom SignatureScheme - and the guardrails around them.
 //   dart run bin/extensibility_verify.dart [path-to-libcipherbird.dylib]
 import 'dart:io';
 import 'dart:typed_data';

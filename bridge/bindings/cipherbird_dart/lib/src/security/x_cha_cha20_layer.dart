@@ -2,6 +2,7 @@ part of '../cipher_bird.dart';
 
 /// XChaCha20-Poly1305 layer.
 final class XChaCha20Layer extends ProtectionLayer with _Builtin {
+  /// Creates the XChaCha20-Poly1305 layer.
   const XChaCha20Layer();
   @override
   int get id => 1;

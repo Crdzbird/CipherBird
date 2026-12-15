@@ -14,7 +14,7 @@ extension CipherBirdOprfEvaluation on CipherBird {
         ),
       );
 
-  /// Client: unblind the evaluated element -> 64-byte PRF output.
+  /// Client: unblind the evaluated element; returns 64-byte PRF output.
   Uint8List oprfFinalize(
     Uint8List input,
     Uint8List blind,

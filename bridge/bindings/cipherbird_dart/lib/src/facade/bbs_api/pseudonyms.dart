@@ -69,7 +69,7 @@ extension BbsApiPseudonyms on BbsApi {
   (Uint8List, Uint8List) blindCommit(List<Uint8List> committedMessages) =>
       _l.bbsBlindCommit(committedMessages);
 
-  /// Blind-sign over the commitment + signer [messages] -> 80-byte signature.
+  /// Blind-sign over the commitment + signer [messages]; returns 80-byte signature.
   Uint8List blindSign(
     Uint8List secretKey,
     Uint8List publicKey,

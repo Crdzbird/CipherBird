@@ -8,6 +8,7 @@ import 'package:cipherbird/src/hardware/hardware_key_exception.dart';
 /// The backend on platforms without a key module: every call throws
 /// `unsupported`, nothing falls back to a software key.
 final class UnsupportedBackend implements HardwareBackend {
+  /// A backend that refuses every call on [platform].
   const UnsupportedBackend(this.platform);
 
   /// The platform name for the error message.

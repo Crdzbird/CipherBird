@@ -5,6 +5,7 @@ part of '../../cipher_bird.dart';
 /// Read this as a signal, never a verdict: [cipherbirdPayload] is definitive
 /// when true, but the statistical fields cannot prove that nothing is hidden.
 final class StegoHiddenDataReport {
+  /// Holds the probe's findings.
   const StegoHiddenDataReport({
     required this.cipherbirdPayload,
     required this.lsbChiSquare,

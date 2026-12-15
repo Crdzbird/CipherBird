@@ -3,6 +3,7 @@ import 'dart:typed_data';
 /// What the platform produced to attest a hardware key, for a server to
 /// verify. Nothing here is stored in the keyring envelope.
 final class HardwareAttestation {
+  /// Holds what the platform produced.
   const HardwareAttestation({
     required this.kind,
     required this.keyId,

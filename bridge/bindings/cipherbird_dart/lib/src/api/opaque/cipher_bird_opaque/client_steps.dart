@@ -2,7 +2,7 @@ part of '../../../cipher_bird.dart';
 
 /// OPAQUE (draft-irtf-cfrg-opaque, OPAQUE-3DH) methods on CipherBird.
 extension CipherBirdOpaqueClientSteps on CipherBird {
-  /// Client registration step 2: -> {record, exportKey}.
+  /// Client registration step 2; returns {record, exportKey}.
   OpaqueRecord opaqueFinalizeRequest(
     Uint8List password,
     Uint8List blind,
@@ -49,7 +49,7 @@ extension CipherBirdOpaqueClientSteps on CipherBird {
     );
   }
 
-  /// Client login step 1: -> {ke1, clientState}.
+  /// Client login step 1; returns {ke1, clientState}.
   OpaqueKe1 opaqueClientInit(Uint8List password) => _withNativeBytes(
     password,
     (p, n) => _frostOwnedOut(

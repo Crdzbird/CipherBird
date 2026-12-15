@@ -2,7 +2,7 @@ part of '../../cipher_bird.dart';
 
 /// Keyed, encrypted and diagnostic steganography.
 extension CipherBirdStegoAdvanced on CipherBird {
-  /// Embed [payload] into [coverPath] -> [outputPath], permuting placement under
+  /// Embed [payload] into [coverPath], written to [outputPath], permuting placement under
   /// [key]. Without the key an extractor cannot locate the bits.
   ///
   /// This hides *where* the data is; it does not encrypt it. Use

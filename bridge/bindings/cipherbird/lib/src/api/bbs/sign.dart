@@ -2,7 +2,7 @@ part of '../../cipher_bird.dart';
 
 /// BBS (draft-irtf-cfrg-bbs-signatures, BLS12-381-SHA-256) methods on CipherBird.
 extension CipherBirdBbsSign on CipherBird {
-  /// Sign a vector of messages -> 80-byte signature.
+  /// Sign a vector of messages; returns 80-byte signature.
   Uint8List bbsSign(
     Uint8List secretKey,
     Uint8List publicKey,

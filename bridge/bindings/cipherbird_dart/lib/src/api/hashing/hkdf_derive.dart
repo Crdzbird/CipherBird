@@ -1,5 +1,6 @@
 part of '../../cipher_bird.dart';
 
+/// One-shot HKDF-SHA256 key derivation.
 extension CipherBirdHkdfDerive on CipherBird {
   /// HKDF-SHA256 one-shot (extract + expand): derive [outLen] bytes from [ikm]
   /// with optional [salt] and [info].

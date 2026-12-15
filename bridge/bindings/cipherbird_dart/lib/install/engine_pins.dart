@@ -1,3 +1,6 @@
+/// The SHA-256 pins of a release's desktop engines.
+library;
+
 /// The SHA-256 of every desktop engine of a release, as listed in the
 /// package's `desktop_engines.sha256` (`<hex>  <asset>` per line).
 final class EnginePins {

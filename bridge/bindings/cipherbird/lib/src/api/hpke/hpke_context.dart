@@ -4,7 +4,7 @@ part of '../../cipher_bird.dart';
 final class HpkeContext {
   final CipherBird _cl;
   Pointer<Void> _h;
-  HpkeContext(this._cl, this._h);
+  HpkeContext._(this._cl, this._h);
 
   /// Sender: AEAD-seal the next message (advances the sequence).
   Uint8List seal(Uint8List plaintext, {Uint8List? aad}) =>
@@ -18,6 +18,8 @@ final class HpkeContext {
   Uint8List export(Uint8List exporterContext, int length) =>
       _cl._hpkeExport(_h, exporterContext, length);
 
+  /// Frees the native state and wipes its secrets; later calls fail. Safe
+  /// to call more than once.
   void close() {
     if (_h != nullptr) {
       _cl._hpkeFree(_h);

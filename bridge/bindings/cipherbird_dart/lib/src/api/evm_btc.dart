@@ -36,7 +36,7 @@ extension CipherBirdEvmBtc on CipherBird {
   );
 
   /// Derive the public key from a 32-byte secret key.
-  /// [compressed] true -> 33 bytes (0x02/0x03 || X), false -> 65 bytes
+  /// [compressed] true gives 33 bytes (0x02/0x03 || X), false gives 65 bytes
   /// (0x04 || X || Y).
   Uint8List secp256k1Pubkey(Uint8List secretKey, {bool compressed = false}) =>
       _withNativeBytes(

@@ -1,6 +1,6 @@
-// CipherBird for Dart — Flagship / Fortress: state-of-the-art sealed messaging.
+// CipherBird for Dart - Flagship / Fortress: state-of-the-art sealed messaging.
 //
-// Two assurance tiers of one construction: encapsulate → sign-then-encrypt inside
+// Two assurance tiers of one construction: encapsulate to sign-then-encrypt inside
 // a key-committing cascade, recipient-bound, auth-first.
 //   CIPHERBIRD_LIBRARY=../../build/release/libcipherbird.dylib dart run bin/sealed.dart
 import 'dart:io';
@@ -9,14 +9,14 @@ import 'package:cipherbird_dart/cipherbird_dart.dart';
 
 int pass = 0, fail = 0;
 void ck(String n, bool ok) {
-  print('   ${ok ? '✓' : '✗'} $n');
+  print('   ${ok ? 'ok' : 'FAIL'} $n');
   ok ? pass++ : fail++;
 }
 
 Uint8List b(String s) => Uint8List.fromList(s.codeUnits);
 
 void demo(CipherBird lib, SealedTier tier, String name, String blurb) {
-  print('\n── $name ──  $blurb');
+  print('\n-- $name --  $blurb');
 
   // Each party is an Identity: recipient (KEM) keypair to RECEIVE, sender
   // (signature) keypair to SIGN. Publish the publics, keep the secrets.
@@ -33,7 +33,7 @@ void demo(CipherBird lib, SealedTier tier, String name, String blurb) {
   );
   final pt = alice.open(env, bob.senderPublic, aad: aad, purpose: purpose);
   ck(
-    'one-shot seal → open round-trips',
+    'one-shot seal to open round-trips',
     String.fromCharCodes(pt) == 'the eagle lands at dawn',
   );
 
@@ -59,7 +59,7 @@ void demo(CipherBird lib, SealedTier tier, String name, String blurb) {
         !lib.sealedAddressedTo(env, mallory.recipientPublic),
   );
 
-  // Streaming: preamble → chunks → signed trailer.
+  // Streaming: preamble to chunks to signed trailer.
   final sealer = bob.newStreamSealer(alice.recipientPublic, purpose: purpose);
   final preamble = sealer.preamble();
   final parts = ['chunk-one ', 'chunk-two ', 'chunk-three'];
@@ -97,19 +97,19 @@ void demo(CipherBird lib, SealedTier tier, String name, String blurb) {
 void main() {
   final lib = CipherBird.load(Platform.environment['CIPHERBIRD_LIBRARY']);
   lib.init();
-  print('CipherBird ${lib.version()} — Flagship / Fortress (Dart)');
+  print('CipherBird ${lib.version()} - Flagship / Fortress (Dart)');
   demo(
     lib,
     SealedTier.flagship,
     'Flagship',
-    'X25519+sntrup761 KEM · Ed25519+ML-DSA-65 sig',
+    'X25519+sntrup761 KEM, Ed25519+ML-DSA-65 sig',
   );
   demo(
     lib,
     SealedTier.fortress,
     'Fortress',
-    'triple KEM (+ML-KEM-768) · triple sig (+SLH-DSA)',
+    'triple KEM (+ML-KEM-768), triple sig (+SLH-DSA)',
   );
-  print('\n$pass passed, $fail failed — sealed ${fail == 0 ? 'OK' : 'FAILED'}');
+  print('\n$pass passed, $fail failed - sealed ${fail == 0 ? 'OK' : 'FAILED'}');
   exit(fail == 0 ? 0 : 1);
 }

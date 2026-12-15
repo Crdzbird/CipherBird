@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// One-call composed recipes (PQ seal, threshold, file-keyed, keyring-backed).
-extension type SuiteApi(CipherBird _l) {
+extension type SuiteApi._(CipherBird _l) {
   /// Post-quantum message: encapsulate to [recipientKemPublic] and seal under
   /// the shared secret. Secure while EITHER X25519 or ML-KEM-768 holds.
   Uint8List sealPq(
@@ -83,6 +83,7 @@ extension type SuiteApi(CipherBird _l) {
     Uint8List? aad,
   }) => _l.suiteSealWithKeyringDevice(plaintext, keyring, factorKey, aad: aad);
 
+  /// Opens a [sealWithKeyringDevice] envelope with the device factor.
   Uint8List openWithKeyringDevice(
     Uint8List envelope,
     Pointer<Void> keyring,

@@ -1,4 +1,4 @@
-// BBS per-verifier pseudonyms + blind issuance — verified against the host dylib.
+// BBS per-verifier pseudonyms + blind issuance; verified against the host dylib.
 // Run with: CIPHERBIRD_LIBRARY=<path-to-libcipherbird.dylib> flutter test test/bbs_pseudonym_test.dart
 import 'dart:typed_data';
 import 'package:cipherbird_dart/cipherbird_dart.dart';
@@ -56,7 +56,7 @@ Future<void> main() async {
   final nyms = [proverNym];
 
   test(
-    'pseudonym blind-issuance round-trip -> VALID; wrong context rejected',
+    'pseudonym blind-issuance round-trip to VALID; wrong context rejected',
     () {
       final (cwp, blind) = lib.bbsCommitWithNym(committed, nyms);
       expect(cwp, isNotEmpty);
@@ -137,7 +137,7 @@ Future<void> main() async {
     },
   );
 
-  test('standalone blind issuance: commit -> blind_sign -> verify', () {
+  test('standalone blind issuance: commit to blind_sign to verify', () {
     final skpk = lib.bbsSkToPk(sk);
     final signer2 = [
       Uint8List.fromList('age>=18'.codeUnits),

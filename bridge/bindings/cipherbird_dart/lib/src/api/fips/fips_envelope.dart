@@ -6,7 +6,7 @@ part of '../../cipher_bird.dart';
 final class FipsEnvelope {
   final CipherBird _cl;
   Pointer<Void> _h;
-  FipsEnvelope(this._cl, this._h);
+  FipsEnvelope._(this._cl, this._h);
 
   /// Add a passphrase slot; [iterations] at least 1000.
   void addPassphraseSlot(Uint8List passphrase, {int iterations = 600000}) =>
@@ -32,6 +32,8 @@ final class FipsEnvelope {
   /// The "FKR1" blob to store.
   Uint8List serialise() => _cl._fipsEnvelopeSerialise(_h);
 
+  /// Frees the native state and wipes its secrets; later calls fail. Safe
+  /// to call more than once.
   void close() {
     if (_h != nullptr) {
       _cl._fipsEnvelopeFree(_h);

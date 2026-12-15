@@ -94,7 +94,7 @@ void main(List<String> args) {
 
   group('bytes & text sugar', () {
     test('utf8 / hex / base64 round-trip', () {
-      expect('héllo'.bytes.text, 'héllo');
+      expect('h\u00e9llo'.bytes.text, 'h\u00e9llo');
       expect('abc'.bytes.hex, '616263');
       expect('616263'.hexBytes.text, 'abc');
       expect('abc'.bytes.base64, 'YWJj');

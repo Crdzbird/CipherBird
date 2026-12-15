@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// The easy-mode entry points, reachable as `lib.easy`.
-extension type EasyApi(CipherBird _l) {
+extension type EasyApi._(CipherBird _l) {
   /// A fresh [SymmetricKey].
   SymmetricKey symmetricKey() => SymmetricKey.generate(_l);
 

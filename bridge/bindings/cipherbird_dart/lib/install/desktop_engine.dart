@@ -1,3 +1,7 @@
+/// The desktop engines a release publishes outside the package, and where
+/// the loader looks for each one.
+library;
+
 import 'dart:ffi';
 
 /// A desktop engine a CipherBird release publishes but the package does not

@@ -1,5 +1,6 @@
 part of '../../../cipher_bird.dart';
 
+/// The OPRF server's one-shot evaluation.
 extension CipherBirdOprfEvaluate on CipherBird {
   /// Server one-shot: compute the PRF output directly from the key + input.
   Uint8List oprfEvaluate(Uint8List secretKey, Uint8List input) =>

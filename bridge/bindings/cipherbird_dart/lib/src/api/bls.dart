@@ -1,7 +1,8 @@
 part of '../cipher_bird.dart';
 
-/// Bls operations.
+/// BLS12-381 signatures in the basic scheme: keys, signing, verification.
 extension CipherBirdBls on CipherBird {
+  /// A fresh BLS key pair: a 48-byte public key and a 32-byte secret key.
   KeyPairResult blsKeygen() => _keyPair(
     (out) => _bind(
       'cipherbird_bls_keygen',
@@ -9,6 +10,7 @@ extension CipherBirdBls on CipherBird {
     )(out),
   );
 
+  /// Signs [msg] with [secretKey]; returns the 96-byte signature.
   Uint8List blsSign(Uint8List msg, Uint8List secretKey) => _withNativeAll(
     [msg, secretKey],
     (p) => _buf(
@@ -19,6 +21,8 @@ extension CipherBirdBls on CipherBird {
     ),
   );
 
+  /// Whether [sig] is a valid signature of [msg] under [publicKey]; false for
+  /// a bad signature or a key or signature of the wrong size.
   bool blsVerify(Uint8List msg, Uint8List sig, Uint8List publicKey) =>
       _withNativeAll(
         [msg, sig, publicKey],
@@ -31,7 +35,8 @@ extension CipherBirdBls on CipherBird {
       );
 
   /// Deterministic BLS keygen from input key material. [ikm] must be >= 32
-  /// bytes (per IRTF draft-irtf-cfrg-bls-signature KeyGen). Same IKM -> same key.
+  /// bytes (per IRTF draft-irtf-cfrg-bls-signature KeyGen); the same IKM
+  /// always gives the same key.
   KeyPairResult blsKeygenFromIkm(Uint8List ikm) {
     if (ikm.length < 32) {
       throw ArgumentError(

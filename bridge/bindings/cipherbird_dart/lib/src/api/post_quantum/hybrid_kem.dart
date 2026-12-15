@@ -1,8 +1,8 @@
 part of '../../cipher_bird.dart';
 
-/// PostQuantum operations.
+/// The X25519 plus ML-KEM-768 hybrid KEM: secure while either half holds.
 extension CipherBirdHybridKem on CipherBird {
-  /// Returns (ciphertext, sharedSecret).
+  /// Encapsulates to [publicKey]; returns (ciphertext, 32-byte sharedSecret).
   (Uint8List, Uint8List) hybridKemEncapsulate(Uint8List publicKey) =>
       _withNativeBytes(
         publicKey,
@@ -28,6 +28,7 @@ extension CipherBirdHybridKem on CipherBird {
         ),
       );
 
+  /// The 32-byte shared secret from [ciphertext] and [secretKey].
   Uint8List hybridKemDecapsulate(Uint8List ciphertext, Uint8List secretKey) =>
       _withNativeAll(
         [ciphertext, secretKey],

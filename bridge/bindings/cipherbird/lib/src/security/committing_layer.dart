@@ -2,6 +2,7 @@ part of '../cipher_bird.dart';
 
 /// Key-committing AEAD (UtC) layer.
 final class CommittingLayer extends ProtectionLayer with _Builtin {
+  /// Creates the key-committing AEAD layer.
   const CommittingLayer();
   @override
   int get id => 3;

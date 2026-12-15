@@ -251,7 +251,7 @@ Future<void> main() async {
       expect(() => r.open(env), throwsA(anything));
     });
 
-    test('a tampered header — the recipe descriptor is authenticated', () {
+    test('a tampered header; the recipe descriptor is authenticated', () {
       final r = lib.recipe(SecurityProfile.high).withKey(lib.rng.bytes(32));
       final env = r.seal(secret);
       env[7] = 1; // claim a single layer instead of two

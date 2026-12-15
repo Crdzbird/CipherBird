@@ -24,7 +24,7 @@ extension CipherBirdHpkeRecipientSetup on CipherBird {
     ];
     return _withNativeAll(
       d,
-      (p) => HpkeContext(
+      (p) => HpkeContext._(
         this,
         _handle(
           (out) =>

@@ -1,7 +1,9 @@
 part of '../../../cipher_bird.dart';
 
-/// Sealed-messaging methods on CipherBird (tier 0=Flagship, 1=Fortress).
+/// Opening a sealed stream chunk by chunk.
 extension CipherBirdSealedOpener on CipherBird {
+  /// Starts opening the stream whose [preamble] came from
+  /// [SealedStreamSealer.preamble]; close the opener when done.
   SealedStreamOpener sealedOpenerBegin(
     SealedTier tier,
     Uint8List preamble,
@@ -64,6 +66,6 @@ extension CipherBirdSealedOpener on CipherBird {
             ),
       ),
     );
-    return SealedStreamOpener(this, h);
+    return SealedStreamOpener._(this, h);
   }
 }

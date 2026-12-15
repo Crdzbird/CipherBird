@@ -26,10 +26,16 @@ final class JobArg {
   /// A scratch output path; the file comes back in the reply.
   factory JobArg.out(String extension) => JobArg._('out', null, extension);
 
+  /// The argument kind: bytes, str, i32, u64, f64, file or out.
   final String kind;
+
+  /// The argument's value; null for an output path.
   final Object? value;
+
+  /// The file extension of a scratch file argument.
   final String? extension;
 
+  /// The argument as the map the worker script reads.
   Map<String, Object?> toMap() => {
     'k': kind,
     if (value != null) 'v': value,

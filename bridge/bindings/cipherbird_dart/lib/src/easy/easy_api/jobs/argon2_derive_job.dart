@@ -11,10 +11,19 @@ final class Argon2DeriveJob extends CipherBirdJob<Uint8List> {
     this.keyLength = 32,
   });
 
+  /// The passphrase to stretch.
   final String passphrase;
+
+  /// The salt, 16 bytes for Argon2id.
   final Uint8List salt;
+
+  /// The number of Argon2id passes (CPU cost).
   final int ops;
+
+  /// The Argon2id memory cost in bytes.
   final int memory;
+
+  /// The number of key bytes to derive.
   final int keyLength;
 
   @override

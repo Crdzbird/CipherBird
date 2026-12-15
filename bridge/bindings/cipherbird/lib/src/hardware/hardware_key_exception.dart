@@ -2,6 +2,7 @@
 /// `unsupported`, `not_found`, `exists`, `authentication_failed`,
 /// `bad_argument` or `failed`.
 final class HardwareKeyException implements Exception {
+  /// A failure with the stable [code] and the platform's [message].
   const HardwareKeyException(this.code, this.message);
 
   /// The stable failure code.

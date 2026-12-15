@@ -1,5 +1,6 @@
 /// Which validated module performs the operations on this platform.
 final class FipsModuleInfo {
+  /// Holds what the platform reports about its validated module.
   const FipsModuleInfo({
     required this.module,
     required this.platform,

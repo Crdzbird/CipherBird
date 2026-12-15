@@ -20,7 +20,7 @@ extension CipherBirdHpkeHandles on CipherBird {
     final enc = calloc<CipherBirdBuffer>();
     try {
       final h = _handle((out) => call(enc, out));
-      return HpkeSender(_copyBuf(enc.ref), HpkeContext(this, h));
+      return HpkeSender(_copyBuf(enc.ref), HpkeContext._(this, h));
     } finally {
       calloc.free(enc);
     }

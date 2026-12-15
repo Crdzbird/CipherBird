@@ -2,7 +2,7 @@ part of '../../cipher_bird.dart';
 
 /// OPAQUE (draft-irtf-cfrg-opaque, OPAQUE-3DH) methods on CipherBird.
 extension CipherBirdOpaque on CipherBird {
-  /// Client registration step 1: blind the password -> {blind, request}.
+  /// Client registration step 1: blind the password; returns {blind, request}.
   OprfBlindResult opaqueRegistrationRequest(Uint8List password) =>
       _withNativeBytes(
         password,
@@ -26,7 +26,7 @@ extension CipherBirdOpaque on CipherBird {
         ),
       );
 
-  /// Server registration step: -> 64-byte registration response.
+  /// Server registration step; returns 64-byte registration response.
   Uint8List opaqueRegistrationResponse(
     Uint8List request,
     Uint8List serverPublicKey,

@@ -36,7 +36,7 @@ expose the same classes and methods and run the same test suite.
 
 | | cipherbird_dart | cipherbird |
 |---|---|---|
-| Depends on | `ffi` only | Flutter SDK, `ffi` |
+| Depends on | `ffi`, `crypto` and `meta` | Flutter SDK, `ffi` and `meta` |
 | Engine binaries | host slot under `native/<os>-<arch>/`, macOS on Apple silicon in this release, and WebAssembly for the web | Android arm64-v8a and x86_64, iOS device and simulator, macOS, and WebAssembly for the web |
 | How the engine is found | the package's `native/` directory via `.dart_tool/package_config.json`, the current directory or the script location; the package asset on the web | the process image on iOS and macOS, `jniLibs` on Android, the package asset on the web |
 | Download size | about 7 MB | about 17 MB |
@@ -201,6 +201,90 @@ final key = SymmetricKey.fromPassphrase('correct horse battery staple', salt: sa
 final databaseKey = key.derive('database');
 ```
 
+## Recipes
+
+Each snippet below runs as written in `test/readme_test.dart`, with
+`final lib = CipherBird.instance;`. Bytes are `Uint8List`; `'text'.bytes`
+and `bytes.text` convert.
+
+Hash:
+
+```dart
+final digest = lib.hash.sha256('hello'.bytes);
+final long = lib.hash.blake3('hello'.bytes, outLen: 64);
+```
+
+Encrypt and decrypt with an AEAD. The associated data (`'v1'` here) is
+authenticated but not encrypted, and must match when opening:
+
+```dart
+final key = lib.aead.symKeygen();
+final sealed = lib.aead.xchacha20Encrypt('secret'.bytes, key, 'v1'.bytes);
+final opened = lib.aead.xchacha20Decrypt(sealed, key, 'v1'.bytes);
+key.wipe();
+```
+
+Sign and verify:
+
+```dart
+final pair = lib.asym.ed25519Keygen();
+final sig = lib.asym.ed25519Sign('message'.bytes, pair.secretKey);
+final ok = lib.asym.ed25519Verify('message'.bytes, sig, pair.publicKey);
+```
+
+Passwords. `hashPassword` returns an Argon2id PHC string that records its
+own salt and cost, so store it as it is and check it with `verifyPassword`.
+The cost has two knobs: `ops`, the number of passes over memory (CPU time),
+and `mem`, the memory each hash fills, in bytes. Memory is what makes a
+guessing attack expensive, so raise it as far as the slowest device you
+support can bear. `SecurityProfile.balanced` (the default) is 2 passes over
+64 MiB, `high` 3 over 256 MiB and `maximum` 4 over 512 MiB.
+`argon2idDerive` stretches a passphrase into a key with the cost you pick:
+
+```dart
+final phc = lib.easy.hashPassword('correct horse battery staple');
+final valid = lib.easy.verifyPassword('correct horse battery staple', phc);
+final salt = lib.easy.randomBytes(16);
+final key = lib.hash.argon2idDerive(
+  'correct horse battery staple',
+  salt,
+  ops: 3,
+  mem: 128 * 1024 * 1024,
+);
+```
+
+Key encapsulation, post-quantum (ML-KEM-768) and hybrid (X25519 plus
+ML-KEM-768, secure while either half holds). Both sides end with the same
+32-byte secret:
+
+```dart
+const level = MlKemLevel.level768;
+final bob = lib.pq.mlKem.keygen(level);
+final (ciphertext, secret) = lib.pq.mlKem.encapsulate(bob.publicKey, level);
+final same = lib.pq.mlKem.decapsulate(ciphertext, bob.secretKey, level);
+
+final hybrid = lib.pq.hybridKem.keygen();
+final (ct, shared) = lib.pq.hybridKem.encapsulate(hybrid.publicKey);
+final sharedToo = lib.pq.hybridKem.decapsulate(ct, hybrid.secretKey);
+```
+
+`lib.pq.mlDsa`, `lib.pq.slhDsa` and `lib.pq.hybridSig` sign the same way
+as Ed25519; `lib.sealed` and the recipes below put the pieces together.
+
+## Secrets and resources
+
+Keys come back as plain `Uint8List`s that you own: call `wipe()` on one
+(it fills it with zeros) when you are done with it, and `destroy()` on a
+`SymmetricKey` or `KemKeyPair`. Native copies the engine makes of a key are
+wiped and freed before each call returns. Objects that hold engine state
+(`Session`, `Session2`, `HpkeContext`, the sealed stream sealers and
+openers, `SecretStreamEncryptor` and `SecretStreamDecryptor`, `Drbg`,
+`Fortuna`, live entropy sources, `FipsEnvelope`) must be closed with
+`close()`, which wipes that state; do not use an object after closing it.
+
+The API reference documents every public type and member:
+https://pub.dev/documentation/cipherbird_dart/latest/
+
 ## Easy mode
 
 | Class | Create | Use | Underneath |
@@ -329,7 +413,7 @@ mismatched implementation fails the authentication tag.
 | Protocols | sealed messaging, Noise XX, HPKE, OPAQUE, OPRF, BBS, FROST, VRF, ratchet | none | none | none |
 | Safe-default layer | easy mode, profiles, recipes | no | partial | no |
 | Same wire format in other languages | ten bindings, verified | no | no | no |
-| Web | no | yes | yes | yes |
+| Web | yes, the same engine as WebAssembly | yes | yes | yes |
 
 ### Measured
 
@@ -465,12 +549,14 @@ cd benchmark && dart pub get && dart run bench.dart
 
 ## Verifying
 
-`dart test` runs the Flutter plugin's tests against the bundled library (157
-in 1.5.0; the tests of the plugin's hardware keys and validated modules stay
-with the plugin), including the structure rules the code follows (one declaration per
-file, 100 lines, no `else`, no inline comments). The `bin/` scripts are the
-verification harnesses the repository's Makefile drives, including the
-cross-language recipe interop.
+`dart test` runs the Flutter plugin's tests against the bundled library
+(199 in 2.0.0; the tests of the plugin's hardware keys and validated modules
+stay with the plugin), including every snippet of this README
+(`test/readme_test.dart`) and the structure rules the code follows (one
+declaration per file, 100 lines, no `else`, no inline comments). The
+verification harnesses the repository's Makefile drives, the cross-language
+recipe interop among them, live in the repository and are not part of the
+published package.
 
 ## Engine
 

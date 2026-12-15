@@ -82,7 +82,7 @@ void main(List<String> args) {
   check(throws(() => res.decrypt(bad, b('ad'))), 'tampered record rejected');
 
   // 'first record' already consumed sender counter 0, so recs[i] was sealed at
-  // counter i + base — the caller must supply the counter the SENDER used.
+  // counter i + base - the caller must supply the counter the SENDER used.
   const base = 1;
   final texts = ['r0', 'record one', 'r2', 'r3'];
   final recs = [for (final t in texts) ini.encrypt(b(t))];

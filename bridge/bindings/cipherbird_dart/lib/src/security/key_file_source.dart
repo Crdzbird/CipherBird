@@ -5,7 +5,10 @@ part of '../cipher_bird.dart';
 /// Uses the DETERMINISTIC entropy path deliberately: `keyFromFile` XORs in
 /// fresh system entropy and so could never reopen its own envelope.
 final class KeyFileSource extends KeySource with _Builtin {
+  /// Uses the file at [path] as the key material.
   const KeyFileSource(this.path);
+
+  /// The path of the media file that is the key.
   final String path;
   @override
   int get id => 2;

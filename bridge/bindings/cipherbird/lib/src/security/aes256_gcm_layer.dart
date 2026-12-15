@@ -2,6 +2,7 @@ part of '../cipher_bird.dart';
 
 /// AES-256-GCM layer.
 final class Aes256GcmLayer extends ProtectionLayer with _Builtin {
+  /// Creates the AES-256-GCM layer.
   const Aes256GcmLayer();
   @override
   int get id => 2;

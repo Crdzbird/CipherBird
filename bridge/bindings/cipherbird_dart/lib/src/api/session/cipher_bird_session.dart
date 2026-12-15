@@ -17,7 +17,7 @@ extension CipherBirdSession on CipherBird {
   /// Initiator: start a session to the responder's prekey public key.
   Session initiateSession(Uint8List responderPrekeyPublic) => _withNativeBytes(
     responderPrekeyPublic,
-    (pp, n) => Session(
+    (pp, n) => Session._(
       this,
       _handle(
         (out) => _bind(

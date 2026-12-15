@@ -22,7 +22,7 @@ extension CipherBirdBbsBlindIssuance on CipherBird {
     }
   }
 
-  /// Blind-sign over the commitment + signer [messages] -> 80-byte signature.
+  /// Blind-sign over the commitment + signer [messages]; returns 80-byte signature.
   Uint8List bbsBlindSign(
     Uint8List secretKey,
     Uint8List publicKey,

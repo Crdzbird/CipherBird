@@ -2,7 +2,10 @@ part of '../cipher_bird.dart';
 
 /// A passphrase stretched with Argon2id at the recipe's cost.
 final class PassphraseKeySource extends KeySource with _Builtin {
+  /// Stretches [passphrase] into the root key.
   const PassphraseKeySource(this.passphrase);
+
+  /// The passphrase to stretch.
   final String passphrase;
   @override
   int get id => 1;

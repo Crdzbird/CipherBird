@@ -1,12 +1,12 @@
 part of '../cipher_bird.dart';
 
 /// OPAQUE password-authenticated key exchange.
-extension type OpaqueApi(CipherBird _l) {
-  /// Client registration step 1: blind the password -> {blind, request}.
+extension type OpaqueApi._(CipherBird _l) {
+  /// Client registration step 1: blind the password; returns {blind, request}.
   OprfBlindResult registrationRequest(Uint8List password) =>
       _l.opaqueRegistrationRequest(password);
 
-  /// Server registration step: -> 64-byte registration response.
+  /// Server registration step; returns 64-byte registration response.
   Uint8List registrationResponse(
     Uint8List request,
     Uint8List serverPublicKey,
@@ -19,7 +19,7 @@ extension type OpaqueApi(CipherBird _l) {
     oprfSeed,
   );
 
-  /// Client registration step 2: -> {record, exportKey}.
+  /// Client registration step 2; returns {record, exportKey}.
   OpaqueRecord finalizeRequest(
     Uint8List password,
     Uint8List blind,
@@ -34,10 +34,10 @@ extension type OpaqueApi(CipherBird _l) {
     clientIdentity: clientIdentity,
   );
 
-  /// Client login step 1: -> {ke1, clientState}.
+  /// Client login step 1; returns {ke1, clientState}.
   OpaqueKe1 clientInit(Uint8List password) => _l.opaqueClientInit(password);
 
-  /// Server login step 1: -> {ke2, serverState}.
+  /// Server login step 1; returns {ke2, serverState}.
   OpaqueKe2 serverRespond(
     Uint8List context,
     Uint8List serverPrivateKey,
@@ -60,7 +60,7 @@ extension type OpaqueApi(CipherBird _l) {
     clientIdentity: clientIdentity,
   );
 
-  /// Client login step 2: authenticate server -> {ke3, sessionKey, exportKey}.
+  /// Client login step 2: authenticate server; returns {ke3, sessionKey, exportKey}.
   /// Throws on a wrong password / server authentication failure.
   OpaqueKe3 clientFinish(
     Uint8List clientState,
@@ -76,7 +76,7 @@ extension type OpaqueApi(CipherBird _l) {
     clientIdentity: clientIdentity,
   );
 
-  /// Server login step 2: verify KE3 -> the session key (throws on failure).
+  /// Server login step 2: verify KE3, returning the session key (throws on failure).
   Uint8List serverFinish(Uint8List serverState, Uint8List ke3) =>
       _l.opaqueServerFinish(serverState, ke3);
 }

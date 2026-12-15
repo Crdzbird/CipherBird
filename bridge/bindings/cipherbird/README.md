@@ -44,7 +44,7 @@ program.
 
 | | cipherbird | cipherbird_dart |
 |---|---|---|
-| Depends on | Flutter SDK, `ffi` | `ffi` only |
+| Depends on | Flutter SDK, `ffi` and `meta` | `ffi`, `crypto` and `meta` |
 | Engine binaries | bundled per platform: Android arm64-v8a and x86_64, iOS device and simulator, macOS, Linux x64 and arm64, Windows x64, and WebAssembly for the web | bundled for the host under `native/<os>-<arch>/`, macOS on Apple silicon in this release, and WebAssembly for the web |
 | How the engine is found | the process image on iOS and macOS, `libcipherbird.so` from `jniLibs` on Android and from the app bundle's `lib/` on Linux, `cipherbird.dll` beside the executable on Windows, the package asset on the web | the package's `native/` directory, located through the program's package configuration; the package asset on the web |
 | Startup | none; lazy on first use, and on the web the engine starts loading at plugin registration, gate the first use on `CipherBird.ready` | none; lazy on first use, on the web await `CipherBird.ready` once |
@@ -284,6 +284,90 @@ final databaseKey = key.derive('database');
 
 Store the salt next to the data; it is not secret. The same passphrase and
 salt always give the same key.
+
+## Recipes
+
+Each snippet below runs as written in `test/readme_test.dart`, with
+`final lib = CipherBird.instance;`. Bytes are `Uint8List`; `'text'.bytes`
+and `bytes.text` convert.
+
+Hash:
+
+```dart
+final digest = lib.hash.sha256('hello'.bytes);
+final long = lib.hash.blake3('hello'.bytes, outLen: 64);
+```
+
+Encrypt and decrypt with an AEAD. The associated data (`'v1'` here) is
+authenticated but not encrypted, and must match when opening:
+
+```dart
+final key = lib.aead.symKeygen();
+final sealed = lib.aead.xchacha20Encrypt('secret'.bytes, key, 'v1'.bytes);
+final opened = lib.aead.xchacha20Decrypt(sealed, key, 'v1'.bytes);
+key.wipe();
+```
+
+Sign and verify:
+
+```dart
+final pair = lib.asym.ed25519Keygen();
+final sig = lib.asym.ed25519Sign('message'.bytes, pair.secretKey);
+final ok = lib.asym.ed25519Verify('message'.bytes, sig, pair.publicKey);
+```
+
+Passwords. `hashPassword` returns an Argon2id PHC string that records its
+own salt and cost, so store it as it is and check it with `verifyPassword`.
+The cost has two knobs: `ops`, the number of passes over memory (CPU time),
+and `mem`, the memory each hash fills, in bytes. Memory is what makes a
+guessing attack expensive, so raise it as far as the slowest device you
+support can bear. `SecurityProfile.balanced` (the default) is 2 passes over
+64 MiB, `high` 3 over 256 MiB and `maximum` 4 over 512 MiB.
+`argon2idDerive` stretches a passphrase into a key with the cost you pick:
+
+```dart
+final phc = lib.easy.hashPassword('correct horse battery staple');
+final valid = lib.easy.verifyPassword('correct horse battery staple', phc);
+final salt = lib.easy.randomBytes(16);
+final key = lib.hash.argon2idDerive(
+  'correct horse battery staple',
+  salt,
+  ops: 3,
+  mem: 128 * 1024 * 1024,
+);
+```
+
+Key encapsulation, post-quantum (ML-KEM-768) and hybrid (X25519 plus
+ML-KEM-768, secure while either half holds). Both sides end with the same
+32-byte secret:
+
+```dart
+const level = MlKemLevel.level768;
+final bob = lib.pq.mlKem.keygen(level);
+final (ciphertext, secret) = lib.pq.mlKem.encapsulate(bob.publicKey, level);
+final same = lib.pq.mlKem.decapsulate(ciphertext, bob.secretKey, level);
+
+final hybrid = lib.pq.hybridKem.keygen();
+final (ct, shared) = lib.pq.hybridKem.encapsulate(hybrid.publicKey);
+final sharedToo = lib.pq.hybridKem.decapsulate(ct, hybrid.secretKey);
+```
+
+`lib.pq.mlDsa`, `lib.pq.slhDsa` and `lib.pq.hybridSig` sign the same way
+as Ed25519; `lib.sealed` and the recipes below put the pieces together.
+
+## Secrets and resources
+
+Keys come back as plain `Uint8List`s that you own: call `wipe()` on one
+(it fills it with zeros) when you are done with it, and `destroy()` on a
+`SymmetricKey` or `KemKeyPair`. Native copies the engine makes of a key are
+wiped and freed before each call returns. Objects that hold engine state
+(`Session`, `Session2`, `HpkeContext`, the sealed stream sealers and
+openers, `SecretStreamEncryptor` and `SecretStreamDecryptor`, `Drbg`,
+`Fortuna`, live entropy sources, `FipsEnvelope`) must be closed with
+`close()`, which wipes that state; do not use an object after closing it.
+
+The API reference documents every public type and member:
+https://pub.dev/documentation/cipherbird/latest/
 
 ## Easy mode
 
@@ -673,7 +757,7 @@ is about scope; the second is measured.
 | Vaults, keyring, steganography, media entropy | yes | no | no | no | no |
 | Safe-default layer | easy mode, profiles, recipes | no | partial | no | partial |
 | Same wire format in other languages | ten bindings, verified | no | no | no | libsodium compatible |
-| Web | no | yes | yes | yes | yes |
+| Web | yes, the same engine as WebAssembly | yes | yes | yes | yes |
 | License | MIT | MIT | MIT | BSD-3-Clause | LGPL-3.0 |
 
 Choose a pure-Dart package for the web or when a few kilobytes of download

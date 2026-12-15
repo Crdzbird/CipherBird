@@ -1,7 +1,8 @@
 part of '../../cipher_bird.dart';
 
-/// PostQuantum operations.
+/// The sntrup761 plus X25519 hybrid KEM.
 extension CipherBirdSntrupX25519 on CipherBird {
+  /// The 32-byte shared secret from [ciphertext] and [secretKey].
   Uint8List sntrupX25519Decapsulate(
     Uint8List ciphertext,
     Uint8List secretKey,
@@ -31,6 +32,7 @@ extension CipherBirdSntrupX25519 on CipherBird {
     ),
   );
 
+  /// A fresh sntrup761 plus X25519 key pair.
   KeyPairResult sntrupX25519Keygen() => _keyPair(
     (out) => _bind(
       'cipherbird_sntrup_x25519_keygen',
@@ -42,7 +44,7 @@ extension CipherBirdSntrupX25519 on CipherBird {
     )(out),
   );
 
-  /// Returns (ciphertext, sharedSecret).
+  /// Encapsulates to [publicKey]; returns (ciphertext, sharedSecret).
   (Uint8List, Uint8List) sntrupX25519Encapsulate(Uint8List publicKey) =>
       _withNativeBytes(
         publicKey,

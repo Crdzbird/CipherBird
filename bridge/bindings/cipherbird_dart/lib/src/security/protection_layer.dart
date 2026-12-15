@@ -23,6 +23,7 @@ part of '../cipher_bird.dart';
 /// `key` is fresh per layer per envelope - never reuse it elsewhere. To build
 /// a layer out of several ciphers, extend [CascadeLayer] instead.
 abstract class ProtectionLayer {
+  /// Lets subclasses be const.
   const ProtectionLayer();
 
   /// XChaCha20-Poly1305. Large nonce, no timing-sensitive tables.

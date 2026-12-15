@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Flagship / Fortress sealed messaging.
-extension type SealedApi(CipherBird _l) {
+extension type SealedApi._(CipherBird _l) {
   /// Generate a party's recipient (KEM) + sender (signature) keypairs.
   Identity newIdentity(SealedTier tier) => _l.newIdentity(tier);
 
@@ -12,6 +12,7 @@ extension type SealedApi(CipherBird _l) {
   bool addressedTo(Uint8List envelope, Uint8List recipientPublic) =>
       _l.sealedAddressedTo(envelope, recipientPublic);
 
+  /// Seals [pt] to [recipientPublic], signed with [senderSecret].
   Uint8List seal(
     SealedTier tier,
     Uint8List pt,
@@ -28,6 +29,7 @@ extension type SealedApi(CipherBird _l) {
     purpose: purpose,
   );
 
+  /// Opens [envelope] from [senderPublic] with the recipient's key pair.
   Uint8List open(
     SealedTier tier,
     Uint8List envelope,
@@ -46,6 +48,7 @@ extension type SealedApi(CipherBird _l) {
     purpose: purpose,
   );
 
+  /// Starts a sealed stream to [recipientPublic]; close it when done.
   SealedStreamSealer sealerBegin(
     SealedTier tier,
     Uint8List recipientPublic,
@@ -58,6 +61,7 @@ extension type SealedApi(CipherBird _l) {
     purpose: purpose,
   );
 
+  /// Starts opening the stream that [preamble] begins; close it when done.
   SealedStreamOpener openerBegin(
     SealedTier tier,
     Uint8List preamble,

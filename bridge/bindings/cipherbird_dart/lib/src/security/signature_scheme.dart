@@ -6,10 +6,11 @@ part of '../cipher_bird.dart';
 /// public key should throw from [sign]. The signature is always applied to the
 /// plaintext BEFORE encryption, so it travels confidentially.
 abstract class SignatureScheme {
+  /// Lets subclasses be const.
   const SignatureScheme();
 
-  /// Identifier recorded in the envelope header. Built-ins use 1–2; custom
-  /// schemes must use 128–255. Verification requires a scheme with the same id.
+  /// Identifier recorded in the envelope header. Built-ins use 1 and 2; custom
+  /// schemes must use 128 to 255. Verification requires a scheme with the same id.
   int get id;
 
   /// Short name for `CipherBirdRecipe.describe`.

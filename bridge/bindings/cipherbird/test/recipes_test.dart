@@ -1,9 +1,9 @@
-// CipherBird recipes — composition in practice, verified against the host dylib.
+// CipherBird recipes; composition in practice, verified against the host dylib.
 //
 // Real-world flows that snap primitives together (no new crypto, just wiring).
 // Run: CIPHERBIRD_LIBRARY=/abs/build/release/libcipherbird.dylib flutter test test/recipes_test.dart
 //
-// (Shamir threshold splitting is C++-only — not in the C ABI — so this mirrors
+// (Shamir threshold splitting is C++-only; not in the C ABI; so this mirrors
 // the other five recipes; see example/recipes.cpp for all six.)
 import 'dart:io';
 import 'dart:typed_data';
@@ -24,9 +24,9 @@ Future<void> main() async {
     return true;
   }
 
-  // 1. File-as-key vault: deterministic media entropy -> master -> MolecularVault.
+  // 1. File-as-key vault: deterministic media entropy to master to MolecularVault.
   test(
-    'recipe 1 · file-as-key vault (media entropy -> MolecularVault)',
+    'recipe 1: file-as-key vault (media entropy to MolecularVault)',
     testOn: 'vm',
     () {
       final tmp = File(
@@ -61,8 +61,8 @@ Future<void> main() async {
     },
   );
 
-  // 2. Post-quantum message: hybrid KEM shared secret -> MolecularVault.
-  test('recipe 2 · post-quantum message (hybrid KEM -> MolecularVault)', () {
+  // 2. Post-quantum message: hybrid KEM shared secret to MolecularVault.
+  test('recipe 2: post-quantum message (hybrid KEM to MolecularVault)', () {
     final bob = lib.hybridKemKeygen();
     final (ct, ss) = lib.hybridKemEncapsulate(bob.publicKey); // sender
     final env = lib.molecularSealWithKey(B('see you at dawn'), ss, aad: aad);
@@ -74,34 +74,30 @@ Future<void> main() async {
   });
 
   // 3. Sign-then-seal: hybrid signature carried inside a MolecularVault.
-  test(
-    'recipe 3 · sign-then-seal (hybrid signature inside MolecularVault)',
-    () {
-      final signer = lib.hybridSigKeygen();
-      final msg = B('transfer 100 to acct #42');
-      final sig = lib.hybridSigSign(msg, signer.secretKey);
-      final bundle = Uint8List.fromList([...msg, ...sig]);
-      final env = lib.molecularSeal(
-        bundle,
-        'outer passphrase',
-        aad: aad,
-        ops: 2,
-        mem: 1 << 20,
-      );
-      final opened = lib.molecularOpen(env, 'outer passphrase', aad: aad);
-      final gotMsg = Uint8List.sublistView(opened, 0, msg.length);
-      final gotSig = Uint8List.sublistView(opened, msg.length);
-      expect(
-        lib.hybridSigVerify(gotMsg, gotSig, signer.publicKey) &&
-            eq(gotMsg, msg),
-        isTrue,
-      );
-    },
-  );
+  test('recipe 3: sign-then-seal (hybrid signature inside MolecularVault)', () {
+    final signer = lib.hybridSigKeygen();
+    final msg = B('transfer 100 to acct #42');
+    final sig = lib.hybridSigSign(msg, signer.secretKey);
+    final bundle = Uint8List.fromList([...msg, ...sig]);
+    final env = lib.molecularSeal(
+      bundle,
+      'outer passphrase',
+      aad: aad,
+      ops: 2,
+      mem: 1 << 20,
+    );
+    final opened = lib.molecularOpen(env, 'outer passphrase', aad: aad);
+    final gotMsg = Uint8List.sublistView(opened, 0, msg.length);
+    final gotSig = Uint8List.sublistView(opened, msg.length);
+    expect(
+      lib.hybridSigVerify(gotMsg, gotSig, signer.publicKey) && eq(gotMsg, msg),
+      isTrue,
+    );
+  });
 
-  // 4. EVM wallet: secp256k1 -> Keccak address -> sign tx digest -> ecrecover.
+  // 4. EVM wallet: secp256k1 to Keccak address to sign tx digest to ecrecover.
   test(
-    'recipe 4 · EVM wallet (secp256k1 -> Keccak address -> sign -> ecrecover)',
+    'recipe 4: EVM wallet (secp256k1 to Keccak address to sign to ecrecover)',
     () {
       final w = lib.secp256k1Keygen();
       final addr = Uint8List.sublistView(
@@ -111,15 +107,15 @@ Future<void> main() async {
       ); // last 20 bytes
       expect(addr.length, 20);
       final digest = lib.keccak256(B('transfer 1 ETH'));
-      final sig = lib.secp256k1Sign(digest, w.secretKey); // 65B r‖s‖v
+      final sig = lib.secp256k1Sign(digest, w.secretKey); // 65B r||s||v
       final recovered = lib.secp256k1Recover(digest, sig);
       expect(sig.length == 65 && eq(recovered, w.publicKey), isTrue);
     },
   );
 
-  // 5. Keyring-guarded vault: master under device + passphrase -> MolecularVault.
+  // 5. Keyring-guarded vault: master under device + passphrase to MolecularVault.
   test(
-    'recipe 5 · keyring-guarded vault (Keyring unlock -> MolecularVault key)',
+    'recipe 5: keyring-guarded vault (Keyring unlock to MolecularVault key)',
     () {
       final deviceKey = lib.randomBytes(32);
       final kr = lib.keyringCreate();

@@ -9,6 +9,8 @@ import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 
 /// Registered by the Flutter tool on web builds.
 final class CipherBirdWeb {
+  const CipherBirdWeb._();
+
   /// The engine load started at registration, for callers that want to
   /// observe it directly; `CipherBird.ready` joins the same load.
   static Future<void>? startup;

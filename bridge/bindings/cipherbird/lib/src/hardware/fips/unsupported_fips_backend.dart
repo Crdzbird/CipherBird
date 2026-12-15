@@ -6,6 +6,7 @@ import 'package:cipherbird/cipherbird_fips.dart';
 /// A platform with no validated module reachable from this plugin: every
 /// call throws `unsupported`.
 final class UnsupportedFipsBackend implements FipsBackend {
+  /// A backend that refuses every call on [platform].
   const UnsupportedFipsBackend(this.platform);
 
   /// The platform name, for the error message.

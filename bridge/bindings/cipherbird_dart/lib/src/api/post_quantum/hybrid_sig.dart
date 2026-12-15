@@ -1,7 +1,9 @@
 part of '../../cipher_bird.dart';
 
-/// PostQuantum operations.
+/// The Ed25519 plus ML-DSA-65 hybrid signature: a forgery needs both broken.
 extension CipherBirdHybridSig on CipherBird {
+  /// Whether [sig] over [msg] holds under [publicKey] (both halves); false for a bad signature
+  /// or a key or signature of the wrong size.
   bool hybridSigVerify(Uint8List msg, Uint8List sig, Uint8List publicKey) =>
       _withNativeAll(
         [msg, sig, publicKey],
@@ -31,6 +33,7 @@ extension CipherBirdHybridSig on CipherBird {
         ),
       );
 
+  /// A fresh hybrid signing key pair.
   KeyPairResult hybridSigKeygen() => _keyPair(
     (out) => _bind(
       'cipherbird_hybrid_sig_keygen',
@@ -42,6 +45,7 @@ extension CipherBirdHybridSig on CipherBird {
     )(out),
   );
 
+  /// Signs [msg] with the hybrid [secretKey].
   Uint8List hybridSigSign(Uint8List msg, Uint8List secretKey) => _withNativeAll(
     [msg, secretKey],
     (p) => _buf(

@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Carriers that combine encryption with concealment, plus FEC.
-extension type ComposedApi(CipherBird _l) {
+extension type ComposedApi._(CipherBird _l) {
   /// FEC-encode [data] under [scheme]. Apply before embedding when the carrier
   /// may be degraded in transit.
   Uint8List fecEncode(Uint8List data, FecScheme scheme) =>
@@ -46,7 +46,7 @@ extension type ComposedApi(CipherBird _l) {
 
   /// Seal [plaintext] behind two factors: the OPRF secret [oprfSecretSeed]
   /// (something you know) and the exact [referenceImagePath] (something you
-  /// have). The ciphertext is hidden in [coverPath] -> [outputPath].
+  /// have). The ciphertext is hidden in [coverPath], written to [outputPath].
   ///
   /// Both factors are required to open; neither alone reveals anything.
   void imageFactorSeal({

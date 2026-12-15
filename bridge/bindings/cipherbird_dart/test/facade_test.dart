@@ -103,7 +103,7 @@ Future<void> main() async {
         expect(
           a.generate(32),
           b.generate(32),
-          reason: 'same seed -> same stream',
+          reason: 'same seed to same stream',
         );
         a.reseed(Uint8List.fromList(List.filled(48, 9)));
         expect(a.generate(32), isNot(b.generate(32)));

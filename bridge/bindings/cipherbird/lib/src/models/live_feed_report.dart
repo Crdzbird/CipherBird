@@ -2,6 +2,7 @@ part of '../cipher_bird.dart';
 
 /// What one [LiveEntropy.feed] did with a chunk.
 final class LiveFeedReport {
+  /// Holds the verdict on one chunk.
   const LiveFeedReport({
     required this.accepted,
     required this.creditedBits,

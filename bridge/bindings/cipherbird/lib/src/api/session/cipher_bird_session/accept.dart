@@ -9,7 +9,7 @@ extension CipherBirdSessionAccept on CipherBird {
     Uint8List prekeySecret,
   ) => _withNativeAll(
     [handshake, prekeyPublic, prekeySecret],
-    (p) => Session(
+    (p) => Session._(
       this,
       _handle(
         (out) =>

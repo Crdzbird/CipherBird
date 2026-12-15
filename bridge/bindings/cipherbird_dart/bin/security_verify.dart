@@ -51,7 +51,7 @@ void main(List<String> args) {
   CipherBirdRecipe cheap(CipherBirdRecipe r) =>
       r.argon2Cost(ops: 1, memoryBytes: 8 * 1024 * 1024);
 
-  // ── Grouped API ────────────────────────────────────────────────────────────
+  // -- Grouped API ------------------------------------------------------------
   check(
     eq(
       lib.hash.sha256(Uint8List.fromList('abc'.codeUnits)),
@@ -67,7 +67,7 @@ void main(List<String> args) {
   );
   check(lib.rng.bytes(32).length == 32, 'rng.bytes');
 
-  // ── Enums ──────────────────────────────────────────────────────────────────
+  // -- Enums ------------------------------------------------------------------
   check(MlKemLevel.level1024.nistCategory == 5, 'MlKemLevel metadata');
   check(
     SecurityProfile.maximum.mlKem == MlKemLevel.level1024 &&
@@ -79,7 +79,7 @@ void main(List<String> args) {
     'maximum cascade ends key-committing',
   );
 
-  // ── Recipe round-trips ─────────────────────────────────────────────────────
+  // -- Recipe round-trips -----------------------------------------------------
   final r1 = cheap(
     lib.maximumSecurity().withPassphrase('correct horse battery staple'),
   );
@@ -101,7 +101,7 @@ void main(List<String> args) {
     'key file is reproducible across recipe objects',
   );
 
-  // ── Composition ────────────────────────────────────────────────────────────
+  // -- Composition ------------------------------------------------------------
   final id = lib.ed25519Keygen();
   final signed = lib
       .recipe(SecurityProfile.high)
@@ -149,7 +149,7 @@ void main(List<String> args) {
     'carrier is still a valid image',
   );
 
-  // ── Fails closed ───────────────────────────────────────────────────────────
+  // -- Fails closed -----------------------------------------------------------
   final tamper = lib.recipe(SecurityProfile.high).withKey(key);
   final tenv = tamper.seal(secret);
   tenv[tenv.length - 1] ^= 1;

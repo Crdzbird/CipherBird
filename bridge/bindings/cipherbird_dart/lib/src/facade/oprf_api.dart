@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Oblivious pseudorandom function (RFC 9497).
-extension type OprfApi(CipherBird _l) {
+extension type OprfApi._(CipherBird _l) {
   /// Derive an OPRF key pair from a seed (+ optional info). Throws on failure.
   KeyPairResult deriveKeyPair(Uint8List seed, {Uint8List? info}) =>
       _l.oprfDeriveKeyPair(seed, info: info);
@@ -17,7 +17,7 @@ extension type OprfApi(CipherBird _l) {
   Uint8List blindEvaluate(Uint8List secretKey, Uint8List blindedElement) =>
       _l.oprfBlindEvaluate(secretKey, blindedElement);
 
-  /// Client: unblind the evaluated element -> 64-byte PRF output.
+  /// Client: unblind the evaluated element; returns 64-byte PRF output.
   Uint8List finalize(
     Uint8List input,
     Uint8List blind,

@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Media-derived entropy and entropy-source health.
-extension type EntropyApi(CipherBird _l) {
+extension type EntropyApi._(CipherBird _l) {
   /// Harvest entropy from a file (LavaRand mode).
   Pointer<Void> fromFile(String path) => _l.entropyFromFile(path);
 

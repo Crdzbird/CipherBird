@@ -1,5 +1,5 @@
 // The three extension points: custom ProtectionLayer / CascadeLayer,
-// custom KeySource, custom SignatureScheme — and the guardrails around them.
+// custom KeySource, custom SignatureScheme; and the guardrails around them.
 import 'dart:typed_data';
 
 import 'package:cipherbird_dart/cipherbird_dart.dart';
@@ -42,7 +42,7 @@ class Nested extends CascadeLayer {
       );
 }
 
-/// A layer claiming a reserved id — must be refused.
+/// A layer claiming a reserved id; must be refused.
 class Impostor extends ProtectionLayer {
   const Impostor();
   @override
@@ -68,7 +68,7 @@ class TokenSource extends KeySource {
       token;
 }
 
-/// A user key source that returns too few bytes — must be refused.
+/// A user key source that returns too few bytes; must be refused.
 class WeakSource extends KeySource {
   const WeakSource();
   @override
@@ -97,7 +97,7 @@ class PrefixedEd25519 extends SignatureScheme {
       lib.ed25519Verify(_tag(m), sig, pk!);
 }
 
-/// A scheme claiming a built-in id — must be refused.
+/// A scheme claiming a built-in id; must be refused.
 class FakeEd25519 extends SignatureScheme {
   const FakeEd25519();
   @override
@@ -198,8 +198,8 @@ Future<void> main() async {
     });
 
     test('the wireName is part of the key derivation', () {
-      // Same id, same algorithm, different wireName -> a different layer key →
-      // the tag fails. This is what makes a mismatched implementation in
+      // Same id, same algorithm, different wireName gives a different layer key,
+      // so the tag fails. This is what makes a mismatched implementation in
       // another language fail closed instead of yielding garbage.
       final k = key();
       final env = lib

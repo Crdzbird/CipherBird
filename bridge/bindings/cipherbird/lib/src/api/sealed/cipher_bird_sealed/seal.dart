@@ -1,7 +1,9 @@
 part of '../../../cipher_bird.dart';
 
-/// Sealed-messaging methods on CipherBird (tier 0=Flagship, 1=Fortress).
+/// Sealing a message (the Flagship and Fortress tiers).
 extension CipherBirdSealedSeal on CipherBird {
+  /// Seals [pt] to [recipientPublic], signed with [senderSecret]; [aad] and
+  /// [purpose] are bound to the envelope and must match when opening.
   Uint8List sealedSeal(
     SealedTier tier,
     Uint8List pt,

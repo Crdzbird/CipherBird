@@ -1,4 +1,4 @@
-// MolecularVault plugin API — verified against the host dylib.
+// MolecularVault plugin API; verified against the host dylib.
 // Run: CIPHERBIRD_LIBRARY=/abs/build/release/libcipherbird.dylib flutter test test/molecular_test.dart
 import 'dart:convert';
 import 'dart:typed_data';
@@ -12,8 +12,8 @@ Future<void> main() async {
   final aad = Uint8List.fromList(utf8.encode('ctx:v1'));
   Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
 
-  test('passphrase seal -> open round-trips', () {
-    final pt = bytes('molecular secret 🔐');
+  test('passphrase seal to open round-trips', () {
+    final pt = bytes('molecular secret \u{1F510}');
     final env = lib.molecularSeal(
       pt,
       'correct horse',
@@ -43,7 +43,7 @@ Future<void> main() async {
     expect(() => lib.molecularOpen(bad, 'pw', aad: aad), throwsA(anything));
   });
 
-  test('random salt -> distinct ciphertext for identical inputs', () {
+  test('random salt to distinct ciphertext for identical inputs', () {
     final a = lib.molecularSeal(bytes('same'), 'pw', ops: 2, mem: 1 << 20);
     final b = lib.molecularSeal(bytes('same'), 'pw', ops: 2, mem: 1 << 20);
     expect(a, isNot(equals(b)));

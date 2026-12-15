@@ -11,6 +11,28 @@
   with the C structs they mirrored. `stegoCapacity` and `stegoCapacityOf`
   throw for an unreadable or malformed file instead of returning 0.
 
+- Breaking, a smaller public surface: the raw FFI structs
+  (`CipherBirdBuffer`, `CipherBirdKeyPair`, `CipherBirdKemEncapsResult` and
+  the other `CipherBird*` structs) and `MediaScratch` are no longer
+  exported; the library documentation always called them internal and no
+  public method takes or returns one. The constructors of the grouped views
+  (`AeadApi`, `HashApi`, `PqApi` and the rest) and of the objects that wrap
+  engine state (`Session`, `Session2`, `HpkeContext`, `SealedStreamSealer`,
+  `SealedStreamOpener`, `FipsEnvelope`) are private: reach the views through
+  `lib.aead`, `lib.hash`, `lib.pq` and so on, and get the objects from the
+  calls that create them (`initiateSession`, `hpkeSetupS`,
+  `sealedSealerBegin`, `fipsEnvelopeCreate` and their peers). Migration:
+  replace `AeadApi(lib)` with `lib.aead`; nothing else changes.
+- Every public type and member has API documentation (100% in `dart doc`),
+  including what each check returns for malformed input.
+- README: a recipes section (hash, AEAD, Ed25519, Argon2id with its CPU and
+  memory cost explained, ML-KEM and the hybrid KEM), a section on wiping
+  secrets and closing objects, and a link to the API reference. Every
+  snippet runs in `test/readme_test.dart`.
+- The published package carries only the two commands a user runs,
+  `install_engine` and `web_setup`; the other `bin/` scripts are the
+  repository's verification harnesses and stay there.
+
 - `dart run cipherbird_dart:install_engine` installs the Linux x64, Linux
   arm64, Windows x64 or Intel macOS engine: it downloads the release asset of the
   package version, checks it against the SHA-256 the package pins in

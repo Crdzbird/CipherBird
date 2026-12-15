@@ -5,7 +5,10 @@ final class Argon2VerifyJob extends CipherBirdJob<bool> {
   /// Checks [password] against [phcHash].
   const Argon2VerifyJob(this.password, this.phcHash);
 
+  /// The password to check.
   final String password;
+
+  /// The PHC string produced by an earlier hash.
   final String phcHash;
 
   @override

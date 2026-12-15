@@ -1,4 +1,4 @@
-// Suite (one-call advanced combinations) — verified against the host dylib.
+// Suite (one-call advanced combinations); verified against the host dylib.
 import 'dart:typed_data';
 import 'package:cipherbird/cipherbird.dart';
 import 'package:flutter_test/flutter_test.dart';

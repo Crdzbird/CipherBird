@@ -6,3 +6,8 @@ build/
 benchmark/
 !native/
 !native/**
+# The bin/ verification harnesses run from the repository (the Makefile and
+# scripts/); only the two commands a user runs ship.
+bin/*
+!bin/install_engine.dart
+!bin/web_setup.dart

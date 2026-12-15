@@ -14,6 +14,7 @@ part of '../cipher_bird.dart';
 /// key under the inner index and wireName, so nesting never collapses two
 /// ciphers onto one key. The AAD is bound by every inner layer. Cascades nest.
 class CascadeLayer extends ProtectionLayer {
+  /// Creates a cascade of [layers] recorded under [id] and [wireName].
   const CascadeLayer({
     required this.id,
     required this.wireName,

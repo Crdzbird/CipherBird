@@ -1,7 +1,8 @@
 part of '../cipher_bird.dart';
 
-/// PostQuantum operations.
+/// ML-KEM (FIPS 203) and the X25519 plus ML-KEM-768 hybrid key pair.
 extension CipherBirdPostQuantum on CipherBird {
+  /// A fresh ML-KEM key pair at [level].
   KeyPairResult mlKemKeygen(MlKemLevel level) => _keyPair(
     (out) => _bind(
       'cipherbird_ml_kem_keygen',
@@ -13,7 +14,7 @@ extension CipherBirdPostQuantum on CipherBird {
     )(level.value, out),
   );
 
-  /// Returns (ciphertext, sharedSecret).
+  /// Encapsulates to [publicKey]; returns (ciphertext, sharedSecret).
   (Uint8List, Uint8List) mlKemEncapsulate(
     Uint8List publicKey,
     MlKemLevel level,
@@ -43,6 +44,7 @@ extension CipherBirdPostQuantum on CipherBird {
     ),
   );
 
+  /// The shared secret from [ciphertext] and the [level] [secretKey].
   Uint8List mlKemDecapsulate(
     Uint8List ciphertext,
     Uint8List secretKey,
@@ -75,6 +77,7 @@ extension CipherBirdPostQuantum on CipherBird {
     ),
   );
 
+  /// A fresh X25519 plus ML-KEM-768 hybrid key pair.
   KeyPairResult hybridKemKeygen() => _keyPair(
     (out) => _bind(
       'cipherbird_hybrid_kem_keygen',

@@ -3,7 +3,7 @@ part of '../../../cipher_bird.dart';
 /// Keyed, encrypted and diagnostic steganography.
 extension CipherBirdStegoEncrypted on CipherBird {
   /// Authenticated-encrypt [plaintext] under [masterKey], then hide the
-  /// ciphertext in [coverPath] -> [outputPath].
+  /// ciphertext in [coverPath], written to [outputPath].
   ///
   /// This is the one to reach for by default: confidentiality rests on the key,
   /// with the carrier adding concealment on top.

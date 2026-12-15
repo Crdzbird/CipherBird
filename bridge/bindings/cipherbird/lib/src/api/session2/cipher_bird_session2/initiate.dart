@@ -10,7 +10,7 @@ extension CipherBirdSession2Initiate on CipherBird {
     Uint8List initiatorSigSecret,
   ) => _withNativeAll(
     [bundle, responderSigPublic, initiatorSigPublic, initiatorSigSecret],
-    (p) => Session2(
+    (p) => Session2._(
       this,
       _handle(
         (out) =>

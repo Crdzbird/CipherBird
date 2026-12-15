@@ -2,7 +2,7 @@ part of '../../../cipher_bird.dart';
 
 /// HPKE (RFC 9180) methods on CipherBird.
 extension CipherBirdHpkeSingleShot on CipherBird {
-  /// Single-shot base-mode encryption -> (enc, ciphertext).
+  /// Single-shot base-mode encryption; returns (enc, ciphertext).
   (Uint8List, Uint8List) hpkeSealBase(
     HpkeKdf kdf,
     HpkeAead aead,

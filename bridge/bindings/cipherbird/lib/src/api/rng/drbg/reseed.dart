@@ -1,5 +1,6 @@
 part of '../../../cipher_bird.dart';
 
+/// Reseeding a [Drbg].
 extension DrbgReseed on Drbg {
   /// Reseed with fresh [entropy] plus optional [additional] input.
   void reseed(Uint8List entropy, [Uint8List? additional]) {

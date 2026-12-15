@@ -4,7 +4,7 @@ part of '../../cipher_bird.dart';
 extension CipherBirdComposedImageFactorSeal on CipherBird {
   /// Seal [plaintext] behind two factors: the OPRF secret [oprfSecretSeed]
   /// (something you know) and the exact [referenceImagePath] (something you
-  /// have). The ciphertext is hidden in [coverPath] -> [outputPath].
+  /// have). The ciphertext is hidden in [coverPath], written to [outputPath].
   ///
   /// Both factors are required to open; neither alone reveals anything.
   void imageFactorSeal({

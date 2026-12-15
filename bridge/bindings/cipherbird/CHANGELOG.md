@@ -11,6 +11,25 @@
   with the C structs they mirrored. `stegoCapacity` and `stegoCapacityOf`
   throw for an unreadable or malformed file instead of returning 0.
 
+- Breaking, a smaller public surface: the raw FFI structs
+  (`CipherBirdBuffer`, `CipherBirdKeyPair`, `CipherBirdKemEncapsResult` and
+  the other `CipherBird*` structs) and `MediaScratch` are no longer
+  exported; the library documentation always called them internal and no
+  public method takes or returns one. The constructors of the grouped views
+  (`AeadApi`, `HashApi`, `PqApi` and the rest) and of the objects that wrap
+  engine state (`Session`, `Session2`, `HpkeContext`, `SealedStreamSealer`,
+  `SealedStreamOpener`, `FipsEnvelope`) are private: reach the views through
+  `lib.aead`, `lib.hash`, `lib.pq` and so on, and get the objects from the
+  calls that create them (`initiateSession`, `hpkeSetupS`,
+  `sealedSealerBegin`, `fipsEnvelopeCreate` and their peers). Migration:
+  replace `AeadApi(lib)` with `lib.aead`; nothing else changes.
+- Every public type and member has API documentation (100% in `dart doc`),
+  including what each check returns for malformed input.
+- README: a recipes section (hash, AEAD, Ed25519, Argon2id with its CPU and
+  memory cost explained, ML-KEM and the hybrid KEM), a section on wiping
+  secrets and closing objects, and a link to the API reference. Every
+  snippet runs in `test/readme_test.dart`.
+
 ## 1.7.1
 
 - Fixed: the Windows static archive (`libcipherbird_c-windows-x64-mingw.a`)
@@ -525,24 +544,24 @@ Easy mode: developer-friendly sugar on top of the full API.
 
 ### Added
 
-* Bytes/text extensions: `'text'.bytes`, `'ab12'.hexBytes`, `'…'.base64Bytes`,
+* Bytes/text extensions: `'text'.bytes`, `'ab12'.hexBytes`, `'aGk='.base64Bytes`,
   `bytes.hex` / `.base64` / `.base64Url` / `.text`, `bytes.constantTimeEquals()`,
   `bytes.concat()`, `bytes.wipe()`, `List<int>.u8`, `KeyPairResult.publicHex`.
-* `SymmetricKey` — 32-byte key with key-committing AEAD encryption,
+* `SymmetricKey`: 32-byte key with key-committing AEAD encryption,
   `encryptText`/`decryptText`, Argon2id `fromPassphrase(salt:)`, HKDF
   `derive(purpose)`, hex/base64 (de)serialisation, `asKeySource` for recipes,
   `destroy()`.
-* `SigningKey` / `VerifyKey` — Ed25519 or the Ed25519+ML-DSA-65 hybrid behind
+* `SigningKey` / `VerifyKey`: Ed25519 or the Ed25519+ML-DSA-65 hybrid behind
   one `algorithm:` argument; `signText`/`verifyText`; `scheme` for recipes.
-* `KemKeyPair` — hybrid X25519+ML-KEM-768 `encapsulate`/`decapsulate` to a
+* `KemKeyPair`: hybrid X25519+ML-KEM-768 `encapsulate`/`decapsulate` to a
   `SymmetricKey`, and one-call public-key encryption `encryptFor`/`decrypt`
   (`encryptTextFor`/`decryptText`).
 * `Identity.sealText` / `openText` for the Flagship/Fortress sealed messaging.
-* `lib.easy` — factories for the above plus `hashPassword`/`verifyPassword`
+* `lib.easy`: factories for the above plus `hashPassword`/`verifyPassword`
   (Argon2id PHC strings), `randomBytes`/`randomHex`/`token`, `sha256Hex`.
 
 Every easy-mode class takes an optional `CipherBird` and defaults to
-`CipherBird.instance`. Composition only — no new cryptography.
+`CipherBird.instance`. Composition only; no new cryptography.
 
 ## 4.1.0
 
@@ -554,15 +573,15 @@ Extensible recipes: mix your own encryption into a `CipherBirdRecipe`.
   `seal`, `open`) and register with `ProtectionLayer.register()`. The four
   built-ins (`xchacha20Poly1305`, `aes256Gcm`, `committing`, `molecular`) are
   instances of the same base.
-* `CascadeLayer` — a layer that is itself a mixture of layers, so several
+* `CascadeLayer`: a layer that is itself a mixture of layers, so several
   ciphers (built-in or custom) become ONE custom layer; cascades nest.
 * `KeySource` (abstract) with `RawKeySource`, `PassphraseKeySource`,
   `KeyFileSource`; `CipherBirdRecipe.withKeySource()` accepts your own (token, KMS,
   keyring unlock).
 * `SignatureScheme` (abstract) with `Ed25519Signature`, `HybridSignature`;
   `CipherBirdRecipe.signedWith()` / `verifiedWith()` accept your own.
-* Guardrails: ids 0–127 are reserved for the library (custom parts must use
-  128–255, enforced); a key source must return exactly 32 bytes; a layer's
+* Guardrails: ids 0 to 127 are reserved for the library (custom parts must use
+  128 to 255, enforced); a key source must return exactly 32 bytes; a layer's
   `wireName` feeds its HKDF sub-key; the envelope pins the key-source id and
   the signature-scheme id.
 
@@ -577,7 +596,7 @@ Extensible recipes: mix your own encryption into a `CipherBirdRecipe`.
 
 ### Changed
 
-* `verifiedBy(pk)` no longer takes an `algorithm` argument — the envelope
+* `verifiedBy(pk)` no longer takes an `algorithm` argument; the envelope
   records which built-in scheme signed it. A custom scheme must be supplied
   with `verifiedWith()`.
 * The wire format is unchanged: envelopes sealed by 4.0.0 open unchanged, and
@@ -598,7 +617,7 @@ API for navigating the surface.
   | `mlKemKeygen(1)` | `mlKemKeygen(MlKemLevel.level768)` |
   | `mlDsaKeygen(1)` | `mlDsaKeygen(MlDsaLevel.level65)` |
   | `slhDsaKeygen(3, 1)` | `slhDsaKeygen(SlhDsaLevel.fast192, SlhDsaHash.shake)` |
-  | `hpkeSetupS(1, 3, 0, …)` | `hpkeSetupS(HpkeKdf.sha256, HpkeAead.chaCha20Poly1305, HpkeMode.base, …)` |
+  | `hpkeSetupS(1, 3, 0, ...)` | `hpkeSetupS(HpkeKdf.sha256, HpkeAead.chaCha20Poly1305, HpkeMode.base, ...)` |
 
   `HpkeKdf`, `HpkeAead` and `HpkeMode` were classes of `static const int`; they
   are now real enums, so the constants keep their names but change type.
@@ -608,29 +627,29 @@ API for navigating the surface.
 * Argon2id cost is a `KdfPreset` rather than `0`/`1`, on `vaultCreate`,
   `vaultFromEntropy` and `keyringAddPassphraseSlot`.
 
-### Added — features that had no Dart binding
+### Added: features that had no Dart binding
 
 The plugin bound 218 of the 250 C ABI functions; it now binds all 244 that are
 callable (the remaining 6 are struct-level `*_free` calls, deliberately unbound
 because the buffer helpers already free those allocations).
 
-* **Stateful RNGs** — `Drbg` (HMAC-DRBG, SP 800-90A) and `Fortuna`, via
+* **Stateful RNGs**: `Drbg` (HMAC-DRBG, SP 800-90A) and `Fortuna`, via
   `lib.rng.drbg(...)` / `lib.rng.fortuna()`. Both hold native handles; call
   `close()` when done.
-* **Keyed and encrypted steganography** — `stegoEmbedKeyed`,
+* **Keyed and encrypted steganography**: `stegoEmbedKeyed`,
   `stegoExtractKeyed`, `stegoEmbedEncrypted`, `stegoExtractDecrypt`.
-* **Carrier diagnostics** — `stegoInspect` (→ `StegoFileInspection`),
-  `stegoDetectHidden` (→ `StegoHiddenDataReport`), `stegoContentDigest`.
-* **Entropy-source health** — `assessFileHealth` (→ `HealthReport`), the
+* **Carrier diagnostics**: `stegoInspect` (returns `StegoFileInspection`),
+  `stegoDetectHidden` (returns `StegoHiddenDataReport`), `stegoContentDigest`.
+* **Entropy-source health**: `assessFileHealth` (returns `HealthReport`), the
   SP 800-90B style checks.
-* **Composed carriers** — `physicalSeal`/`physicalOpen`,
+* **Composed carriers**: `physicalSeal`/`physicalOpen`,
   `imageFactorSeal`/`imageFactorOpen`, `hpkeStegoSeal`/`hpkeStegoOpen`.
-* **Forward error correction** — `fecEncode`/`fecDecode` with `FecScheme`.
+* **Forward error correction**: `fecEncode`/`fecDecode` with `FecScheme`.
 
-### Added — maximal security and composition
+### Added: maximal security and composition
 
 * **`SecurityProfile`** (`balanced` / `high` / `maximum`) sets every algorithm
-  parameter together — ML-KEM/ML-DSA/SLH-DSA parameter sets, sealed tier, HPKE
+  parameter together; ML-KEM/ML-DSA/SLH-DSA parameter sets, sealed tier, HPKE
   suite, Argon2id cost and the AEAD cascade. `maximum` takes the strongest
   option at every choice, so a maximal KEM can no longer be paired with an
   interactive-cost KDF by accident.
@@ -654,14 +673,14 @@ because the buffer helpers already free those allocations).
   or a whole MolecularVault as one layer. Then optional signing, forward error
   correction, and concealment in a carrier.
 
-  Composition only — every step is an existing vetted operation. What the recipe
+  Composition only; every step is an existing vetted operation. What the recipe
   adds is the plumbing that is easy to get wrong by hand: each layer gets its
   own HKDF-separated key, the recipe descriptor is authenticated as AAD by every
   layer, the order is fixed rather than caller-selectable, and everything fails
   closed. `describe()` prints the configuration for review. The envelope is a
   library-native format, not a standard.
 
-### Added — organisation
+### Added: organisation
 
 * **Grouped API.** Each domain is reachable through a named group, so
   autocomplete narrows to one area instead of listing ~200 members:
@@ -679,9 +698,9 @@ because the buffer helpers already free those allocations).
   `ecvrf`, `bbs`, `oprf`, `opaque`, `rng`.
 
   These are zero-cost `extension type` views over the same instance. The
-  existing flat methods are unchanged and remain fully supported — neither
+  existing flat methods are unchanged and remain fully supported; neither
   style is deprecated.
-* **New result types** — `StegoFileInspection`, `StegoHiddenDataReport`,
+* **New result types**: `StegoFileInspection`, `StegoHiddenDataReport`,
   `HealthReport`, plus the `MediaFormat` and `FecScheme` enums.
 * `MlKemLevel` / `MlDsaLevel` / `SlhDsaLevel` expose `bits`, `nistCategory` and
   `fastVariant` so a parameter set can be inspected, not just passed along.

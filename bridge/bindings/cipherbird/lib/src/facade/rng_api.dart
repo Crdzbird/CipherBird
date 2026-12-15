@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Random bytes and explicitly-seeded generators.
-extension type RngApi(CipherBird _l) {
+extension type RngApi._(CipherBird _l) {
   /// [count] cryptographically-secure random bytes straight from the OS CSPRNG.
   ///
   /// This is the right default for key generation. Reach for [drbg] or

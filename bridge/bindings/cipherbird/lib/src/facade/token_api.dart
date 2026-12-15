@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Tokens: PASETO v4.local and the cb1 tokens, CipherBird's own.
-extension type TokenApi(CipherBird _l) {
+extension type TokenApi._(CipherBird _l) {
   /// PASETO v4.local, byte for byte the PASETO v4 specification.
   String v4LocalEncrypt(
     Uint8List key,

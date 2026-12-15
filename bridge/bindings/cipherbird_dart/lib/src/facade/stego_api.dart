@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// Steganographic embedding, extraction and carrier diagnostics.
-extension type StegoApi(CipherBird _l) {
+extension type StegoApi._(CipherBird _l) {
   /// Embed raw bytes into a media file.
   void embed(String coverPath, Uint8List payload, String outputPath) =>
       _l.stegoEmbed(coverPath, payload, outputPath);
@@ -12,7 +12,7 @@ extension type StegoApi(CipherBird _l) {
   /// Get the steganographic capacity of a cover file (in bytes).
   int capacity(String coverPath) => _l.stegoCapacity(coverPath);
 
-  /// Embed [payload] into [coverPath] -> [outputPath], permuting placement under
+  /// Embed [payload] into [coverPath], written to [outputPath], permuting placement under
   /// [key]. Without the key an extractor cannot locate the bits.
   ///
   /// This hides *where* the data is; it does not encrypt it. Use
@@ -29,7 +29,7 @@ extension type StegoApi(CipherBird _l) {
       _l.stegoExtractKeyed(stegoPath, key);
 
   /// Authenticated-encrypt [plaintext] under [masterKey], then hide the
-  /// ciphertext in [coverPath] -> [outputPath].
+  /// ciphertext in [coverPath], written to [outputPath].
   ///
   /// This is the one to reach for by default: confidentiality rests on the key,
   /// with the carrier adding concealment on top.

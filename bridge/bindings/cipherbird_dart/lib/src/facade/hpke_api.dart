@@ -1,7 +1,7 @@
 part of '../cipher_bird.dart';
 
 /// HPKE (RFC 9180) hybrid public-key encryption.
-extension type HpkeApi(CipherBird _l) {
+extension type HpkeApi._(CipherBird _l) {
   /// Fresh X25519 key pair for HPKE.
   KeyPairResult keygen() => _l.hpkeKeygen();
 
@@ -52,7 +52,7 @@ extension type HpkeApi(CipherBird _l) {
     senderPublic: senderPublic,
   );
 
-  /// Single-shot base-mode encryption -> (enc, ciphertext).
+  /// Single-shot base-mode encryption; returns (enc, ciphertext).
   (Uint8List, Uint8List) sealBase(
     HpkeKdf kdf,
     HpkeAead aead,

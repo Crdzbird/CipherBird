@@ -6,10 +6,11 @@ part of '../cipher_bird.dart';
 /// can produce the same 32 bytes again when opening. The recipe refuses any
 /// other length, so a weak source cannot silently narrow the key.
 abstract class KeySource {
+  /// Lets subclasses be const.
   const KeySource();
 
-  /// Identifier recorded in the envelope header. Built-ins use 0–2; custom
-  /// sources must use 128–255. Opening requires a source with the same id.
+  /// Identifier recorded in the envelope header. Built-ins use 0 to 3; custom
+  /// sources must use 128 to 255. Opening requires a source with the same id.
   int get id;
 
   /// Short name for `CipherBirdRecipe.describe`.

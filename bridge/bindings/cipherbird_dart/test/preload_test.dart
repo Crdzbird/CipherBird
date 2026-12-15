@@ -16,7 +16,7 @@ Future<void> main() async {
     // First touch of `instance` must open + init the lib synchronously.
     final v = CipherBird.instance.version();
     expect(v, matches(RegExp(r'^\d+\.\d+\.\d+$')));
-    // A real crypto call, still synchronous — no await anywhere.
+    // A real crypto call, still synchronous; no await anywhere.
     final h = CipherBird.instance.sha256(Uint8List.fromList('abc'.codeUnits));
     expect(
       _hex(h),
@@ -52,7 +52,7 @@ Future<void> main() async {
     expect(a.length, 32);
   });
 
-  test('preload is idempotent — repeated calls all succeed', () async {
+  test('preload is idempotent; repeated calls all succeed', () async {
     expect(await CipherBird.preload(), isTrue);
     expect(await CipherBird.preload(), isTrue);
     // And the singleton is still usable synchronously.
