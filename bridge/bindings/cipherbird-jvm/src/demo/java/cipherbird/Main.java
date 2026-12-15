@@ -23,7 +23,6 @@ public final class Main {
 
     public static void main(String[] args) throws Exception {
         try (CipherBird c = new CipherBird()) {
-            c.init();
             ck("version is MAJOR.MINOR.PATCH", c.version().matches("\\d+\\.\\d+\\.\\d+"));
             ck("abi version names engine major 4", c.abiVersion() >> 16 == 4);
             ck("engine reports the classic and post-quantum families",
@@ -56,8 +55,8 @@ public final class Main {
             byte[] gcm = c.aes256gcmEncrypt(new byte[]{1, 2, 3}, key, new byte[]{9});
             ck("AES-256-GCM under the wrong AAD raises E_VERIFY",
                status(raised(() -> c.aes256gcmDecrypt(gcm, key, new byte[]{8}))) == CipherBirdStatus.VERIFY);
-            ck("unknown FEC scheme raises E_ARGUMENT",
-               status(raised(() -> c.fecEncode(new byte[]{1, 2}, 99))) == CipherBirdStatus.ARGUMENT);
+            ck("FEC truncated input raises a typed error",
+               status(raised(() -> c.fecDecode(new byte[]{1}, FecScheme.HAMMING74, 64))) != CipherBirdStatus.OK);
             ck("missing key file raises a typed error",
                status(raised(() -> c.keyFromFileDeterministic("/nonexistent/cipherbird/key.ppm"))) != CipherBirdStatus.OK);
 

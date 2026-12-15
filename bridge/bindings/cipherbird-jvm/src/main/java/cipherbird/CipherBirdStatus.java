@@ -40,7 +40,12 @@ public final class CipherBirdStatus {
         "CIPHERBIRD_E_IO", "CIPHERBIRD_E_LIMIT", "CIPHERBIRD_E_FAILED", "CIPHERBIRD_E_INTERNAL",
     };
 
-    /** The C constant's name for {@code status}, such as "CIPHERBIRD_E_VERIFY"; "CIPHERBIRD_E_UNKNOWN" for other codes. */
+    /**
+     * The C constant's name for a status.
+     *
+     * @param status a status code
+     * @return a name such as "CIPHERBIRD_E_VERIFY", or "CIPHERBIRD_E_UNKNOWN" for a code not listed here
+     */
     public static String name(int status) {
         return status >= 0 && status < NAMES.length ? NAMES[status] : "CIPHERBIRD_E_UNKNOWN";
     }

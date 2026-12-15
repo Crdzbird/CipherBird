@@ -21,7 +21,11 @@ public enum FecScheme {
 
     FecScheme(int id) { this.id = id; }
 
-    /** Wire value passed to the C ABI. */
+    /**
+     * The value recorded in the envelope and passed to the C ABI.
+     *
+     * @return 0 to 3
+     */
     public int id() { return id; }
 
     static FecScheme fromId(int id) {

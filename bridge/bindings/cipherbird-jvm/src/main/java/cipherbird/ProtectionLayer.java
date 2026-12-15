@@ -1,16 +1,14 @@
 package cipherbird;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 /**
  * One authenticated-encryption layer in a {@link Recipe} cascade.
  *
- * <p>Implement it to add your own layer, then {@link #register} it (on the
- * opening side too; the envelope stores only the id). Contract: {@link #seal}
- * must be authenticated encryption that binds {@code aad}, and {@link #open}
- * must throw on any modification. The key is fresh per layer per envelope ; 
- * never reuse it. To compose several ciphers into one layer, extend
+ * <p>The four constants are the library's layers. To add your own, implement
+ * this interface with an id from 128 to 255 and {@link #register} it on both
+ * the sealing and the opening side, since an envelope records only the id.
+ * {@link #seal} must be authenticated encryption that binds {@code aad}, and
+ * {@link #open} must throw on any change. Each layer gets a fresh key per
+ * envelope. To compose several ciphers into one layer, extend
  * {@link CascadeLayer}.
  *
  * <pre>{@code
@@ -23,89 +21,73 @@ import java.util.concurrent.ConcurrentHashMap;
  * ProtectionLayer.register(new MyLayer());
  * }</pre>
  *
- * <p>Ids 0-127 are reserved for the library; custom layers must use 128-255.
- * Since {@link #wireName} feeds the key derivation, an implementation that
+ * <p>Since {@link #wireName} feeds the key derivation, an implementation that
  * disagrees with the sealer fails the AEAD tag rather than yielding garbage.
  */
 public interface ProtectionLayer {
-    /** XChaCha20-Poly1305. Large nonce, no timing-sensitive tables. */
-    ProtectionLayer XCHACHA20_POLY1305 = new BuiltinLayer(1, "xchacha20Poly1305") {
-        public byte[] seal(CipherBird l, byte[] k, byte[] a, byte[] p) { return l.xchacha20Encrypt(p, k, a); }
-        public byte[] open(CipherBird l, byte[] k, byte[] a, byte[] c) { return l.xchacha20Decrypt(c, k, a); }
-    };
-    /** AES-256-GCM. A different cipher family from ChaCha. */
-    ProtectionLayer AES256_GCM = new BuiltinLayer(2, "aes256Gcm") {
-        public byte[] seal(CipherBird l, byte[] k, byte[] a, byte[] p) { return l.aes256gcmEncrypt(p, k, a); }
-        public byte[] open(CipherBird l, byte[] k, byte[] a, byte[] c) { return l.aes256gcmDecrypt(c, k, a); }
-    };
-    /** Key-committing AEAD (UtC). Binds the ciphertext to exactly one key. */
-    ProtectionLayer COMMITTING = new BuiltinLayer(3, "committing") {
-        public byte[] seal(CipherBird l, byte[] k, byte[] a, byte[] p) { return l.committingEncrypt(p, k, a); }
-        public byte[] open(CipherBird l, byte[] k, byte[] a, byte[] c) { return l.committingDecrypt(c, k, a); }
-    };
-    /** A full MolecularVault (cascade + committing) nested as one layer. */
-    ProtectionLayer MOLECULAR = new BuiltinLayer(4, "molecular") {
-        public byte[] seal(CipherBird l, byte[] k, byte[] a, byte[] p) { return l.molecularSealWithKey(p, k, a); }
-        public byte[] open(CipherBird l, byte[] k, byte[] a, byte[] c) { return l.molecularOpenWithKey(c, k, a); }
-    };
+    /** XChaCha20-Poly1305: a large random nonce and no timing-sensitive tables. */
+    ProtectionLayer XCHACHA20_POLY1305 = new BuiltinLayer(1, "xchacha20Poly1305",
+            CipherBird::xchacha20Encrypt, CipherBird::xchacha20Decrypt);
 
-    /** Identifier recorded in the envelope header. Built-ins use 1-4; custom 128-255. */
+    /** AES-256-GCM: a cipher family other than ChaCha. Needs a CPU with AES instructions. */
+    ProtectionLayer AES256_GCM = new BuiltinLayer(2, "aes256Gcm",
+            CipherBird::aes256gcmEncrypt, CipherBird::aes256gcmDecrypt);
+
+    /** A key-committing AEAD: binds the ciphertext to exactly one key. */
+    ProtectionLayer COMMITTING = new BuiltinLayer(3, "committing",
+            CipherBird::committingEncrypt, CipherBird::committingDecrypt);
+
+    /** A whole MolecularVault (a cascade ending in a committing layer) as one layer. */
+    ProtectionLayer MOLECULAR = new BuiltinLayer(4, "molecular",
+            CipherBird::molecularSealWithKey, CipherBird::molecularOpenWithKey);
+
+    /**
+     * The identifier recorded in the envelope header.
+     *
+     * @return 1 to 4 for the built-in layers, 128 to 255 for a custom one
+     */
     int id();
 
     /**
-     * Name used in this layer's HKDF info string. Part of the wire format, so
-     * it must never drift between the sealing and the opening side.
+     * The name used in this layer's key derivation. It is part of the wire
+     * format, so it must never change between the sealing and the opening side.
+     *
+     * @return the wire name
      */
     String wireName();
 
-    /** Authenticated encryption of {@code plaintext} under a fresh 32-byte key, binding {@code aad}. */
+    /**
+     * Authenticated encryption that binds {@code aad}.
+     *
+     * @param lib       the engine to call
+     * @param key       a fresh 32-byte key for this layer and envelope
+     * @param aad       the envelope header, which must be authenticated
+     * @param plaintext the data to seal
+     * @return the sealed data
+     */
     byte[] seal(CipherBird lib, byte[] key, byte[] aad, byte[] plaintext);
 
-    /** The inverse of {@link #seal}; must throw on any modification. */
+    /**
+     * The inverse of {@link #seal}; must throw on any change.
+     *
+     * @param lib        the engine to call
+     * @param key        the layer's 32-byte key
+     * @param aad        the envelope header
+     * @param ciphertext the sealed data
+     * @return the opened data
+     */
     byte[] open(CipherBird lib, byte[] key, byte[] aad, byte[] ciphertext);
 
     /**
-     * Make a custom layer resolvable by id when opening envelopes. Required on
-     * both the sealing and the opening side. Re-registering an id under a
-     * different wire name is refused.
+     * Makes a custom layer resolvable by id when opening envelopes. Call it on
+     * both the sealing and the opening side; registering the same id under
+     * another wire name is refused.
+     *
+     * @param layer the custom layer, with an id from 128 to 255
+     * @throws IllegalArgumentException when the id is reserved
+     * @throws IllegalStateException    when the id is already registered under another wire name
      */
     static void register(ProtectionLayer layer) {
-        Builtin.requireValidId(layer, layer.id(), "layer");
-        ProtectionLayer existing = Registry.LAYERS.get(layer.id());
-        if (existing != null && !existing.wireName().equals(layer.wireName())) {
-            throw new IllegalStateException("cipherbird: layer id " + layer.id()
-                    + " is already registered as '" + existing.wireName() + "'");
-        }
-        Registry.LAYERS.put(layer.id(), layer);
-    }
-
-    static ProtectionLayer fromId(int id) {
-        ProtectionLayer l = Registry.LAYERS.get(id);
-        if (l == null) {
-            throw new IllegalArgumentException("cipherbird: unknown protection layer id " + id
-                    + "; ProtectionLayer.register() it before opening");
-        }
-        return l;
-    }
-
-    /** Holder so the interface's constant initialisation and the registry do not race. */
-    final class Registry {
-        static final Map<Integer, ProtectionLayer> LAYERS = new ConcurrentHashMap<>();
-        static {
-            for (ProtectionLayer l : new ProtectionLayer[]{XCHACHA20_POLY1305, AES256_GCM, COMMITTING, MOLECULAR}) {
-                LAYERS.put(l.id(), l);
-            }
-        }
-        private Registry() {}
-    }
-
-    /** Base of the four library layers; carries the package-private {@link Builtin} marker. */
-    abstract class BuiltinLayer implements ProtectionLayer, Builtin {
-        private final int id;
-        private final String wireName;
-        BuiltinLayer(int id, String wireName) { this.id = id; this.wireName = wireName; }
-        public final int id() { return id; }
-        public final String wireName() { return wireName; }
-        @Override public String toString() { return wireName; }
+        LayerRegistry.register(layer);
     }
 }

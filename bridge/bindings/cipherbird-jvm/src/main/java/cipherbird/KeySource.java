@@ -3,23 +3,33 @@ package cipherbird;
 /**
  * Where a {@link Recipe}'s 32-byte root key comes from.
  *
- * <p>Implement it for a hardware token, a KMS, a keyring unlock; anything that
- * can produce the same 32 bytes again when opening. The recipe refuses any
- * other length. Ids 0-127 are reserved; custom sources must use 128-255.
+ * <p>Implement it for a hardware token, a KMS or a keyring: anything that can
+ * produce the same 32 bytes again when opening. The recipe refuses any other
+ * length. Ids 0 to 127 are reserved; a custom source uses 128 to 255.
  */
 public interface KeySource {
-    /** Identifier recorded in the envelope header. Built-ins use 0-2; custom 128-255. */
+    /**
+     * The identifier recorded in the envelope header.
+     *
+     * @return 0 to 2 for the built-in sources, 128 to 255 for a custom one
+     */
     int id();
 
-    /** Human-readable name, used by {@link Recipe#describe}. */
+    /**
+     * The name {@link Recipe#describe} prints.
+     *
+     * @return a short readable name
+     */
     String label();
 
     /**
-     * Produce the root key.
+     * Produces the root key.
      *
-     * @param salt         fresh per envelope
-     * @param argon2Ops    the recipe's Argon2id cost, for sources that stretch a weak input
+     * @param lib          the engine to call
+     * @param salt         16 random bytes, fresh for each envelope and stored in it
+     * @param argon2Ops    the recipe's Argon2id passes, for sources that stretch a weak input
      * @param argon2Memory the recipe's Argon2id memory in bytes
+     * @return the 32-byte root key
      */
     byte[] deriveRoot(CipherBird lib, byte[] salt, long argon2Ops, long argon2Memory);
 }

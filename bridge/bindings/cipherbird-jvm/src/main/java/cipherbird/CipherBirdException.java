@@ -11,18 +11,32 @@ package cipherbird;
 public final class CipherBirdException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
+    /** The {@link CipherBirdStatus} code of the failure. */
     private final int status;
 
-    /** A failure with the given status and message. */
+    /**
+     * A failure with the given status and message.
+     *
+     * @param status  one of the {@link CipherBirdStatus} codes
+     * @param message the description; non-ASCII characters are replaced by '?'
+     */
     public CipherBirdException(int status, String message) {
         super(describe(status, message));
         this.status = status;
     }
 
-    /** The engine status of the failure, one of the {@link CipherBirdStatus} codes. */
+    /**
+     * The engine status of the failure.
+     *
+     * @return one of the {@link CipherBirdStatus} codes
+     */
     public int status() { return status; }
 
-    /** The status as the C constant's name, such as "CIPHERBIRD_E_VERIFY". */
+    /**
+     * The status as the C constant's name.
+     *
+     * @return a name such as "CIPHERBIRD_E_VERIFY"
+     */
     public String statusName() { return CipherBirdStatus.name(status); }
 
     /** The message in plain ASCII, or the status name when the engine gave none. */

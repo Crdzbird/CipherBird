@@ -2,43 +2,55 @@ package cipherbird;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 
 /**
- * Extracts the platform-appropriate CipherBird native library bundled inside the
- * JAR (under /native/&lt;os&gt;-&lt;arch&gt;/) to a temp file at runtime, so consumers
- * never provide a path. This is the standard "native-in-JAR" pattern.
+ * Finds the engine to load. An explicit path wins: the {@code cipherbird.path}
+ * system property, then the {@code CIPHERBIRD_LIBRARY} environment variable.
+ * Otherwise the engine packed in the jar under
+ * {@code /native/<os>-<arch>/} is copied to a temporary file once per process
+ * and loaded from there.
  */
-public final class NativeLoader {
+final class NativeLoader {
+    private static Path cached;
+
     private NativeLoader() {}
 
-    public static Path extract() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        String arch = System.getProperty("os.arch", "").toLowerCase();
+    /** The engine's path, resolved and extracted on first use and reused after that. */
+    static synchronized Path path() {
+        if (cached == null) cached = resolve();
+        return cached;
+    }
+
+    private static Path resolve() {
+        String override = System.getProperty("cipherbird.path", System.getenv("CIPHERBIRD_LIBRARY"));
+        if (override != null && !override.isEmpty()) return Path.of(override);
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
         String osTag = os.contains("mac") ? "darwin" : os.contains("win") ? "windows" : "linux";
-        String archTag = (arch.contains("aarch64") || arch.contains("arm64")) ? "arm64" : "x64";
+        String archTag = arch.contains("aarch64") || arch.contains("arm64") ? "arm64" : "x64";
         String ext = osTag.equals("darwin") ? "dylib" : osTag.equals("windows") ? "dll" : "so";
         String resource = "/native/" + osTag + "-" + archTag + "/libcipherbird." + ext;
+        return extract(resource, ext, os + "/" + arch);
+    }
 
-        /* Dev override: an explicit path wins (useful for local builds). */
-        String env = System.getenv("CIPHERBIRD_LIBRARY");
-        if (env == null || env.isEmpty()) env = System.getenv("CRYPTOLIB_DYLIB");
-        String override = System.getProperty("cipherbird.path", env);
-        if (override != null && !override.isEmpty()) return Path.of(override);
-
+    private static Path extract(String resource, String ext, String platform) {
         try (InputStream in = NativeLoader.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException("Bundled native library not found on classpath: "
-                        + resource + " (os=" + os + ", arch=" + arch + ")");
+                throw new IllegalStateException("cipherbird: this jar has no engine for " + platform
+                        + " (looked for " + resource + "); set CIPHERBIRD_LIBRARY or the cipherbird.path"
+                        + " system property to the path of a CipherBird engine");
             }
             Path tmp = Files.createTempFile("libcipherbird", "." + ext);
             tmp.toFile().deleteOnExit();
             Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
             return tmp;
         } catch (IOException e) {
-            throw new RuntimeException("Failed to extract bundled native library", e);
+            throw new UncheckedIOException("cipherbird: could not extract the packed engine " + resource, e);
         }
     }
 }

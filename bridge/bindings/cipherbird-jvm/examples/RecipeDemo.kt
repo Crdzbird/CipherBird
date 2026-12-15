@@ -17,6 +17,8 @@ import cipherbird.CipherBird
 import cipherbird.FecScheme
 import cipherbird.CascadeLayer
 import cipherbird.KeySource
+import cipherbird.MlDsaLevel
+import cipherbird.MlKemLevel
 import cipherbird.ProtectionLayer
 import cipherbird.SignatureScheme
 import cipherbird.SecurityProfile
@@ -59,7 +61,7 @@ class MyLayer : ProtectionLayer {
 class BeltAndBraces : CascadeLayer(201, "belt-and-braces",
     listOf(ProtectionLayer.XCHACHA20_POLY1305, ProtectionLayer.AES256_GCM, MyLayer()))
 
-/** A key that comes from somewhere else entirely - a token, a KMS, a keyring. */
+/** A key that comes from somewhere else entirely: a token, a KMS, a keyring. */
 class TokenSource(private val token: ByteArray) : KeySource {
     override fun id() = 210
     override fun label() = "token"
@@ -84,8 +86,7 @@ class Impostor : ProtectionLayer {
 
 fun main() {
     CipherBird().use { lib ->
-        lib.init()
-        println("CipherBird ${lib.version()} - security profiles + recipes (Kotlin)")
+        println("CipherBird ${lib.version()}: security profiles and recipes (Kotlin)")
 
         val dir = Files.createTempDirectory("cl_sec_kt_")
         val secret = "the treaty text nobody may read".toByteArray()
@@ -93,7 +94,7 @@ fun main() {
 
         val max = SecurityProfile.MAXIMUM
         ck("maximum picks the strongest options",
-            max.mlKemLevel() == 2 && max.mlDsaLevel() == 2 && max.slhDsaHash() == 1 && max.kdfPreset() == 1)
+            max.mlKemLevel() == MlKemLevel.ML_KEM_1024 && max.mlDsaLevel() == MlDsaLevel.ML_DSA_87)
         ck("maximum cascade ends key-committing",
             max.cascade().size == 3 && max.cascade()[2] == ProtectionLayer.COMMITTING)
 
@@ -173,7 +174,7 @@ fun main() {
             throwsErr { lib.recipe(SecurityProfile.BALANCED).withKey(key).verifiedBy(sid.publicKey()).open(senv3) })
 
         dir.toFile().deleteRecursively()
-        println("\n$pass passed, $fail failed - recipes ${if (fail == 0) "OK" else "FAILED"}")
+        println("\n$pass passed, $fail failed: recipes ${if (fail == 0) "OK" else "FAILED"}")
         exitProcess(if (fail == 0) 0 else 1)
     }
 }

@@ -37,7 +37,11 @@ public enum EngineFeature {
         this.bit = bit;
     }
 
-    /** The CIPHERBIRD_FEATURE_* bit. */
+    /**
+     * The flag's bit in {@code cipherbird_features()}.
+     *
+     * @return the CIPHERBIRD_FEATURE_* bit
+     */
     public int bit() {
         return bit;
     }

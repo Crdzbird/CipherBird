@@ -4,8 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * A layer that is itself a mixture of layers; the way to compose several
- * encryptions into one custom type. Extend it, or instantiate it directly:
+ * A layer made of several layers: the way to compose several encryptions
+ * into one custom layer. Extend it, or create one directly:
  *
  * <pre>{@code
  * final class BeltAndBraces extends CascadeLayer {
@@ -25,7 +25,14 @@ public class CascadeLayer implements ProtectionLayer {
     private final String wireName;
     private final List<ProtectionLayer> layers;
 
-    /** @param layers innermost first; must not be empty */
+    /**
+     * A cascade under its own identity.
+     *
+     * @param id       the identifier recorded in envelopes, 128 to 255
+     * @param wireName the name used in the key derivation; never change it once envelopes exist
+     * @param layers   the inner layers, innermost first; at least one
+     * @throws IllegalArgumentException when {@code layers} is empty
+     */
     public CascadeLayer(int id, String wireName, List<ProtectionLayer> layers) {
         if (layers.isEmpty()) throw new IllegalArgumentException("cipherbird: CascadeLayer '" + wireName + "' has no layers");
         this.id = id;
@@ -35,7 +42,11 @@ public class CascadeLayer implements ProtectionLayer {
 
     @Override public final int id() { return id; }
     @Override public final String wireName() { return wireName; }
-    /** The inner layers, innermost first. */
+    /**
+     * The inner layers.
+     *
+     * @return the layers, innermost first
+     */
     public final List<ProtectionLayer> layers() { return layers; }
 
     private byte[] subKey(CipherBird lib, byte[] key, int i) {

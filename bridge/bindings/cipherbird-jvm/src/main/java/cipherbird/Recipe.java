@@ -41,7 +41,8 @@ import java.util.List;
  * <p>The envelope is a library-native format, and is identical across every
  * CipherBird binding: an envelope sealed here opens in Dart, Go, Node or Swift.
  *
- * <p>Builder methods return {@code this} so calls chain. Not thread-safe.
+ * <p>Builder methods return {@code this} so calls chain. A recipe is not
+ * thread safe: build one per thread, or finish building before sharing it.
  */
 public final class Recipe {
     private static final byte[] MAGIC = {'C', 'L', 'R', 'C'};
@@ -70,34 +71,61 @@ public final class Recipe {
         this.argonMemory = profile.argon2Memory();
     }
 
-    /* Key source (exactly one) */
-
-    /** Use any {@link KeySource}; a built-in or your own implementation. */
+    /**
+     * Uses any {@link KeySource}: a built-in one or your own.
+     *
+     * @param source where the 32-byte root key comes from
+     * @return this recipe
+     * @throws IllegalArgumentException when a custom source uses a reserved id
+     */
     public Recipe withKeySource(KeySource source) {
         Builtin.requireValidId(source, source.id(), "key source");
         this.source = source;
         return this;
     }
 
-    /** Derive the root key from a passphrase with Argon2id at this profile's cost. */
-    public Recipe withPassphrase(String passphrase) { return withKeySource(new PassphraseKeySource(passphrase)); }
+    /**
+     * Derives the root key from a passphrase with Argon2id at this recipe's
+     * cost (see {@link #argon2Cost}).
+     *
+     * @param passphrase the passphrase
+     * @return this recipe
+     */
+    public Recipe withPassphrase(String passphrase) {
+        return withKeySource(new PassphraseKeySource(passphrase));
+    }
 
     /**
-     * Use a 32-byte key directly; from a KEM shared secret, a keyring unlock, a
-     * hardware token, anywhere. Nothing is stretched; the key must already be
-     * full-entropy.
+     * Uses a 32-byte key directly, from a KEM shared secret, a keyring, a
+     * hardware token or anywhere else. Nothing is stretched, so the key must
+     * already be full-entropy.
+     *
+     * @param key the 32-byte key; it is copied
+     * @return this recipe
+     * @throws IllegalArgumentException when the key is not 32 bytes
      */
-    public Recipe withKey(byte[] key) { return withKeySource(new RawKeySource(key)); }
+    public Recipe withKey(byte[] key) {
+        return withKeySource(new RawKeySource(key));
+    }
 
     /**
-     * Derive the root key deterministically from a media file; "the file is the
-     * key". The same file always yields the same key on any machine.
+     * Derives the root key from a media file: "the file is the key". The same
+     * file always gives the same key, on any machine.
+     *
+     * @param path the file
+     * @return this recipe
      */
-    public Recipe withKeyFile(String path) { return withKeySource(new KeyFileSource(path)); }
+    public Recipe withKeyFile(String path) {
+        return withKeySource(new KeyFileSource(path));
+    }
 
-    /* Layers */
-
-    /** Replace the cascade with exactly these layers, innermost first. */
+    /**
+     * Replaces the cascade with exactly these layers.
+     *
+     * @param layers the layers, innermost first; at least one
+     * @return this recipe
+     * @throws IllegalArgumentException when the list is empty or a custom layer uses a reserved id
+     */
     public Recipe withLayers(List<ProtectionLayer> layers) {
         if (layers.isEmpty()) throw new IllegalArgumentException("cipherbird: a recipe needs at least one layer");
         for (ProtectionLayer l : layers) Builtin.requireValidId(l, l.id(), "layer");
@@ -105,30 +133,53 @@ public final class Recipe {
         return this;
     }
 
-    /** Append one more layer on the outside of the current cascade. */
+    /**
+     * Adds one more layer outside the current cascade.
+     *
+     * @param layer the layer
+     * @return this recipe
+     * @throws IllegalArgumentException when a custom layer uses a reserved id
+     */
     public Recipe addLayer(ProtectionLayer layer) {
         Builtin.requireValidId(layer, layer.id(), "layer");
         this.layers.add(layer);
         return this;
     }
 
-    /** Override the Argon2id cost. Only meaningful with {@link #withPassphrase}. */
+    /**
+     * Overrides the Argon2id cost of {@link #withPassphrase}. The cost is
+     * recorded in the envelope, so opening uses the cost it was sealed with.
+     *
+     * @param ops         the passes, 1 or more
+     * @param memoryBytes the memory in bytes; memory is what makes guessing expensive
+     * @return this recipe
+     */
     public Recipe argon2Cost(long ops, long memoryBytes) {
         this.argonOps = ops;
         this.argonMemory = memoryBytes;
         return this;
     }
 
-    /* Authenticity */
-
-    /** Sign with any {@link SignatureScheme}; a built-in or your own implementation. */
+    /**
+     * Signs with any {@link SignatureScheme}: a built-in one or your own.
+     *
+     * @param scheme the scheme holding the secret key
+     * @return this recipe
+     * @throws IllegalArgumentException when a custom scheme uses a reserved id
+     */
     public Recipe signedWith(SignatureScheme scheme) {
         Builtin.requireValidId(scheme, scheme.id(), "signature scheme");
         this.signer = scheme;
         return this;
     }
 
-    /** Verify with any {@link SignatureScheme}. Required for a custom scheme. */
+    /**
+     * Verifies with any {@link SignatureScheme}. Required for a custom scheme.
+     *
+     * @param scheme the scheme holding the public key
+     * @return this recipe
+     * @throws IllegalArgumentException when a custom scheme uses a reserved id
+     */
     public Recipe verifiedWith(SignatureScheme scheme) {
         Builtin.requireValidId(scheme, scheme.id(), "signature scheme");
         this.verifier = scheme;
@@ -137,9 +188,14 @@ public final class Recipe {
     }
 
     /**
-     * Sign the plaintext before it is encrypted with a built-in scheme, proving
-     * who produced it. The signature travels inside the encryption, so it
-     * reveals nothing about the sender to an observer.
+     * Signs the plaintext with a built-in scheme before it is encrypted,
+     * proving who produced it. The signature travels inside the encryption,
+     * so it reveals nothing about the sender to an observer.
+     *
+     * @param secretKey the signer's secret key for {@code algorithm}
+     * @param algorithm {@link SignatureAlgorithm#ED25519} or {@link SignatureAlgorithm#HYBRID}
+     * @return this recipe
+     * @throws IllegalArgumentException for {@link SignatureAlgorithm#NONE}
      */
     public Recipe signedBy(byte[] secretKey, SignatureAlgorithm algorithm) {
         return switch (algorithm) {
@@ -150,13 +206,14 @@ public final class Recipe {
     }
 
     /**
-     * The public key {@link #open} must verify the embedded signature against.
-     * Works for either built-in scheme; the envelope records which one. A
-     * custom {@link SignatureScheme} must be supplied through {@link #verifiedWith}.
+     * The public key {@link #open} checks the embedded signature against.
+     * Works for either built-in scheme, since the envelope records which one;
+     * a custom scheme is supplied with {@link #verifiedWith}. Required
+     * whenever the envelope is signed: {@link #open} refuses a signed
+     * envelope it cannot check rather than silently accepting it.
      *
-     * <p>Required whenever the envelope is signed: without it there would be a
-     * signature but nobody checking it, so {@link #open} fails rather than
-     * silently accepting.
+     * @param publicKey the signer's public key; it is copied
+     * @return this recipe
      */
     public Recipe verifiedBy(byte[] publicKey) {
         this.verifier = null;
@@ -164,15 +221,25 @@ public final class Recipe {
         return this;
     }
 
-    /** Apply forward error correction to the finished envelope. */
+    /**
+     * Applies forward error correction to the finished envelope.
+     *
+     * @param scheme the code, or {@link FecScheme#NONE}
+     * @return this recipe
+     */
     public Recipe withFec(FecScheme scheme) {
         this.fec = scheme;
         return this;
     }
 
-    /* Seal / open */
-
-    /** Protect {@code plaintext} and return the envelope. */
+    /**
+     * Protects the plaintext.
+     *
+     * @param plaintext the data
+     * @return the envelope
+     * @throws IllegalStateException when no key was set
+     * @throws CipherBirdException   when a layer fails, such as AES-256-GCM on a CPU without AES instructions
+     */
     public byte[] seal(byte[] plaintext) {
         KeySource src = requireSource();
         byte[] salt = new byte[SALT_LEN];
@@ -190,8 +257,13 @@ public final class Recipe {
     }
 
     /**
-     * Recover the plaintext. Throws if the key is wrong, a byte was altered, or a
-     * signature is present but does not verify.
+     * Recovers the plaintext.
+     *
+     * @param envelope an envelope from {@link #seal}, from any CipherBird binding
+     * @return the plaintext
+     * @throws CipherBirdException   VERIFY for a wrong key, a changed byte or a signature that does
+     *                               not verify; FORMAT for bytes that are not an envelope
+     * @throws IllegalStateException when no key was set, or the envelope is signed and no verifier was set
      */
     public byte[] open(byte[] envelope) {
         KeySource src = requireSource();
@@ -220,26 +292,42 @@ public final class Recipe {
             throw new IllegalStateException("cipherbird: envelope was signed with scheme id " + h.signatureId
                     + ", but the verifier is '" + v.label() + "' (id " + v.id() + ")");
         }
-        if (!v.verify(lib, parts[1], parts[0])) throw new CipherBirdException(CipherBirdStatus.VERIFY, "cipherbird: signature verification failed");
+        if (!v.verify(lib, parts[1], parts[0])) {
+            throw new CipherBirdException(CipherBirdStatus.VERIFY, "cipherbird: signature verification failed");
+        }
         return parts[1];
     }
 
     /**
-     * Seal {@code plaintext} and hide the envelope inside {@code coverPath}.
+     * Seals the plaintext and hides the envelope inside a media file. Hiding
+     * is defence in depth, never the confidentiality boundary: the envelope is
+     * already encrypted before it is embedded.
      *
-     * <p>Concealment is defence-in-depth, never the confidentiality boundary ; 
-     * the envelope is already authenticated-encrypted before it is embedded.
+     * @param plaintext  the data
+     * @param coverPath  the carrier, such as a PNG, WAV or PPM file
+     * @param outputPath where to write the carrier with the envelope
+     * @throws CipherBirdException IO for a file that cannot be read or written; LIMIT when the envelope does not fit
      */
     public void sealIntoCarrier(byte[] plaintext, String coverPath, String outputPath) {
         lib.stegoEmbed(coverPath, seal(plaintext), outputPath);
     }
 
-    /** Extract and open an envelope written by {@link #sealIntoCarrier}. */
-    public byte[] openFromCarrier(String stegoPath) { return open(lib.stegoExtract(stegoPath)); }
+    /**
+     * Extracts and opens an envelope written by {@link #sealIntoCarrier}.
+     *
+     * @param stegoPath the carrier with the envelope
+     * @return the plaintext
+     * @throws CipherBirdException as {@link #open} does, and IO for a file that cannot be read
+     */
+    public byte[] openFromCarrier(String stegoPath) {
+        return open(lib.stegoExtract(stegoPath));
+    }
 
     /**
-     * A human-readable summary of what this recipe will do; handy in logs and
-     * code review, where a silently-weak configuration is the thing to catch.
+     * A readable summary of what this recipe does, for logs and code review,
+     * where a silently weak configuration is the thing to catch.
+     *
+     * @return several lines naming the key source, layers, signature, FEC and Argon2id cost
      */
     public String describe() {
         StringBuilder b = new StringBuilder("Recipe(").append(profile.label()).append(")\n");
@@ -258,8 +346,6 @@ public final class Recipe {
         }
         return b.toString();
     }
-
-    /* Internals */
 
     private KeySource requireSource() {
         if (source == null) {
@@ -331,7 +417,7 @@ public final class Recipe {
         int headerLen = 8 + count + SALT_LEN + 8;
         if (env.length < headerLen) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: truncated envelope header");
         List<ProtectionLayer> ls = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) ls.add(ProtectionLayer.fromId(env[8 + i] & 0xFF));
+        for (int i = 0; i < count; i++) ls.add(LayerRegistry.byId(env[8 + i] & 0xFF));
         byte[] salt = Arrays.copyOfRange(env, 8 + count, 8 + count + SALT_LEN);
         ByteBuffer costs = ByteBuffer.wrap(env, 8 + count + SALT_LEN, 8);
         long ops = Integer.toUnsignedLong(costs.getInt());
@@ -340,7 +426,7 @@ public final class Recipe {
     }
 
     private byte[] wrapFec(byte[] envelope) {
-        byte[] encoded = lib.fecEncode(envelope, fec.id());
+        byte[] encoded = lib.fecEncode(envelope, fec);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.writeBytes(FEC_MAGIC);
         out.write(fec.id());
@@ -354,7 +440,7 @@ public final class Recipe {
         for (int i = 0; i < 4; i++) if (data[i] != FEC_MAGIC[i]) return data;
         FecScheme scheme = FecScheme.fromId(data[4] & 0xFF);
         int originalLen = ByteBuffer.wrap(data, 5, 4).getInt();
-        return lib.fecDecode(Arrays.copyOfRange(data, 9, data.length), scheme.id(), originalLen);
+        return lib.fecDecode(Arrays.copyOfRange(data, 9, data.length), scheme, originalLen);
     }
 
     private static byte[] prefixLengthed(byte[] prefix, byte[] rest) {
