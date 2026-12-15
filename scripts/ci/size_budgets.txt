@@ -15,6 +15,8 @@ CipherBird-macos-arm64                        4300000
 CipherBird-core-macos-arm64                   3910000
 libcipherbird-darwin-arm64.dylib              3860000
 libcipherbird-core-darwin-arm64.dylib         3500000
+libcipherbird-darwin-x64.dylib                5680000
+libcipherbird-core-darwin-x64.dylib           5250000
 libcipherbird-android-arm64-v8a.so            4210000
 libcipherbird-core-android-arm64-v8a.so       3600000
 libcipherbird-android-x86_64.so               5610000
