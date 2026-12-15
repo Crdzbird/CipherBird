@@ -1,0 +1,15 @@
+<Project>
+
+  <!-- The tests and the demo run against the repository's attested Apple
+       silicon engine when no engine has been staged under
+       CipherBird/runtimes/ and CIPHERBIRD_LIBRARY is not set. -->
+  <PropertyGroup>
+    <CipherBirdRepoEngine>$(MSBuildThisFileDirectory)../cipherbird_dart/native/darwin-arm64/libcipherbird.dylib</CipherBirdRepoEngine>
+    <CipherBirdStagedEngine>$(MSBuildThisFileDirectory)CipherBird/runtimes/osx-arm64/native/libcipherbird.dylib</CipherBirdStagedEngine>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CipherBirdUseRepoEngine)' == 'true' And Exists('$(CipherBirdRepoEngine)') And !Exists('$(CipherBirdStagedEngine)')">
+    <None Include="$(CipherBirdRepoEngine)" Link="runtimes/osx-arm64/native/libcipherbird.dylib"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+</Project>

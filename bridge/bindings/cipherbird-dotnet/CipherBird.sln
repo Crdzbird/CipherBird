@@ -1,0 +1,34 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CipherBird", "CipherBird\CipherBird.csproj", "{7C149111-3D0E-460F-813E-ABBB7BE88DF7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CipherBird.Tests", "CipherBird.Tests\CipherBird.Tests.csproj", "{68ECB814-8085-43A2-9124-B39B7D562FF9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CipherBird.Demo", "CipherBird.Demo\CipherBird.Demo.csproj", "{F052B5F5-98D8-499F-A739-4783AA0D02D1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7C149111-3D0E-460F-813E-ABBB7BE88DF7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C149111-3D0E-460F-813E-ABBB7BE88DF7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C149111-3D0E-460F-813E-ABBB7BE88DF7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C149111-3D0E-460F-813E-ABBB7BE88DF7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{68ECB814-8085-43A2-9124-B39B7D562FF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{68ECB814-8085-43A2-9124-B39B7D562FF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{68ECB814-8085-43A2-9124-B39B7D562FF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{68ECB814-8085-43A2-9124-B39B7D562FF9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F052B5F5-98D8-499F-A739-4783AA0D02D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F052B5F5-98D8-499F-A739-4783AA0D02D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F052B5F5-98D8-499F-A739-4783AA0D02D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F052B5F5-98D8-499F-A739-4783AA0D02D1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

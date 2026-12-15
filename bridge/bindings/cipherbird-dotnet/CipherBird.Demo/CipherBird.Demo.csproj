@@ -2,11 +2,13 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <CipherBirdUseRepoEngine>true</CipherBirdUseRepoEngine>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CipherBird.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../CipherBird/CipherBird.csproj" />

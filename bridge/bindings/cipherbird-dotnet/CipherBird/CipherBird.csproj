@@ -1,29 +1,53 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>CipherBird</AssemblyName>
     <RootNamespace>CipherBirdNet</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <PackageId>CipherBird</PackageId>
-    <Version>2.0.0</Version>
-    <Authors>Crdzbird</Authors>
-    <Description>CipherBird for .NET: hashing, authenticated encryption, Ed25519, post-quantum and hybrid key agreement and signatures, and composable security recipes over one bundled native engine, through P/Invoke.</Description>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/Crdzbird/CipherBird</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/Crdzbird/CipherBird.git</RepositoryUrl>
-    <PackageTags>cryptography;post-quantum;ml-kem;ml-dsa;xchacha20;aes-gcm;argon2;ed25519</PackageTags>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
 
-  <!-- The engines live under runtimes/<rid>/native/, the layout NuGet resolves
-       per runtime. scripts/release/stage_desktop.sh dotnet fills it. -->
+  <!-- NuGet metadata. The version is the repository's VERSION, kept in step
+       by scripts/release/versions.py. -->
+  <PropertyGroup>
+    <PackageId>CipherBird</PackageId>
+    <Version>2.0.0</Version>
+    <Title>CipherBird</Title>
+    <Authors>Crdzbird</Authors>
+    <Copyright>Copyright (c) 2026 Crdzbird</Copyright>
+    <Description>CipherBird for .NET: SHA-2, BLAKE2b, BLAKE3, HMAC, HKDF, Argon2id, XChaCha20-Poly1305, AES-256-GCM, key-committing AEAD, Ed25519, X25519, P-256 ECDSA (ES256), ML-KEM, ML-DSA, hybrid post-quantum KEM and signatures, BLS12-381 and composable sealed envelopes, from one bundled native engine for Windows, Linux and macOS.</Description>
+    <PackageTags>cryptography;crypto;post-quantum;pqc;ml-kem;ml-dsa;kyber;dilithium;xchacha20;aes-gcm;argon2;blake3;ed25519;x25519;p256;es256;bls;hkdf;hmac</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Crdzbird/CipherBird/tree/main/bridge/bindings/cipherbird-dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Crdzbird/CipherBird.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>See https://github.com/Crdzbird/CipherBird/blob/main/bridge/bindings/cipherbird-dotnet/CipherBird/CHANGELOG.md (also packed as CHANGELOG.md).</PackageReleaseNotes>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <!-- Reproducible builds with Source Link and a symbols package. -->
+  <PropertyGroup>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(Configuration)' == 'Release'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="[8.0.0]" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- The engines live under runtimes/<rid>/native/, the layout NuGet
+       resolves per runtime. scripts/release/stage_desktop.sh dotnet fills it. -->
   <ItemGroup>
     <None Include="runtimes/**/*" Pack="true" PackagePath="runtimes/" CopyToOutputDirectory="PreserveNewest" />
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="CHANGELOG.md" Pack="true" PackagePath="/" />
+    <None Include="../../../../LICENSE" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="../../../../NOTICE" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 
   <!-- Author signing. dotnet pack -c Release -p:CipherBirdSigningCertificate=<file.pfx>

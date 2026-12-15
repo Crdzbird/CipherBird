@@ -1,28 +1,33 @@
 namespace CipherBirdNet;
 
 /// <summary>
-/// An error reported by the native engine or by recipe validation.
-/// <see cref="Status"/> says what kind of failure it is, so callers can
-/// branch on it (for example <see cref="CipherBirdStatus.Verify"/> for a
-/// tampered ciphertext against <see cref="CipherBirdStatus.Argument"/> for a
-/// key of the wrong size) instead of parsing the message.
+/// A failure reported by the engine or by <see cref="Recipe"/> validation.
+/// Branch on <see cref="Status"/> (for example
+/// <see cref="CipherBirdStatus.Verify"/> for a tampered ciphertext against
+/// <see cref="CipherBirdStatus.Argument"/> for a key of the wrong size), not
+/// on the message, which is for people and may change.
 /// </summary>
 public sealed class CipherBirdException : Exception
 {
-    /// <summary>The engine status of the failure.</summary>
+    /// <summary>A failure of kind <see cref="CipherBirdStatus.Failed"/>.</summary>
+    /// <param name="message">What went wrong.</param>
+    public CipherBirdException(string message) : this(CipherBirdStatus.Failed, message) { }
+
+    /// <summary>A failure with the given status.</summary>
+    /// <param name="status">The kind of failure.</param>
+    /// <param name="message">What went wrong; when empty, the status name is used.</param>
+    public CipherBirdException(CipherBirdStatus status, string message)
+        : base(Describe(status, message)) => Status = status;
+
+    /// <summary>The kind of failure: the engine's CIPHERBIRD_E_* status.</summary>
     public CipherBirdStatus Status { get; }
 
     /// <summary>The status as the C constant's name, such as "CIPHERBIRD_E_VERIFY".</summary>
     public string StatusName => NameOf(Status);
 
-    /// <summary>A failure of kind <see cref="CipherBirdStatus.Failed"/> with the given message.</summary>
-    public CipherBirdException(string message) : this(CipherBirdStatus.Failed, message) { }
-
-    /// <summary>A failure with the given status and message.</summary>
-    public CipherBirdException(CipherBirdStatus status, string message)
-        : base(Describe(status, message)) => Status = status;
-
-    /// <summary>The C constant's name for <paramref name="status"/>.</summary>
+    /// <summary>The C constant's name for a status.</summary>
+    /// <param name="status">Any status, known or not.</param>
+    /// <returns>Such as "CIPHERBIRD_E_VERIFY"; "CIPHERBIRD_E_UNKNOWN" for a code this binding does not know.</returns>
     public static string NameOf(CipherBirdStatus status) => status switch
     {
         CipherBirdStatus.Ok => "CIPHERBIRD_OK",
@@ -40,7 +45,6 @@ public sealed class CipherBirdException : Exception
         _ => "CIPHERBIRD_E_UNKNOWN",
     };
 
-    /// <summary>The message in plain ASCII, or the status name when the engine gave none.</summary>
     private static string Describe(CipherBirdStatus status, string message)
     {
         if (string.IsNullOrEmpty(message)) return $"cipherbird: {NameOf(status)}";

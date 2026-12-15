@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CipherBirdNet.Tests</RootNamespace>
+    <CipherBirdUseRepoEngine>true</CipherBirdUseRepoEngine>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="[17.14.1]" />
+    <PackageReference Include="xunit" Version="[2.9.3]" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="[3.1.5]" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../CipherBird/CipherBird.csproj" />
+    <ProjectReference Include="../CipherBird.Demo/CipherBird.Demo.csproj" />
+  </ItemGroup>
+
+  <!-- The README and the demo sources, so a test can check that every C#
+       snippet in the README is code the demo compiles. -->
+  <ItemGroup>
+    <None Include="../CipherBird/README.md" Link="docs/README.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../CipherBird.Demo/**/*.cs" Exclude="../CipherBird.Demo/obj/**;../CipherBird.Demo/bin/**"
+          LinkBase="docs/demo" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
