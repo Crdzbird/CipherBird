@@ -1,17 +1,61 @@
-// CipherBird Swift — ECVRF (RFC 9381) verifiable random function
-// (ECVRF-EDWARDS25519-SHA512-TAI). A public-key PRF: prove(sk, alpha) yields a
-// unique, unpredictable 64-byte output plus an 80-byte proof anyone can verify
-// with the public key. Build the smoke with the Makefile target `swift-ecvrf`.
+/// CipherBird Swift: ECVRF (RFC 9381) verifiable random function
+/// (ECVRF-EDWARDS25519-SHA512-TAI). A public-key PRF: prove(sk, alpha) yields a
+/// unique, unpredictable 64-byte output plus an 80-byte proof anyone can verify
+/// with the public key. Build the smoke with the Makefile target `swift-ecvrf`.
 import Foundation
 
-enum EcvrfError: Error { case failed(String) }
+/// A failed engine call: the CryptoStatus the C ABI returned (one of the
+/// CIPHERBIRD_* constants), its constant name, and the message
+/// cipherbird_last_error() gave right after the call on the same thread.
+struct CipherBirdError: Error, CustomStringConvertible {
+    let status: CryptoStatus
+    let name: String
+    let message: String
 
-private func ecvrfConsume(_ r: CryptoBufferResult) throws -> [UInt8] {
-    if let e = r.error { let m = String(cString: e); cipherbird_str_free(e); throw EcvrfError.failed(m) }
-    var buf = r.buf
-    defer { cipherbird_buffer_free(&buf) }
-    guard let d = buf.data else { return [] }
-    return Array(UnsafeBufferPointer(start: d, count: buf.len))
+    init(_ status: CryptoStatus) {
+        message = String(cString: cipherbird_last_error())
+        name = String(cString: cipherbird_status_name(status))
+        self.status = status
+    }
+
+    var description: String { "\(name): \(message)" }
+}
+
+/// Throws a CipherBirdError unless the status is CIPHERBIRD_OK.
+func checked(_ status: CryptoStatus) throws {
+    if status != CIPHERBIRD_OK { throw CipherBirdError(status) }
+}
+
+/// The result of a check function: true for CIPHERBIRD_OK, false for
+/// CIPHERBIRD_E_VERIFY, and a thrown CipherBirdError for any other status.
+func verified(_ status: CryptoStatus) throws -> Bool {
+    if status == CIPHERBIRD_OK { return true }
+    if status == CIPHERBIRD_E_VERIFY { return false }
+    throw CipherBirdError(status)
+}
+
+/// Runs a call that writes a CryptoBuffer and returns its bytes, freeing the buffer.
+func buffer(_ call: (inout CryptoBuffer) -> CryptoStatus) throws -> [UInt8] {
+    var out = CryptoBuffer()
+    try checked(call(&out))
+    defer { cipherbird_buffer_free(&out) }
+    return Array(UnsafeBufferPointer(start: out.data, count: out.len))
+}
+
+/// Runs a call that writes a CryptoKeyPair and returns (public, secret), freeing the pair.
+func keyPair(_ call: (inout CryptoKeyPair) -> CryptoStatus) throws -> ([UInt8], [UInt8]) {
+    var kp = CryptoKeyPair()
+    try checked(call(&kp))
+    defer { cipherbird_keypair_free(&kp) }
+    return (Array(UnsafeBufferPointer(start: kp.public_key.data, count: kp.public_key.len)),
+            Array(UnsafeBufferPointer(start: kp.secret_key.data, count: kp.secret_key.len)))
+}
+
+/// Runs a call that writes an opaque handle and returns it.
+func handle(_ call: (inout OpaquePointer?) -> CryptoStatus) throws -> OpaquePointer {
+    var out: OpaquePointer? = nil
+    try checked(call(&out))
+    return out!
 }
 
 private func withPtrs<R>(_ datas: [[UInt8]?], _ body: ([(UnsafePointer<UInt8>?, Int)]) throws -> R) rethrows -> R {
@@ -25,44 +69,48 @@ private func withPtrs<R>(_ datas: [[UInt8]?], _ body: ([(UnsafePointer<UInt8>?, 
 
 /// ECVRF (RFC 9381). All operations are stateless.
 enum Ecvrf {
-    static func keygen() -> (publicKey: [UInt8], secretKey: [UInt8]) {
-        var kp = cipherbird_ecvrf_keygen()
-        let pub = kp.public_key.data != nil ? Array(UnsafeBufferPointer(start: kp.public_key.data, count: kp.public_key.len)) : []
-        let sec = kp.secret_key.data != nil ? Array(UnsafeBufferPointer(start: kp.secret_key.data, count: kp.secret_key.len)) : []
-        cipherbird_keypair_free(&kp)
-        return (pub, sec)
+    static func keygen() throws -> (publicKey: [UInt8], secretKey: [UInt8]) {
+        try keyPair { cipherbird_ecvrf_keygen(&$0) }
     }
     static func publicKey(_ sk: [UInt8]) throws -> [UInt8] {
-        try withPtrs([sk]) { p in try ecvrfConsume(cipherbird_ecvrf_public_key(p[0].0, p[0].1)) }
+        try withPtrs([sk]) { p in try buffer { cipherbird_ecvrf_public_key(p[0].0, p[0].1, &$0) } }
     }
     static func prove(_ sk: [UInt8], _ alpha: [UInt8]) throws -> [UInt8] {
-        try withPtrs([sk, alpha]) { p in try ecvrfConsume(cipherbird_ecvrf_prove(p[0].0, p[0].1, p[1].0, p[1].1)) }
+        try withPtrs([sk, alpha]) { p in try buffer { cipherbird_ecvrf_prove(p[0].0, p[0].1, p[1].0, p[1].1, &$0) } }
     }
     static func proofToHash(_ pi: [UInt8]) throws -> [UInt8] {
-        try withPtrs([pi]) { p in try ecvrfConsume(cipherbird_ecvrf_proof_to_hash(p[0].0, p[0].1)) }
+        try withPtrs([pi]) { p in try buffer { cipherbird_ecvrf_proof_to_hash(p[0].0, p[0].1, &$0) } }
     }
     /// Returns the 64-byte beta on success; throws if the proof is invalid.
     static func verify(_ pk: [UInt8], _ alpha: [UInt8], _ pi: [UInt8]) throws -> [UInt8] {
         try withPtrs([pk, alpha, pi]) { p in
-            try ecvrfConsume(cipherbird_ecvrf_verify(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1))
+            try buffer { cipherbird_ecvrf_verify(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1, &$0) }
         }
     }
 }
 
-// ── smoke (compiled/run by `make swift-ecvrf`) ───────────────────────────────
 func hexToBytes(_ s: String) -> [UInt8] {
     var out = [UInt8](); var i = s.startIndex
     while i < s.endIndex { let j = s.index(i, offsetBy: 2); out.append(UInt8(s[i..<j], radix: 16)!); i = j }
     return out
 }
 
-guard cipherbird_init() == 0 else { fatalError("init failed") }
-print("CipherBird \(String(cString: cipherbird_version())) — ECVRF (RFC 9381) (Swift)")
+do { try checked(cipherbird_init()) } catch {
+    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    exit(1)
+}
+print("CipherBird \(String(cString: cipherbird_version())) - ECVRF (RFC 9381) (Swift)")
 var pass = 0, fail = 0
-func ck(_ n: String, _ ok: Bool) { print("  \(ok ? "✓" : "✗") \(n)"); ok ? (pass += 1) : (fail += 1) }
+func ck(_ n: String, _ ok: Bool) { print("  \(ok ? "ok  " : "FAIL") \(n)"); ok ? (pass += 1) : (fail += 1) }
+
+/// The status a throwing step failed with, or CIPHERBIRD_OK if it did not throw.
+func failure(_ body: () throws -> Void) -> CryptoStatus {
+    do { try body() } catch let e as CipherBirdError { return e.status } catch { return CIPHERBIRD_E_INTERNAL }
+    return CIPHERBIRD_OK
+}
+
 
 do {
-    // RFC 9381 Appendix B.3, Example 18 (alpha = "af82")
     let sk = hexToBytes("c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7")
     let pk = hexToBytes("fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025")
     let alpha = hexToBytes("af82")
@@ -75,19 +123,19 @@ do {
     ck("KAT proof_to_hash", try Ecvrf.proofToHash(pi) == BETA)
     ck("KAT verify", try Ecvrf.verify(pk, alpha, pi) == BETA)
 
-    var bad = pi; bad[70] ^= 1
-    var rejected = false
-    do { _ = try Ecvrf.verify(pk, alpha, bad) } catch { rejected = true }
-    ck("tampered proof rejected", rejected)
+    var bad = pi
+    bad[70] ^= 1
+    let tampered = failure { _ = try Ecvrf.verify(pk, alpha, bad) }
+    ck("tampered proof rejected with E_VERIFY", tampered == CIPHERBIRD_E_VERIFY)
+    let shortKey = failure { _ = try Ecvrf.prove([1, 2, 3], alpha) }
+    ck("short secret key is E_ARGUMENT", shortKey == CIPHERBIRD_E_ARGUMENT)
 
-    // e2e fresh key
-    let kp = Ecvrf.keygen()
+    let kp = try Ecvrf.keygen()
     let m = Array("randomness beacon".utf8)
     let p2 = try Ecvrf.prove(kp.secretKey, m)
     ck("e2e verify", try Ecvrf.verify(kp.publicKey, m, p2).count == 64)
-    // deterministic
     ck("deterministic", try Ecvrf.prove(kp.secretKey, m) == p2)
-} catch { fail += 1; print("  ✗ threw: \(error)") }
+} catch { fail += 1; print("  FAIL threw: \(error)") }
 
-print("\n\(pass) passed, \(fail) failed — ECVRF \(fail == 0 ? "OK" : "FAILED")")
+print("\n\(pass) passed, \(fail) failed - ECVRF \(fail == 0 ? "OK" : "FAILED")")
 exit(fail == 0 ? 0 : 1)

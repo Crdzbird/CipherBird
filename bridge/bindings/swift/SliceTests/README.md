@@ -38,3 +38,18 @@ the reference the FLAC test compares the decoded carrier against.
 `tests/vectors/zstd/vectors.json`, written by the same generator
 (`tests/vectors/zstd/generate.py`) because a test bundle that runs on a watch
 needs the file itself; the C++ suite fails if the two ever differ.
+
+## Errors (C ABI v4)
+
+Every fallible C function returns a `CryptoStatus` (`CIPHERBIRD_OK` or one of
+the `CIPHERBIRD_E_*` constants, which Swift imports as `Int32` values) and
+writes its result through an out-parameter. The message of a failure comes
+from `cipherbird_last_error()`, read on the same thread right after the call.
+The Swift code in this folder turns a nonzero status into an error that
+carries it: `EngineError` in these tests, `CipherBirdError` in the demo app
+(`Sources/CipherBirdDemo/CipherBirdBridge.swift`) and in each command-line
+tool under `cli/`. Each has `status` (the `CryptoStatus`), `name` (such as
+`CIPHERBIRD_E_VERIFY`) and `message`; the demo app's error also has `kind`,
+a `CipherBirdStatus` enum case. Branch on `status`, not on the message.
+Check functions (`*_verify`, `secure_equal`) answer `CIPHERBIRD_OK` when the
+check holds and `CIPHERBIRD_E_VERIFY` when it does not.

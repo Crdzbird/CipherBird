@@ -1,22 +1,22 @@
-// CipherBird Swift — security profiles and composable recipes.
-//
-// SecurityProfile sets every algorithm parameter consistently, so "use the
-// strongest thing available" is one word rather than a dozen constants.
-//
-// Recipe stacks the library's protections in combination: derive a key, cascade
-// several AEADs, sign, add error correction, hide the result in a carrier.
-//
-// Composition only — every step is an existing, vetted operation. What the
-// recipe adds is the plumbing that is easy to get wrong by hand: every layer is
-// keyed by HKDF under a distinct info string so no key is ever reused, the
-// header describing the recipe is authenticated as AAD by every layer, the order
-// (sign → encrypt → correct → conceal) is fixed rather than caller-selectable,
-// and everything fails closed.
-//
-// The envelope is a library-native format, and is identical across every
-// CipherBird binding: an envelope sealed here opens in Dart, Go or Node.
-//
-// Build/run the smoke with the Makefile target `swift-security`.
+/// CipherBird Swift: security profiles and composable recipes, on the C ABI v4.
+///
+/// SecurityProfile sets every algorithm parameter consistently, so "use the
+/// strongest thing available" is one word rather than a dozen constants.
+///
+/// Recipe stacks the library's protections in combination: derive a key,
+/// cascade several AEADs, sign, add error correction, hide the result in a
+/// carrier. Composition only: every step is an existing, vetted operation.
+/// What the recipe adds is the plumbing that is easy to get wrong by hand:
+/// every layer is keyed by HKDF under a distinct info string so no key is ever
+/// reused, the header describing the recipe is authenticated as AAD by every
+/// layer, the order (sign, encrypt, correct, conceal) is fixed rather than
+/// caller-selectable, and everything fails closed.
+///
+/// The envelope is a library-native format, identical across every CipherBird
+/// binding: an envelope sealed here opens in Dart, Go or Node. An engine
+/// failure surfaces as a CipherBirdError carrying the CryptoStatus.
+///
+/// Build and run the smoke with the Makefile target `swift-security`.
 import Foundation
 
 enum RecipeError: Error, CustomStringConvertible {
@@ -24,21 +24,58 @@ enum RecipeError: Error, CustomStringConvertible {
     var description: String { if case .failed(let m) = self { return m }; return "recipe error" }
 }
 
-private func rcConsume(_ r: CryptoBufferResult) throws -> [UInt8] {
-    if let e = r.error { let m = String(cString: e); cipherbird_str_free(e); throw RecipeError.failed(m) }
-    var buf = r.buf
-    defer { cipherbird_buffer_free(&buf) }
-    guard let d = buf.data else { return [] }
-    return Array(UnsafeBufferPointer(start: d, count: buf.len))
+/// A failed engine call: the CryptoStatus the C ABI returned (one of the
+/// CIPHERBIRD_* constants), its constant name, and the message
+/// cipherbird_last_error() gave right after the call on the same thread.
+struct CipherBirdError: Error, CustomStringConvertible {
+    let status: CryptoStatus
+    let name: String
+    let message: String
+
+    init(_ status: CryptoStatus) {
+        message = String(cString: cipherbird_last_error())
+        name = String(cString: cipherbird_status_name(status))
+        self.status = status
+    }
+
+    var description: String { "\(name): \(message)" }
 }
 
-private func rcCheck(_ r: CryptoResult, _ what: String) throws {
-    if r.ok != 1 {
-        let m = r.error.map { String(cString: $0) } ?? what
-        if let e = r.error { cipherbird_str_free(e) }
-        throw RecipeError.failed(m)
-    }
-    if let e = r.error { cipherbird_str_free(e) }
+/// Throws a CipherBirdError unless the status is CIPHERBIRD_OK.
+func checked(_ status: CryptoStatus) throws {
+    if status != CIPHERBIRD_OK { throw CipherBirdError(status) }
+}
+
+/// The result of a check function: true for CIPHERBIRD_OK, false for
+/// CIPHERBIRD_E_VERIFY, and a thrown CipherBirdError for any other status.
+func verified(_ status: CryptoStatus) throws -> Bool {
+    if status == CIPHERBIRD_OK { return true }
+    if status == CIPHERBIRD_E_VERIFY { return false }
+    throw CipherBirdError(status)
+}
+
+/// Runs a call that writes a CryptoBuffer and returns its bytes, freeing the buffer.
+func buffer(_ call: (inout CryptoBuffer) -> CryptoStatus) throws -> [UInt8] {
+    var out = CryptoBuffer()
+    try checked(call(&out))
+    defer { cipherbird_buffer_free(&out) }
+    return Array(UnsafeBufferPointer(start: out.data, count: out.len))
+}
+
+/// Runs a call that writes a CryptoKeyPair and returns (public, secret), freeing the pair.
+func keyPair(_ call: (inout CryptoKeyPair) -> CryptoStatus) throws -> ([UInt8], [UInt8]) {
+    var kp = CryptoKeyPair()
+    try checked(call(&kp))
+    defer { cipherbird_keypair_free(&kp) }
+    return (Array(UnsafeBufferPointer(start: kp.public_key.data, count: kp.public_key.len)),
+            Array(UnsafeBufferPointer(start: kp.secret_key.data, count: kp.secret_key.len)))
+}
+
+/// Runs a call that writes an opaque handle and returns it.
+func handle(_ call: (inout OpaquePointer?) -> CryptoStatus) throws -> OpaquePointer {
+    var out: OpaquePointer? = nil
+    try checked(call(&out))
+    return out!
 }
 
 /// Call `body` with pointers for each buffer (nil for empty).
@@ -50,8 +87,6 @@ private func withBufs<R>(_ datas: [[UInt8]?], _ body: ([(UnsafePointer<UInt8>?, 
     }
     return try rec(0, [])
 }
-
-// ── Profiles ─────────────────────────────────────────────────────────────────
 
 /// A coherent set of algorithm parameters, from ordinary to maximal. Every field
 /// moves together, so a maximal KEM cannot be paired with an interactive KDF.
@@ -97,28 +132,6 @@ enum SecurityProfile: String {
     }
 }
 
-// ── Extension points ─────────────────────────────────────────────────────────
-//
-// Three protocols can be adopted and plugged into a `Recipe`:
-//   ProtectionLayer  — one authenticated-encryption layer in the cascade.
-//   KeySource        — where the 32-byte root key comes from.
-//   SignatureScheme  — how the plaintext is signed and verified.
-// The library's own implementations adopt the same protocols, so a custom one
-// is a first-class citizen. To compose several ciphers into ONE layer, wrap or
-// subclass `CascadeLayer`.
-//
-// What the recipe keeps for itself, whatever you plug in: a layer never chooses
-// its key (it receives a fresh 32-byte key per layer per envelope, HKDF-derived
-// under salt + wireName); a layer cannot opt out of the AAD; the order is fixed
-// (sign → encrypt → correct → conceal); a KeySource must return exactly 32
-// bytes; ids 0–127 are reserved — custom parts must use 128–255, enforced so a
-// custom part can never shadow a built-in.
-//
-// Cross-language: built-in ids open in every CipherBird binding. A custom part
-// opens only where the same id + wireName + algorithm is registered — and since
-// wireName feeds the key derivation, a mismatched implementation fails the AEAD
-// tag rather than yielding garbage.
-
 /// File-private marker: only types in this file can adopt it, so a custom
 /// part cannot claim a reserved id by pretending to be built in.
 fileprivate protocol CipherBirdBuiltin {}
@@ -128,18 +141,18 @@ private let customIdRange: ClosedRange<UInt8> = 128...255
 private func requireValidId(_ part: Any, _ id: UInt8, _ what: String) throws {
     if part is CipherBirdBuiltin { return }
     guard customIdRange.contains(id) else {
-        throw RecipeError.failed("cipherbird: custom \(what) ids must be in 128..255 (0–127 are reserved), got \(id)")
+        throw RecipeError.failed("cipherbird: custom \(what) ids must be in 128..255 (0 to 127 are reserved), got \(id)")
     }
 }
 
 /// One authenticated-encryption layer in a `Recipe` cascade.
 ///
 /// Adopt it to add your own layer, then `Recipe.register(layer:)` it (on the
-/// opening side too — the envelope stores only the id). Contract: `seal` must be
+/// opening side too: the envelope stores only the id). Contract: `seal` must be
 /// authenticated encryption that binds `aad`, and `open` must throw on any
-/// modification. The key is fresh per layer per envelope — never reuse it.
+/// modification. The key is fresh per layer per envelope; never reuse it.
 protocol ProtectionLayer {
-    /// Recorded in the envelope header. Built-ins use 1–4; custom 128–255.
+    /// Recorded in the envelope header. Built-ins use 1 to 4; custom 128 to 255.
     var id: UInt8 { get }
     /// Feeds this layer's HKDF info string. Part of the wire format.
     var wireName: String { get }
@@ -148,25 +161,26 @@ protocol ProtectionLayer {
 }
 
 private func aead(_ data: [UInt8], _ key: [UInt8], _ aad: [UInt8],
-                  _ f: (UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?, Int) -> CryptoBufferResult) throws -> [UInt8] {
-    try withBufs([data, key, aad]) { p in try rcConsume(f(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1)) }
+                  _ f: (UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?, Int,
+                        UnsafeMutablePointer<CryptoBuffer>?) -> CryptoStatus) throws -> [UInt8] {
+    try withBufs([data, key, aad]) { p in try buffer { f(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1, &$0) } }
 }
 
-/// XChaCha20-Poly1305 — large nonce, no timing-sensitive tables.
+/// XChaCha20-Poly1305: large nonce, no timing-sensitive tables.
 struct XChaCha20Layer: ProtectionLayer, CipherBirdBuiltin {
     var id: UInt8 { 1 }
     var wireName: String { "xchacha20Poly1305" }
     func seal(key: [UInt8], aad: [UInt8], plaintext: [UInt8]) throws -> [UInt8] { try aead(plaintext, key, aad, cipherbird_xchacha20_encrypt) }
     func open(key: [UInt8], aad: [UInt8], ciphertext: [UInt8]) throws -> [UInt8] { try aead(ciphertext, key, aad, cipherbird_xchacha20_decrypt) }
 }
-/// AES-256-GCM — a different cipher family from ChaCha.
+/// AES-256-GCM: a different cipher family from ChaCha.
 struct Aes256GcmLayer: ProtectionLayer, CipherBirdBuiltin {
     var id: UInt8 { 2 }
     var wireName: String { "aes256Gcm" }
     func seal(key: [UInt8], aad: [UInt8], plaintext: [UInt8]) throws -> [UInt8] { try aead(plaintext, key, aad, cipherbird_aes256gcm_encrypt) }
     func open(key: [UInt8], aad: [UInt8], ciphertext: [UInt8]) throws -> [UInt8] { try aead(ciphertext, key, aad, cipherbird_aes256gcm_decrypt) }
 }
-/// Key-committing AEAD (UtC) — binds the ciphertext to exactly one key.
+/// Key-committing AEAD (UtC): binds the ciphertext to exactly one key.
 struct CommittingLayer: ProtectionLayer, CipherBirdBuiltin {
     var id: UInt8 { 3 }
     var wireName: String { "committing" }
@@ -181,13 +195,13 @@ struct MolecularLayer: ProtectionLayer, CipherBirdBuiltin {
     func open(key: [UInt8], aad: [UInt8], ciphertext: [UInt8]) throws -> [UInt8] { try aead(ciphertext, key, aad, cipherbird_molecular_open_with_key) }
 }
 
-// Dot-shorthand for the built-ins: `.withLayers([.xchacha20Poly1305, .committing])`.
+/// Dot-shorthand for the built-ins: `.withLayers([.xchacha20Poly1305, .committing])`.
 extension ProtectionLayer where Self == XChaCha20Layer { static var xchacha20Poly1305: XChaCha20Layer { XChaCha20Layer() } }
 extension ProtectionLayer where Self == Aes256GcmLayer { static var aes256Gcm: Aes256GcmLayer { Aes256GcmLayer() } }
 extension ProtectionLayer where Self == CommittingLayer { static var committing: CommittingLayer { CommittingLayer() } }
 extension ProtectionLayer where Self == MolecularLayer { static var molecular: MolecularLayer { MolecularLayer() } }
 
-/// A layer that is itself a mixture of layers — the way to compose several
+/// A layer that is itself a mixture of layers, the way to compose several
 /// encryptions into one custom type. Subclass it, or instantiate it directly:
 ///
 ///     final class BeltAndBraces: CascadeLayer {
@@ -210,7 +224,7 @@ class CascadeLayer: ProtectionLayer {
 
     private func subKey(_ key: [UInt8], _ i: Int) throws -> [UInt8] {
         let info = Array("\(wireName)/\(i)/\(layers[i].wireName)".utf8)
-        return try withBufs([key, info]) { p in try rcConsume(cipherbird_hkdf_derive(p[0].0, p[0].1, nil, 0, p[1].0, p[1].1, 32)) }
+        return try withBufs([key, info]) { p in try buffer { cipherbird_hkdf_derive(p[0].0, p[0].1, nil, 0, p[1].0, p[1].1, 32, &$0) } }
     }
     func seal(key: [UInt8], aad: [UInt8], plaintext: [UInt8]) throws -> [UInt8] {
         var body = plaintext
@@ -225,10 +239,10 @@ class CascadeLayer: ProtectionLayer {
 }
 
 /// Where a `Recipe`'s 32-byte root key comes from. Adopt it for a hardware
-/// token, a KMS, a keyring unlock — anything that can produce the same 32 bytes
+/// token, a KMS, a keyring unlock, anything that can produce the same 32 bytes
 /// again when opening. The recipe refuses any other length.
 protocol KeySource {
-    /// Recorded in the envelope header. Built-ins use 0–2; custom 128–255.
+    /// Recorded in the envelope header. Built-ins use 0 to 2; custom 128 to 255.
     var id: UInt8 { get }
     var label: String { get }
     /// `salt` is fresh per envelope; ops/memory are the recipe's Argon2id cost.
@@ -254,7 +268,7 @@ struct PassphraseKeySource: KeySource, CipherBirdBuiltin {
     var label: String { "passphrase" }
     func deriveRoot(salt: [UInt8], argon2Ops: UInt64, argon2Memory: Int) throws -> [UInt8] {
         try salt.withUnsafeBufferPointer { s in
-            try rcConsume(cipherbird_argon2id_derive(passphrase, s.baseAddress, salt.count, 32, argon2Ops, argon2Memory))
+            try buffer { cipherbird_argon2id_derive(passphrase, s.baseAddress, salt.count, 32, argon2Ops, argon2Memory, &$0) }
         }
     }
 }
@@ -267,12 +281,9 @@ struct KeyFileSource: KeySource, CipherBirdBuiltin {
     var id: UInt8 { 2 }
     var label: String { "keyFile" }
     func deriveRoot(salt: [UInt8], argon2Ops: UInt64, argon2Memory: Int) throws -> [UInt8] {
-        var err: UnsafeMutablePointer<CChar>?
-        let h = cipherbird_entropy_from_file_deterministic(path, &err)
-        if let e = err { let m = String(cString: e); cipherbird_str_free(e); throw RecipeError.failed(m) }
-        guard let handle = h else { throw RecipeError.failed("cipherbird: entropy handle allocation failed") }
-        defer { cipherbird_entropy_free(handle) }
-        return try rcConsume(cipherbird_entropy_symmetric_key(handle))
+        let h = try handle { cipherbird_entropy_from_file_deterministic(path, &$0) }
+        defer { cipherbird_entropy_free(h) }
+        return try buffer { cipherbird_entropy_symmetric_key(h, &$0) }
     }
 }
 
@@ -280,7 +291,7 @@ struct KeyFileSource: KeySource, CipherBirdBuiltin {
 /// algorithm; a scheme holding only a public key should throw from `sign`.
 /// The signature is applied before encryption, so it stays confidential.
 protocol SignatureScheme {
-    /// Recorded in the envelope header. Built-ins use 1–2; custom 128–255.
+    /// Recorded in the envelope header. Built-ins use 1 to 2; custom 128 to 255.
     var id: UInt8 { get }
     var label: String { get }
     func sign(_ message: [UInt8]) throws -> [UInt8]
@@ -295,11 +306,11 @@ struct Ed25519Signature: SignatureScheme, CipherBirdBuiltin {
     var label: String { "ed25519" }
     func sign(_ m: [UInt8]) throws -> [UInt8] {
         guard !secretKey.isEmpty else { throw RecipeError.failed("cipherbird: Ed25519Signature has no secret key") }
-        return try withBufs([m, secretKey]) { p in try rcConsume(cipherbird_ed25519_sign(p[0].0, p[0].1, p[1].0, p[1].1)) }
+        return try withBufs([m, secretKey]) { p in try buffer { cipherbird_ed25519_sign(p[0].0, p[0].1, p[1].0, p[1].1, &$0) } }
     }
     func verify(_ m: [UInt8], signature: [UInt8]) -> Bool {
         !publicKey.isEmpty && withBufs([m, signature, publicKey]) { p in
-            cipherbird_ed25519_verify(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1) == 1
+            (try? verified(cipherbird_ed25519_verify(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1))) == true
         }
     }
 }
@@ -311,11 +322,11 @@ struct HybridSignature: SignatureScheme, CipherBirdBuiltin {
     var label: String { "hybrid" }
     func sign(_ m: [UInt8]) throws -> [UInt8] {
         guard !secretKey.isEmpty else { throw RecipeError.failed("cipherbird: HybridSignature has no secret key") }
-        return try withBufs([m, secretKey]) { p in try rcConsume(cipherbird_hybrid_sig_sign(p[0].0, p[0].1, p[1].0, p[1].1)) }
+        return try withBufs([m, secretKey]) { p in try buffer { cipherbird_hybrid_sig_sign(p[0].0, p[0].1, p[1].0, p[1].1, &$0) } }
     }
     func verify(_ m: [UInt8], signature: [UInt8]) -> Bool {
         !publicKey.isEmpty && withBufs([m, signature, publicKey]) { p in
-            cipherbird_hybrid_sig_verify(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1) == 1
+            (try? verified(cipherbird_hybrid_sig_verify(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1))) == true
         }
     }
 }
@@ -335,12 +346,24 @@ enum RecipeFec: Int32 {
     case none = 0, repetition3 = 1, repetition5 = 2, hamming74 = 3
 }
 
-// ── Recipe ───────────────────────────────────────────────────────────────────
-
 /// A composable protection pipeline. Describe what you want once, then `seal`
 /// and `open` with the same recipe; the envelope carries its own descriptor.
-/// Every part is replaceable with your own — see `ProtectionLayer`,
-/// `KeySource` and `SignatureScheme`.
+/// Every part is replaceable with your own: see `ProtectionLayer`,
+/// `KeySource` and `SignatureScheme`. The library's own implementations adopt
+/// the same protocols, so a custom one is a first-class citizen; to compose
+/// several ciphers into one layer, wrap or subclass `CascadeLayer`.
+///
+/// What the recipe keeps for itself, whatever you plug in: a layer never
+/// chooses its key (it receives a fresh 32-byte key per layer per envelope,
+/// HKDF-derived under salt and wireName); a layer cannot opt out of the AAD;
+/// the order is fixed (sign, encrypt, correct, conceal); a KeySource must
+/// return exactly 32 bytes; ids 0 to 127 are reserved, so custom parts use 128
+/// to 255 and can never shadow a built-in.
+///
+/// Cross-language: built-in ids open in every CipherBird binding. A custom part
+/// opens only where the same id, wireName and algorithm are registered, and
+/// since wireName feeds the key derivation, a mismatched implementation fails
+/// the AEAD tag rather than yielding garbage.
 final class Recipe {
     private static let magic: [UInt8] = Array("CLRC".utf8)
     private static let fecMagic: [UInt8] = Array("CLFC".utf8)
@@ -364,7 +387,7 @@ final class Recipe {
 
     private static func resolveLayer(_ id: UInt8) throws -> any ProtectionLayer {
         guard let l = layerRegistry[id] else {
-            throw RecipeError.failed("cipherbird: unknown protection layer id \(id) — Recipe.register(layer:) it before opening")
+            throw RecipeError.failed("cipherbird: unknown protection layer id \(id); Recipe.register(layer:) it before opening")
         }
         return l
     }
@@ -390,7 +413,7 @@ final class Recipe {
     /// A recipe using the strongest option at every choice.
     static func maximumSecurity() -> Recipe { Recipe(.maximum) }
 
-    /// Use any `KeySource` — a built-in or your own.
+    /// Use any `KeySource`, a built-in or your own.
     @discardableResult func withKeySource(_ s: any KeySource) throws -> Recipe {
         try requireValidId(s, s.id, "key source"); source = s; return self
     }
@@ -401,7 +424,7 @@ final class Recipe {
     /// Use a 32-byte full-entropy key directly (KEM secret, keyring unlock, token).
     @discardableResult func withKey(_ key: [UInt8]) throws -> Recipe { source = try RawKeySource(key); return self }
 
-    /// Derive the root key deterministically from a media file — "the file is the key".
+    /// Derive the root key deterministically from a media file: "the file is the key".
     @discardableResult func withKeyFile(_ path: String) -> Recipe { source = KeyFileSource(path); return self }
 
     /// Replace the cascade with exactly these layers, innermost first.
@@ -423,7 +446,7 @@ final class Recipe {
         return self
     }
 
-    /// Sign with any `SignatureScheme` — a built-in or your own.
+    /// Sign with any `SignatureScheme`, a built-in or your own.
     @discardableResult func signedWith(_ s: any SignatureScheme) throws -> Recipe {
         try requireValidId(s, s.id, "signature scheme"); signer = s; return self
     }
@@ -443,18 +466,18 @@ final class Recipe {
     }
 
     /// The public key `open` must verify against. Works for either built-in
-    /// scheme — the envelope records which one. A custom `SignatureScheme`
+    /// scheme: the envelope records which one. A custom `SignatureScheme`
     /// must be supplied through `verifiedWith`.
     @discardableResult func verifiedBy(_ publicKey: [UInt8]) -> Recipe { verifier = nil; verifierKey = publicKey; return self }
 
     /// Apply forward error correction to the finished envelope.
     @discardableResult func withFec(_ scheme: RecipeFec) -> Recipe { fec = scheme; return self }
 
-    /// Human-readable summary — useful in logs and review.
+    /// Human-readable summary, useful in logs and review.
     func describe() -> String {
         var out = "Recipe(\(profile.rawValue))\n"
         out += "  key      : \(source?.label ?? "(unset)")\n"
-        out += "  layers   : \(layers.map(\.wireName).joined(separator: " → "))\n"
+        out += "  layers   : \(layers.map(\.wireName).joined(separator: ", "))\n"
         out += "  signature: \(signer?.label ?? "none")\n"
         out += "  fec      : \(fec.rawValue)\n"
         if source is PassphraseKeySource { out += "  argon2id : ops=\(argonOps), mem=\(argonMem / (1024 * 1024))MiB\n" }
@@ -464,7 +487,7 @@ final class Recipe {
     /// Protect `plaintext` and return the envelope.
     func seal(_ plaintext: [UInt8]) throws -> [UInt8] {
         let src = try requireSource()
-        let salt = try rcConsume(cipherbird_random_bytes(Recipe.saltLen))
+        let salt = try buffer { cipherbird_random_bytes(Recipe.saltLen, &$0) }
         let header = buildHeader(source: src, salt: salt)
         let root = try rootKey(src, salt: salt, ops: argonOps, mem: argonMem)
 
@@ -493,10 +516,10 @@ final class Recipe {
         let (sig, plaintext) = try Recipe.splitLengthed(body)
         guard let v = verifier ?? builtinVerifier(h.signatureId) else {
             if verifierKey != nil {
-                throw RecipeError.failed("cipherbird: envelope was signed with scheme id \(h.signatureId), which is not a built-in — "
+                throw RecipeError.failed("cipherbird: envelope was signed with scheme id \(h.signatureId), which is not a built-in; "
                                        + "supply that SignatureScheme with verifiedWith")
             }
-            throw RecipeError.failed("cipherbird: envelope is signed but no verifier was supplied — "
+            throw RecipeError.failed("cipherbird: envelope is signed but no verifier was supplied; "
                                    + "call verifiedBy/verifiedWith so the signature is actually checked")
         }
         guard v.id == h.signatureId else {
@@ -510,19 +533,17 @@ final class Recipe {
     func sealIntoCarrier(_ plaintext: [UInt8], coverPath: String, outputPath: String) throws {
         let env = try seal(plaintext)
         try env.withUnsafeBufferPointer { p in
-            try rcCheck(cipherbird_stego_embed(coverPath, p.baseAddress, env.count, outputPath), "stego embed failed")
+            try checked(cipherbird_stego_embed(coverPath, p.baseAddress, env.count, outputPath))
         }
     }
 
     /// Extract and open an envelope written by `sealIntoCarrier`.
     func openFromCarrier(_ stegoPath: String) throws -> [UInt8] {
-        try open(try rcConsume(cipherbird_stego_extract(stegoPath)))
+        try open(try buffer { cipherbird_stego_extract(stegoPath, &$0) })
     }
 
-    // ── internals ────────────────────────────────────────────────────────────
-
     private func requireSource() throws -> any KeySource {
-        guard let s = source else { throw RecipeError.failed("cipherbird: no key set — call withKey/withPassphrase/withKeyFile/withKeySource") }
+        guard let s = source else { throw RecipeError.failed("cipherbird: no key set; call withKey/withPassphrase/withKeyFile/withKeySource") }
         return s
     }
 
@@ -547,7 +568,7 @@ final class Recipe {
     private func layerKey(root: [UInt8], salt: [UInt8], index: Int, layer: any ProtectionLayer) throws -> [UInt8] {
         let info = Array("cryptolib/recipe/v1/layer\(index)/\(layer.wireName)".utf8)
         return try withBufs([root, salt, info]) { p in
-            try rcConsume(cipherbird_hkdf_derive(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1, 32))
+            try buffer { cipherbird_hkdf_derive(p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1, 32, &$0) }
         }
     }
 
@@ -598,7 +619,7 @@ final class Recipe {
 
     private func wrapFec(_ envelope: [UInt8]) throws -> [UInt8] {
         let encoded = try envelope.withUnsafeBufferPointer { p in
-            try rcConsume(cipherbird_fec_encode(p.baseAddress, envelope.count, fec.rawValue))
+            try buffer { cipherbird_fec_encode(p.baseAddress, envelope.count, fec.rawValue, &$0) }
         }
         return Recipe.fecMagic + [UInt8(fec.rawValue)] + Recipe.be32(UInt32(envelope.count)) + encoded
     }
@@ -609,7 +630,7 @@ final class Recipe {
         let originalLen = Int(Recipe.readBe32(Array(data[5..<9]), 0))
         let rest = Array(data[9...])
         return try rest.withUnsafeBufferPointer { p in
-            try rcConsume(cipherbird_fec_decode(p.baseAddress, rest.count, scheme, originalLen))
+            try buffer { cipherbird_fec_decode(p.baseAddress, rest.count, scheme, originalLen, &$0) }
         }
     }
 
@@ -633,8 +654,6 @@ final class Recipe {
     }
 }
 
-// ── smoke (compiled/run by `make swift-security`) ────────────────────────────
-
 func secNoisePpm(_ w: Int, _ h: Int, _ seed: UInt32) -> Data {
     var out = Data("P6\n\(w) \(h)\n255\n".utf8)
     var s = seed == 0 ? 1 : seed
@@ -647,11 +666,12 @@ func secNoisePpm(_ w: Int, _ h: Int, _ seed: UInt32) -> Data {
     return out
 }
 
-guard cipherbird_init() == 0 else { fatalError("init failed") }
-
-// ── Cross-language interop mode ──────────────────────────────────────────────
-// `security seal|open <dir>` writes/reads a fixed set of configurations so the
-// other bindings can prove the envelope format is identical everywhere.
+do {
+    try checked(cipherbird_init())
+} catch {
+    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    exit(1)
+}
 
 func secHex(_ s: String) -> [UInt8] {
     var out = [UInt8](); var i = s.startIndex
@@ -664,6 +684,8 @@ let interopSkHex  = "d463cb8e5a1b8f2e6c4a90f37d215e08b9c6a4713f2085dcae6b19347c5
 let interopPass   = "interop passphrase"
 let interopText   = "cross-language recipe envelope"
 
+/// The fixed configurations `security seal|open <dir>` writes and reads, so the
+/// other bindings can prove the envelope format is identical everywhere.
 func interopConfigs(_ pk: [UInt8], _ sk: [UInt8]) throws -> [(String, Recipe)] {
     let key = secHex(interopKeyHex)
     return [
@@ -679,12 +701,9 @@ let argv = CommandLine.arguments
 if argv.count >= 3, argv[1] == "seal" || argv[1] == "open" {
     let mode = argv[1], dir = argv[2]
     let seed = secHex(interopSkHex)
-    var skp = seed.withUnsafeBufferPointer { cipherbird_ed25519_keygen_from_seed($0.baseAddress, seed.count) }
-    let ipk = Array(UnsafeBufferPointer(start: skp.public_key.data, count: skp.public_key.len))
-    let isk = Array(UnsafeBufferPointer(start: skp.secret_key.data, count: skp.secret_key.len))
-    cipherbird_keypair_free(&skp)
     var interopFailures = 0
     do {
+        let (ipk, isk) = try keyPair { cipherbird_ed25519_keygen_from_seed(seed, seed.count, &$0) }
         for (name, recipe) in try interopConfigs(ipk, isk) {
             let path = "\(dir)/\(name).bin"
             if mode == "seal" {
@@ -706,10 +725,16 @@ if argv.count >= 3, argv[1] == "seal" || argv[1] == "open" {
     exit(interopFailures == 0 ? 0 : 1)
 }
 
-print("CipherBird \(String(cString: cipherbird_version())) — security profiles + recipes (Swift)")
+print("CipherBird \(String(cString: cipherbird_version())): security profiles + recipes (Swift)")
 var pass = 0, fail = 0
-func ck(_ n: String, _ ok: Bool) { print("  \(ok ? "✓" : "✗") \(n)"); ok ? (pass += 1) : (fail += 1) }
+func ck(_ n: String, _ ok: Bool) { print("  \(ok ? "ok  " : "FAIL") \(n)"); ok ? (pass += 1) : (fail += 1) }
 func throwsErr(_ f: () throws -> Void) -> Bool { do { try f(); return false } catch { return true } }
+/// The CryptoStatus a body failed with, CIPHERBIRD_OK if it did not throw, or -1
+/// if it threw something other than a CipherBirdError.
+func failure(_ f: () throws -> Void) -> CryptoStatus {
+    do { try f() } catch let e as CipherBirdError { return e.status } catch { return -1 }
+    return CIPHERBIRD_OK
+}
 
 let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("cl_sec_\(getpid())")
 try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
@@ -718,7 +743,6 @@ defer { try? FileManager.default.removeItem(at: tmp) }
 do {
     let secret = Array("the treaty text nobody may read".utf8)
 
-    // Profiles
     ck("maximum picks the strongest options",
        SecurityProfile.maximum.mlKemLevel == 2 && SecurityProfile.maximum.mlDsaLevel == 2 &&
        SecurityProfile.maximum.slhDsaHash == 1 && SecurityProfile.maximum.sealedTier == 1)
@@ -726,8 +750,7 @@ do {
        SecurityProfile.maximum.cascade.count == 3 && SecurityProfile.maximum.cascade.last?.id == 3)
     ck("profiles are ordered", SecurityProfile.balanced.argon2Memory < SecurityProfile.maximum.argon2Memory)
 
-    // Round-trips
-    let key = try rcConsume(cipherbird_random_bytes(32))
+    let key = try buffer { cipherbird_random_bytes(32, &$0) }
     let r = try Recipe(.high).withKey(key)
     ck("raw key round-trip", try r.open(try r.seal(secret)) == secret)
 
@@ -741,26 +764,19 @@ do {
     ck("key file reproducible across recipe objects",
        try Recipe(.balanced).withKeyFile(keyFile).open(sealedByFile) == secret)
 
-    // Composition
     let mol = try Recipe(.balanced).withKey(key).withLayers([.molecular])
     ck("MolecularVault as one layer", try mol.open(try mol.seal(secret)) == secret)
 
-    var idkp = cipherbird_ed25519_keygen()
-    let pubk = Array(UnsafeBufferPointer(start: idkp.public_key.data, count: idkp.public_key.len))
-    let seck = Array(UnsafeBufferPointer(start: idkp.secret_key.data, count: idkp.secret_key.len))
-    cipherbird_keypair_free(&idkp)
+    let (pubk, seck) = try keyPair { cipherbird_ed25519_keygen(&$0) }
     let signed = try Recipe(.high).withKey(key).signedBy(seck).verifiedBy(pubk)
     let senv = try signed.seal(secret)
     ck("signed round-trip", try signed.open(senv) == secret)
 
-    var imp = cipherbird_ed25519_keygen()
-    let impPub = Array(UnsafeBufferPointer(start: imp.public_key.data, count: imp.public_key.len))
-    cipherbird_keypair_free(&imp)
+    let (impPub, _) = try keyPair { cipherbird_ed25519_keygen(&$0) }
     ck("wrong signer rejected", throwsErr { _ = try Recipe(.high).withKey(key).verifiedBy(impPub).open(senv) })
     ck("signed envelope refuses to open unverified",
        throwsErr { _ = try Recipe(.high).withKey(key).open(senv) })
 
-    // FEC + carrier
     let fr = try Recipe(.balanced).withKey(key).withFec(.repetition3)
     var fenv = try fr.seal(secret)
     fenv[fenv.count / 2] ^= 1
@@ -774,20 +790,31 @@ do {
     try cr.sealIntoCarrier(secret, coverPath: cover, outputPath: carrier)
     ck("pipeline hides itself in a carrier", try cr.openFromCarrier(carrier) == secret)
 
-    // Fails closed
     var tenv = try r.seal(secret)
     tenv[tenv.count - 1] ^= 1
     ck("flipped ciphertext byte rejected", throwsErr { _ = try r.open(tenv) })
     var henv = try r.seal(secret)
     henv[7] = 1
     ck("tampered header rejected (descriptor is AAD)", throwsErr { _ = try r.open(henv) })
-    let otherKey = try rcConsume(cipherbird_random_bytes(32))
+    let otherKey = try buffer { cipherbird_random_bytes(32, &$0) }
     ck("wrong key rejected", throwsErr { _ = try Recipe(.high).withKey(otherKey).open(try r.seal(secret)) })
     ck("short key refused", throwsErr { _ = try Recipe(.balanced).withKey([UInt8](repeating: 0, count: 31)) })
-} catch { fail += 1; print("  ✗ threw: \(error)") }
 
-
-// ── extension points ─────────────────────────────────────────────────────────
+    ck("engine ABI major is 4", cipherbird_abi_version() >> 16 == 4)
+    let layerCt = try XChaCha20Layer().seal(key: key, aad: [], plaintext: secret)
+    var tamperedCt = layerCt
+    tamperedCt[tamperedCt.count - 1] ^= 1
+    ck("tampered AEAD ciphertext raises CIPHERBIRD_E_VERIFY",
+       failure { _ = try XChaCha20Layer().open(key: key, aad: [], ciphertext: tamperedCt) } == CIPHERBIRD_E_VERIFY)
+    ck("wrong-length AEAD key raises CIPHERBIRD_E_ARGUMENT",
+       failure { _ = try XChaCha20Layer().seal(key: [UInt8](repeating: 0, count: 31), aad: [], plaintext: secret) }
+           == CIPHERBIRD_E_ARGUMENT)
+    let sig = try Ed25519Signature(secretKey: seck).sign(secret)
+    var badSig = sig
+    badSig[0] ^= 1
+    ck("corrupted Ed25519 signature verifies false",
+       try verified(cipherbird_ed25519_verify(secret, secret.count, badSig, badSig.count, pubk, pubk.count)) == false)
+} catch { fail += 1; print("  FAIL threw: \(error)") }
 
 struct MyLayer: ProtectionLayer {
     var id: UInt8 { 200 }
@@ -831,7 +858,7 @@ struct FakeEd25519: SignatureScheme {
 
 do {
     let secret = Array("the treaty text nobody may read".utf8)
-    let key = try rcConsume(cipherbird_random_bytes(32))
+    let key = try buffer { cipherbird_random_bytes(32, &$0) }
 
     ck("built-in ids pinned", XChaCha20Layer().id == 1 && Aes256GcmLayer().id == 2 && CommittingLayer().id == 3 &&
        MolecularLayer().id == 4 && PassphraseKeySource("x").id == 1 && Ed25519Signature().id == 1 && HybridSignature().id == 2)
@@ -863,17 +890,14 @@ do {
     let e2 = try Recipe(.balanced).withKey(key).withLayers([CascadeLayer(id: 203, wireName: "renamed", layers: [.xchacha20Poly1305])]).seal(secret)
     ck("wireName feeds the key derivation", e1.count == e2.count && e1 != e2)
 
-    let token = try rcConsume(cipherbird_random_bytes(32))
+    let token = try buffer { cipherbird_random_bytes(32, &$0) }
     let tenv2 = try Recipe(.high).withKeySource(TokenSource(token: token)).seal(secret)
     ck("custom key source round-trips", try Recipe(.high).withKeySource(TokenSource(token: token)).open(tenv2) == secret)
-    ck("wrong token rejected", throwsErr { _ = try Recipe(.high).withKeySource(TokenSource(token: try rcConsume(cipherbird_random_bytes(32)))).open(tenv2) })
+    ck("wrong token rejected", throwsErr { _ = try Recipe(.high).withKeySource(TokenSource(token: try buffer { cipherbird_random_bytes(32, &$0) })).open(tenv2) })
     ck("header pins the source id", throwsErr { _ = try Recipe(.high).withKey(key).open(tenv2) })
     ck("narrowing key source refused", throwsErr { _ = try Recipe(.balanced).withKeySource(WeakSource()).seal(secret) })
 
-    var kp2 = cipherbird_ed25519_keygen()
-    let pk2 = Array(UnsafeBufferPointer(start: kp2.public_key.data, count: kp2.public_key.len))
-    let sk2 = Array(UnsafeBufferPointer(start: kp2.secret_key.data, count: kp2.secret_key.len))
-    cipherbird_keypair_free(&kp2)
+    let (pk2, sk2) = try keyPair { cipherbird_ed25519_keygen(&$0) }
     let senv2 = try Recipe(.balanced).withKey(key).signedWith(PrefixedEd25519(sk: sk2)).seal(secret)
     ck("custom signature scheme round-trips", try Recipe(.balanced).withKey(key).verifiedWith(PrefixedEd25519(pk: pk2)).open(senv2) == secret)
     ck("key-only verifier cannot serve a custom scheme", throwsErr { _ = try Recipe(.balanced).withKey(key).verifiedBy(pk2).open(senv2) })
@@ -881,16 +905,13 @@ do {
     ck("verifier with the wrong scheme id refused",
        throwsErr { _ = try Recipe(.balanced).withKey(key).verifiedWith(Ed25519Signature(publicKey: pk2)).open(senv2) })
 
-    var hkp = cipherbird_hybrid_sig_keygen()
-    let hpk = Array(UnsafeBufferPointer(start: hkp.public_key.data, count: hkp.public_key.len))
-    let hsk = Array(UnsafeBufferPointer(start: hkp.secret_key.data, count: hkp.secret_key.len))
-    cipherbird_keypair_free(&hkp)
+    let (hpk, hsk) = try keyPair { cipherbird_hybrid_sig_keygen(&$0) }
     let hr = try Recipe(.balanced).withKey(key).signedBy(hsk, algorithm: .hybrid).verifiedBy(hpk)
     ck("built-in shorthand with key-only verifier", try hr.open(try hr.seal(secret)) == secret)
 
     let d = try Recipe(.balanced).withKeySource(TokenSource(token: token)).withLayers([BeltAndBraces()]).describe()
     ck("describe names custom parts", d.contains("token") && d.contains("belt-and-braces"))
-} catch { fail += 1; print("  ✗ threw: \(error)") }
+} catch { fail += 1; print("  FAIL threw: \(error)") }
 
-print("\n\(pass) passed, \(fail) failed — recipes \(fail == 0 ? "OK" : "FAILED")")
+print("\n\(pass) passed, \(fail) failed, recipes \(fail == 0 ? "OK" : "FAILED")")
 exit(fail == 0 ? 0 : 1)

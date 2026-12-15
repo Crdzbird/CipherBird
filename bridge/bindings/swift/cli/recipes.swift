@@ -1,134 +1,212 @@
-// CipherBird Swift — Recipes: composition in practice.
-//
-// Real-world flows that snap primitives together (no new crypto, just wiring),
-// calling the C ABI directly through the bridging header. Build (see the
-// top-level Makefile target `swift-recipes`):
-//   swiftc -import-objc-header bridge/cipherbird_c.h bridge/bindings/swift/cli/recipes.swift \
-//          -L build/release -lcipherbird_c -Xlinker -rpath -Xlinker build/release -o build/swift_recipes
-//
-// (Shamir threshold splitting is C++-only — not in the C ABI — so this mirrors
-// the other five recipes; see example/recipes.cpp for all six.)
+/// CipherBird Swift recipes: composition in practice, on the C ABI v4.
+///
+/// Real-world flows that snap primitives together (no new crypto, just
+/// wiring), calling the C ABI directly through the bridging header. Build with
+/// the top-level Makefile target `swift-recipes`:
+///
+///     swiftc -import-objc-header bridge/cipherbird_c.h bridge/bindings/swift/cli/recipes.swift \
+///            -L build/release -lcipherbird_c -Xlinker -rpath -Xlinker build/release -o build/swift_recipes
+///
+/// Shamir threshold splitting is C++ only (not in the C ABI), so this mirrors
+/// five of the six recipes; see example/recipes.cpp for all six.
 import Foundation
 
-func consume(_ r: CryptoBufferResult) -> [UInt8] {
-    guard let d = r.buf.data else { if let e = r.error { cipherbird_str_free(e) }; return [] }
-    let out = Array(UnsafeBufferPointer(start: d, count: r.buf.len))
-    var b = r.buf; cipherbird_buffer_free(&b)
-    return out
-}
-func take(_ b: CryptoBuffer) -> [UInt8] {
-    guard let d = b.data else { return [] }
-    return Array(UnsafeBufferPointer(start: d, count: b.len))
-}
-extension Array where Element == UInt8 {
-    func withC<R>(_ body: ((UnsafePointer<UInt8>?, Int)) -> R) -> R {
-        withUnsafeBufferPointer { body(($0.baseAddress, $0.count)) }
+/// A failed engine call: the CryptoStatus the C ABI returned (one of the
+/// CIPHERBIRD_* constants), its constant name, and the message
+/// cipherbird_last_error() gave right after the call on the same thread.
+struct CipherBirdError: Error, CustomStringConvertible {
+    let status: CryptoStatus
+    let name: String
+    let message: String
+
+    init(_ status: CryptoStatus) {
+        message = String(cString: cipherbird_last_error())
+        name = String(cString: cipherbird_status_name(status))
+        self.status = status
     }
+
+    var description: String { "\(name): \(message)" }
 }
+
+/// Throws a CipherBirdError unless the status is CIPHERBIRD_OK.
+func checked(_ status: CryptoStatus) throws {
+    if status != CIPHERBIRD_OK { throw CipherBirdError(status) }
+}
+
+/// The result of a check function: true for CIPHERBIRD_OK, false for
+/// CIPHERBIRD_E_VERIFY, and a thrown CipherBirdError for any other status.
+func verified(_ status: CryptoStatus) throws -> Bool {
+    if status == CIPHERBIRD_OK { return true }
+    if status == CIPHERBIRD_E_VERIFY { return false }
+    throw CipherBirdError(status)
+}
+
+/// Runs a call that writes a CryptoBuffer and returns its bytes, freeing the buffer.
+func buffer(_ call: (inout CryptoBuffer) -> CryptoStatus) throws -> [UInt8] {
+    var out = CryptoBuffer()
+    try checked(call(&out))
+    defer { cipherbird_buffer_free(&out) }
+    return Array(UnsafeBufferPointer(start: out.data, count: out.len))
+}
+
+/// Runs a call that writes a CryptoKeyPair and returns (public, secret), freeing the pair.
+func keyPair(_ call: (inout CryptoKeyPair) -> CryptoStatus) throws -> ([UInt8], [UInt8]) {
+    var kp = CryptoKeyPair()
+    try checked(call(&kp))
+    defer { cipherbird_keypair_free(&kp) }
+    return (Array(UnsafeBufferPointer(start: kp.public_key.data, count: kp.public_key.len)),
+            Array(UnsafeBufferPointer(start: kp.secret_key.data, count: kp.secret_key.len)))
+}
+
+/// Runs a call that writes an opaque handle and returns it.
+func handle(_ call: (inout OpaquePointer?) -> CryptoStatus) throws -> OpaquePointer {
+    var out: OpaquePointer? = nil
+    try checked(call(&out))
+    return out!
+}
+
 func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02x", $0) }.joined() }
 
 var pass = 0, fail = 0
 func check(_ name: String, _ ok: Bool) {
-    print("   \(ok ? "✓" : "✗") \(name)"); ok ? (pass += 1) : (fail += 1)
+    print("   \(ok ? "ok  " : "FAIL") \(name)"); ok ? (pass += 1) : (fail += 1)
 }
 
-guard cipherbird_init() == 0 else { fatalError("init failed") }
-print("CipherBird \(String(cString: cipherbird_version())) — Recipes (Swift)")
+/// Runs one recipe; an engine error counts as a failed check instead of ending the program.
+func recipe(_ title: String, _ name: String, _ body: () throws -> Bool) {
+    print("\n\(title)")
+    do {
+        check(name, try body())
+    } catch {
+        print("   error: \(error)")
+        check(name, false)
+    }
+}
+
+/// The CryptoStatus a body failed with, or CIPHERBIRD_OK if it did not throw.
+func failure(_ body: () throws -> Void) -> CryptoStatus {
+    do { try body() } catch let e as CipherBirdError { return e.status } catch { return CIPHERBIRD_E_INTERNAL }
+    return CIPHERBIRD_OK
+}
+
+do {
+    try checked(cipherbird_init())
+} catch {
+    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    exit(1)
+}
+print("CipherBird \(String(cString: cipherbird_version())): Recipes (Swift)")
 let aad = Array("recipe/v1".utf8)
 
-// 1. File-as-key vault: deterministic media entropy → master → MolecularVault.
-print("\n1. File-as-key vault  (media entropy → MolecularVault)")
-do {
+recipe("1. File-as-key vault  (media entropy, then MolecularVault)",
+       "same file re-derives the key and opens the vault") {
     let tmp = NSTemporaryDirectory() + "cipherbird_swift_recipe_key.bin"
-    var bytes = [UInt8](); for i in 0..<4096 { bytes.append(UInt8((i * 37 + 11) & 0xff)) }
+    var bytes = [UInt8]()
+    for i in 0..<4096 { bytes.append(UInt8((i * 37 + 11) & 0xff)) }
     FileManager.default.createFile(atPath: tmp, contents: Data(bytes))
     defer { try? FileManager.default.removeItem(atPath: tmp) }
 
-    func masterFromFile() -> [UInt8] {
-        var err: UnsafeMutablePointer<CChar>? = nil
-        let h = tmp.withCString { cipherbird_entropy_from_file_deterministic($0, &err) }
-        let dk = cipherbird_entropy_derive_all(h)
-        let m = take(dk.vault_master_key)
-        var dkv = dk; cipherbird_derived_keys_free(&dkv)
-        cipherbird_entropy_free(h)
-        return m
+    func masterFromFile() throws -> [UInt8] {
+        let h = try handle { cipherbird_entropy_from_file_deterministic(tmp, &$0) }
+        defer { cipherbird_entropy_free(h) }
+        var dk = CryptoDerivedKeys()
+        try checked(cipherbird_entropy_derive_all(h, &dk))
+        defer { cipherbird_derived_keys_free(&dk) }
+        return Array(UnsafeBufferPointer(start: dk.vault_master_key.data, count: dk.vault_master_key.len))
     }
-    let master = masterFromFile()
-    let env = Array("launch codes".utf8).withC { pt in master.withC { k in aad.withC { a in
-        consume(cipherbird_molecular_seal_with_key(pt.0, pt.1, k.0, k.1, a.0, a.1)) } } }
-    let master2 = masterFromFile() // re-derive on the "other side"
-    let opened = env.withC { e in master2.withC { k in aad.withC { a in
-        consume(cipherbird_molecular_open_with_key(e.0, e.1, k.0, k.1, a.0, a.1)) } } }
-    check("same file re-derives the key and opens the vault", opened == Array("launch codes".utf8))
+    let pt = Array("launch codes".utf8)
+    let master = try masterFromFile()
+    let env = try buffer {
+        cipherbird_molecular_seal_with_key(pt, pt.count, master, master.count, aad, aad.count, &$0)
+    }
+    let master2 = try masterFromFile()
+    let opened = try buffer {
+        cipherbird_molecular_open_with_key(env, env.count, master2, master2.count, aad, aad.count, &$0)
+    }
+    return opened == pt
 }
 
-// 2. Post-quantum message: hybrid KEM shared secret → MolecularVault.
-print("\n2. Post-quantum message  (hybrid KEM → MolecularVault)")
-do {
-    var kp = cipherbird_hybrid_kem_keygen()
-    let pub = take(kp.public_key), sec = take(kp.secret_key); cipherbird_keypair_free(&kp)
-    var err: UnsafeMutablePointer<CChar>? = nil
-    let enc = pub.withC { cipherbird_hybrid_kem_encapsulate($0.0, $0.1, &err) }
-    let ss = take(enc.shared_secret), ct = take(enc.ciphertext)
-    let env = Array("see you at dawn".utf8).withC { pt in ss.withC { k in aad.withC { a in
-        consume(cipherbird_molecular_seal_with_key(pt.0, pt.1, k.0, k.1, a.0, a.1)) } } }
-    let ss2 = ct.withC { c in sec.withC { s in consume(cipherbird_hybrid_kem_decapsulate(c.0, c.1, s.0, s.1)) } }
-    let opened = env.withC { e in ss2.withC { k in aad.withC { a in
-        consume(cipherbird_molecular_open_with_key(e.0, e.1, k.0, k.1, a.0, a.1)) } } }
-    check("hybrid-KEM secret opens the PQ-sealed message", opened == Array("see you at dawn".utf8))
+recipe("2. Post-quantum message  (hybrid KEM, then MolecularVault)",
+       "hybrid-KEM secret opens the PQ-sealed message") {
+    let (pub, sec) = try keyPair { cipherbird_hybrid_kem_keygen(&$0) }
+    var enc = CryptoKemEncapsResult()
+    try checked(cipherbird_hybrid_kem_encapsulate(pub, pub.count, &enc))
+    defer { cipherbird_kem_encaps_free(&enc) }
+    let ss = Array(UnsafeBufferPointer(start: enc.shared_secret.data, count: enc.shared_secret.len))
+    let ct = Array(UnsafeBufferPointer(start: enc.ciphertext.data, count: enc.ciphertext.len))
+    let pt = Array("see you at dawn".utf8)
+    let env = try buffer { cipherbird_molecular_seal_with_key(pt, pt.count, ss, ss.count, aad, aad.count, &$0) }
+    let ss2 = try buffer { cipherbird_hybrid_kem_decapsulate(ct, ct.count, sec, sec.count, &$0) }
+    let opened = try buffer { cipherbird_molecular_open_with_key(env, env.count, ss2, ss2.count, aad, aad.count, &$0) }
+    return opened == pt
 }
 
-// 3. Sign-then-seal: hybrid signature carried inside a MolecularVault.
-print("\n3. Sign-then-seal  (hybrid signature inside MolecularVault)")
-do {
-    var kp = cipherbird_hybrid_sig_keygen()
-    let pub = take(kp.public_key), sec = take(kp.secret_key); cipherbird_keypair_free(&kp)
+recipe("3. Sign-then-seal  (hybrid signature inside MolecularVault)",
+       "opened, and both Ed25519 and ML-DSA signatures verify") {
+    let (pub, sec) = try keyPair { cipherbird_hybrid_sig_keygen(&$0) }
     let msg = Array("transfer 100 to acct #42".utf8)
-    let sig = msg.withC { m in sec.withC { s in consume(cipherbird_hybrid_sig_sign(m.0, m.1, s.0, s.1)) } }
+    let sig = try buffer { cipherbird_hybrid_sig_sign(msg, msg.count, sec, sec.count, &$0) }
     let bundle = msg + sig
-    let env = bundle.withC { pt in aad.withC { a in
-        consume(cipherbird_molecular_seal(pt.0, pt.1, "outer passphrase", a.0, a.1, 2, 1 << 20)) } }
-    let opened = env.withC { e in aad.withC { a in
-        consume(cipherbird_molecular_open(e.0, e.1, "outer passphrase", a.0, a.1)) } }
+    let env = try buffer {
+        cipherbird_molecular_seal(bundle, bundle.count, "outer passphrase", aad, aad.count, 2, 1 << 20, &$0)
+    }
+    let opened = try buffer { cipherbird_molecular_open(env, env.count, "outer passphrase", aad, aad.count, &$0) }
     let gotMsg = Array(opened[0..<msg.count]), gotSig = Array(opened[msg.count...])
-    let ok = gotMsg.withC { m in gotSig.withC { g in pub.withC { p in
-        cipherbird_hybrid_sig_verify(m.0, m.1, g.0, g.1, p.0, p.1) } } } == 1
-    check("opened → both Ed25519 and ML-DSA signatures verify", ok && gotMsg == msg)
+    let ok = try verified(cipherbird_hybrid_sig_verify(gotMsg, gotMsg.count, gotSig, gotSig.count, pub, pub.count))
+    return ok && gotMsg == msg
 }
 
-// 4. EVM wallet: secp256k1 → Keccak address → sign tx digest → ecrecover.
-print("\n4. EVM wallet  (secp256k1 → Keccak address → sign → ecrecover)")
-do {
-    var w = cipherbird_secp256k1_keygen()
-    let pub = take(w.public_key), sec = take(w.secret_key); cipherbird_keypair_free(&w)
-    let addrHash = Array(pub[1...]).withC { consume(cipherbird_keccak256($0.0, $0.1)) }
+recipe("4. EVM wallet  (secp256k1, Keccak address, sign, ecrecover)",
+       "ecrecover returns the signer public key (65B, v included)") {
+    let (pub, sec) = try keyPair { cipherbird_secp256k1_keygen(&$0) }
+    let tail = Array(pub[1...])
+    let addrHash = try buffer { cipherbird_keccak256(tail, tail.count, &$0) }
     print("      address 0x\(hex(Array(addrHash[12..<32])))")
-    let digest = Array("transfer 1 ETH".utf8).withC { consume(cipherbird_keccak256($0.0, $0.1)) }
-    let sig = digest.withC { d in sec.withC { s in consume(cipherbird_secp256k1_sign(d.0, s.0, s.1)) } }
-    let recovered = digest.withC { d in sig.withC { s in consume(cipherbird_secp256k1_recover(d.0, s.0)) } }
-    check("ecrecover returns the signer public key (65B, v included)", sig.count == 65 && recovered == pub)
+    let tx = Array("transfer 1 ETH".utf8)
+    let digest = try buffer { cipherbird_keccak256(tx, tx.count, &$0) }
+    let sig = try buffer { cipherbird_secp256k1_sign(digest, sec, sec.count, &$0) }
+    let recovered = try buffer { cipherbird_secp256k1_recover(digest, sig, &$0) }
+    return sig.count == 65 && recovered == pub
 }
 
-// 5. Keyring-guarded vault: master under device + passphrase → MolecularVault.
-print("\n5. Keyring-guarded vault  (Keyring unlock → MolecularVault key)")
+recipe("5. Keyring-guarded vault  (Keyring unlock, then MolecularVault key)",
+       "either keyring factor unlocks the same MolecularVault master") {
+    let deviceKey = try buffer { cipherbird_random_bytes(32, &$0) }
+    let kr = try handle { cipherbird_keyring_create(&$0) }
+    defer { cipherbird_keyring_free(kr) }
+    try checked(cipherbird_keyring_add_device_slot(kr, deviceKey, deviceKey.count))
+    try checked(cipherbird_keyring_add_passphrase_slot(kr, "cross-device pass", 0))
+    let blob = try buffer { cipherbird_keyring_serialise(kr, &$0) }
+    let kr2 = try handle { cipherbird_keyring_deserialise(blob, blob.count, &$0) }
+    defer { cipherbird_keyring_free(kr2) }
+    let master = try buffer { cipherbird_keyring_unlock_with_device(kr2, deviceKey, deviceKey.count, &$0) }
+    let pt = Array("root secret".utf8)
+    let env = try buffer { cipherbird_molecular_seal_with_key(pt, pt.count, master, master.count, aad, aad.count, &$0) }
+    let master2 = try buffer { cipherbird_keyring_unlock_with_passphrase(kr2, "cross-device pass", &$0) }
+    let opened = try buffer { cipherbird_molecular_open_with_key(env, env.count, master2, master2.count, aad, aad.count, &$0) }
+    return opened == pt && master == master2
+}
+
+print("\n6. Errors carry the engine status")
+check("engine ABI major is 4", cipherbird_abi_version() >> 16 == 4)
 do {
-    let deviceKey = consume(cipherbird_random_bytes(32))
-    let kr = cipherbird_keyring_create()
-    _ = deviceKey.withC { cipherbird_keyring_add_device_slot(kr, $0.0, $0.1) }
-    _ = cipherbird_keyring_add_passphrase_slot(kr, "cross-device pass", 0)
-    let blob = consume(cipherbird_keyring_serialise(kr))
-    var err: UnsafeMutablePointer<CChar>? = nil
-    let kr2 = blob.withC { cipherbird_keyring_deserialise($0.0, $0.1, &err) }
-    let master = deviceKey.withC { consume(cipherbird_keyring_unlock_with_device(kr2, $0.0, $0.1)) }
-    let env = Array("root secret".utf8).withC { pt in master.withC { k in aad.withC { a in
-        consume(cipherbird_molecular_seal_with_key(pt.0, pt.1, k.0, k.1, a.0, a.1)) } } }
-    let master2 = consume(cipherbird_keyring_unlock_with_passphrase(kr2, "cross-device pass"))
-    let opened = env.withC { e in master2.withC { k in aad.withC { a in
-        consume(cipherbird_molecular_open_with_key(e.0, e.1, k.0, k.1, a.0, a.1)) } } }
-    check("either keyring factor unlocks the same MolecularVault master",
-          opened == Array("root secret".utf8) && master == master2)
-    cipherbird_keyring_free(kr); cipherbird_keyring_free(kr2)
+    let key = try buffer { cipherbird_random_bytes(32, &$0) }
+    let pt = Array("tamper me".utf8)
+    var env = try buffer { cipherbird_molecular_seal_with_key(pt, pt.count, key, key.count, aad, aad.count, &$0) }
+    env[env.count - 1] ^= 1
+    let tampered = failure {
+        _ = try buffer { cipherbird_molecular_open_with_key(env, env.count, key, key.count, aad, aad.count, &$0) }
+    }
+    check("tampered envelope raises CIPHERBIRD_E_VERIFY", tampered == CIPHERBIRD_E_VERIFY)
+    let short = Array(key[0..<16])
+    let wrongLength = failure {
+        _ = try buffer { cipherbird_molecular_seal_with_key(pt, pt.count, short, short.count, aad, aad.count, &$0) }
+    }
+    check("16-byte master key raises CIPHERBIRD_E_ARGUMENT", wrongLength == CIPHERBIRD_E_ARGUMENT)
+} catch {
+    print("   error: \(error)")
+    check("error statuses", false)
 }
 
-print("\n\(pass) passed, \(fail) failed — recipes \(fail == 0 ? "OK" : "FAILED")")
+print("\n\(pass) passed, \(fail) failed, recipes \(fail == 0 ? "OK" : "FAILED")")
 exit(fail == 0 ? 0 : 1)
