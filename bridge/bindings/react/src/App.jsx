@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { enrollPasskey, getPrfFactorHex, hasPasskey } from './webauthn.js';
 
-// The browser can't load a native .dylib, so the UI calls the Node+koffi server
-// (server.mjs), which performs the crypto using the real CipherBird native library.
+/** The browser cannot load a native library, so the UI calls the Node server
+ *  (server.mjs), which does the crypto through the cipherbird npm package. */
 async function api(path, body) {
   const res = await fetch('/api/' + path, {
     method: 'POST',
@@ -27,9 +27,9 @@ export default function App() {
 
   return (
     <main style={{ fontFamily: 'system-ui', maxWidth: 640, margin: '2rem auto', padding: '0 1rem' }}>
-      <h1>CipherBird · React</h1>
+      <h1>CipherBird for React</h1>
       <p style={{ color: '#666' }}>
-        React UI → <code>/api</code> → Node + koffi → native <code>libcipherbird_c</code>.
+        React UI, then <code>/api</code>, then the Node server with the <code>cipherbird</code> npm package and its native engine.
       </p>
 
       <button onClick={call(async () => setVersion((await api('version')).version))}>
@@ -48,7 +48,7 @@ export default function App() {
           SHA-256
         </button>{' '}
         <button onClick={call(async () => setOut(await api('seal-open', { text })))}>
-          Vault seal → open
+          Vault seal, then open
         </button>{' '}
         <button onClick={call(async () => setOut(await api('keyring')))}>
           Keyring (device + passphrase)
@@ -62,7 +62,7 @@ export default function App() {
       </div>
 
       <p style={{ marginTop: 12, color: '#666' }}>
-        Unlock the keyring with a passkey — the authenticator's WebAuthn PRF secret
+        Unlock the keyring with a passkey: the authenticator's WebAuthn PRF secret
         becomes the device factor (needs a browser + Touch ID / security key):
       </p>
       <button
@@ -84,8 +84,8 @@ export default function App() {
       <hr />
 
       <p style={{ color: '#666' }}>
-        Run the full Node showcase (every capability family — hashing, symmetric,
-        asymmetric, vaults, post-quantum, BLS, keyring) against the native library:
+        Run the showcase: one round trip per capability family (hashing, symmetric,
+        signatures, key agreement, post-quantum, BLS, the vault and the keyring):
       </p>
       <button onClick={call(async () => setShowcase(await api('showcase')))}>
         Run full showcase

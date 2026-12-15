@@ -1,12 +1,18 @@
-// CipherBird Kotlin — security profiles + composable recipes.
-//
-// Kotlin consumes the `cipherbird` Java package (cipherbird-jvm) rather than
-// re-declaring the FFM bindings: same JVM, same native library, one binding to
-// maintain. Everything below is the shared Recipe API.
-//
-// Build/run (see Makefile target `kotlin-security`):
-//   kotlinc RecipeDemo.kt -cp ../cipherbird-jvm/out -include-runtime -d recipe.jar
-//   java --enable-native-access=ALL-UNNAMED -cp recipe.jar:../cipherbird-jvm/out RecipeDemoKt
+/**
+ * CipherBird for Kotlin: security profiles and composable recipes.
+ *
+ * Kotlin uses the `cipherbird` Java package of cipherbird-jvm rather than
+ * declaring its own FFM bindings: the same JVM, the same native library, one
+ * binding to maintain. Everything below is the shared Recipe API.
+ *
+ * Build and run from the repository root (the Makefile target `kotlin-security`
+ * does this after building the jar with `./gradlew jar` in cipherbird-jvm):
+ *
+ *     kotlinc bridge/bindings/cipherbird-jvm/examples/RecipeDemo.kt -cp JAR -include-runtime -d recipe.jar
+ *     java --enable-native-access=ALL-UNNAMED -cp recipe.jar:JAR RecipeDemoKt
+ *
+ * where JAR is bridge/bindings/cipherbird-jvm/build/libs/cipherbird-jvm-VERSION.jar.
+ */
 import cipherbird.CipherBird
 import cipherbird.FecScheme
 import cipherbird.CascadeLayer
@@ -40,7 +46,6 @@ private fun noisePpm(w: Int, h: Int, seed: Int): ByteArray {
     return head + body
 }
 
-// ── Custom parts: the same interfaces the library's own layers implement ─────
 
 /** A user layer: a real AEAD (the library's XChaCha20) under its own identity. */
 class MyLayer : ProtectionLayer {
@@ -54,7 +59,7 @@ class MyLayer : ProtectionLayer {
 class BeltAndBraces : CascadeLayer(201, "belt-and-braces",
     listOf(ProtectionLayer.XCHACHA20_POLY1305, ProtectionLayer.AES256_GCM, MyLayer()))
 
-/** A key that comes from somewhere else entirely — a token, a KMS, a keyring. */
+/** A key that comes from somewhere else entirely - a token, a KMS, a keyring. */
 class TokenSource(private val token: ByteArray) : KeySource {
     override fun id() = 210
     override fun label() = "token"
@@ -80,7 +85,7 @@ class Impostor : ProtectionLayer {
 fun main() {
     CipherBird().use { lib ->
         lib.init()
-        println("CipherBird ${lib.version()} — security profiles + recipes (Kotlin)")
+        println("CipherBird ${lib.version()} - security profiles + recipes (Kotlin)")
 
         val dir = Files.createTempDirectory("cl_sec_kt_")
         val secret = "the treaty text nobody may read".toByteArray()
@@ -144,8 +149,6 @@ fun main() {
             lib.recipe(SecurityProfile.HIGH).withKey(lib.randomBytes(32)).open(r.seal(secret))
         })
         ck("short key refused", throwsErr { lib.recipe(SecurityProfile.BALANCED).withKey(ByteArray(31)) })
-
-        // Extension points
         ProtectionLayer.register(MyLayer())
         ProtectionLayer.register(BeltAndBraces())
         val br = lib.recipe(SecurityProfile.BALANCED).withKey(key).withLayers(listOf(BeltAndBraces()))
@@ -170,7 +173,7 @@ fun main() {
             throwsErr { lib.recipe(SecurityProfile.BALANCED).withKey(key).verifiedBy(sid.publicKey()).open(senv3) })
 
         dir.toFile().deleteRecursively()
-        println("\n$pass passed, $fail failed — recipes ${if (fail == 0) "OK" else "FAILED"}")
+        println("\n$pass passed, $fail failed - recipes ${if (fail == 0) "OK" else "FAILED"}")
         exitProcess(if (fail == 0) 0 else 1)
     }
 }

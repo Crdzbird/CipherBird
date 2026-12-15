@@ -13,8 +13,8 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import crypto from 'cipherbird';
+import { showcase } from './showcase.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 crypto.init();
@@ -49,8 +49,8 @@ const routes = {
     } finally { crypto.keyringFree(kr); crypto.keyringFree(kr2); }
   },
 
-  // Wrap the keyring's master key under a caller-supplied 32-byte factor — e.g.
-  // a WebAuthn PRF secret (see src/webauthn.js) or any platform device key.
+  /** Wraps the keyring's master key under a caller-supplied 32-byte factor, such as
+   *  a WebAuthn PRF secret (see src/webauthn.js) or any platform device key. */
   '/api/keyring-with-factor': (data) => {
     const hex = String(data.factorHex || '').replace(/[^0-9a-fA-F]/g, '');
     if (hex.length < 64) throw new Error('factor must be at least 32 bytes (64 hex chars)');
@@ -65,8 +65,8 @@ const routes = {
     } finally { crypto.keyringFree(kr); crypto.keyringFree(kr2); }
   },
 
-  // MolecularVault — cascade (XChaCha20 ∘ AES-GCM-SIV) + Argon2id under a
-  // passphrase, plus the raw-key path composed with the hybrid PQC KEM.
+  /** MolecularVault: the XChaCha20 and AES-GCM-SIV cascade with Argon2id under a
+   *  passphrase, plus the raw-key path composed with the hybrid PQC KEM. */
   '/api/molecular': ({ text, passphrase }) => {
     const pt = Buffer.from(text ?? '');
     const pass = passphrase || 'demo passphrase';
@@ -80,7 +80,7 @@ const routes = {
     return { envelopeBytes: env.length, roundtrip, ok: roundtrip === (text ?? ''), pqRoundtripOk: pqOk };
   },
 
-  // EVM / Bitcoin interop — Keccak-256 + secp256k1 sign / ecrecover.
+  /** EVM and Bitcoin interop: Keccak-256, secp256k1 sign and ecrecover. */
   '/api/evm': ({ text }) => {
     const digest = crypto.keccak256(Buffer.from(text ?? ''));
     const kp = crypto.secp256k1Keygen();
@@ -90,24 +90,11 @@ const routes = {
              ecrecoverMatches: recovered.equals(kp.publicKey) };
   },
 
-  // Run the full Node showcase (every capability family) in a child process
-  // against the same native library and stream its text report back to the UI.
-  '/api/showcase': () => {
-    const script = join(HERE, '..', 'node', 'showcase.js');
-    let output, ok = true;
-    try {
-      output = execFileSync('node', [script, crypto.libraryPath()],
-        { cwd: join(HERE, '..', 'node'), encoding: 'utf8' });
-    } catch (e) {
-      ok = false;
-      output = `${e.stdout || ''}${e.stderr || ''}` || String(e);
-    }
-    return { ok: ok && /showcase OK/.test(output), output };
-  },
+  '/api/showcase': () => showcase(crypto),
 };
 
-// Serve the built React app (dist/) so the UI and /api share one origin — this
-// gives WebAuthn a secure http://localhost context (no proxy needed).
+/** Serves the built React app (dist/) so the UI and /api share one origin, which
+ *  gives WebAuthn a secure http://localhost context (no proxy needed). */
 const DIST = join(HERE, 'dist');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
                '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };
@@ -139,4 +126,4 @@ http.createServer((req, res) => {
       res.end(JSON.stringify(route(data)));
     } catch (e) { res.writeHead(500); res.end(String(e)); }
   });
-}).listen(8787, () => console.log('CipherBird server (UI + API) → http://localhost:8787'));
+}).listen(8787, () => console.log('CipherBird server (UI + API) at http://localhost:8787'));
