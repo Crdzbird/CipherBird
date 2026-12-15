@@ -57,8 +57,9 @@ openssl_target() {
     esac
 }
 
-# Extra Configure arguments for the watchOS builds: the deployment target
-# (the iOS cross targets carry none), and for arm64_32 the target defined in
+# Extra Configure arguments. The macOS and watchOS builds get the deployment
+# target the engine links with (the darwin64 and iOS cross targets carry
+# none of their own), and watchOS arm64_32 the target defined in
 # openssl_watchos.conf with no-asm and constant-time C AES (see that file).
 # They go into the ARCH_OPTIONS array so a repository path with spaces stays
 # one argument.
@@ -66,6 +67,9 @@ openssl_arch_options() {
     local slice="$1" arch="$2"
     ARCH_OPTIONS=()
     case "$slice" in
+        macosx)
+            ARCH_OPTIONS+=("$(slice_version_flag "$slice")")
+            ;;
         watchos|watchsimulator)
             ARCH_OPTIONS+=("$(slice_version_flag "$slice")")
             if [[ "$arch" == "arm64_32" ]]; then

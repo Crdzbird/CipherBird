@@ -43,15 +43,21 @@ final class DesktopEngine {
       asset: 'cipherbird-windows-x64.dll',
       fileName: 'cipherbird.dll',
     ),
+    DesktopEngine._(
+      slot: 'darwin-x64',
+      asset: 'libcipherbird-darwin-x64.dylib',
+      fileName: 'libcipherbird.dylib',
+    ),
   ];
 
   /// The engine for [abi], or null when the release publishes none for it
-  /// (macOS carries its engine in the package).
+  /// (the package carries the Apple silicon macOS engine).
   static DesktopEngine? forAbi(Abi abi) {
     final slot = switch (abi) {
       Abi.linuxX64 => 'linux-x64',
       Abi.linuxArm64 => 'linux-arm64',
       Abi.windowsX64 => 'windows-x64',
+      Abi.macosX64 => 'darwin-x64',
       _ => null,
     };
     for (final engine in all) {

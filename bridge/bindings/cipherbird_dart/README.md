@@ -52,8 +52,7 @@ dart pub add cipherbird_dart
 |---|---|
 | macOS, Apple silicon | library bundled under `native/darwin-arm64` |
 | Web (dart2js and dart2wasm) | WebAssembly engine bundled under `lib/assets` |
-| Linux x64 and arm64, Windows x64 | one command downloads it: `dart run cipherbird_dart:install_engine` |
-| Intel macOS | not bundled; build the library from the repository and point `CIPHERBIRD_LIBRARY` at it |
+| Linux x64 and arm64, Windows x64, Intel macOS | one command downloads it: `dart run cipherbird_dart:install_engine` |
 
 `install_engine` downloads this machine's engine from the CipherBird release
 of the package version, refuses it unless its SHA-256 equals the one pinned

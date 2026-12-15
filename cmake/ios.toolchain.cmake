@@ -8,13 +8,14 @@
 # IOS_PLATFORM values:
 #   OS         — iOS device      (iphoneos SDK, arm64)
 #   SIMULATOR  — iOS simulator   (iphonesimulator SDK, arm64+x86_64 fat)
-#   MAC        — macOS           (macosx SDK, arm64+x86_64 fat)
+#   MAC        - macOS           (macosx SDK, one arch per configure)
 #   WATCHOS        watchOS device    (watchos SDK, one arch per configure)
 #   WATCHSIMULATOR watchOS simulator (watchsimulator SDK, arm64)
 #
-# The watchOS platforms build one architecture per configure, chosen with
-# -DIOS_ARCH=arm64_32 or -DIOS_ARCH=arm64 (default arm64); the build scripts
-# lipo the results into one fat archive. -DIOS_SYSTEM_PROCESSOR overrides the
+# The macOS and watchOS platforms build one architecture per configure,
+# chosen with -DIOS_ARCH (macOS: arm64 or x86_64; watchOS: arm64_32 or arm64;
+# default arm64); for watchOS the build scripts lipo the results into one fat
+# archive. -DIOS_SYSTEM_PROCESSOR overrides the
 # CMAKE_SYSTEM_PROCESSOR a dependency sees (default: IOS_ARCH).
 
 set(CMAKE_SYSTEM_NAME iOS)
@@ -40,11 +41,19 @@ elseif(IOS_PLATFORM STREQUAL "SIMULATOR")
     set(CMAKE_OSX_DEPLOYMENT_TARGET 15.0)
     set(CMAKE_SYSTEM_PROCESSOR arm64)
 elseif(IOS_PLATFORM STREQUAL "MAC")
+    # Cache entries for the reason the watchOS branch gives. The deployment
+    # target is the one the macOS engine links with (slice_min_version in
+    # scripts/ios/lib/common.sh), so no dependency object asks for a newer
+    # macOS than the dylib declares.
     set(CMAKE_SYSTEM_NAME Darwin)
-    set(CMAKE_OSX_SYSROOT macosx)
-    set(CMAKE_OSX_ARCHITECTURES "arm64")
-    set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0)
-    set(CMAKE_SYSTEM_PROCESSOR arm64)
+    set(CMAKE_OSX_SYSROOT macosx CACHE STRING "" FORCE)
+    if(NOT DEFINED IOS_ARCH)
+        set(IOS_ARCH arm64)
+    endif()
+    set(CMAKE_OSX_ARCHITECTURES "${IOS_ARCH}" CACHE STRING "" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "" FORCE)
+    set(CMAKE_SYSTEM_PROCESSOR "${IOS_ARCH}")
+    list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES IOS_PLATFORM IOS_ARCH)
 elseif(IOS_PLATFORM STREQUAL "WATCHOS" OR IOS_PLATFORM STREQUAL "WATCHSIMULATOR")
     # The OSX variables are cache entries here: a project that declares an old
     # cmake_minimum_required (BLAKE3, liboqs) runs with policy CMP0126 OLD,

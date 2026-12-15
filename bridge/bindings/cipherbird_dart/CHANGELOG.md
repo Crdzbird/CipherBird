@@ -12,7 +12,7 @@
   throw for an unreadable or malformed file instead of returning 0.
 
 - `dart run cipherbird_dart:install_engine` installs the Linux x64, Linux
-  arm64 or Windows x64 engine: it downloads the release asset of the
+  arm64, Windows x64 or Intel macOS engine: it downloads the release asset of the
   package version, checks it against the SHA-256 the package pins in
   `desktop_engines.sha256`, and writes it to `native/<os>-<arch>/`, where
   the loader looks.

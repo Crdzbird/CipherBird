@@ -425,9 +425,10 @@ for the full guide, the comparison with other Dart packages and benchmarks.
 
 ### Node.js (npm)
 
-1. **Install.** `npm install cipherbird` (macOS on Apple silicon in this
-   release; other platforms build the library from this repository and point
-   `CIPHERBIRD_LIBRARY` at it). From source:
+1. **Install.** `npm install cipherbird`. The package carries the engines for
+   macOS (Apple silicon and Intel), Linux x64 and arm64, and Windows x64; on
+   another platform build the library from this repository and point
+   `CIPHERBIRD_LIBRARY` at it. From source:
    `cd bridge/bindings/cipherbird-node && npm install`.
 2. **Use.** The loader resolves the bundled binary from
    `prebuilds/<platform>-<arch>/` automatically; the surface is the same as
@@ -541,8 +542,8 @@ watchOS slices.
    From source: `bash scripts/release/stage_desktop.sh dotnet bridge/bindings/cipherbird-dotnet/CipherBird`,
    then `dotnet pack bridge/bindings/cipherbird-dotnet/CipherBird -c Release` and add
    the produced `.nupkg`. Targets .NET 8 and later.
-2. **Use.** The package carries the engines for osx-arm64, linux-x64,
-   linux-arm64 and win-x64 under `runtimes/<rid>/native/`, and the runtime
+2. **Use.** The package carries the engines for osx-arm64, osx-x64,
+   linux-x64, linux-arm64 and win-x64 under `runtimes/<rid>/native/`, and the runtime
    loads the one for the machine.
    ```csharp
    using CipherBirdNet;

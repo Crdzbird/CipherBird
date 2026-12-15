@@ -57,14 +57,19 @@ void main() {
     );
   });
 
-  test('macOS needs no download; every published slot has an engine', () {
-    expect(DesktopEngine.forAbi(Abi.macosArm64), isNull);
-    expect(DesktopEngine.all.map((e) => e.slot), [
-      'linux-x64',
-      'linux-arm64',
-      'windows-x64',
-    ]);
-  });
+  test(
+    'Apple silicon needs no download; every published slot has an engine',
+    () {
+      expect(DesktopEngine.forAbi(Abi.macosArm64), isNull);
+      expect(DesktopEngine.forAbi(Abi.macosX64)!.slot, 'darwin-x64');
+      expect(DesktopEngine.all.map((e) => e.slot), [
+        'linux-x64',
+        'linux-arm64',
+        'windows-x64',
+        'darwin-x64',
+      ]);
+    },
+  );
 
   test('the shipped pins cover every published engine', () {
     final shipped = EnginePins.parse(

@@ -15,6 +15,18 @@ source "$REPO_ROOT/scripts/lib/toolchain_pins.sh"
 DEPS_ROOT="$REPO_ROOT/third_party/ios"
 BUILD_ROOT="$REPO_ROOT/build/ios"
 
+# The macOS slice builds for one architecture: arm64 by default, x86_64 for
+# Intel Macs with CIPHERBIRD_MACOS_ARCH=x86_64. An x86_64 build keeps its
+# dependencies and build trees apart, so the two never share a prefix.
+MACOS_ARCH="${CIPHERBIRD_MACOS_ARCH:-arm64}"
+case "$MACOS_ARCH" in
+    arm64) ;;
+    x86_64)
+        DEPS_ROOT="$REPO_ROOT/third_party/ios-x86_64"
+        BUILD_ROOT="$REPO_ROOT/build/ios-x86_64" ;;
+    *) echo "CIPHERBIRD_MACOS_ARCH must be arm64 or x86_64, not $MACOS_ARCH" >&2; exit 1 ;;
+esac
+
 mkdir -p "$SRC_DIR" "$DEPS_ROOT" "$BUILD_ROOT"
 
 # Version pins — change here to upgrade a dependency
@@ -58,7 +70,7 @@ slice_arches() {
     case "$1" in
         iphoneos)         echo "arm64" ;;
         iphonesimulator)  echo "arm64" ;;
-        macosx)           echo "arm64" ;;
+        macosx)           echo "$MACOS_ARCH" ;;
         watchos)          echo "arm64_32 arm64" ;;
         watchsimulator)   echo "arm64" ;;
         *)                die "Unknown slice: $1" ;;

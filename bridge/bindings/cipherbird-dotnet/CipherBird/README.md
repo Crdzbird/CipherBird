@@ -10,7 +10,7 @@ dotnet add package CipherBird
 
 | Runtime | Engine in the package |
 |---|---|
-| osx-arm64 | `runtimes/osx-arm64/native/libcipherbird.dylib` |
+| osx-arm64, osx-x64 | `runtimes/osx-<arch>/native/libcipherbird.dylib` |
 | linux-x64, linux-arm64 (glibc 2.35 or later) | `runtimes/linux-<arch>/native/libcipherbird.so` |
 | win-x64 | `runtimes/win-x64/native/cipherbird.dll` |
 

@@ -12,9 +12,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REPO="${GITHUB_REPOSITORY:-Crdzbird/CipherBird}"
 RUNFILE="$ROOT/bridge/bindings/cipherbird/desktop_engines.run"
-ARTIFACTS=(core-apple core-android core-web core-linux-x64 core-linux-arm64 core-windows-x64)
+ARTIFACTS=(core-apple core-darwin-x64 core-android core-web core-linux-x64 core-linux-arm64 core-windows-x64)
 ASSETS=(CipherBird-core-ios-arm64 CipherBird-core-ios-arm64-simulator CipherBird-core-macos-arm64
-        libcipherbird-core-darwin-arm64.dylib
+        libcipherbird-core-darwin-arm64.dylib libcipherbird-core-darwin-x64.dylib
         libcipherbird-core-android-arm64-v8a.so libcipherbird-core-android-x86_64.so
         cipherbird-core-web.zip
         libcipherbird-core-linux-x64.so libcipherbird-core-linux-arm64.so

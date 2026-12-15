@@ -11,8 +11,8 @@
   argument or malformed input), the token errors keep their messages and
   RangeError, and `ZstdError` keeps `refusal` and `code` and now extends
   `CipherBirdError`. An engine of any other ABI major is refused on load.
-- Linux x64, Linux arm64 and Windows x64 engines are bundled under
-  `prebuilds/`, next to the macOS one. They are the pinned, attested desktop
+- Intel macOS, Linux x64, Linux arm64 and Windows x64 engines are bundled
+  under `prebuilds/`, next to the Apple silicon one. They are the pinned, attested desktop
   engines, staged by `scripts/release/stage_desktop.sh` before publishing,
   and the Engines workflow runs this package's suite against each of them.
 

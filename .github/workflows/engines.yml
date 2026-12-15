@@ -25,13 +25,14 @@ jobs:
         run: brew install cmake ninja autoconf automake libtool
       - name: Build the iOS, simulator and macOS slices
         run: FW_NAME=CipherBird bash scripts/ios/build_all.sh
-      - name: Build the desktop dylib from the same pinned set
-        run: bash scripts/macos/build_dylib.sh
+      - name: Build the desktop dylib and the static archive from the same pinned set
+        run: bash scripts/macos/build_dylib.sh --with-static
       - name: Collect
         run: |
-          mkdir -p out/apple out/desktop
+          mkdir -p out/apple out/desktop out/static
           cp -R CipherBird.xcframework out/apple/CipherBird.xcframework
           cp build/desktop/libcipherbird_c.dylib out/desktop/
+          cp build/desktop/libcipherbird_c.a out/static/
           ditto -c -k --keepParent out/apple/CipherBird.xcframework out/apple/CipherBird.xcframework.zip
           for f in out/apple/CipherBird.xcframework/ios-arm64/CipherBird.framework/CipherBird \
                    out/apple/CipherBird.xcframework/ios-arm64-simulator/CipherBird.framework/CipherBird \
@@ -48,6 +49,7 @@ jobs:
             out/apple/CipherBird.xcframework/macos-arm64/CipherBird.framework/Versions/A/CipherBird
             out/apple/CipherBird.xcframework.zip
             out/desktop/libcipherbird_c.dylib
+            out/static/libcipherbird_c.a
       # The framework's symlinks only survive the artifact store inside a zip.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -57,6 +59,10 @@ jobs:
         with:
           name: engine-desktop
           path: out/desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: static-darwin-arm64
+          path: out/static
       # The core profile: every family but steganography and media entropy,
       # from the dependency set built above. It exports the whole header; the
       # functions it leaves out fail with "not available in the core profile".
@@ -93,6 +99,61 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: core-apple
+          path: out/core
+
+  # The Intel macOS engine, its static archive and its core variant, built
+  # from the same pinned dependency set on an Intel runner, so the static
+  # archive check and the npm smoke run on the architecture they target.
+  apple-intel:
+    runs-on: macos-15-intel
+    env:
+      CIPHERBIRD_MACOS_ARCH: x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install build tools
+        run: brew install cmake ninja autoconf automake libtool
+      - name: Build the dylib and the static archive
+        run: bash scripts/macos/build_dylib.sh --with-static
+      - name: Build the core variant
+        run: CIPHERBIRD_PROFILE=core bash scripts/macos/build_dylib.sh
+      - name: Collect
+        run: |
+          mkdir -p out/engine out/static out/core
+          cp build/desktop-x86_64/libcipherbird_c.dylib out/engine/
+          cp build/desktop-x86_64/libcipherbird_c.a out/static/
+          cp build/desktop-x86_64-core/libcipherbird_c.dylib out/core/libcipherbird-core-darwin-x64.dylib
+          for f in out/engine/libcipherbird_c.dylib out/core/libcipherbird-core-darwin-x64.dylib; do
+            test "$(lipo -archs "$f")" = x86_64
+            test "$(nm -gU "$f" | grep -c ' T _cipherbird_')" = "$(grep '^CRYPTO_API' bridge/cipherbird_c.h | grep -vc _for_testing)"
+          done
+      - name: The npm package's smoke test against the engine
+        working-directory: bridge/bindings/cipherbird-node
+        run: |
+          npm ci --no-audit --no-fund
+          CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/out/engine/libcipherbird_c.dylib" node test/smoke.js
+      - name: Size budget
+        run: |
+          bash scripts/ci/check_size.sh \
+            libcipherbird-darwin-x64.dylib=out/engine/libcipherbird_c.dylib \
+            libcipherbird-core-darwin-x64.dylib=out/core/libcipherbird-core-darwin-x64.dylib
+      - name: Attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: |
+            out/engine/libcipherbird_c.dylib
+            out/static/libcipherbird_c.a
+            out/core/libcipherbird-core-darwin-x64.dylib
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: engine-darwin-x64
+          path: out/engine
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: static-darwin-x64
+          path: out/static
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: core-darwin-x64
           path: out/core
 
   android:

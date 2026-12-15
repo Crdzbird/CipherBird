@@ -35,7 +35,7 @@ npm install cipherbird
 | macOS, Apple silicon | engine bundled under `prebuilds/darwin-arm64` |
 | Linux x64 and arm64 (glibc 2.35 or later) | engine bundled under `prebuilds/linux-x64` and `prebuilds/linux-arm64` |
 | Windows x64 | engine bundled under `prebuilds/win32-x64` |
-| Intel macOS | not bundled; build the library from the repository and point `CIPHERBIRD_LIBRARY` at it |
+| Intel macOS | engine bundled under `prebuilds/darwin-x64` |
 
 Every bundled engine is the attested build of the repository's Engines
 workflow, and CI runs this package's suite against each one where it sits in
