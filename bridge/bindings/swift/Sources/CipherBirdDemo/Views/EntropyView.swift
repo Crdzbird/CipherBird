@@ -119,26 +119,21 @@ final class EntropyViewModel {
         do {
             let handle = try bridge.entropyFromFile(path, deterministic: true)
             let keys = bridge.entropyDeriveAll(handle)
-            // Derive Ed25519 keypair from the signing seed
-            let kp = bridge.ed25519Keygen() // we need seed-based, use derive_all signing_seed
-            // Actually use the signing seed to get deterministic keypair
-            // The signing seed from derive_all IS the Ed25519 seed
-            // For now, hash the seed to get a fingerprint
             let fingerprint = try bridge.blake2b(keys.signingSeed)
             storedFingerprint = fingerprint
             storedSignSecret = keys.signingSeed
-            credentialStatus = "✓ Enrolled — fingerprint stored"
+            credentialStatus = "OK: Enrolled, fingerprint stored"
             credentialIsSuccess = true
             bridge.entropyFree(handle)
         } catch {
-            credentialStatus = "✗ Enrollment failed: \(error.localizedDescription)"
+            credentialStatus = "FAIL: Enrollment failed: \(error.localizedDescription)"
             credentialIsSuccess = false
         }
     }
 
     func verifyCredential(bridge: CipherBirdBridge) {
         guard let path = selectedFilePath, let stored = storedFingerprint else {
-            credentialStatus = "✗ Enroll first, then verify"
+            credentialStatus = "FAIL: Enroll first, then verify"
             credentialIsSuccess = false
             return
         }
@@ -149,21 +144,21 @@ final class EntropyViewModel {
             bridge.entropyFree(handle)
 
             if fingerprint == stored {
-                credentialStatus = "✓ ACCESS GRANTED — file matches enrolled credential"
+                credentialStatus = "OK: ACCESS GRANTED, file matches enrolled credential"
                 credentialIsSuccess = true
             } else {
-                credentialStatus = "✗ ACCESS DENIED — file does not match"
+                credentialStatus = "FAIL: ACCESS DENIED, file does not match"
                 credentialIsSuccess = false
             }
         } catch {
-            credentialStatus = "✗ Verification failed: \(error.localizedDescription)"
+            credentialStatus = "FAIL: Verification failed: \(error.localizedDescription)"
             credentialIsSuccess = false
         }
     }
 
     func challengeResponse(bridge: CipherBirdBridge) {
-        guard let path = selectedFilePath, let stored = storedFingerprint else {
-            challengeResult = "✗ Enroll first"
+        guard let path = selectedFilePath, storedFingerprint != nil else {
+            challengeResult = "FAIL: Enroll first"
             challengeIsSuccess = false
             return
         }
@@ -189,10 +184,10 @@ final class EntropyViewModel {
             // Here we demonstrate the pattern with the same seed:
             let expectedResponse = try bridge.hmacSha512(challenge, key: keys.signingSeed)
             if response == expectedResponse {
-                challengeResult = "✓ Challenge-response verified — file possession proven"
+                challengeResult = "OK: Challenge-response verified, file possession proven"
                 challengeIsSuccess = true
             } else {
-                challengeResult = "✗ Challenge-response failed"
+                challengeResult = "FAIL: Challenge-response failed"
                 challengeIsSuccess = false
             }
 
@@ -200,10 +195,10 @@ final class EntropyViewModel {
             let fakeKey = try bridge.randomBytes(32)
             let fakeResponse = try bridge.hmacSha512(challenge, key: fakeKey)
             if fakeResponse != response {
-                challengeResult = (challengeResult ?? "") + "\n✓ Attacker's forged response rejected"
+                challengeResult = (challengeResult ?? "") + "\nOK: Attacker's forged response rejected"
             }
         } catch {
-            challengeResult = "✗ Error: \(error.localizedDescription)"
+            challengeResult = "FAIL: Error: \(error.localizedDescription)"
             challengeIsSuccess = false
         }
     }
@@ -388,7 +383,7 @@ struct EntropyView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("File as Credential")
                 .font(.title3.bold())
-            Text("Use a media file as an authentication credential. The file IS your password — same file proves identity every time.")
+            Text("Use a media file as an authentication credential. The file IS your password, same file proves identity every time.")
                 .foregroundStyle(.secondary)
                 .font(.caption)
 

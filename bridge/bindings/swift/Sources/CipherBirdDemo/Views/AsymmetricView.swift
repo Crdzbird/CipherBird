@@ -60,7 +60,7 @@ struct AsymmetricView: View {
     @ViewBuilder
     private var ed25519Section: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Ed25519 — Sign & Verify", systemImage: "signature")
+            Label("Ed25519: Sign & Verify", systemImage: "signature")
                 .font(.headline)
 
             TextField("Message to sign", text: $signMessage, axis: .vertical)
@@ -91,7 +91,7 @@ struct AsymmetricView: View {
             if let result = verifyResult {
                 Text(result)
                     .font(.body.monospaced())
-                    .foregroundColor(result.contains("✓") ? .green : .red)
+                    .foregroundColor(result.hasPrefix("OK") ? .green : .red)
             }
         }
     }
@@ -115,8 +115,8 @@ struct AsymmetricView: View {
         }
         let ok = bridge.ed25519Verify(msg, sig: sig, publicKey: kp.publicKey)
         verifyResult = tamper
-            ? (ok ? "✗ Tampered signature accepted (BUG)" : "✓ Tampered signature rejected")
-            : (ok ? "✓ Signature verified" : "✗ Signature verification failed")
+            ? (ok ? "FAIL: Tampered signature accepted (BUG)" : "OK: Tampered signature rejected")
+            : (ok ? "OK: Signature verified" : "FAIL: Signature verification failed")
     }
 
     // MARK: - Box
@@ -124,7 +124,7 @@ struct AsymmetricView: View {
     @ViewBuilder
     private var boxSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Box — Authenticated Encryption (Alice → Bob)", systemImage: "envelope.badge.shield.half.filled")
+            Label("Box: Authenticated Encryption (Alice to Bob)", systemImage: "envelope.badge.shield.half.filled")
                 .font(.headline)
 
             TextField("Message", text: $boxMessage, axis: .vertical)
@@ -178,7 +178,7 @@ struct AsymmetricView: View {
     @ViewBuilder
     private var sealedBoxSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("SealedBox — Anonymous Sender", systemImage: "eye.slash")
+            Label("SealedBox: Anonymous Sender", systemImage: "eye.slash")
                 .font(.headline)
             Text("The recipient cannot identify the sender.")
                 .font(.caption).foregroundColor(.secondary)
@@ -228,7 +228,7 @@ struct AsymmetricView: View {
     @ViewBuilder
     private var x25519Section: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("X25519 — Key Agreement", systemImage: "arrow.triangle.2.circlepath")
+            Label("X25519: Key Agreement", systemImage: "arrow.triangle.2.circlepath")
                 .font(.headline)
             Text("Two parties independently derive the same shared secret.")
                 .font(.caption).foregroundColor(.secondary)
@@ -251,7 +251,7 @@ struct AsymmetricView: View {
             if let sa = sharedSecretAlice { HexView(label: "Alice's Shared Secret", data: sa) }
             if let sb = sharedSecretBob { HexView(label: "Bob's Shared Secret", data: sb) }
             if let sa = sharedSecretAlice, let sb = sharedSecretBob {
-                Text(sa == sb ? "✓ Shared secrets match — key agreement succeeded" : "✗ Secrets differ (BUG)")
+                Text(sa == sb ? "OK: Shared secrets match, key agreement succeeded" : "FAIL: Secrets differ (BUG)")
                     .font(.body.monospaced())
                     .foregroundColor(sa == sb ? .green : .red)
             }

@@ -75,7 +75,7 @@ final class AdvancedViewModel {
     // MARK: - Section 1 Actions
 
     /// Derive a deterministic symmetric key from the file (same file = same key always).
-    /// Uses from_file_deterministic — NOT from_file (LavaRand) which mixes system entropy.
+    /// Uses from_file_deterministic, NOT from_file (LavaRand) which mixes system entropy.
     private func deterministicKey(bridge: CipherBirdBridge, path: String) throws -> Data {
         let handle = try bridge.entropyFromFile(path, deterministic: true)
         let key = try bridge.entropySymmetricKey(handle)
@@ -172,7 +172,7 @@ final class AdvancedViewModel {
             // Step 1: Verify signature on ciphertext
             let sigValid = bridge.ed25519Verify(ct, sig: sig, publicKey: pubKey)
             guard sigValid else {
-                multiLayerError = "Signature verification FAILED — ciphertext tampered"
+                multiLayerError = "Signature verification FAILED, ciphertext tampered"
                 return
             }
 
@@ -183,7 +183,7 @@ final class AdvancedViewModel {
             let reHash = try bridge.blake2b(plainData)
             let hashMatch = bridge.secureEqual(reHash, storedHash)
             guard hashMatch else {
-                multiLayerError = "Integrity hash MISMATCH — data corrupted"
+                multiLayerError = "Integrity hash MISMATCH, data corrupted"
                 return
             }
 
@@ -273,19 +273,19 @@ final class AdvancedViewModel {
             let a = try bridge.openFromFile(path, packet: pktA, aad: "alice-context")
             openResults.append("Alice: \(String(data: a, encoding: .utf8) ?? "?")")
         } catch {
-            openResults.append("Alice: FAILED — \(error.localizedDescription)")
+            openResults.append("Alice: FAILED, \(error.localizedDescription)")
         }
         do {
             let b = try bridge.openFromFile(path, packet: pktB, aad: "bob-context")
             openResults.append("Bob: \(String(data: b, encoding: .utf8) ?? "?")")
         } catch {
-            openResults.append("Bob: FAILED — \(error.localizedDescription)")
+            openResults.append("Bob: FAILED, \(error.localizedDescription)")
         }
         do {
             let c = try bridge.openFromFile(path, packet: pktC, aad: "charlie-context")
             openResults.append("Charlie: \(String(data: c, encoding: .utf8) ?? "?")")
         } catch {
-            openResults.append("Charlie: FAILED — \(error.localizedDescription)")
+            openResults.append("Charlie: FAILED, \(error.localizedDescription)")
         }
     }
 
@@ -688,7 +688,7 @@ struct AdvancedView: View {
 
     private var keyExchangeSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Alice and Bob both possess the same photo. Each derives an Ed25519 keypair deterministically — proving shared knowledge. Then Alice Box-encrypts a message to Bob.")
+            Text("Alice and Bob both possess the same photo. Each derives an Ed25519 keypair deterministically, proving shared knowledge. Then Alice Box-encrypts a message to Bob.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -713,7 +713,7 @@ struct AdvancedView: View {
 
                         if let match = vm.keysMatch {
                             Label(
-                                match ? "Keys MATCH — same file produces identical identity"
+                                match ? "Keys MATCH, same file produces identical identity"
                                       : "Keys DO NOT match",
                                 systemImage: match ? "checkmark.circle.fill" : "xmark.circle.fill"
                             )
@@ -750,7 +750,7 @@ struct AdvancedView: View {
 
     private var accessControlSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Encrypt three messages with the same file-derived key but different AAD (Additional Authenticated Data) contexts. Each message can only be opened with the correct AAD — wrong context fails authentication.")
+            Text("Encrypt three messages with the same file-derived key but different AAD (Additional Authenticated Data) contexts. Each message can only be opened with the correct AAD, wrong context fails authentication.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

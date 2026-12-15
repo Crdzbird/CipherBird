@@ -319,7 +319,7 @@ final class LavaRandClientViewModel {
             )
             let verifyResp: VerifyResponse = try await post("/verify", body: verifyReq)
             challengeResult = verifyResp.verified ? "Verified: \(verifyResp.message)" : "Failed"
-            log("  Verified: \(verifyResp.verified) — \(verifyResp.message)")
+            log("  Verified: \(verifyResp.verified), \(verifyResp.message)")
 
             // Step 5: Encrypt + Decrypt
             log("[5/6] Encrypt + Decrypt round-trip...")

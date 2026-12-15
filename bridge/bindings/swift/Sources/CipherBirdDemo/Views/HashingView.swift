@@ -167,7 +167,7 @@ struct HashingView: View {
                     if let result = vm.hmacVerifyResult {
                         Text(result)
                             .font(.body.monospaced())
-                            .foregroundColor(result.contains("✓") ? .green : .red)
+                            .foregroundColor(result.hasPrefix("OK") ? .green : .red)
                     }
                 }
             }
@@ -197,7 +197,7 @@ struct HashingView: View {
                     if let result = vm.argonVerifyResult {
                         Text(result)
                             .font(.body.monospaced())
-                            .foregroundColor(result.contains("✓") ? .green : .red)
+                            .foregroundColor(result.hasPrefix("OK") ? .green : .red)
                     }
                 }
             }
@@ -215,8 +215,8 @@ struct HashingView: View {
         }
         let ok = bridge.hmacSha512Verify(msgData, mac: mac, key: key)
         vm.hmacVerifyResult = tamper
-            ? (ok ? "✗ Tampered MAC accepted (BUG)" : "✓ Tampered MAC rejected")
-            : (ok ? "✓ HMAC verified" : "✗ HMAC verification failed")
+            ? (ok ? "FAIL: Tampered MAC accepted (BUG)" : "OK: Tampered MAC rejected")
+            : (ok ? "OK: HMAC verified" : "FAIL: HMAC verification failed")
     }
 
     private func verifyArgon2id(wrong: Bool) {
@@ -224,7 +224,7 @@ struct HashingView: View {
         let password = wrong ? "wrong_password_12345" : vm.inputText
         let ok = bridge.argon2idVerifyStr(password, phcStr: phc)
         vm.argonVerifyResult = wrong
-            ? (ok ? "✗ Wrong password accepted (BUG)" : "✓ Wrong password rejected")
-            : (ok ? "✓ Password verified" : "✗ Password verification failed")
+            ? (ok ? "FAIL: Wrong password accepted (BUG)" : "OK: Wrong password rejected")
+            : (ok ? "OK: Password verified" : "FAIL: Password verification failed")
     }
 }

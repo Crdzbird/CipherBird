@@ -1,8 +1,11 @@
 # CipherBird slice tests
 
-A companion test package for the CipherBird Swift package one directory up.
-It runs every dependency bundled in `CipherBird.xcframework` once, through the
-C ABI, on the slice the test host loads: libsodium, BLAKE3, OpenSSL libcrypto,
+A companion test package for the demo package one directory up, which links
+the `CipherBird.xcframework` that `scripts/ios/build_all.sh` writes at the
+repository root. (The published Swift package is the one at the repository
+root; its tests are in `tests/swift`.) It runs every dependency bundled in
+`CipherBird.xcframework` once, through the C ABI, on the slice the test host
+loads: libsodium, BLAKE3, OpenSSL libcrypto,
 liboqs, blst, secp256k1, the dr_flac decoder behind FLAC steganography and
 the zstd decoder behind `cipherbird_zstd_decompress`. It
 lives apart from that package because its scheme would otherwise also build
