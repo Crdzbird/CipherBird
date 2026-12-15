@@ -56,8 +56,8 @@ const box = key.encryptText('meet at dawn', { aad: 'thread 7' });
 console.log(key.decryptText(box, { aad: 'thread 7' }));
 
 const signer = cipherbird.SigningKey.generate({ algorithm: 'hybrid' });
-const signature = signer.signText('release 1.3.0');
-console.log(signer.verifyKey.verifyText('release 1.3.0', signature));
+const signature = signer.signText('release 2.0.0');
+console.log(signer.verifyKey.verifyText('release 2.0.0', signature));
 
 const me = cipherbird.KemKeyPair.generate();
 const blob = cipherbird.KemKeyPair.encryptTextFor(me.publicKey, 'for your eyes only');

@@ -2883,3 +2883,6 @@ Object.assign(module.exports, require('./lib/namespaces')(module.exports));
 Object.assign(module.exports, require('./lib/easy')(module.exports));
 Object.assign(module.exports, require('./lib/async')(module.exports));
 module.exports.MediaScratch = MediaScratch;
+module.exports.SealedStreamSealer = SealedStreamSealer;
+module.exports.SealedStreamOpener = SealedStreamOpener;
+module.exports.HpkeContext = HpkeContext;
