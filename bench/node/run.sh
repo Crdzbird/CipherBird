@@ -16,4 +16,4 @@ fi
 mkdir -p "$root/bench/results/$mode"
 cd "$here"
 npm ci --no-audit --no-fund --loglevel=error
-node bench.js "${flags[@]}" "$root/bench/results/$mode/node.jsonl"
+node bench.js ${flags[@]+"${flags[@]}"} "$root/bench/results/$mode/node.jsonl"

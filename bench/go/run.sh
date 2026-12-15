@@ -31,4 +31,4 @@ CGO_LDFLAGS="-L$libdir -Wl,-rpath,$libdir" \
 
 export DYLD_LIBRARY_PATH="$libdir"
 export CIPHERBIRD_LIBRARY="$engine"
-exec ./build/bench-go "${mode[@]}" -out "$out" -engine "$engine"
+exec ./build/bench-go ${mode[@]+"${mode[@]}"} -out "$out" -engine "$engine"

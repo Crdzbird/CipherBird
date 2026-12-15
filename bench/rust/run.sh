@@ -28,4 +28,4 @@ ln -sf "$engine" "$libdir/libcipherbird_c.dylib"
 
 cd "$here"
 CIPHERBIRD_LIB_DIR="$libdir" cargo build --release --locked
-exec ./target/release/bench-rust "${mode[@]}" --out "$out" --engine "$engine"
+exec ./target/release/bench-rust ${mode[@]+"${mode[@]}"} --out "$out" --engine "$engine"

@@ -23,4 +23,4 @@ staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT
 cp -R "$root/bridge/bindings/cipherbird-python/." "$staging/"
 .venv/bin/pip install --quiet --disable-pip-version-check --no-deps --force-reinstall "$staging"
-.venv/bin/python bench.py "${flags[@]}" "$root/bench/results/$mode/python.jsonl"
+.venv/bin/python bench.py ${flags[@]+"${flags[@]}"} "$root/bench/results/$mode/python.jsonl"
