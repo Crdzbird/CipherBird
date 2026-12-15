@@ -1,0 +1,102 @@
+name: NuGet
+
+# Publishes the CipherBird package of a released tag to nuget.org with
+# Trusted Publishing: nuget.org trusts this repository and this file name, and
+# trades the job's GitHub identity token for an API key that lasts one hour.
+# No key is stored anywhere. Started by hand, after the GitHub release exists.
+# The package is built and tested in a job that cannot publish; the job that
+# can publish only uploads the files the first one made. The repository
+# variable NUGET_USER holds the nuget.org profile name (not the email).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The released v* tag to publish"
+        required: true
+        type: string
+      publish:
+        description: "Upload to nuget.org (off: build and test only)"
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: nuget
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Require a published release that names the package version
+        run: |
+          test "${RELEASE_TAG#v}" = "$(cat VERSION)" \
+            || { echo "tag $RELEASE_TAG does not match VERSION $(cat VERSION)" >&2; exit 1; }
+          python3 scripts/release/versions.py check
+          draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          test "$draft" = false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 8.0.x
+      - name: Stage the pinned, attested engines
+        run: bash scripts/release/stage_desktop.sh dotnet bridge/bindings/cipherbird-dotnet/CipherBird
+      - name: Tests against the Linux engine of the package
+        working-directory: bridge/bindings/cipherbird-dotnet
+        run: CIPHERBIRD_LIBRARY="$PWD/CipherBird/runtimes/linux-x64/native/libcipherbird.so" dotnet test
+      - name: The package installs and loads its bundled engine
+        run: bash scripts/ci/dotnet_package_test.sh
+      - name: Pack
+        run: dotnet pack bridge/bindings/cipherbird-dotnet/CipherBird -c Release -o "$RUNNER_TEMP/nuget"
+      - name: Require the five engines and the symbols package
+        run: |
+          version="$(cat VERSION)"
+          test -s "$RUNNER_TEMP/nuget/CipherBird.$version.snupkg"
+          unzip -Z1 "$RUNNER_TEMP/nuget/CipherBird.$version.nupkg" > "$RUNNER_TEMP/files.txt"
+          for engine in osx-arm64/native/libcipherbird.dylib osx-x64/native/libcipherbird.dylib \
+                        linux-x64/native/libcipherbird.so linux-arm64/native/libcipherbird.so \
+                        win-x64/native/cipherbird.dll; do
+            grep -qx "runtimes/$engine" "$RUNNER_TEMP/files.txt" || { echo "missing $engine" >&2; exit 1; }
+          done
+          sha256sum "$RUNNER_TEMP"/nuget/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nuget-package
+          path: ${{ runner.temp }}/nuget/
+          if-no-files-found: error
+
+  push:
+    if: ${{ inputs.publish }}
+    needs: [pack]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: nuget-package
+          path: nuget
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 8.0.x
+      - name: Trade the GitHub identity for a one-hour key
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Push the package and its symbols
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nuget/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

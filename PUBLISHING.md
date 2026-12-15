@@ -82,7 +82,8 @@ an engine listed in `scripts/release/shipped_blobs.txt`.
 ## Per-registry publish steps (the owner's accounts)
 
 Publishing is irreversible and needs credentials this repository does not
-hold, so these are run by hand after the release exists.
+hold, so these are run by hand after the release exists. NuGet is started by
+hand too, but runs in GitHub Actions.
 
 - **pub.dev, `cipherbird`:** `cd bridge/bindings/cipherbird && flutter pub
   publish --dry-run`, then without `--dry-run`. `make flutter-consumer
@@ -93,7 +94,19 @@ hold, so these are run by hand after the release exists.
 - **npm, `cipherbird`:** `cd bridge/bindings/cipherbird-node && npm publish
   --access public`. `prepublishOnly` stages the Linux and Windows engines.
   Requires `npm login` and the one-time password.
-- **NuGet, `CipherBird`:** `bash scripts/release/stage_desktop.sh dotnet
+- **NuGet, `CipherBird`:** the `NuGet` workflow (`.github/workflows/nuget.yml`)
+  publishes a released tag with Trusted Publishing, so no API key is stored.
+  Once per account: on nuget.org add a Trusted Publishing policy with
+  repository owner `Crdzbird`, repository `CipherBird`, workflow file
+  `nuget.yml` and no environment, and set the repository variable
+  `NUGET_USER` to the nuget.org profile name (not the email). Then, from
+  main: `gh workflow run nuget.yml --ref main -f tag=v<version> -f
+  publish=true`. Without `publish=true` it only builds and tests the
+  package. The workflow packs unsigned, which nuget.org accepts and
+  repository-signs.
+
+  To pack by hand with an author signature instead: `bash
+  scripts/release/stage_desktop.sh dotnet
   bridge/bindings/cipherbird-dotnet/CipherBird`, then pack it signed:
   `CIPHERBIRD_SIGNING_PASSWORD=<password> dotnet pack
   bridge/bindings/cipherbird-dotnet/CipherBird -c Release
