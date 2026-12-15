@@ -57,12 +57,27 @@ constexpr auto kChildDeadline = std::chrono::seconds(60);
 
 const char* g_self = nullptr;
 
-bool take(CryptoBufferResult r, Bytes& out) {
-    const bool ok = r.error == nullptr && r.buf.data != nullptr;
-    if (ok) out.assign(r.buf.data, r.buf.data + r.buf.len);
-    cipherbird_buffer_free(&r.buf);
-    cipherbird_str_free(r.error);
+/// Runs a call that writes bytes to a CryptoBuffer; true and the bytes in
+/// out when it returned CIPHERBIRD_OK with a buffer.
+template <class F>
+bool take(F f, Bytes& out) {
+    CryptoBuffer b{nullptr, 0};
+    const bool ok = f(&b) == CIPHERBIRD_OK && b.data != nullptr;
+    if (ok) out.assign(b.data, b.data + b.len);
+    cipherbird_buffer_free(&b);
     return ok;
+}
+
+bool import_fixture(Bytes& pair) {
+    return take([](CryptoBuffer* o) {
+        return cipherbird_p256_import_pkcs8_pem(reinterpret_cast<const uint8_t*>(kPem), std::strlen(kPem), o);
+    }, pair);
+}
+
+bool sign(const uint8_t* sk, size_t sk_len, const Bytes& message, Bytes& sig) {
+    return take([&](CryptoBuffer* o) {
+        return cipherbird_p256_sign(sk, sk_len, message.data(), message.size(), o);
+    }, sig);
 }
 
 /// Every P-256 entry point once: import, sign, verify, public key, and a
@@ -71,27 +86,28 @@ int one_round(uint8_t tag) {
     int bad = 0;
     const Bytes message = {'h', 'e', 'a', 'd', 'e', 'r', '.', 'c', 'l', 'a', 'i', 'm', 's', tag};
     Bytes pair;
-    if (!take(cipherbird_p256_import_pkcs8_pem(reinterpret_cast<const uint8_t*>(kPem), std::strlen(kPem)), pair) ||
-        pair.size() != 97)
+    if (!import_fixture(pair) || pair.size() != 97)
         return 1;
     const Bytes sk(pair.begin(), pair.begin() + 32);
     const Bytes pk(pair.begin() + 32, pair.end());
     Bytes sig;
-    if (!take(cipherbird_p256_sign(sk.data(), sk.size(), message.data(), message.size()), sig) || sig.size() != 64)
+    if (!sign(sk.data(), sk.size(), message, sig) || sig.size() != 64)
         ++bad;
-    else if (cipherbird_p256_verify(pk.data(), pk.size(), message.data(), message.size(), sig.data(), sig.size()) != 1)
+    else if (cipherbird_p256_verify(pk.data(), pk.size(), message.data(), message.size(), sig.data(), sig.size()) !=
+             CIPHERBIRD_OK)
         ++bad;
     Bytes derived;
-    if (!take(cipherbird_p256_public_key(sk.data(), sk.size()), derived) || derived != pk) ++bad;
-    CryptoKeyPair kp = cipherbird_p256_keygen();
-    if (kp.public_key.len != 65 || kp.secret_key.len != 32) {
+    if (!take([&](CryptoBuffer* o) { return cipherbird_p256_public_key(sk.data(), sk.size(), o); }, derived) ||
+        derived != pk)
+        ++bad;
+    CryptoKeyPair kp{};
+    if (cipherbird_p256_keygen(&kp) != CIPHERBIRD_OK || kp.public_key.len != 65 || kp.secret_key.len != 32) {
         ++bad;
     } else {
         Bytes fresh;
-        if (!take(cipherbird_p256_sign(kp.secret_key.data, kp.secret_key.len, message.data(), message.size()),
-                  fresh) ||
+        if (!sign(kp.secret_key.data, kp.secret_key.len, message, fresh) ||
             cipherbird_p256_verify(kp.public_key.data, kp.public_key.len, message.data(), message.size(),
-                                  fresh.data(), fresh.size()) != 1)
+                                  fresh.data(), fresh.size()) != CIPHERBIRD_OK)
             ++bad;
     }
     cipherbird_keypair_free(&kp);
@@ -123,7 +139,7 @@ int cold_child(bool with_init) {
     sa.sa_sigaction = on_signal;
     sa.sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK;
     sigaction(SIGURG, &sa, nullptr);
-    if (with_init ? cipherbird_init() != 0 : sodium_init() < 0) return 1;
+    if (with_init ? cipherbird_init() != CIPHERBIRD_OK : sodium_init() < 0) return 1;
     std::atomic<int> ready{0}, finished{0}, bad{0};
     std::atomic<bool> go{false}, release{false};
     std::vector<pthread_t> ids(kChildThreads);
@@ -250,19 +266,18 @@ TEST("p256-threads/same-key-same-signature") {
         return;
     }
     Bytes pair;
-    REQUIRE(take(cipherbird_p256_import_pkcs8_pem(reinterpret_cast<const uint8_t*>(kPem), std::strlen(kPem)), pair));
+    REQUIRE(import_fixture(pair));
     const Bytes sk(pair.begin(), pair.begin() + 32);
     const Bytes message = {'s', 'a', 'm', 'e'};
     Bytes expected;
-    REQUIRE(take(cipherbird_p256_sign(sk.data(), sk.size(), message.data(), message.size()), expected));
+    REQUIRE(sign(sk.data(), sk.size(), message, expected));
     std::atomic<int> differ{0};
     std::vector<std::thread> pool;
     for (int t = 0; t < kThreads; ++t) {
         pool.emplace_back([&] {
             for (int round = 0; round < kRounds; ++round) {
                 Bytes sig;
-                if (!take(cipherbird_p256_sign(sk.data(), sk.size(), message.data(), message.size()), sig) ||
-                    sig != expected)
+                if (!sign(sk.data(), sk.size(), message, sig) || sig != expected)
                     differ.fetch_add(1);
             }
         });

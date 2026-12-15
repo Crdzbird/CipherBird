@@ -1,6 +1,7 @@
 #include "test_framework.hpp"
 #include "json_lite.hpp"
 #include "../bridge/cipherbird_c.h"
+#include "c_abi_v4.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -63,15 +64,15 @@ bool b64d(std::string_view in, Bytes& out) {
 const Bytes kKey = fixed(32, 0x70);
 const Bytes kOther = fixed(32, 0x90);
 
-struct Tok { int rc; std::string s; };
-struct Msg { int rc; Bytes m; };
+struct Tok { CryptoStatus rc; std::string s; };
+struct Msg { CryptoStatus rc; Bytes m; };
 
 const uint8_t* u8(std::string_view s) { return reinterpret_cast<const uint8_t*>(s.data()); }
 
 Tok lenc(Span key, Span msg, Span footer, Span implicit) {
     std::string out(cipherbird_cb1_local_encrypt_len(msg.size(), footer.size()), '\0');
     size_t n = 12345;
-    const int rc = cipherbird_cb1_local_encrypt(
+    const CryptoStatus rc = cipherbird_cb1_local_encrypt(
         reinterpret_cast<uint8_t*>(out.data()), out.size(), &n, key.data(), key.size(),
         msg.data(), msg.size(), footer.data(), footer.size(), implicit.data(), implicit.size());
     out.resize(n);
@@ -81,7 +82,7 @@ Tok lenc(Span key, Span msg, Span footer, Span implicit) {
 Msg ldec(std::string_view token, Span key, Span footer, Span implicit) {
     Bytes out(cipherbird_cb1_local_decrypt_cap(token.size()));
     size_t n = 12345;
-    const int rc = cipherbird_cb1_local_decrypt(
+    const CryptoStatus rc = cipherbird_cb1_local_decrypt(
         out.empty() ? nullptr : out.data(), out.size(), &n, u8(token), token.size(), key.data(), key.size(),
         footer.data(), footer.size(), implicit.data(), implicit.size());
     out.resize(n);
@@ -91,7 +92,7 @@ Msg ldec(std::string_view token, Span key, Span footer, Span implicit) {
 Tok psign(Span sk, Span msg, Span footer, Span implicit) {
     std::string out(cipherbird_cb1_public_sign_len(msg.size(), footer.size()), '\0');
     size_t n = 12345;
-    const int rc = cipherbird_cb1_public_sign(
+    const CryptoStatus rc = cipherbird_cb1_public_sign(
         reinterpret_cast<uint8_t*>(out.data()), out.size(), &n, sk.data(), sk.size(),
         msg.data(), msg.size(), footer.data(), footer.size(), implicit.data(), implicit.size());
     out.resize(n);
@@ -101,7 +102,7 @@ Tok psign(Span sk, Span msg, Span footer, Span implicit) {
 Msg pverify(std::string_view token, Span pk, Span footer, Span implicit) {
     Bytes out(cipherbird_cb1_public_verify_cap(token.size()));
     size_t n = 12345;
-    const int rc = cipherbird_cb1_public_verify(
+    const CryptoStatus rc = cipherbird_cb1_public_verify(
         out.empty() ? nullptr : out.data(), out.size(), &n, u8(token), token.size(), pk.data(), pk.size(),
         footer.data(), footer.size(), implicit.data(), implicit.size());
     out.resize(n);
@@ -181,11 +182,11 @@ Bytes pub_pae(Span m, Span f, Span i) {
 
 std::string ref_public_sign(Span sk, Span m, Span f, Span i) {
     const Bytes m2 = pub_pae(m, f, i);
-    auto r = cipherbird_hybrid_sig_sign(m2.data(), m2.size(), sk.data(), sk.size());
-    if (r.error) { cipherbird_str_free(r.error); return {}; }
+    CryptoBuffer sig{ nullptr, 0 };
+    if (cipherbird_hybrid_sig_sign(m2.data(), m2.size(), sk.data(), sk.size(), &sig) != CIPHERBIRD_OK) return {};
     Bytes raw(m.begin(), m.end());
-    raw.insert(raw.end(), r.buf.data, r.buf.data + r.buf.len);
-    cipherbird_buffer_free(&r.buf);
+    raw.insert(raw.end(), sig.data, sig.data + sig.len);
+    cipherbird_buffer_free(&sig);
     std::string t = "cb1.public." + b64e(raw);
     if (!f.empty()) t += "." + b64e(f);
     return t;
@@ -202,14 +203,15 @@ bool ref_public_verify(std::string_view token, Span pk, Span f, Span i, Bytes& m
     if (footer.size() != f.size() || !std::equal(footer.begin(), footer.end(), f.begin())) return false;
     m.assign(raw.begin(), raw.end() - 3373);
     const Bytes m2 = pub_pae(m, f, i);
-    return cipherbird_hybrid_sig_verify(m2.data(), m2.size(), raw.data() + m.size(), 3373, pk.data(), pk.size()) == 1;
+    return cipherbird_hybrid_sig_verify(m2.data(), m2.size(), raw.data() + m.size(), 3373, pk.data(), pk.size()) == CIPHERBIRD_OK;
 }
 
 struct KeyPair { Bytes pk, sk; };
 
 const KeyPair& signer() {
     static const KeyPair kp = [] {
-        auto r = cipherbird_hybrid_sig_keygen();
+        CryptoKeyPair r{};
+        if (cipherbird_hybrid_sig_keygen(&r) != CIPHERBIRD_OK) return KeyPair{};
         KeyPair k{Bytes(r.public_key.data, r.public_key.data + r.public_key.len),
                   Bytes(r.secret_key.data, r.secret_key.data + r.secret_key.len)};
         cipherbird_keypair_free(&r);
@@ -220,7 +222,8 @@ const KeyPair& signer() {
 
 const KeyPair& stranger() {
     static const KeyPair kp = [] {
-        auto r = cipherbird_hybrid_sig_keygen();
+        CryptoKeyPair r{};
+        if (cipherbird_hybrid_sig_keygen(&r) != CIPHERBIRD_OK) return KeyPair{};
         KeyPair k{Bytes(r.public_key.data, r.public_key.data + r.public_key.len),
                   Bytes(r.secret_key.data, r.secret_key.data + r.secret_key.len)};
         cipherbird_keypair_free(&r);
@@ -250,7 +253,7 @@ const char* const kVectorsRel = "/tests/vectors/cb1/vectors.json";
 }
 
 TEST("cb1/sizes-match-the-hybrid-signature") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     auto sz = crypto::pq::HybridSig::sizes();
     REQUIRE(sz.is_ok());
     CHECK(sz.value().public_key == P::PUBLIC_KEY_BYTES);
@@ -273,13 +276,13 @@ TEST("cb1/local/round-trip-shape-and-exact-length") {
     };
     for (const auto& c : cases) {
         const auto t = lenc(kKey, c.m, c.f, c.i);
-        REQUIRE(t.rc == CIPHERBIRD_PASETO_OK);
+        REQUIRE(t.rc == CIPHERBIRD_OK);
         CHECK(t.s.size() == cipherbird_cb1_local_encrypt_len(c.m.size(), c.f.size()));
         CHECK(t.s.rfind("cb1.local.", 0) == 0);
         CHECK(std::count(t.s.begin(), t.s.end(), '.') == (c.f.empty() ? 2 : 3));
         CHECK(t.s.find('=') == std::string::npos);
         const auto d = ldec(t.s, kKey, c.f, c.i);
-        CHECK(d.rc == CIPHERBIRD_PASETO_OK);
+        CHECK(d.rc == CIPHERBIRD_OK);
         CHECK(d.m == c.m);
         CHECK(cipherbird_cb1_local_decrypt_cap(t.s.size()) == L::open_capacity(t.s.size()));
         CHECK(cipherbird_cb1_local_decrypt_cap(t.s.size()) >= c.m.size());
@@ -298,10 +301,10 @@ TEST("cb1/local/independent-reference-interoperates-both-ways") {
     randombytes_buf(n.data(), n.size());
     const std::string ref = ref_local_seal(kKey, m, f, i, n);
     const auto d = ldec(ref, kKey, f, i);
-    CHECK(d.rc == CIPHERBIRD_PASETO_OK);
+    CHECK(d.rc == CIPHERBIRD_OK);
     CHECK(d.m == m);
     const auto t = lenc(kKey, m, f, i);
-    REQUIRE(t.rc == CIPHERBIRD_PASETO_OK);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
     Bytes back;
     CHECK(ref_local_open(t.s, kKey, f, i, back));
     CHECK(back == m);
@@ -311,12 +314,12 @@ TEST("cb1/local/independent-reference-interoperates-both-ways") {
     size_t na = 0;
     REQUIRE(cipherbird_cb1_local_encrypt_with_nonce_for_testing(
                 reinterpret_cast<uint8_t*>(a.data()), a.size(), &na, kKey.data(), 32, m.data(), m.size(),
-                f.data(), f.size(), i.data(), i.size(), n.data(), 32) == CIPHERBIRD_PASETO_OK);
+                f.data(), f.size(), i.data(), i.size(), n.data(), 32) == CIPHERBIRD_OK);
     a.resize(na);
     CHECK(a == ref);
     CHECK(cipherbird_cb1_local_encrypt_with_nonce_for_testing(
               reinterpret_cast<uint8_t*>(a.data()), a.size(), &na, kKey.data(), 32, m.data(), m.size(),
-              f.data(), f.size(), i.data(), i.size(), n.data(), 31) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
+              f.data(), f.size(), i.data(), i.size(), n.data(), 31) == CIPHERBIRD_E_ARGUMENT);
 #else
     std::printf("      note: CIPHERBIRD_PASETO_TEST_NONCE is OFF, the fixed-nonce equality is not checked\n");
 #endif
@@ -325,7 +328,7 @@ TEST("cb1/local/independent-reference-interoperates-both-ways") {
 TEST("cb1/local/nonce-is-fresh") {
     const Bytes m = bytes_of("m");
     const auto a = lenc(kKey, m, {}, {}), b = lenc(kKey, m, {}, {});
-    REQUIRE(a.rc == 0 && b.rc == 0);
+    REQUIRE(a.rc == CIPHERBIRD_OK && b.rc == CIPHERBIRD_OK);
     CHECK(a.s != b.s);
     CHECK(a.s.size() == b.s.size());
 }
@@ -333,37 +336,37 @@ TEST("cb1/local/nonce-is-fresh") {
 TEST("cb1/local/every-token-byte-tampered-fails") {
     const Bytes m = bytes_of("{\"data\":\"x\"}"), f = bytes_of("{\"kid\":\"k\"}"), i = bytes_of("bind");
     const auto t = lenc(kKey, m, f, i);
-    REQUIRE(t.rc == 0);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
     int rejected = 0;
     for (size_t pos = 0; pos < t.s.size(); ++pos) {
         for (char sub : {'A', 'z', '-', '.'}) {
             if (sub == t.s[pos]) continue;
             std::string x = t.s;
             x[pos] = sub;
-            if (ldec(x, kKey, f, i).rc == CIPHERBIRD_PASETO_ERR_INVALID) ++rejected;
+            if (ldec(x, kKey, f, i).rc == CIPHERBIRD_E_VERIFY) ++rejected;
             else { std::printf("      position %zu accepted '%c'\n", pos, sub); CHECK(false); }
         }
     }
     CHECK(rejected > 0);
     for (size_t len = 0; len < t.s.size(); ++len)
-        CHECK(ldec(t.s.substr(0, len), kKey, f, i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(t.s + "A", kKey, f, i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+        CHECK(ldec(t.s.substr(0, len), kKey, f, i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(t.s + "A", kKey, f, i).rc == CIPHERBIRD_E_VERIFY);
 }
 
 TEST("cb1/local/wrong-key-footer-and-implicit-fail") {
     const Bytes m = bytes_of("m"), f = bytes_of("f"), i = bytes_of("i");
     const auto t = lenc(kKey, m, f, i);
-    REQUIRE(t.rc == 0);
-    CHECK(ldec(t.s, kOther, f, i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(t.s, kKey, bytes_of("g"), i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(t.s, kKey, {}, i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(t.s, kKey, f, bytes_of("j")).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(t.s, kKey, f, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
+    CHECK(ldec(t.s, kOther, f, i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(t.s, kKey, bytes_of("g"), i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(t.s, kKey, {}, i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(t.s, kKey, f, bytes_of("j")).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(t.s, kKey, f, {}).rc == CIPHERBIRD_E_VERIFY);
     const auto nf = lenc(kKey, m, {}, {});
-    REQUIRE(nf.rc == 0);
-    CHECK(ldec(nf.s, kKey, f, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(nf.s + ".", kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec(nf.s, kKey, {}, {}).rc == CIPHERBIRD_PASETO_OK);
+    REQUIRE(nf.rc == CIPHERBIRD_OK);
+    CHECK(ldec(nf.s, kKey, f, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(nf.s + ".", kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec(nf.s, kKey, {}, {}).rc == CIPHERBIRD_OK);
 }
 
 TEST("cb1/local/rejects-paseto-and-non-canonical-encodings") {
@@ -371,56 +374,58 @@ TEST("cb1/local/rejects-paseto-and-non-canonical-encodings") {
     std::string v4(cipherbird_paseto_v4_local_encrypt_len(m.size(), 0), '\0');
     size_t n = 0;
     REQUIRE(cipherbird_paseto_v4_local_encrypt(reinterpret_cast<uint8_t*>(v4.data()), v4.size(), &n,
-                                              kKey.data(), 32, m.data(), m.size(), nullptr, 0, nullptr, 0) == 0);
-    CHECK(ldec(v4, kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+                                              kKey.data(), 32, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_OK);
+    CHECK(ldec(v4, kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
     const auto cb = lenc(kKey, m, {}, {});
-    REQUIRE(cb.rc == 0);
+    REQUIRE(cb.rc == CIPHERBIRD_OK);
     Bytes o(cipherbird_paseto_v4_local_decrypt_cap(cb.s.size()));
     CHECK(cipherbird_paseto_v4_local_decrypt(o.data(), o.size(), &n, u8(cb.s), cb.s.size(), kKey.data(), 32,
-                                            nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_INVALID);
+                                            nullptr, 0, nullptr, 0) == CIPHERBIRD_E_VERIFY);
     const auto pub = psign(signer().sk, m, {}, {});
-    REQUIRE(pub.rc == 0);
-    CHECK(ldec(pub.s, kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    REQUIRE(pub.rc == CIPHERBIRD_OK);
+    CHECK(ldec(pub.s, kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
     std::string body = cb.s.substr(10);
-    CHECK(ldec("cb1.local." + body + "=", kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec("cb1.local." + body + "==", kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    CHECK(ldec("cb1.local." + body + "=", kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec("cb1.local." + body + "==", kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
     std::string plus = body;
     plus[5] = '+';
-    CHECK(ldec("cb1.local." + plus, kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec("CB1.local." + body, kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec("cb1.local.", kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(ldec("", kKey, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    CHECK(ldec("cb1.local." + plus, kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec("CB1.local." + body, kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec("cb1.local.", kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(ldec("", kKey, {}, {}).rc == CIPHERBIRD_E_VERIFY);
 }
 
 TEST("cb1/local/abi-rejects-bad-arguments-and-wipes") {
     const Bytes m = bytes_of("secret claims");
     const auto t = lenc(kKey, m, {}, {});
-    REQUIRE(t.rc == 0);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
     const size_t cap = cipherbird_cb1_local_decrypt_cap(t.s.size());
     Bytes o(cap + 4, 0xAA);
     size_t n = 0;
     const uint8_t* tp = u8(t.s);
-    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap - 1, &n, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_local_decrypt(nullptr, cap, &n, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, nullptr, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, &n, tp, t.s.size(), kKey.data(), 31, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, &n, tp, t.s.size(), nullptr, 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, &n, tp, t.s.size(), kKey.data(), 32, nullptr, 2, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
+    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap - 1, &n, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_BUFFER);
+    CHECK(n == cap);
+    CHECK(cipherbird_cb1_local_decrypt(nullptr, cap, &n, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, nullptr, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, &n, tp, t.s.size(), kKey.data(), 31, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, &n, tp, t.s.size(), nullptr, 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_cb1_local_decrypt(o.data(), cap, &n, tp, t.s.size(), kKey.data(), 32, nullptr, 2, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
     Bytes inplace(t.s.begin(), t.s.end());
-    CHECK(cipherbird_cb1_local_decrypt(inplace.data(), cap, &n, inplace.data(), inplace.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    REQUIRE(cipherbird_cb1_local_decrypt(o.data(), o.size(), &n, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == 0);
+    CHECK(cipherbird_cb1_local_decrypt(inplace.data(), cap, &n, inplace.data(), inplace.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    REQUIRE(cipherbird_cb1_local_decrypt(o.data(), o.size(), &n, tp, t.s.size(), kKey.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_OK);
     CHECK(std::string(o.begin(), o.begin() + n) == "secret claims");
     CHECK(sodium_is_zero(o.data() + n, cap - n) == 1);
     CHECK(o[cap] == 0xAA);
     std::fill(o.begin(), o.end(), 0xAA);
-    CHECK(cipherbird_cb1_local_decrypt(o.data(), o.size(), &n, tp, t.s.size(), kOther.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_INVALID);
+    CHECK(cipherbird_cb1_local_decrypt(o.data(), o.size(), &n, tp, t.s.size(), kOther.data(), 32, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_VERIFY);
     CHECK(n == 0);
     CHECK(sodium_is_zero(o.data(), cap) == 1);
     std::string small(4, '\0');
-    CHECK(cipherbird_cb1_local_encrypt(reinterpret_cast<uint8_t*>(small.data()), small.size(), &n, kKey.data(), 32, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(n == 0);
-    CHECK(cipherbird_cb1_local_encrypt(nullptr, 0, &n, kKey.data(), 32, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_local_encrypt(o.data(), o.size(), &n, kKey.data(), 32, nullptr, 1, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
+    CHECK(cipherbird_cb1_local_encrypt(reinterpret_cast<uint8_t*>(small.data()), small.size(), &n, kKey.data(), 32, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_BUFFER);
+    CHECK(n == cipherbird_cb1_local_encrypt_len(m.size(), 0));
+    CHECK(cipherbird_cb1_local_encrypt(nullptr, 0, &n, kKey.data(), 32, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_BUFFER);
+    CHECK(n == cipherbird_cb1_local_encrypt_len(m.size(), 0));
+    CHECK(cipherbird_cb1_local_encrypt(o.data(), o.size(), &n, kKey.data(), 32, nullptr, 1, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
 }
 
 TEST("cb1/public/sign-verify-round-trip-and-exact-length") {
@@ -436,12 +441,12 @@ TEST("cb1/public/sign-verify-round-trip-and-exact-length") {
     };
     for (const auto& c : cases) {
         const auto t = psign(kp.sk, c.m, c.f, c.i);
-        REQUIRE(t.rc == CIPHERBIRD_PASETO_OK);
+        REQUIRE(t.rc == CIPHERBIRD_OK);
         CHECK(t.s.size() == cipherbird_cb1_public_sign_len(c.m.size(), c.f.size()));
         CHECK(t.s.rfind("cb1.public.", 0) == 0);
         CHECK(std::count(t.s.begin(), t.s.end(), '.') == (c.f.empty() ? 2 : 3));
         const auto v = pverify(t.s, kp.pk, c.f, c.i);
-        CHECK(v.rc == CIPHERBIRD_PASETO_OK);
+        CHECK(v.rc == CIPHERBIRD_OK);
         CHECK(v.m == c.m);
         CHECK(cipherbird_cb1_public_verify_cap(t.s.size()) == P::open_capacity(t.s.size()));
     }
@@ -455,10 +460,10 @@ TEST("cb1/public/independent-reference-interoperates-both-ways") {
     const std::string ref = ref_public_sign(kp.sk, m, f, i);
     REQUIRE(!ref.empty());
     const auto v = pverify(ref, kp.pk, f, i);
-    CHECK(v.rc == CIPHERBIRD_PASETO_OK);
+    CHECK(v.rc == CIPHERBIRD_OK);
     CHECK(v.m == m);
     const auto t = psign(kp.sk, m, f, i);
-    REQUIRE(t.rc == 0);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
     Bytes back;
     CHECK(ref_public_verify(t.s, kp.pk, f, i, back));
     CHECK(back == m);
@@ -469,74 +474,77 @@ TEST("cb1/public/both-signature-halves-are-required") {
     const auto& kp = signer();
     const Bytes m = bytes_of("{\"data\":\"x\"}");
     const auto t = psign(kp.sk, m, {}, {});
-    REQUIRE(t.rc == 0);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
     Bytes raw;
     REQUIRE(b64d(t.s.substr(11), raw));
     REQUIRE(raw.size() == m.size() + 3373);
     for (size_t pos : {m.size(), m.size() + 63, m.size() + 64, raw.size() - 1}) {
         Bytes x = raw;
         x[pos] ^= 0x01;
-        CHECK(pverify("cb1.public." + b64e(x), kp.pk, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+        CHECK(pverify("cb1.public." + b64e(x), kp.pk, {}, {}).rc == CIPHERBIRD_E_VERIFY);
     }
     for (size_t pos = 0; pos < m.size(); ++pos) {
         Bytes x = raw;
         x[pos] ^= 0x80;
-        CHECK(pverify("cb1.public." + b64e(x), kp.pk, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+        CHECK(pverify("cb1.public." + b64e(x), kp.pk, {}, {}).rc == CIPHERBIRD_E_VERIFY);
     }
     int rejected = 0;
     for (size_t pos = 0; pos < t.s.size(); pos += 7) {
         std::string x = t.s;
         x[pos] = x[pos] == 'A' ? 'B' : 'A';
-        if (pverify(x, kp.pk, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID) ++rejected;
+        if (pverify(x, kp.pk, {}, {}).rc == CIPHERBIRD_E_VERIFY) ++rejected;
         else { std::printf("      position %zu accepted\n", pos); CHECK(false); }
     }
     CHECK(rejected > 0);
     Bytes shorter(raw.begin(), raw.end() - 1);
-    CHECK(pverify("cb1.public." + b64e(shorter), kp.pk, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    CHECK(pverify("cb1.public." + b64e(shorter), kp.pk, {}, {}).rc == CIPHERBIRD_E_VERIFY);
     Bytes sig_only(raw.begin() + m.size(), raw.end());
-    CHECK(pverify("cb1.public." + b64e(sig_only), kp.pk, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    CHECK(pverify("cb1.public." + b64e(sig_only), kp.pk, {}, {}).rc == CIPHERBIRD_E_VERIFY);
 }
 
 TEST("cb1/public/wrong-key-footer-and-implicit-fail") {
     const auto& kp = signer();
     const Bytes m = bytes_of("m"), f = bytes_of("f"), i = bytes_of("i");
     const auto t = psign(kp.sk, m, f, i);
-    REQUIRE(t.rc == 0);
-    CHECK(pverify(t.s, stranger().pk, f, i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(pverify(t.s, kp.pk, bytes_of("g"), i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(pverify(t.s, kp.pk, {}, i).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(pverify(t.s, kp.pk, f, bytes_of("j")).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(pverify(t.s, kp.pk, f, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
-    CHECK(psign(stranger().sk, m, f, i).rc == CIPHERBIRD_PASETO_OK);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
+    CHECK(pverify(t.s, stranger().pk, f, i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(pverify(t.s, kp.pk, bytes_of("g"), i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(pverify(t.s, kp.pk, {}, i).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(pverify(t.s, kp.pk, f, bytes_of("j")).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(pverify(t.s, kp.pk, f, {}).rc == CIPHERBIRD_E_VERIFY);
+    CHECK(psign(stranger().sk, m, f, i).rc == CIPHERBIRD_OK);
     const auto local = lenc(kKey, m, {}, {});
-    REQUIRE(local.rc == 0);
-    CHECK(pverify(local.s, kp.pk, {}, {}).rc == CIPHERBIRD_PASETO_ERR_INVALID);
+    REQUIRE(local.rc == CIPHERBIRD_OK);
+    CHECK(pverify(local.s, kp.pk, {}, {}).rc == CIPHERBIRD_E_VERIFY);
 }
 
 TEST("cb1/public/abi-rejects-bad-arguments-and-wipes") {
     const auto& kp = signer();
     const Bytes m = bytes_of("claims");
     const auto t = psign(kp.sk, m, {}, {});
-    REQUIRE(t.rc == 0);
+    REQUIRE(t.rc == CIPHERBIRD_OK);
     const size_t cap = cipherbird_cb1_public_verify_cap(t.s.size());
     Bytes o(cap + 4, 0xAA);
     size_t n = 0;
     const uint8_t* tp = u8(t.s);
-    CHECK(cipherbird_cb1_public_verify(o.data(), cap - 1, &n, tp, t.s.size(), kp.pk.data(), kp.pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_public_verify(o.data(), cap, &n, tp, t.s.size(), kp.pk.data(), 31, nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_public_verify(o.data(), cap, nullptr, tp, t.s.size(), kp.pk.data(), kp.pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    REQUIRE(cipherbird_cb1_public_verify(o.data(), o.size(), &n, tp, t.s.size(), kp.pk.data(), kp.pk.size(), nullptr, 0, nullptr, 0) == 0);
+    CHECK(cipherbird_cb1_public_verify(o.data(), cap - 1, &n, tp, t.s.size(), kp.pk.data(), kp.pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_BUFFER);
+    CHECK(n == cap);
+    CHECK(cipherbird_cb1_public_verify(o.data(), cap, &n, tp, t.s.size(), kp.pk.data(), 31, nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_cb1_public_verify(o.data(), cap, nullptr, tp, t.s.size(), kp.pk.data(), kp.pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    REQUIRE(cipherbird_cb1_public_verify(o.data(), o.size(), &n, tp, t.s.size(), kp.pk.data(), kp.pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_OK);
     CHECK(std::string(o.begin(), o.begin() + n) == "claims");
     CHECK(sodium_is_zero(o.data() + n, cap - n) == 1);
     CHECK(o[cap] == 0xAA);
     std::fill(o.begin(), o.end(), 0xAA);
-    CHECK(cipherbird_cb1_public_verify(o.data(), o.size(), &n, tp, t.s.size(), stranger().pk.data(), stranger().pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_INVALID);
+    CHECK(cipherbird_cb1_public_verify(o.data(), o.size(), &n, tp, t.s.size(), stranger().pk.data(), stranger().pk.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_VERIFY);
     CHECK(n == 0);
     CHECK(sodium_is_zero(o.data(), cap) == 1);
     std::string small(4, '\0');
-    CHECK(cipherbird_cb1_public_sign(reinterpret_cast<uint8_t*>(small.data()), small.size(), &n, kp.sk.data(), kp.sk.size(), m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_public_sign(o.data(), o.size(), &n, kp.sk.data(), 64, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
-    CHECK(cipherbird_cb1_public_sign(o.data(), o.size(), &n, nullptr, kp.sk.size(), m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_PASETO_ERR_ARGUMENT);
+    CHECK(cipherbird_cb1_public_sign(reinterpret_cast<uint8_t*>(small.data()), small.size(), &n, kp.sk.data(), kp.sk.size(), m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_BUFFER);
+    CHECK(n == cipherbird_cb1_public_sign_len(m.size(), 0));
+    Bytes big(cipherbird_cb1_public_sign_len(m.size(), 0), 0);
+    CHECK(cipherbird_cb1_public_sign(big.data(), big.size(), &n, kp.sk.data(), 64, m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_cb1_public_sign(big.data(), big.size(), &n, nullptr, kp.sk.size(), m.data(), m.size(), nullptr, 0, nullptr, 0) == CIPHERBIRD_E_ARGUMENT);
 }
 
 TEST("cb1/pinned-vectors") {
@@ -568,7 +576,7 @@ TEST("cb1/pinned-vectors") {
             size_t tl = 0;
             REQUIRE(cipherbird_cb1_local_encrypt_with_nonce_for_testing(
                         reinterpret_cast<uint8_t*>(tok.data()), tok.size(), &tl, kKey.data(), 32, c.m.data(), c.m.size(),
-                        c.f.data(), c.f.size(), c.i.data(), c.i.size(), n.data(), 32) == 0);
+                        c.f.data(), c.f.size(), c.i.data(), c.i.size(), n.data(), 32) == CIPHERBIRD_OK);
             tok.resize(tl);
             Bytes expect_f = c.f;
             std::string how = c.how;
@@ -579,7 +587,7 @@ TEST("cb1/pinned-vectors") {
                 std::string v4(cipherbird_paseto_v4_local_encrypt_len(c.m.size(), 0), '\0');
                 REQUIRE(cipherbird_paseto_v4_local_encrypt_with_nonce_for_testing(
                             reinterpret_cast<uint8_t*>(v4.data()), v4.size(), &tl, kKey.data(), 32, c.m.data(), c.m.size(),
-                            nullptr, 0, nullptr, 0, n.data(), 32) == 0);
+                            nullptr, 0, nullptr, 0, n.data(), 32) == CIPHERBIRD_OK);
                 tok = v4;
             }
             out += std::string(first ? "" : ",\n") + "    {\"name\": \"" + c.name + "\", \"expect-fail\": " + (c.fail ? "true" : "false") +
@@ -604,7 +612,7 @@ TEST("cb1/pinned-vectors") {
         first = true;
         for (const auto& c : pcs) {
             auto t = psign(kp.sk, c.m, c.f, c.i);
-            REQUIRE(t.rc == 0);
+            REQUIRE(t.rc == CIPHERBIRD_OK);
             std::string tok = t.s;
             Bytes expect_f = c.f;
             std::string how = c.how;
@@ -648,9 +656,9 @@ TEST("cb1/pinned-vectors") {
         const bool fail = ef && ef->kind == Json::Bool && ef->b;
         REQUIRE(key.size() == 32 && nonce.size() == 32);
         const auto d = ldec(token, key, f, i);
-        if (fail) { CHECK(d.rc == CIPHERBIRD_PASETO_ERR_INVALID); CHECK(d.m.empty()); ++lfail; continue; }
-        if (d.rc != 0) std::printf("      vector %s gave %d\n", name.c_str(), d.rc);
-        CHECK(d.rc == CIPHERBIRD_PASETO_OK);
+        if (fail) { CHECK(d.rc == CIPHERBIRD_E_VERIFY); CHECK(d.m.empty()); ++lfail; continue; }
+        if (d.rc != CIPHERBIRD_OK) std::printf("      vector %s gave %d\n", name.c_str(), d.rc);
+        CHECK(d.rc == CIPHERBIRD_OK);
         CHECK(d.m == payload);
         ++lpass;
 #ifdef CIPHERBIRD_PASETO_TEST_NONCE
@@ -658,7 +666,7 @@ TEST("cb1/pinned-vectors") {
         size_t n = 0;
         REQUIRE(cipherbird_cb1_local_encrypt_with_nonce_for_testing(
                     reinterpret_cast<uint8_t*>(again.data()), again.size(), &n, key.data(), 32, payload.data(), payload.size(),
-                    f.data(), f.size(), i.data(), i.size(), nonce.data(), 32) == 0);
+                    f.data(), f.size(), i.data(), i.size(), nonce.data(), 32) == CIPHERBIRD_OK);
         again.resize(n);
         CHECK(again == token);
         ++reencrypted;
@@ -672,12 +680,12 @@ TEST("cb1/pinned-vectors") {
         const bool fail = ef && ef->kind == Json::Bool && ef->b;
         REQUIRE(pk.size() == P::PUBLIC_KEY_BYTES && sk.size() == P::SECRET_KEY_BYTES);
         const auto v = pverify(token, pk, f, i);
-        if (fail) { CHECK(v.rc == CIPHERBIRD_PASETO_ERR_INVALID); CHECK(v.m.empty()); ++pfail; continue; }
-        if (v.rc != 0) std::printf("      vector %s gave %d\n", name.c_str(), v.rc);
-        CHECK(v.rc == CIPHERBIRD_PASETO_OK);
+        if (fail) { CHECK(v.rc == CIPHERBIRD_E_VERIFY); CHECK(v.m.empty()); ++pfail; continue; }
+        if (v.rc != CIPHERBIRD_OK) std::printf("      vector %s gave %d\n", name.c_str(), v.rc);
+        CHECK(v.rc == CIPHERBIRD_OK);
         CHECK(v.m == payload);
         const auto again = psign(sk, payload, f, i);
-        CHECK(again.rc == 0);
+        CHECK(again.rc == CIPHERBIRD_OK);
         CHECK(pverify(again.s, pk, f, i).m == payload);
         ++ppass;
     }

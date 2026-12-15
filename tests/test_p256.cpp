@@ -5,6 +5,7 @@
 #include "test_framework.hpp"
 #include "json_lite.hpp"
 #include "cipherbird_c.h"
+#include "c_abi_v4.hpp"
 #include <cipherbird/cipherbird.hpp>
 #include <cstdio>
 #include <cstring>
@@ -38,25 +39,39 @@ Bytes cat(std::initializer_list<Bytes> parts) {
     return out;
 }
 
-struct Out { Bytes v; std::string err; bool ok; };
+/// The outcome of a call that returns bytes: ok is true only for
+/// CIPHERBIRD_OK with a buffer, err is cipherbird_last_error() after a
+/// failure, and v holds whatever the out buffer held, so a failure that left
+/// bytes behind shows up as a non-empty v.
+struct Out { Bytes v; std::string err; bool ok; CryptoStatus st; };
 
-Out take(CryptoBufferResult r) {
-    Out o{{}, {}, r.error == nullptr && r.buf.data != nullptr};
-    if (r.buf.data) o.v.assign(r.buf.data, r.buf.data + r.buf.len);
-    if (r.error) o.err = r.error;
-    cipherbird_buffer_free(&r.buf);
-    cipherbird_str_free(r.error);
+template <class F>
+Out call(F f) {
+    CryptoBuffer b{nullptr, 0};
+    const CryptoStatus st = f(&b);
+    Out o{{}, {}, st == CIPHERBIRD_OK && b.data != nullptr, st};
+    if (b.data) o.v.assign(b.data, b.data + b.len);
+    if (st != CIPHERBIRD_OK) o.err = cipherbird_last_error();
+    cipherbird_buffer_free(&b);
     return o;
 }
 
-Out public_of(const Bytes& sk) { return take(cipherbird_p256_public_key(sk.data(), sk.size())); }
-Out sign(const Bytes& sk, const Bytes& m) { return take(cipherbird_p256_sign(sk.data(), sk.size(), m.data(), m.size())); }
-bool verify(const Bytes& pk, const Bytes& m, const Bytes& sig) {
-    return cipherbird_p256_verify(pk.data(), pk.size(), m.data(), m.size(), sig.data(), sig.size()) == 1;
+Out public_of(const Bytes& sk) {
+    return call([&](CryptoBuffer* o) { return cipherbird_p256_public_key(sk.data(), sk.size(), o); });
 }
-Out import_der(const Bytes& der) { return take(cipherbird_p256_import_pkcs8_der(der.data(), der.size())); }
+Out sign(const Bytes& sk, const Bytes& m) {
+    return call([&](CryptoBuffer* o) { return cipherbird_p256_sign(sk.data(), sk.size(), m.data(), m.size(), o); });
+}
+CryptoStatus verify(const Bytes& pk, const Bytes& m, const Bytes& sig) {
+    return cipherbird_p256_verify(pk.data(), pk.size(), m.data(), m.size(), sig.data(), sig.size());
+}
+Out import_der(const Bytes& der) {
+    return call([&](CryptoBuffer* o) { return cipherbird_p256_import_pkcs8_der(der.data(), der.size(), o); });
+}
 Out import_pem(std::string_view pem) {
-    return take(cipherbird_p256_import_pkcs8_pem(reinterpret_cast<const uint8_t*>(pem.data()), pem.size()));
+    return call([&](CryptoBuffer* o) {
+        return cipherbird_p256_import_pkcs8_pem(reinterpret_cast<const uint8_t*>(pem.data()), pem.size(), o);
+    });
 }
 
 Bytes point(std::string_view qx, std::string_view qy) { return cat({{0x04}, unhex(qx), unhex(qy)}); }
@@ -197,7 +212,7 @@ bool flag(const Json& t, const char* name) {
 #ifdef CIPHERBIRD_HAS_P256
 
 TEST("p256/available-sizes-and-the-order-constant") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     CHECK(cipherbird_p256_available() == (crypto::ec::P256::DETERMINISTIC_NONCES ? 2 : 1));
     CHECK(crypto::ec::P256::SECRET_KEY_BYTES == CIPHERBIRD_P256_SECRET_KEY_BYTES);
     CHECK(crypto::ec::P256::PUBLIC_KEY_BYTES == CIPHERBIRD_P256_PUBLIC_KEY_BYTES);
@@ -214,7 +229,8 @@ TEST("p256/available-sizes-and-the-order-constant") {
 }
 
 TEST("p256/keygen-sign-verify-round-trip") {
-    CryptoKeyPair kp = cipherbird_p256_keygen();
+    CryptoKeyPair kp{};
+    REQUIRE_STATUS(cipherbird_p256_keygen(&kp), CIPHERBIRD_OK);
     REQUIRE(kp.secret_key.data && kp.public_key.data);
     CHECK(kp.secret_key.len == 32);
     CHECK(kp.public_key.len == 65);
@@ -230,24 +246,25 @@ TEST("p256/keygen-sign-verify-round-trip") {
         const auto s = sign(sk, m);
         REQUIRE(s.ok);
         CHECK(s.v.size() == 64);
-        CHECK(verify(pk, m, s.v));
+        CHECK_STATUS(verify(pk, m, s.v), CIPHERBIRD_OK);
         Bytes other = m;
         other.push_back(0x00);
-        CHECK(!verify(pk, other, s.v));
+        CHECK_STATUS(verify(pk, other, s.v), CIPHERBIRD_E_VERIFY);
         for (size_t bit : {size_t{0}, size_t{255}, size_t{256}, size_t{511}}) {
             Bytes bad = s.v;
             bad[bit / 8] ^= static_cast<uint8_t>(0x80u >> (bit % 8));
-            CHECK(!verify(pk, m, bad));
+            CHECK_STATUS(verify(pk, m, bad), CIPHERBIRD_E_VERIFY);
         }
     }
-    CryptoKeyPair second = cipherbird_p256_keygen();
+    CryptoKeyPair second{};
+    REQUIRE_STATUS(cipherbird_p256_keygen(&second), CIPHERBIRD_OK);
     REQUIRE(second.public_key.data);
     const Bytes pk2(second.public_key.data, second.public_key.data + second.public_key.len);
     const Bytes sk2(second.secret_key.data, second.secret_key.data + second.secret_key.len);
     cipherbird_keypair_free(&second);
     CHECK(sk2 != sk);
     const auto s = sign(sk, bytes_of("m"));
-    CHECK(!verify(pk2, bytes_of("m"), s.v));
+    CHECK_STATUS(verify(pk2, bytes_of("m"), s.v), CIPHERBIRD_E_VERIFY);
 }
 
 TEST("p256/the-generator-and-the-edges-of-the-scalar-range") {
@@ -265,14 +282,21 @@ TEST("p256/the-generator-and-the-edges-of-the-scalar-range") {
     CHECK(sign(top, bytes_of("m")).ok);
     for (const Bytes& bad : {Bytes(32, 0), n, Bytes(32, 0xff), Bytes(31, 1), Bytes(33, 1), Bytes{}}) {
         const auto p = public_of(bad);
-        CHECK(!p.ok && p.v.empty() && has(p.err, "p256:"));
+        CHECK(!p.ok && p.st != CIPHERBIRD_OK && p.v.empty() && has(p.err, "p256:"));
         const auto s = sign(bad, bytes_of("m"));
-        CHECK(!s.ok && s.v.empty());
+        CHECK(!s.ok && s.st != CIPHERBIRD_OK && s.v.empty() && !s.err.empty());
     }
-    CHECK(!take(cipherbird_p256_public_key(nullptr, 32)).ok);
-    CHECK(!take(cipherbird_p256_sign(nullptr, 32, one.data(), 1)).ok);
-    CHECK(!take(cipherbird_p256_sign(one.data(), 32, nullptr, 1)).ok);
-    CHECK(take(cipherbird_p256_sign(one.data(), 32, nullptr, 0)).ok);
+    const auto null_sk = call([](CryptoBuffer* o) { return cipherbird_p256_public_key(nullptr, 32, o); });
+    CHECK(null_sk.st == CIPHERBIRD_E_ARGUMENT && null_sk.v.empty());
+    CHECK(call([](CryptoBuffer* o) { return cipherbird_p256_sign(nullptr, 32, nullptr, 0, o); }).st ==
+          CIPHERBIRD_E_ARGUMENT);
+    const auto null_sign_sk = call([&](CryptoBuffer* o) { return cipherbird_p256_sign(nullptr, 32, one.data(), 1, o); });
+    CHECK(null_sign_sk.st == CIPHERBIRD_E_ARGUMENT && null_sign_sk.v.empty());
+    const auto null_msg = call([&](CryptoBuffer* o) { return cipherbird_p256_sign(one.data(), 32, nullptr, 1, o); });
+    CHECK(null_msg.st == CIPHERBIRD_E_ARGUMENT && null_msg.v.empty());
+    CHECK(call([&](CryptoBuffer* o) { return cipherbird_p256_sign(one.data(), 32, nullptr, 0, o); }).ok);
+    CHECK(cipherbird_p256_sign(one.data(), 32, one.data(), 1, nullptr) == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_p256_public_key(one.data(), 32, nullptr) == CIPHERBIRD_E_ARGUMENT);
 }
 
 TEST("p256/rfc6979-a25-deterministic-signatures") {
@@ -288,10 +312,10 @@ TEST("p256/rfc6979-a25-deterministic-signatures") {
     for (const Json& c : cases->arr) {
         const Bytes m = bytes_of(jstr(c, "message"));
         const Bytes expect = cat({unhex(jstr(c, "r")), unhex(jstr(c, "s"))});
-        CHECK(verify(q, m, expect));
+        CHECK_STATUS(verify(q, m, expect), CIPHERBIRD_OK);
         const auto s = sign(d, m);
         REQUIRE(s.ok);
-        CHECK(verify(q, m, s.v));
+        CHECK_STATUS(verify(q, m, s.v), CIPHERBIRD_OK);
         if (crypto::ec::P256::DETERMINISTIC_NONCES) {
             CHECK(s.v == expect);
             CHECK(sign(d, m).v == s.v);
@@ -329,11 +353,12 @@ TEST("p256/cavp-signature-verification") {
     REQUIRE(v.size() == 15);
     int valid = 0, invalid = 0;
     for (const Json& t : v) {
-        const bool got = verify(point(jstr(t, "qx"), jstr(t, "qy")), unhex(jstr(t, "message")),
-                                cat({unhex(jstr(t, "r")), unhex(jstr(t, "s"))}));
+        const CryptoStatus st = verify(point(jstr(t, "qx"), jstr(t, "qy")), unhex(jstr(t, "message")),
+                                       cat({unhex(jstr(t, "r")), unhex(jstr(t, "s"))}));
         const bool expect = flag(t, "valid");
-        if (got != expect) std::printf("      sigver mismatch: %s\n", jstr(t, "note").c_str());
-        CHECK(got == expect);
+        const CryptoStatus want = expect ? CIPHERBIRD_OK : CIPHERBIRD_E_VERIFY;
+        if (st != want) std::printf("      sigver mismatch: %s (%s)\n", jstr(t, "note").c_str(), cipherbird_status_name(st));
+        CHECK(st == want);
         expect ? ++valid : ++invalid;
     }
     CHECK(valid == 3 && invalid == 12);
@@ -346,9 +371,9 @@ TEST("p256/cavp-signature-generation-cases-verify") {
         const Bytes d = unhex(jstr(t, "d")), q = point(jstr(t, "qx"), jstr(t, "qy")), m = unhex(jstr(t, "message"));
         const auto p = public_of(d);
         CHECK(p.ok && p.v == q);
-        CHECK(verify(q, m, cat({unhex(jstr(t, "r")), unhex(jstr(t, "s"))})));
+        CHECK_STATUS(verify(q, m, cat({unhex(jstr(t, "r")), unhex(jstr(t, "s"))})), CIPHERBIRD_OK);
         const auto s = sign(d, m);
-        CHECK(s.ok && verify(q, m, s.v));
+        CHECK(s.ok && verify(q, m, s.v) == CIPHERBIRD_OK);
     }
 }
 
@@ -360,17 +385,17 @@ TEST("p256/verify-refuses-non-canonical-signatures-and-keys") {
     const Bytes m = bytes_of(jstr(c, "message"));
     const Bytes rr = unhex(jstr(c, "r")), ss = unhex(jstr(c, "s"));
     const Bytes sig = cat({rr, ss});
-    REQUIRE(verify(q, m, sig));
+    REQUIRE_STATUS(verify(q, m, sig), CIPHERBIRD_OK);
     const Bytes n = unhex(kOrderHex), zero(32, 0), ones(32, 0xff);
-    CHECK(verify(q, m, cat({rr, order_minus(ss)})));
-    CHECK(!verify(q, m, cat({order_minus(rr), ss})));
+    CHECK_STATUS(verify(q, m, cat({rr, order_minus(ss)})), CIPHERBIRD_OK);
+    CHECK_STATUS(verify(q, m, cat({order_minus(rr), ss})), CIPHERBIRD_E_VERIFY);
     for (const Bytes& bad : {cat({zero, ss}), cat({rr, zero}), cat({n, ss}), cat({rr, n}), cat({ones, ss}),
                              cat({rr, ones}), cat({zero, zero}), Bytes(sig.begin(), sig.end() - 1),
                              cat({sig, {0x00}}), cat({{0x00}, sig}), Bytes{}, cat({ss, rr})}) {
-        CHECK(!verify(q, m, bad));
+        CHECK_STATUS(verify(q, m, bad), CIPHERBIRD_E_VERIFY);
     }
     const Bytes der_sig = cat({{0x30, 0x46, 0x02, 0x21, 0x00}, rr, {0x02, 0x21, 0x00}, ss});
-    CHECK(!verify(q, m, der_sig));
+    CHECK_STATUS(verify(q, m, der_sig), CIPHERBIRD_E_VERIFY);
     Bytes compressed = cat({{static_cast<uint8_t>(0x02 | (q[64] & 1))}, Bytes(q.begin() + 1, q.begin() + 33)});
     Bytes off = q;
     off[64] ^= 0x01;
@@ -384,12 +409,12 @@ TEST("p256/verify-refuses-non-canonical-signatures-and-keys") {
     Bytes x_is_p = cat({{0x04}, p, Bytes(q.begin() + 33, q.end())});
     for (const Bytes& bad : {compressed, off, hybrid, wrong_prefix, origin, x_is_p, Bytes(q.begin(), q.end() - 1),
                              cat({q, {0x00}}), Bytes{}, Bytes(q.begin() + 1, q.end())}) {
-        CHECK(!verify(bad, m, sig));
+        CHECK_STATUS(verify(bad, m, sig), bad.size() == 65 ? CIPHERBIRD_E_VERIFY : CIPHERBIRD_E_ARGUMENT);
         CHECK(!crypto::ec::P256::valid_public_key(bad));
     }
-    CHECK(cipherbird_p256_verify(nullptr, 65, m.data(), m.size(), sig.data(), 64) == 0);
-    CHECK(cipherbird_p256_verify(q.data(), 65, m.data(), m.size(), nullptr, 64) == 0);
-    CHECK(cipherbird_p256_verify(q.data(), 65, nullptr, 3, sig.data(), 64) == 0);
+    CHECK_STATUS(cipherbird_p256_verify(nullptr, 65, m.data(), m.size(), sig.data(), 64), CIPHERBIRD_E_ARGUMENT);
+    CHECK_STATUS(cipherbird_p256_verify(q.data(), 65, m.data(), m.size(), nullptr, 64), CIPHERBIRD_E_ARGUMENT);
+    CHECK_STATUS(cipherbird_p256_verify(q.data(), 65, nullptr, 3, sig.data(), 64), CIPHERBIRD_E_ARGUMENT);
 }
 
 TEST("p256/pkcs8-import-of-keys-openssl-wrote") {
@@ -415,7 +440,7 @@ TEST("p256/pkcs8-import-of-keys-openssl-wrote") {
     CHECK(import_pem(one_line).v == want);
     const Bytes sk(a.v.begin(), a.v.begin() + 32), pk(a.v.begin() + 32, a.v.end());
     const auto s = sign(sk, bytes_of("apns"));
-    CHECK(s.ok && verify(pk, bytes_of("apns"), s.v));
+    CHECK(s.ok && verify(pk, bytes_of("apns"), s.v) == CIPHERBIRD_OK);
 }
 
 TEST("p256/pkcs8-import-accepts-the-optional-fields") {
@@ -454,7 +479,7 @@ TEST("p256/pkcs8-import-is-strict") {
             bad[i] ^= static_cast<uint8_t>(1u << bit);
             const auto o = import_der(bad);
             if (o.ok) std::printf("      accepted a flipped bit at byte %zu bit %d\n", i, bit);
-            CHECK(!o.ok && o.v.empty());
+            CHECK(!o.ok && o.st != CIPHERBIRD_OK && o.v.empty() && !o.err.empty());
             ++flips;
         }
     }
@@ -470,7 +495,7 @@ TEST("p256/pkcs8-import-is-strict") {
     const auto expect = [](const Shape& s, std::string_view why) {
         const auto o = import_der(pkcs8(s));
         if (o.ok || !has(o.err, why)) std::printf("      wanted \"%.*s\", got ok=%d \"%s\"\n", static_cast<int>(why.size()), why.data(), o.ok, o.err.c_str());
-        CHECK(!o.ok && o.v.empty() && has(o.err, why));
+        CHECK(!o.ok && o.st != CIPHERBIRD_OK && o.v.empty() && has(o.err, why));
     };
     Shape s = good;
     s.curve = kOidP384;
@@ -519,7 +544,7 @@ TEST("p256/pkcs8-import-is-strict") {
     const auto reject = [](const Bytes& d, std::string_view why) {
         const auto o = import_der(d);
         if (o.ok || !has(o.err, why)) std::printf("      wanted \"%.*s\", got ok=%d \"%s\"\n", static_cast<int>(why.size()), why.data(), o.ok, o.err.c_str());
-        CHECK(!o.ok && o.v.empty() && has(o.err, why));
+        CHECK(!o.ok && o.st != CIPHERBIRD_OK && o.v.empty() && has(o.err, why));
     };
     reject(unhex(kEd25519Der), "id-ecPublicKey");
     reject(unhex(kEncryptedDer), "encrypted");
@@ -533,8 +558,11 @@ TEST("p256/pkcs8-import-is-strict") {
     reject(cat({{0x30, 0x80}, Bytes(fixture.begin() + 3, fixture.end()), {0x00, 0x00}}), "PrivateKeyInfo");
     reject(Bytes(4097, 0x30), "size");
     reject(Bytes{}, "size");
-    CHECK(!take(cipherbird_p256_import_pkcs8_der(nullptr, 138)).ok);
-    CHECK(!take(cipherbird_p256_import_pkcs8_pem(nullptr, 241)).ok);
+    CHECK(call([](CryptoBuffer* o) { return cipherbird_p256_import_pkcs8_der(nullptr, 138, o); }).st ==
+          CIPHERBIRD_E_ARGUMENT);
+    CHECK(call([](CryptoBuffer* o) { return cipherbird_p256_import_pkcs8_pem(nullptr, 241, o); }).st ==
+          CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_p256_import_pkcs8_der(fixture.data(), fixture.size(), nullptr) == CIPHERBIRD_E_ARGUMENT);
 }
 
 TEST("p256/pem-import-is-strict") {
@@ -542,7 +570,7 @@ TEST("p256/pem-import-is-strict") {
     const auto expect = [](const std::string& text, std::string_view why) {
         const auto o = import_pem(text);
         if (o.ok || !has(o.err, why)) std::printf("      wanted \"%.*s\", got ok=%d \"%s\"\n", static_cast<int>(why.size()), why.data(), o.ok, o.err.c_str());
-        CHECK(!o.ok && o.v.empty() && has(o.err, why));
+        CHECK(!o.ok && o.st != CIPHERBIRD_OK && o.v.empty() && has(o.err, why));
     };
     expect(kEncryptedPem, "encrypted");
     expect(kSec1Pem, "SEC 1");
@@ -579,14 +607,19 @@ TEST("p256/pem-import-is-strict") {
 
 TEST("p256/reports-unavailable-without-libcrypto-ec") {
     CHECK(cipherbird_p256_available() == 0);
-    CryptoKeyPair kp = cipherbird_p256_keygen();
+    CryptoKeyPair kp{};
+    CHECK_STATUS(cipherbird_p256_keygen(&kp), CIPHERBIRD_E_UNAVAILABLE);
     CHECK(kp.secret_key.data == nullptr && kp.public_key.data == nullptr);
     const Bytes sk(32, 1);
-    CHECK(has(public_of(sk).err, "not enabled"));
-    CHECK(has(sign(sk, sk).err, "not enabled"));
-    CHECK(!verify(Bytes(65, 4), sk, Bytes(64, 1)));
-    CHECK(has(import_der(unhex(kFixtureDer)).err, "not enabled"));
-    CHECK(has(import_pem(kFixturePem).err, "not enabled"));
+    const auto p = public_of(sk);
+    CHECK(p.st == CIPHERBIRD_E_UNAVAILABLE && has(p.err, "not enabled"));
+    const auto s = sign(sk, sk);
+    CHECK(s.st == CIPHERBIRD_E_UNAVAILABLE && has(s.err, "not enabled"));
+    CHECK_STATUS(verify(Bytes(65, 4), sk, Bytes(64, 1)), CIPHERBIRD_E_UNAVAILABLE);
+    const auto d = import_der(unhex(kFixtureDer));
+    CHECK(d.st == CIPHERBIRD_E_UNAVAILABLE && has(d.err, "not enabled"));
+    const auto e = import_pem(kFixturePem);
+    CHECK(e.st == CIPHERBIRD_E_UNAVAILABLE && has(e.err, "not enabled"));
 }
 
 #endif

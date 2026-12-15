@@ -1,8 +1,9 @@
-// crypto::entropy::HmacDrbg — HMAC-DRBG SHA-512 (SP 800-90A), validated against
+// crypto::entropy::HmacDrbg - HMAC-DRBG SHA-512 (SP 800-90A), validated against
 // a NIST CAVP vector (drbgvectors_no_reseed, SHA-512, PR=False), plus the
 // MediaEntropy beacon.
 #include "test_framework.hpp"
 #include "cipherbird_c.h"
+#include "c_abi_v4.hpp"
 #include <filesystem>
 #include <cstring>
 using namespace test;
@@ -37,13 +38,13 @@ TEST("drbg/kat/cavp-hmac-sha512") {
     CHECK(vec(drbg.v_state())   == unhex("cea2f72b6eaccbe494f176730445951a4ca7f0fcdc3312e1619b462ebcfd5f126f23b42353404b881a9d052aa38c78031529cb88fee640cedb9b200fc5e0c1b3"));
     CHECK(vec(drbg.key_state()) == unhex("07a654ea4953145b57f1bdd037ddd6a7f4116feeeff9ce0812509b2f60e01d1b7a096c1f0127469beb1c3ede6d27c2a0168ca8e650f437216c1b98a9e26041bf"));
 
-    // First generate — output discarded per CAVP; check the resulting state.
+    // First generate - output discarded per CAVP; check the resulting state.
     auto g1 = drbg.generate(256);
     REQUIRE(g1.is_ok());
     CHECK(vec(drbg.v_state())   == unhex("58541d0585467b99c7fc5f11e3136354d8dec23bf96a844710c5f38f9cb6119503f1de447e83274b08ad7fc1774193099453ca8cb44271556e51707831b0118d"));
     CHECK(vec(drbg.key_state()) == unhex("95e39a6773c93b602fb49a5926603afee5ae14cabe12569a80e64d4383a0eaf924cb8fbf14839efce3ea9529500ad5dbe08d55da7b5f2c82aefef21e6944dbf9"));
 
-    // Second generate — this is the returned bit-string (2048 bits).
+    // Second generate - this is the returned bit-string (2048 bits).
     auto g2 = drbg.generate(256);
     REQUIRE(g2.is_ok());
     CHECK(vec(g2.value().span()) == unhex(
@@ -96,19 +97,14 @@ TEST("drbg/reseed-requires-32-bytes") {
 TEST("drbg/c-abi-reseed-requires-32-bytes") {
     std::vector<uint8_t> seed(32, 0x07);
     std::vector<uint8_t> fresh(32, 0x09);
-    char* err = nullptr;
-    CryptoDrbgHandle h = cipherbird_drbg_instantiate(seed.data(), seed.size(), nullptr, 0, nullptr, 0, &err);
+    CryptoDrbgHandle h = nullptr;
+    REQUIRE_STATUS(cipherbird_drbg_instantiate(seed.data(), seed.size(), nullptr, 0, nullptr, 0, &h), CIPHERBIRD_OK);
     REQUIRE(h != nullptr);
-    CryptoResult shortr = cipherbird_drbg_reseed(h, fresh.data(), 8, nullptr, 0);
-    CHECK(shortr.ok == 0);
-    CHECK(shortr.error != nullptr);
-    cipherbird_str_free(shortr.error);
-    CryptoResult nullr = cipherbird_drbg_reseed(h, nullptr, 0, nullptr, 0);
-    CHECK(nullr.ok == 0);
-    cipherbird_str_free(nullr.error);
-    CryptoResult okr = cipherbird_drbg_reseed(h, fresh.data(), fresh.size(), nullptr, 0);
-    CHECK(okr.ok == 1);
-    CHECK(okr.error == nullptr);
+    CHECK_STATUS(cipherbird_drbg_reseed(h, fresh.data(), 8, nullptr, 0), CIPHERBIRD_E_ARGUMENT);
+    CHECK(v4::has_error());
+    CHECK_STATUS(cipherbird_drbg_reseed(h, nullptr, 0, nullptr, 0), CIPHERBIRD_E_ARGUMENT);
+    CHECK_STATUS(cipherbird_drbg_reseed(h, fresh.data(), fresh.size(), nullptr, 0), CIPHERBIRD_OK);
+    CHECK(!v4::has_error());
     cipherbird_drbg_free(h);
 }
 #endif
@@ -129,7 +125,7 @@ TEST("drbg/media-beacon-reproducible") {
     auto s1 = d1.value().generate(256);
     auto s2 = d2.value().generate(256);
     REQUIRE(s1.is_ok()); REQUIRE(s2.is_ok());
-    CHECK(vec(s1.value().span()) == vec(s2.value().span()));  // same media → same beacon
+    CHECK(vec(s1.value().span()) == vec(s2.value().span()));  // same media to same beacon
     // A different personalization diverges the stream.
     auto d3 = me1.value().make_drbg("other");
     auto s3 = d3.value().generate(256);
@@ -138,7 +134,7 @@ TEST("drbg/media-beacon-reproducible") {
 }
 #endif
 
-// ─────────────────────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
 void run_tests_entropy_drbg() {
     RUN("drbg/kat/cavp-hmac-sha512");
     RUN("drbg/generate/streaming-and-limits");

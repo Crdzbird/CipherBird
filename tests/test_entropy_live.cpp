@@ -2,6 +2,7 @@
 // floor-calibrated health cutoffs that make a real photo pass.
 #include "test_framework.hpp"
 #include "../bridge/cipherbird_c.h"
+#include "c_abi_v4.hpp"
 using namespace test;
 #include <algorithm>
 #include <filesystem>
@@ -141,45 +142,51 @@ TEST("live/two-sources-never-agree") {
 }
 
 TEST("c-abi/live-entropy-and-health-v2") {
-    char* err = nullptr;
-    auto* h = cipherbird_live_entropy_new(1.0, 1, 0.0, &err);
-    CHECK(h != nullptr && err == nullptr);
-    auto early = cipherbird_live_entropy_generate(h, 32);
-    CHECK(early.error != nullptr);
-    cipherbird_str_free(early.error);
+    CryptoLiveEntropyHandle h = nullptr;
+    REQUIRE_STATUS(cipherbird_live_entropy_new(1.0, 1, 0.0, &h), CIPHERBIRD_OK);
+    REQUIRE(h != nullptr);
+    CryptoBuffer early{};
+    CHECK_STATUS(cipherbird_live_entropy_generate(h, 32, &early), CIPHERBIRD_E_STATE);
+    CHECK(v4::zeroed(early) && v4::has_error());
     auto zeros = flat(4096);
-    auto r1 = cipherbird_live_entropy_feed(h, zeros.data(), zeros.size(), 0);
-    CHECK(r1.accepted == 0 && r1.reason != nullptr && r1.error == nullptr);
+    CryptoLiveFeedReport r1{};
+    CHECK_STATUS(cipherbird_live_entropy_feed(h, zeros.data(), zeros.size(), 0, &r1), CIPHERBIRD_OK);
+    CHECK(r1.accepted == 0 && r1.reason != nullptr);
     CHECK(r1.rct_cutoff == 31 && r1.longest_run == 4096);
-    cipherbird_str_free(r1.reason);
+    cipherbird_live_feed_report_free(&r1);
     auto rnd = noise(8192);
     rnd[0] = 0xA5;
-    auto r2 = cipherbird_live_entropy_feed(h, rnd.data(), rnd.size(), 1);
+    CryptoLiveFeedReport r2{};
+    CHECK_STATUS(cipherbird_live_entropy_feed(h, rnd.data(), rnd.size(), 1, &r2), CIPHERBIRD_OK);
     CHECK(r2.accepted == 1 && r2.reason == nullptr && r2.ready == 1);
     CHECK(r2.credited_bits > 256.0);
-    auto out = cipherbird_live_entropy_generate(h, 32);
-    CHECK(out.error == nullptr && out.buf.len == 32);
-    cipherbird_buffer_free(&out.buf);
-    auto st = cipherbird_live_entropy_status(h);
-    CHECK(st.error == nullptr && st.chunks_fed == 2 && st.chunks_accepted == 1 && st.reseeds == 1);
+    cipherbird_live_feed_report_free(&r2);
+    v4::Buf out;
+    CHECK_STATUS(cipherbird_live_entropy_generate(h, 32, out.out()), CIPHERBIRD_OK);
+    CHECK(out.size() == 32);
+    CryptoLiveStatus st{};
+    CHECK_STATUS(cipherbird_live_entropy_status(h, &st), CIPHERBIRD_OK);
+    CHECK(st.chunks_fed == 2 && st.chunks_accepted == 1 && st.reseeds == 1);
     CHECK(st.ready == 1 && st.last_reason == nullptr);
+    cipherbird_live_status_free(&st);
     cipherbird_live_entropy_free(h);
-    auto bad = cipherbird_live_entropy_feed(nullptr, rnd.data(), rnd.size(), 0);
-    CHECK(bad.error != nullptr);
-    cipherbird_str_free(bad.error);
+    CryptoLiveFeedReport bad{};
+    CHECK_STATUS(cipherbird_live_entropy_feed(nullptr, rnd.data(), rnd.size(), 0, &bad), CIPHERBIRD_E_ARGUMENT);
+    CHECK(bad.reason == nullptr && v4::has_error());
 
     const auto dir = std::filesystem::temp_directory_path() / "cl_live_health";
     std::filesystem::create_directories(dir);
     const auto path = dir / "noise.bin";
     { std::ofstream f(path, std::ios::binary); f.write(reinterpret_cast<const char*>(rnd.data()), 8192); }
-    auto hr = cipherbird_entropy_assess_file_health_v2(path.string().c_str(), 0, 1.0);
-    CHECK(hr.error == nullptr && hr.summary != nullptr);
+    CryptoHealthReport2 hr{};
+    CHECK_STATUS(cipherbird_entropy_assess_file_health_v2(path.string().c_str(), 0, 1.0, &hr), CIPHERBIRD_OK);
+    REQUIRE(hr.summary != nullptr);
     CHECK(hr.rct_cutoff == 31 && hr.sample_bytes == 8192 && hr.rct_passed == 1);
     CHECK(std::string(hr.summary).find("cutoff 31") != std::string::npos);
-    cipherbird_str_free(hr.summary);
-    auto missing = cipherbird_entropy_assess_file_health_v2("/nonexistent/file", 0, 1.0);
-    CHECK(missing.error != nullptr && missing.summary == nullptr);
-    cipherbird_str_free(missing.error);
+    cipherbird_health_report2_free(&hr);
+    CryptoHealthReport2 missing{};
+    CHECK_STATUS(cipherbird_entropy_assess_file_health_v2("/nonexistent/file", 0, 1.0, &missing), CIPHERBIRD_E_IO);
+    CHECK(missing.summary == nullptr && v4::has_error());
     std::filesystem::remove_all(dir);
 }
 

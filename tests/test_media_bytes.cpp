@@ -4,8 +4,10 @@
  * keys, and what one seals the other opens. */
 #include "test_framework.hpp"
 #include "../bridge/cipherbird_c.h"
+#include "c_abi_v4.hpp"
 
 #include <filesystem>
+#include <stdexcept>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -50,25 +52,20 @@ std::vector<uint8_t> cover_ppm() {
     return bytes;
 }
 
-std::vector<uint8_t> take(CryptoBufferResult r) {
-    std::vector<uint8_t> out;
-    if (r.buf.data) out.assign(r.buf.data, r.buf.data + r.buf.len);
-    cipherbird_buffer_free(&r.buf);
-    if (r.error) cipherbird_str_free(r.error);
-    return out;
-}
-
-std::string error_of(CryptoBufferResult r) {
-    std::string e = r.error ? r.error : "";
-    if (r.error) cipherbird_str_free(r.error);
-    cipherbird_buffer_free(&r.buf);
-    return e;
-}
+using v4::take_ok;
 
 std::vector<uint8_t> raw_of(CryptoEntropyHandle h) {
-    auto raw = take(cipherbird_entropy_raw(h));
+    CryptoBuffer b{};
+    auto raw = take_ok(cipherbird_entropy_raw(h, &b), b);
     cipherbird_entropy_free(h);
     return raw;
+}
+
+CryptoEntropyHandle entropy_of(const std::vector<uint8_t>& media, int deterministic) {
+    CryptoEntropyHandle h = nullptr;
+    const CryptoStatus st = cipherbird_entropy_from_bytes(media.data(), media.size(), deterministic, 0.0, 0, &h);
+    if (st != CIPHERBIRD_OK) throw std::runtime_error(std::string("entropy_from_bytes: ") + cipherbird_last_error());
+    return h;
 }
 
 uint8_t wire(MediaFormat f) { return static_cast<uint8_t>(f); }
@@ -88,37 +85,41 @@ TEST("media-bytes/entropy-agrees-with-files") {
     const auto path = tmp("key.ppm");
     spit(path, media);
 
-    char* err = nullptr;
-    auto from_bytes = raw_of(cipherbird_entropy_from_bytes(media.data(), media.size(), 1, 0.0, 0, &err));
-    REQUIRE(err == nullptr);
-    auto from_file = raw_of(cipherbird_entropy_from_file_with_policy(path.c_str(), 1, 0.0, 0, &err));
-    REQUIRE(err == nullptr);
+    auto from_bytes = raw_of(entropy_of(media, 1));
+    CryptoEntropyHandle file_handle = nullptr;
+    REQUIRE_STATUS(cipherbird_entropy_from_file_with_policy(path.c_str(), 1, 0.0, 0, &file_handle), CIPHERBIRD_OK);
+    auto from_file = raw_of(file_handle);
     CHECK(from_bytes.size() == 64);
     CHECK(from_bytes == from_file);
 
-    auto live = raw_of(cipherbird_entropy_from_bytes(media.data(), media.size(), 0, 0.0, 0, &err));
-    REQUIRE(err == nullptr);
+    auto live = raw_of(entropy_of(media, 0));
     CHECK(live.size() == 64 && live != from_bytes);
 
-    auto hb = cipherbird_entropy_assess_health_bytes(media.data(), media.size(), 0, 1.0);
-    auto hf = cipherbird_entropy_assess_file_health_v2(path.c_str(), 0, 1.0);
-    REQUIRE(hb.error == nullptr && hf.error == nullptr);
+    CryptoHealthReport2 hb{};
+    CryptoHealthReport2 hf{};
+    CHECK_STATUS(cipherbird_entropy_assess_health_bytes(media.data(), media.size(), 0, 1.0, &hb), CIPHERBIRD_OK);
+    CHECK_STATUS(cipherbird_entropy_assess_file_health_v2(path.c_str(), 0, 1.0, &hf), CIPHERBIRD_OK);
+    REQUIRE(hb.summary != nullptr && hf.summary != nullptr);
     CHECK(hb.sample_bytes == hf.sample_bytes && hb.rct_cutoff == hf.rct_cutoff);
     CHECK(hb.min_entropy_per_byte == hf.min_entropy_per_byte);
     CHECK(std::string(hb.summary) == std::string(hf.summary));
-    cipherbird_str_free(hb.summary);
-    cipherbird_str_free(hf.summary);
+    cipherbird_health_report2_free(&hb);
+    cipherbird_health_report2_free(&hf);
 
-    CHECK(take(cipherbird_key_from_bytes(media.data(), media.size())).size() == 32);
+    CryptoBuffer key{};
+    CHECK(take_ok(cipherbird_key_from_bytes(media.data(), media.size(), &key), key).size() == 32);
 
-    CryptoPacket pkt = cipherbird_seal_with_bytes(media.data(), media.size(), "the photo is the key", "ctx", &err);
-    REQUIRE(err == nullptr);
-    auto opened = take(cipherbird_open_from_file(path.c_str(), &pkt, "ctx"));
+    CryptoPacket pkt{};
+    REQUIRE_STATUS(cipherbird_seal_with_bytes(media.data(), media.size(), "the photo is the key", "ctx", &pkt),
+                   CIPHERBIRD_OK);
+    CryptoBuffer ob{};
+    auto opened = take_ok(cipherbird_open_from_file(path.c_str(), &pkt, "ctx", &ob), ob);
     CHECK(std::string(opened.begin(), opened.end()) == "the photo is the key");
-    auto again = take(cipherbird_open_with_bytes(media.data(), media.size(), &pkt, "ctx"));
+    auto again = take_ok(cipherbird_open_with_bytes(media.data(), media.size(), &pkt, "ctx", &ob), ob);
     CHECK(again == opened);
     const auto other = noise_ppm(0xBADF00D);
-    CHECK(!error_of(cipherbird_open_with_bytes(other.data(), other.size(), &pkt, "ctx")).empty());
+    CHECK_STATUS(cipherbird_open_with_bytes(other.data(), other.size(), &pkt, "ctx", &ob), CIPHERBIRD_E_VERIFY);
+    CHECK(v4::zeroed(ob) && v4::has_error());
     cipherbird_packet_free(&pkt);
 
     std::filesystem::remove(path);
@@ -133,25 +134,30 @@ TEST("media-bytes/suite-agrees-with-files") {
     const auto path = tmp("suite.ppm");
     spit(path, media);
 
-    auto env = take(cipherbird_suite_seal_with_media(kPlain.data(), kPlain.size(), media.data(), media.size(),
-                                                     kAad.data(), kAad.size()));
+    CryptoBuffer b{};
+    auto env = take_ok(cipherbird_suite_seal_with_media(kPlain.data(), kPlain.size(), media.data(), media.size(),
+                                                        kAad.data(), kAad.size(), &b), b);
     REQUIRE(!env.empty());
-    CHECK(take(cipherbird_suite_open_with_file(env.data(), env.size(), path.c_str(), kAad.data(), kAad.size())) == kPlain);
+    CHECK(take_ok(cipherbird_suite_open_with_file(env.data(), env.size(), path.c_str(), kAad.data(), kAad.size(), &b),
+                  b) == kPlain);
 
-    auto env_file = take(cipherbird_suite_seal_with_file(kPlain.data(), kPlain.size(), path.c_str(),
-                                                         kAad.data(), kAad.size()));
+    auto env_file = take_ok(cipherbird_suite_seal_with_file(kPlain.data(), kPlain.size(), path.c_str(),
+                                                            kAad.data(), kAad.size(), &b), b);
     REQUIRE(!env_file.empty());
-    CHECK(take(cipherbird_suite_open_with_media(env_file.data(), env_file.size(), media.data(), media.size(),
-                                                kAad.data(), kAad.size())) == kPlain);
+    CHECK(take_ok(cipherbird_suite_open_with_media(env_file.data(), env_file.size(), media.data(), media.size(),
+                                                   kAad.data(), kAad.size(), &b), b) == kPlain);
 
     const auto other = noise_ppm(0x0DD);
-    CHECK(!error_of(cipherbird_suite_open_with_media(env.data(), env.size(), other.data(), other.size(),
-                                                     kAad.data(), kAad.size())).empty());
+    CHECK_STATUS(cipherbird_suite_open_with_media(env.data(), env.size(), other.data(), other.size(),
+                                                  kAad.data(), kAad.size(), &b), CIPHERBIRD_E_VERIFY);
+    CHECK(v4::zeroed(b) && v4::has_error());
     std::filesystem::remove(path);
 #else
     const auto media = noise_ppm(0x5EED);
-    CHECK(!error_of(cipherbird_suite_seal_with_media(kPlain.data(), kPlain.size(), media.data(), media.size(),
-                                                     kAad.data(), kAad.size())).empty());
+    v4::Buf b;
+    CHECK_STATUS(cipherbird_suite_seal_with_media(kPlain.data(), kPlain.size(), media.data(), media.size(),
+                                                  kAad.data(), kAad.size(), b.out()), CIPHERBIRD_E_UNAVAILABLE);
+    CHECK(v4::has_error());
 #endif
 }
 
@@ -168,8 +174,10 @@ TEST("media-bytes/physical-seal") {
     spit(cover_path, cover);
     const uint8_t ppm = wire(MediaFormat::PPM_IMAGE);
 
-    auto carrier = take(cipherbird_physical_seal_bytes(key.data(), key.size(), kPlain.data(), kPlain.size(),
-                                                       kAad.data(), kAad.size(), cover.data(), cover.size(), ppm));
+    CryptoBuffer b{};
+    auto carrier = take_ok(cipherbird_physical_seal_bytes(key.data(), key.size(), kPlain.data(), kPlain.size(),
+                                                          kAad.data(), kAad.size(), cover.data(), cover.size(), ppm,
+                                                          &b), b);
     REQUIRE(carrier.size() == cover.size());
     spit(stego_path, carrier);
     auto opened = crypto::PhysicalSeal::open(key_path, sp(kAad), stego_path);
@@ -178,15 +186,18 @@ TEST("media-bytes/physical-seal") {
 
     REQUIRE(crypto::PhysicalSeal::seal(key_path, sp(kPlain), sp(kAad), cover_path, stego_path).is_ok());
     const auto from_file = slurp(stego_path);
-    CHECK(take(cipherbird_physical_open_bytes(key.data(), key.size(), kAad.data(), kAad.size(),
-                                              from_file.data(), from_file.size(), ppm)) == kPlain);
+    CHECK(take_ok(cipherbird_physical_open_bytes(key.data(), key.size(), kAad.data(), kAad.size(),
+                                                 from_file.data(), from_file.size(), ppm, &b), b) == kPlain);
 
     const auto other = noise_ppm(0xBEEF);
-    CHECK(!error_of(cipherbird_physical_open_bytes(other.data(), other.size(), kAad.data(), kAad.size(),
-                                                   carrier.data(), carrier.size(), ppm)).empty());
-    CHECK(error_of(cipherbird_physical_seal_bytes(key.data(), key.size(), kPlain.data(), kPlain.size(),
-                                                  nullptr, 0, cover.data(), cover.size(), 0x42))
-          == "stego: unknown media format");
+    CHECK_STATUS(cipherbird_physical_open_bytes(other.data(), other.size(), kAad.data(), kAad.size(),
+                                                carrier.data(), carrier.size(), ppm, &b), CIPHERBIRD_E_FORMAT);
+    CHECK(v4::zeroed(b) && v4::has_error());
+    CHECK_STATUS(cipherbird_physical_seal_bytes(key.data(), key.size(), kPlain.data(), kPlain.size(),
+                                                nullptr, 0, cover.data(), cover.size(), 0x42, &b),
+                 CIPHERBIRD_E_ARGUMENT);
+    CHECK(std::string(cipherbird_last_error()) == "stego: unknown media format");
+    CHECK(v4::zeroed(b));
 
     std::filesystem::remove(key_path);
     std::filesystem::remove(cover_path);
@@ -213,9 +224,10 @@ TEST("media-bytes/image-factor") {
     CHECK(std::equal(input_bytes.value().span().begin(), input_bytes.value().span().end(),
                      input_file.value().span().begin()));
 
-    auto carrier = take(cipherbird_image_factor_seal_bytes(seed.data(), seed.size(), image.data(), image.size(),
-                                                           kPlain.data(), kPlain.size(), nullptr, 0,
-                                                           cover.data(), cover.size(), ppm));
+    CryptoBuffer b{};
+    auto carrier = take_ok(cipherbird_image_factor_seal_bytes(seed.data(), seed.size(), image.data(), image.size(),
+                                                              kPlain.data(), kPlain.size(), nullptr, 0,
+                                                              cover.data(), cover.size(), ppm, &b), b);
     REQUIRE(!carrier.empty());
     spit(stego_path, carrier);
     auto opened = crypto::ImageFactorSeal::open(sp(seed), image_path, {}, stego_path);
@@ -224,14 +236,15 @@ TEST("media-bytes/image-factor") {
 
     REQUIRE(crypto::ImageFactorSeal::seal(sp(seed), image_path, sp(kPlain), sp(kAad), cover_path, stego_path).is_ok());
     const auto from_file = slurp(stego_path);
-    CHECK(take(cipherbird_image_factor_open_bytes(seed.data(), seed.size(), image.data(), image.size(),
-                                                  kAad.data(), kAad.size(), from_file.data(), from_file.size(),
-                                                  ppm)) == kPlain);
+    CHECK(take_ok(cipherbird_image_factor_open_bytes(seed.data(), seed.size(), image.data(), image.size(),
+                                                     kAad.data(), kAad.size(), from_file.data(), from_file.size(),
+                                                     ppm, &b), b) == kPlain);
 
     const auto other = noise_ppm(0x1234);
-    CHECK(!error_of(cipherbird_image_factor_open_bytes(seed.data(), seed.size(), other.data(), other.size(),
-                                                       kAad.data(), kAad.size(), from_file.data(), from_file.size(),
-                                                       ppm)).empty());
+    CHECK_STATUS(cipherbird_image_factor_open_bytes(seed.data(), seed.size(), other.data(), other.size(),
+                                                    kAad.data(), kAad.size(), from_file.data(), from_file.size(),
+                                                    ppm, &b), CIPHERBIRD_E_FORMAT);
+    CHECK(v4::zeroed(b) && v4::has_error());
 
     std::filesystem::remove(image_path);
     std::filesystem::remove(cover_path);
@@ -251,29 +264,35 @@ TEST("media-bytes/hpke-stego") {
     const auto sk = recip.secret_key.span();
 
     CryptoBuffer enc{ nullptr, 0 };
-    auto carrier = take(cipherbird_hpke_stego_seal_bytes(pk.data(), pk.size(), kPlain.data(), kPlain.size(),
-                                                         kAad.data(), kAad.size(), info.data(), info.size(),
-                                                         cover.data(), cover.size(), ppm, &enc));
+    CryptoBuffer b{};
+    auto carrier = take_ok(cipherbird_hpke_stego_seal_bytes(pk.data(), pk.size(), kPlain.data(), kPlain.size(),
+                                                            kAad.data(), kAad.size(), info.data(), info.size(),
+                                                            cover.data(), cover.size(), ppm, &enc, &b), b);
     REQUIRE(!carrier.empty() && enc.data != nullptr && enc.len > 0);
     spit(stego_path, carrier);
     auto opened = crypto::HpkeStegoSeal::open(sk, { enc.data, enc.len }, sp(kAad), sp(info), stego_path);
     REQUIRE(opened.is_ok());
     CHECK(opened.value() == kPlain);
-    CHECK(take(cipherbird_hpke_stego_open_bytes(sk.data(), sk.size(), enc.data, enc.len, kAad.data(), kAad.size(),
-                                                info.data(), info.size(), carrier.data(), carrier.size(),
-                                                ppm)) == kPlain);
-    CHECK(!error_of(cipherbird_hpke_stego_open_bytes(sk.data(), sk.size(), enc.data, enc.len, nullptr, 0,
-                                                     info.data(), info.size(), carrier.data(), carrier.size(),
-                                                     ppm)).empty());
+    CHECK(take_ok(cipherbird_hpke_stego_open_bytes(sk.data(), sk.size(), enc.data, enc.len, kAad.data(), kAad.size(),
+                                                   info.data(), info.size(), carrier.data(), carrier.size(),
+                                                   ppm, &b), b) == kPlain);
+    CHECK_STATUS(cipherbird_hpke_stego_open_bytes(sk.data(), sk.size(), enc.data, enc.len, nullptr, 0,
+                                                  info.data(), info.size(), carrier.data(), carrier.size(),
+                                                  ppm, &b), CIPHERBIRD_E_VERIFY);
+    CHECK(v4::zeroed(b) && v4::has_error());
     cipherbird_buffer_free(&enc);
 
     CryptoBuffer failed{ reinterpret_cast<uint8_t*>(0x1), 7 };
-    CHECK(error_of(cipherbird_hpke_stego_seal_bytes(pk.data(), pk.size(), kPlain.data(), kPlain.size(), nullptr, 0,
-                                                    nullptr, 0, cover.data(), cover.size(), 0x42, &failed))
-          == "stego: unknown media format");
+    CHECK_STATUS(cipherbird_hpke_stego_seal_bytes(pk.data(), pk.size(), kPlain.data(), kPlain.size(), nullptr, 0,
+                                                  nullptr, 0, cover.data(), cover.size(), 0x42, &failed, &b),
+                 CIPHERBIRD_E_ARGUMENT);
+    CHECK(std::string(cipherbird_last_error()) == "stego: unknown media format");
     CHECK(failed.data == nullptr && failed.len == 0);
-    CHECK(!error_of(cipherbird_hpke_stego_seal_bytes(pk.data(), pk.size(), kPlain.data(), kPlain.size(), nullptr, 0,
-                                                     nullptr, 0, cover.data(), cover.size(), ppm, nullptr)).empty());
+    CHECK(v4::zeroed(b));
+    CHECK_STATUS(cipherbird_hpke_stego_seal_bytes(pk.data(), pk.size(), kPlain.data(), kPlain.size(), nullptr, 0,
+                                                  nullptr, 0, cover.data(), cover.size(), ppm, nullptr, &b),
+                 CIPHERBIRD_E_ARGUMENT);
+    CHECK(v4::zeroed(b) && v4::has_error());
 
     std::filesystem::remove(stego_path);
 }
@@ -282,24 +301,27 @@ TEST("media-bytes/hpke-stego") {
 /// instead of crashing.
 TEST("media-bytes/bad-input") {
     REQUIRE(cipherbird_init() == 0);
-    char* err = nullptr;
-    CHECK(cipherbird_entropy_from_bytes(nullptr, 10, 1, 0.0, 0, &err) == nullptr);
-    CHECK(err != nullptr);
-    cipherbird_str_free(err);
-    err = nullptr;
-    CHECK(cipherbird_entropy_from_bytes(nullptr, 0, 1, 0.0, 0, &err) == nullptr);
-    CHECK(err != nullptr);
-    cipherbird_str_free(err);
+    CryptoEntropyHandle h = reinterpret_cast<CryptoEntropyHandle>(0x1);
+    CHECK_STATUS(cipherbird_entropy_from_bytes(nullptr, 10, 1, 0.0, 0, &h), CIPHERBIRD_E_ARGUMENT);
+    CHECK(h == nullptr && v4::has_error());
+    h = reinterpret_cast<CryptoEntropyHandle>(0x1);
+    CHECK_STATUS(cipherbird_entropy_from_bytes(nullptr, 0, 1, 0.0, 0, &h), CIPHERBIRD_E_FORMAT);
+    CHECK(h == nullptr && v4::has_error());
 
-    auto h = cipherbird_entropy_assess_health_bytes(nullptr, 10, 0, 1.0);
-    CHECK(h.error != nullptr && h.summary == nullptr);
-    cipherbird_str_free(h.error);
+    CryptoHealthReport2 report{};
+    CHECK_STATUS(cipherbird_entropy_assess_health_bytes(nullptr, 10, 0, 1.0, &report), CIPHERBIRD_E_ARGUMENT);
+    CHECK(report.summary == nullptr && v4::has_error());
+    cipherbird_health_report2_free(&report);
 
-    CHECK(!error_of(cipherbird_key_from_bytes(nullptr, 0)).empty());
-    CHECK(!error_of(cipherbird_physical_open_bytes(nullptr, 5, nullptr, 0, nullptr, 0,
-                                                   wire(MediaFormat::PPM_IMAGE))).empty());
-    CHECK(!error_of(cipherbird_image_factor_open_bytes(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0,
-                                                       wire(MediaFormat::UNKNOWN))).empty());
+    CryptoBuffer b{};
+    CHECK_STATUS(cipherbird_key_from_bytes(nullptr, 0, &b), CIPHERBIRD_E_FORMAT);
+    CHECK(v4::zeroed(b) && v4::has_error());
+    CHECK_STATUS(cipherbird_physical_open_bytes(nullptr, 5, nullptr, 0, nullptr, 0,
+                                                wire(MediaFormat::PPM_IMAGE), &b), CIPHERBIRD_E_ARGUMENT);
+    CHECK(v4::zeroed(b) && v4::has_error());
+    CHECK_STATUS(cipherbird_image_factor_open_bytes(nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0,
+                                                    wire(MediaFormat::UNKNOWN), &b), CIPHERBIRD_E_ARGUMENT);
+    CHECK(v4::zeroed(b) && v4::has_error());
 }
 
 void run_tests_media_bytes() {

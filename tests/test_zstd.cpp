@@ -58,14 +58,27 @@ Json load_vectors() {
     return doc;
 }
 
-int decompress(const std::vector<uint8_t>& src, size_t max, uint32_t flags, CryptoBuffer* out) {
+CryptoStatus status_of(const std::string& result) {
+    if (result == "ok") return CIPHERBIRD_OK;
+    if (result == "argument") return CIPHERBIRD_E_ARGUMENT;
+    if (result == "malformed" || result == "no_content_size" || result == "trailing_data" ||
+        result == "frame_count") {
+        return CIPHERBIRD_E_FORMAT;
+    }
+    if (result == "too_large") return CIPHERBIRD_E_LIMIT;
+    if (result == "dictionary") return CIPHERBIRD_E_UNAVAILABLE;
+    if (result == "internal") return CIPHERBIRD_E_NOMEM;
+    return -1;
+}
+
+CryptoStatus decompress(const std::vector<uint8_t>& src, size_t max, uint32_t flags, CryptoBuffer* out) {
     return cipherbird_zstd_decompress(src.empty() ? nullptr : src.data(), src.size(), max, flags, out);
 }
 
 }
 
 TEST("zstd/known-answers") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     const Json doc = load_vectors();
     const Json* vectors = doc.get("vectors");
     const Json* codes = doc.get("codes");
@@ -76,13 +89,16 @@ TEST("zstd/known-answers") {
     for (const Json& v : vectors->arr) {
         const std::string name = jstr(v, "name");
         const std::string result = jstr(v, "result");
-        const int want = std::stoi(codes->get(result)->s);
+        REQUIRE(codes->get(result) != nullptr);
+        const CryptoStatus want = status_of(result);
+        REQUIRE(want >= 0);
         const auto src = from_hex(jstr(v, "frame"));
         CryptoBuffer out{reinterpret_cast<uint8_t*>(1), 1};
-        const int rc = decompress(src, num(v, "max_output"), static_cast<uint32_t>(num(v, "flags")), &out);
-        if (rc != want) std::fprintf(stderr, "    %s: got %d, want %d\n", name.c_str(), rc, want);
+        const CryptoStatus rc = decompress(src, num(v, "max_output"), static_cast<uint32_t>(num(v, "flags")), &out);
+        if (rc != want) std::fprintf(stderr, "    %s: got %s, want %s: %s\n", name.c_str(), cipherbird_status_name(rc),
+                                    cipherbird_status_name(want), cipherbird_last_error());
         CHECK(rc == want);
-        if (rc == CIPHERBIRD_ZSTD_OK) {
+        if (rc == CIPHERBIRD_OK) {
             CHECK(out.data != nullptr);
             CHECK(out.len == num(v, "output_len"));
             CHECK(sha256_hex(out.data, out.len) == jstr(v, "output_sha256"));
@@ -98,27 +114,27 @@ TEST("zstd/known-answers") {
 }
 
 TEST("zstd/arguments") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     const uint8_t empty_frame[] = {0x28, 0xb5, 0x2f, 0xfd, 0x20, 0x00, 0x01, 0x00, 0x00};
     CryptoBuffer out{nullptr, 0};
     CHECK(cipherbird_zstd_decompress(empty_frame, sizeof empty_frame, 0, 0, nullptr)
-          == CIPHERBIRD_ZSTD_ERR_ARGUMENT);
-    CHECK(cipherbird_zstd_decompress(nullptr, 9, 0, 0, &out) == CIPHERBIRD_ZSTD_ERR_ARGUMENT);
+          == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_zstd_decompress(nullptr, 9, 0, 0, &out) == CIPHERBIRD_E_ARGUMENT);
     CHECK(cipherbird_zstd_decompress(empty_frame, sizeof empty_frame, 0, 4, &out)
-          == CIPHERBIRD_ZSTD_ERR_ARGUMENT);
+          == CIPHERBIRD_E_ARGUMENT);
     CHECK(cipherbird_zstd_decompress(empty_frame, sizeof empty_frame, 0, 0x80000000u, &out)
-          == CIPHERBIRD_ZSTD_ERR_ARGUMENT);
-    CHECK(cipherbird_zstd_decompress(nullptr, 0, 16, 0, &out) == CIPHERBIRD_ZSTD_ERR_MALFORMED);
+          == CIPHERBIRD_E_ARGUMENT);
+    CHECK(cipherbird_zstd_decompress(nullptr, 0, 16, 0, &out) == CIPHERBIRD_E_FORMAT);
     CHECK(out.data == nullptr && out.len == 0);
     CHECK(cipherbird_zstd_decompress(empty_frame, sizeof empty_frame, 0,
                                      CIPHERBIRD_ZSTD_ONE_FRAME | CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE,
-                                     &out) == CIPHERBIRD_ZSTD_OK);
+                                     &out) == CIPHERBIRD_OK);
     CHECK(out.data != nullptr && out.len == 0);
     cipherbird_buffer_free(&out);
 }
 
 TEST("zstd/unsized-frame-bound-is-exact") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     const Json doc = load_vectors();
     const Json* vectors = doc.get("vectors");
     REQUIRE(vectors != nullptr);
@@ -129,43 +145,43 @@ TEST("zstd/unsized-frame-bound-is-exact") {
     REQUIRE(!bomb.empty());
     const size_t full = size_t{64} << 20;
     CryptoBuffer out{nullptr, 0};
-    CHECK(decompress(bomb, full - 1, CIPHERBIRD_ZSTD_ONE_FRAME, &out) == CIPHERBIRD_ZSTD_ERR_TOO_LARGE);
+    CHECK(decompress(bomb, full - 1, CIPHERBIRD_ZSTD_ONE_FRAME, &out) == CIPHERBIRD_E_LIMIT);
     CHECK(out.data == nullptr);
-    CHECK(decompress(bomb, full, CIPHERBIRD_ZSTD_ONE_FRAME, &out) == CIPHERBIRD_ZSTD_OK);
+    CHECK(decompress(bomb, full, CIPHERBIRD_ZSTD_ONE_FRAME, &out) == CIPHERBIRD_OK);
     REQUIRE(out.len == full);
     bool zeros = true;
     for (size_t i = 0; i < out.len; ++i) zeros = zeros && out.data[i] == 0;
     CHECK(zeros);
     cipherbird_buffer_free(&out);
     CHECK(decompress(bomb, full, CIPHERBIRD_ZSTD_ONE_FRAME | CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE, &out)
-          == CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE);
+          == CIPHERBIRD_E_FORMAT);
 }
 
 TEST("zstd/small-unsized-frame-under-a-huge-bound") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     const uint8_t hello[] = {0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x00, 0x29, 0x00, 0x00,
                              'h', 'e', 'l', 'l', 'o'};
     CryptoBuffer out{nullptr, 0};
     REQUIRE(cipherbird_zstd_decompress(hello, sizeof hello, SIZE_MAX, CIPHERBIRD_ZSTD_ONE_FRAME, &out)
-            == CIPHERBIRD_ZSTD_OK);
+            == CIPHERBIRD_OK);
     CHECK(out.len == 5 && std::memcmp(out.data, "hello", 5) == 0);
     cipherbird_buffer_free(&out);
-    CHECK(cipherbird_zstd_decompress(hello, sizeof hello, 4, 0, &out) == CIPHERBIRD_ZSTD_ERR_TOO_LARGE);
+    CHECK(cipherbird_zstd_decompress(hello, sizeof hello, 4, 0, &out) == CIPHERBIRD_E_LIMIT);
     CHECK(out.data == nullptr);
-    REQUIRE(cipherbird_zstd_decompress(hello, sizeof hello, 5, 0, &out) == CIPHERBIRD_ZSTD_OK);
+    REQUIRE(cipherbird_zstd_decompress(hello, sizeof hello, 5, 0, &out) == CIPHERBIRD_OK);
     CHECK(out.len == 5);
     cipherbird_buffer_free(&out);
 }
 
 TEST("zstd/declared-size-refused-before-decoding") {
-    REQUIRE(cipherbird_init() == 0);
+    REQUIRE(cipherbird_init() == CIPHERBIRD_OK);
     const uint8_t huge[] = {0x28, 0xb5, 0x2f, 0xfd, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
                             0x01, 0x00, 0x00};
     CryptoBuffer out{nullptr, 0};
     CHECK(cipherbird_zstd_decompress(huge, sizeof huge, size_t{1} << 30, 0, &out)
-          == CIPHERBIRD_ZSTD_ERR_TOO_LARGE);
+          == CIPHERBIRD_E_LIMIT);
     CHECK(cipherbird_zstd_decompress(huge, sizeof huge, size_t{1} << 30, CIPHERBIRD_ZSTD_ONE_FRAME, &out)
-          == CIPHERBIRD_ZSTD_ERR_TOO_LARGE);
+          == CIPHERBIRD_E_LIMIT);
     CHECK(out.data == nullptr && out.len == 0);
 }
 

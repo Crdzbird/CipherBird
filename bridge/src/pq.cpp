@@ -51,218 +51,239 @@ CRYPTO_API void cipherbird_kem_encaps_free(CryptoKemEncapsResult* r) {
 }
 
 
-CRYPTO_API CryptoKeyPair cipherbird_ml_kem_keygen(int level) try {
+CRYPTO_API CryptoStatus cipherbird_ml_kem_keygen(int level, CryptoKeyPair* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::MlKem::generate_keypair(to_kem_level(level));
-    return keypair_result(r);
+    return put_keypair(out, r);
 #else
     (void)level;
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KP
+} CL_STATUS
 
-CRYPTO_API CryptoKemEncapsResult cipherbird_ml_kem_encapsulate(
-    const uint8_t* public_key, size_t pk_len, int level, char** out_error) try {
+CRYPTO_API CryptoStatus cipherbird_ml_kem_encapsulate(
+    const uint8_t* public_key, size_t pk_len, int level,
+    CryptoKemEncapsResult* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::MlKem::encapsulate(sp(public_key, pk_len), to_kem_level(level));
-    return encaps_result(r, out_error);
+    return put_encaps(out, r);
 #else
     (void)public_key; (void)pk_len; (void)level;
-    set_error(out_error, "PQ not enabled (build with -DCIPHERBIRD_PQ=ON)");
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KEM
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_ml_kem_decapsulate(
+CRYPTO_API CryptoStatus cipherbird_ml_kem_decapsulate(
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* secret_key, size_t sk_len, int level) try {
+    const uint8_t* secret_key, size_t sk_len, int level,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::MlKem::decapsulate(sp(ciphertext, ct_len), sp(secret_key, sk_len), to_kem_level(level));
-    return buf_result(r);
+    return put_result(out, r);
 #else
     (void)ciphertext; (void)ct_len; (void)secret_key; (void)sk_len; (void)level;
-    return err_buf("PQ not enabled");
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 
-CRYPTO_API CryptoKeyPair cipherbird_hybrid_kem_keygen(void) try {
+CRYPTO_API CryptoStatus cipherbird_hybrid_kem_keygen(CryptoKeyPair* out) try {
+    CL_OUT(out);
 #if defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
     auto r = crypto::pq::HybridKem::generate_keypair();
-    return keypair_result(r);
+    return put_keypair(out, r);
 #else
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KP
+} CL_STATUS
 
-CRYPTO_API CryptoKemEncapsResult cipherbird_hybrid_kem_encapsulate(
-    const uint8_t* public_key, size_t pk_len, char** out_error) try {
+CRYPTO_API CryptoStatus cipherbird_hybrid_kem_encapsulate(
+    const uint8_t* public_key, size_t pk_len,
+    CryptoKemEncapsResult* out) try {
+    CL_OUT(out);
 #if defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
     auto r = crypto::pq::HybridKem::encapsulate(sp(public_key, pk_len));
-    return encaps_result(r, out_error);
+    return put_encaps(out, r);
 #else
     (void)public_key; (void)pk_len;
-    set_error(out_error, "PQ not enabled (build with -DCIPHERBIRD_PQ=ON)");
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KEM
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_hybrid_kem_decapsulate(
+CRYPTO_API CryptoStatus cipherbird_hybrid_kem_decapsulate(
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* secret_key, size_t sk_len) try {
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
 #if defined(CIPHERBIRD_HAS_PQ) && defined(CIPHERBIRD_HAS_NATIVE_COMBINERS)
     auto r = crypto::pq::HybridKem::decapsulate(sp(ciphertext, ct_len), sp(secret_key, sk_len));
-    return buf_result(r);
+    return put_result(out, r);
 #else
     (void)ciphertext; (void)ct_len; (void)secret_key; (void)sk_len;
-    return err_buf("PQ not enabled");
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 
 /* Hybrid KEM (X25519 + sntrup761) */
 #ifdef CIPHERBIRD_HAS_NATIVE_COMBINERS
-CRYPTO_API CryptoKeyPair cipherbird_sntrup_x25519_keygen(void) try {
+CRYPTO_API CryptoStatus cipherbird_sntrup_x25519_keygen(CryptoKeyPair* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::SntrupX25519::generate_keypair();
-    return keypair_result(r);
+    return put_keypair(out, r);
 #else
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KP
+} CL_STATUS
 #endif
 
 #ifdef CIPHERBIRD_HAS_NATIVE_COMBINERS
-CRYPTO_API CryptoKemEncapsResult cipherbird_sntrup_x25519_encapsulate(
-    const uint8_t* public_key, size_t pk_len, char** out_error) try {
+CRYPTO_API CryptoStatus cipherbird_sntrup_x25519_encapsulate(
+    const uint8_t* public_key, size_t pk_len,
+    CryptoKemEncapsResult* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::SntrupX25519::encapsulate(sp(public_key, pk_len));
-    return encaps_result(r, out_error);
+    return put_encaps(out, r);
 #else
     (void)public_key; (void)pk_len;
-    set_error(out_error, "PQ not enabled (build with -DCIPHERBIRD_PQ=ON)");
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KEM
+} CL_STATUS
 #endif
 
 #ifdef CIPHERBIRD_HAS_NATIVE_COMBINERS
-CRYPTO_API CryptoBufferResult cipherbird_sntrup_x25519_decapsulate(
+CRYPTO_API CryptoStatus cipherbird_sntrup_x25519_decapsulate(
     const uint8_t* ciphertext, size_t ct_len,
-    const uint8_t* secret_key, size_t sk_len) try {
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::SntrupX25519::decapsulate(sp(ciphertext, ct_len), sp(secret_key, sk_len));
-    return buf_result(r);
+    return put_result(out, r);
 #else
     (void)ciphertext; (void)ct_len; (void)secret_key; (void)sk_len;
-    return err_buf("PQ not enabled");
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 #endif
 
 
 
-CRYPTO_API CryptoKeyPair cipherbird_ml_dsa_keygen(int level) try {
+CRYPTO_API CryptoStatus cipherbird_ml_dsa_keygen(int level, CryptoKeyPair* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::MlDsa::generate_keypair(to_dsa_level(level));
-    return keypair_result(r);
+    return put_keypair(out, r);
 #else
     (void)level;
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KP
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_ml_dsa_sign(
+CRYPTO_API CryptoStatus cipherbird_ml_dsa_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len, int level) try {
+    const uint8_t* secret_key, size_t sk_len, int level,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::MlDsa::sign(sp(msg, msg_len), sp(secret_key, sk_len), to_dsa_level(level));
-    return buf_result(r);
+    return put_result(out, r);
 #else
     (void)msg; (void)msg_len; (void)secret_key; (void)sk_len; (void)level;
-    return err_buf("PQ not enabled");
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 
-CRYPTO_API int cipherbird_ml_dsa_verify(
+CRYPTO_API CryptoStatus cipherbird_ml_dsa_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len, int level) try {
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::MlDsa::verify(sp(msg, msg_len), sp(sig, sig_len), sp(public_key, pk_len), to_dsa_level(level));
-    return r.is_ok() ? 1 : 0;
+    return status_of(r);
 #else
     (void)msg; (void)msg_len; (void)sig; (void)sig_len; (void)public_key; (void)pk_len; (void)level;
-    return 0;
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_INT
+} CL_STATUS
 
-CRYPTO_API CryptoKeyPair cipherbird_hybrid_sig_keygen(void) try {
+CRYPTO_API CryptoStatus cipherbird_hybrid_sig_keygen(CryptoKeyPair* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::HybridSig::generate_keypair();
-    return keypair_result(r);
+    return put_keypair(out, r);
 #else
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KP
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_hybrid_sig_sign(
+CRYPTO_API CryptoStatus cipherbird_hybrid_sig_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len) try {
+    const uint8_t* secret_key, size_t sk_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::HybridSig::sign(sp(msg, msg_len), sp(secret_key, sk_len));
-    return buf_result(r);
+    return put_result(out, r);
 #else
     (void)msg; (void)msg_len; (void)secret_key; (void)sk_len;
-    return err_buf("PQ not enabled");
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 
-CRYPTO_API int cipherbird_hybrid_sig_verify(
+CRYPTO_API CryptoStatus cipherbird_hybrid_sig_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len) try {
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::HybridSig::verify(sp(msg, msg_len), sp(sig, sig_len), sp(public_key, pk_len));
-    return r.is_ok() ? 1 : 0;
+    return status_of(r);
 #else
     (void)msg; (void)msg_len; (void)sig; (void)sig_len; (void)public_key; (void)pk_len;
-    return 0;
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_INT
+} CL_STATUS
 
-CRYPTO_API CryptoKeyPair cipherbird_slh_dsa_keygen(int level, int hash_family) try {
+CRYPTO_API CryptoStatus cipherbird_slh_dsa_keygen(int level, int hash_family, CryptoKeyPair* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::SlhDsa::generate_keypair(to_slh_level(level), to_slh_hash(hash_family));
-    return keypair_result(r);
+    return put_keypair(out, r);
 #else
     (void)level; (void)hash_family;
-    return {};
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_KP
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_slh_dsa_sign(
+CRYPTO_API CryptoStatus cipherbird_slh_dsa_sign(
     const uint8_t* msg, size_t msg_len,
-    const uint8_t* secret_key, size_t sk_len, int level, int hash_family) try {
+    const uint8_t* secret_key, size_t sk_len, int level, int hash_family,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::SlhDsa::sign(sp(msg, msg_len), sp(secret_key, sk_len), to_slh_level(level), to_slh_hash(hash_family));
-    return buf_result(r);
+    return put_result(out, r);
 #else
     (void)msg; (void)msg_len; (void)secret_key; (void)sk_len; (void)level; (void)hash_family;
-    return err_buf("PQ not enabled");
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 
-CRYPTO_API int cipherbird_slh_dsa_verify(
+CRYPTO_API CryptoStatus cipherbird_slh_dsa_verify(
     const uint8_t* msg, size_t msg_len,
     const uint8_t* sig, size_t sig_len,
     const uint8_t* public_key, size_t pk_len, int level, int hash_family) try {
 #ifdef CIPHERBIRD_HAS_PQ
     auto r = crypto::pq::SlhDsa::verify(sp(msg, msg_len), sp(sig, sig_len), sp(public_key, pk_len), to_slh_level(level), to_slh_hash(hash_family));
-    return r.is_ok() ? 1 : 0;
+    return status_of(r);
 #else
     (void)msg; (void)msg_len; (void)sig; (void)sig_len; (void)public_key; (void)pk_len; (void)level; (void)hash_family;
-    return 0;
+    return fail(CIPHERBIRD_E_UNAVAILABLE, kNotInProfile);
 #endif
-} CL_FAIL_INT
+} CL_STATUS
 
 }
 #endif

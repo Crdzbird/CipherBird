@@ -8,33 +8,43 @@
 
 extern "C" {
 
-CRYPTO_API CryptoKeyPair cipherbird_ecvrf_keygen(void) try {
+CRYPTO_API CryptoStatus cipherbird_ecvrf_keygen(CryptoKeyPair* out) try {
+    CL_OUT(out);
     auto kp = crypto::Ecvrf::generate_keypair();
-    return to_cbuf_all<CryptoKeyPair>(kp.public_key, kp.secret_key);
-} CL_FAIL_KP
+    return put_all(out, kp.public_key, kp.secret_key);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_public_key(const uint8_t* sk, size_t sk_len) try {
-    if (sk_len != crypto::Ecvrf::SK_BYTES) return err_buf("ECVRF: secret key must be 32 bytes");
-    return ok_buf(crypto::Ecvrf::derive_public_key(sp(sk, sk_len)));
-} CL_FAIL_BUFRES
+CRYPTO_API CryptoStatus cipherbird_ecvrf_public_key(const uint8_t* sk, size_t sk_len, CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (sk_len != crypto::Ecvrf::SK_BYTES) return fail(CIPHERBIRD_E_ARGUMENT, "ECVRF: secret key must be 32 bytes");
+    return put(out, crypto::Ecvrf::derive_public_key(sp(sk, sk_len)));
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_prove(
-    const uint8_t* sk, size_t sk_len, const uint8_t* alpha, size_t alpha_len) try {
+CRYPTO_API CryptoStatus cipherbird_ecvrf_prove(
+    const uint8_t* sk, size_t sk_len, const uint8_t* alpha, size_t alpha_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
     auto r = crypto::Ecvrf::prove(sp(sk, sk_len), sp(alpha, alpha_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_proof_to_hash(const uint8_t* pi, size_t pi_len) try {
+CRYPTO_API CryptoStatus cipherbird_ecvrf_proof_to_hash(const uint8_t* pi, size_t pi_len, CryptoBuffer* out) try {
+    CL_OUT(out);
     auto r = crypto::Ecvrf::proof_to_hash(sp(pi, pi_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_ecvrf_verify(
+CRYPTO_API CryptoStatus cipherbird_ecvrf_verify(
     const uint8_t* pk, size_t pk_len, const uint8_t* alpha, size_t alpha_len,
-    const uint8_t* pi, size_t pi_len) try {
+    const uint8_t* pi, size_t pi_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (pk_len != crypto::Ecvrf::PT_BYTES) return fail(CIPHERBIRD_E_ARGUMENT, "ECVRF: public key must be 32 bytes");
+    if (pi_len != crypto::Ecvrf::PROOF_BYTES) return fail(CIPHERBIRD_E_ARGUMENT, "ECVRF: proof must be 80 bytes");
     auto r = crypto::Ecvrf::verify(sp(pk, pk_len), sp(alpha, alpha_len), sp(pi, pi_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    if (r.is_err()) return fail(CIPHERBIRD_E_VERIFY, r.error().message);
+    return put(out, r.value());
+} CL_STATUS
 
 }
 #endif

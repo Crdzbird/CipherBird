@@ -1,10 +1,11 @@
-// crypto::stego::StegoAnalyzer — carrier validity, reference-based tamper
+// crypto::stego::StegoAnalyzer - carrier validity, reference-based tamper
 // detection, and the heuristic hidden-data probe. The honest-and-verifiable
 // parts (validity, digest tamper, cipherbird-signature scan) get hard asserts;
 // the LSB heuristic is checked only for the direction it can honestly claim
 // (a smooth image LSB-embedded scores higher than the same image clean).
 #include "test_framework.hpp"
 #include "cipherbird_c.h"
+#include "c_abi_v4.hpp"
 #include <sodium.h>
 #include <filesystem>
 #include <fstream>
@@ -67,7 +68,7 @@ TEST("analysis/inspect-valid-and-mismatch") {
     CHECK(r.value().width == 64);
     CHECK(r.value().height == 64);
 
-    // Content/extension mismatch: PPM bytes under a .png name → parses but flags.
+    // Content/extension mismatch: PPM bytes under a .png name to parses but flags.
     const std::string mis = "/tmp/test_an_mismatch.png";
     write_gradient_ppm(mis, 32, 32);
     auto m = StegoAnalyzer::inspect(mis);
@@ -90,14 +91,14 @@ TEST("analysis/content-digest-tamper") {
     write_gradient_ppm(ppm, 48, 48);
     auto d1 = StegoAnalyzer::content_digest(ppm);
     REQUIRE(d1.is_ok());
-    // Same file → same digest, and verify_digest agrees.
+    // Same file to same digest, and verify_digest agrees.
     auto d2 = StegoAnalyzer::content_digest(ppm);
     REQUIRE(d2.is_ok());
     CHECK(d1.value() == d2.value());
     auto v = StegoAnalyzer::verify_digest(ppm, sp(std::vector<uint8_t>(d1.value().begin(), d1.value().end())));
     REQUIRE(v.is_ok()); CHECK(v.value());
 
-    // Flip one byte deep in the pixel body → digest changes, verify fails.
+    // Flip one byte deep in the pixel body to digest changes, verify fails.
     { std::fstream f(ppm, std::ios::in | std::ios::out | std::ios::binary);
       f.seekp(1000); char c; f.seekg(1000); f.get(c); c ^= 0x01; f.seekp(1000); f.put(c); }
     auto v2 = StegoAnalyzer::verify_digest(ppm, sp(std::vector<uint8_t>(d1.value().begin(), d1.value().end())));
@@ -113,7 +114,7 @@ TEST("analysis/detect-cipherbird-payload") {
     write_gradient_ppm(cover, 128, 128);
     write_gradient_ppm(clean, 128, 128);
 
-    // Unkeyed cipherbird embed → detect_hidden flags it definitively.
+    // Unkeyed cipherbird embed to detect_hidden flags it definitively.
     std::vector<uint8_t> pt(60, 0x33);
     REQUIRE(SE::embed(cover, sp(pt), stego).is_ok());
     auto d = StegoAnalyzer::detect_hidden(stego);
@@ -189,12 +190,11 @@ TEST("analysis/inspect-rejects-truncated-carriers") {
     }
 
     const std::string bmp10 = cut_copy(dir + "/c.bmp", dir + "/abi10.bmp", 10);
-    CryptoFileInspection abi = cipherbird_stego_inspect(bmp10.c_str());
-    CHECK(abi.error == nullptr);
+    CryptoFileInspection abi{};
+    CHECK_STATUS(cipherbird_stego_inspect(bmp10.c_str(), &abi), CIPHERBIRD_OK);
     CHECK(abi.parses == 0);
     CHECK(abi.format == static_cast<uint8_t>(crypto::stego::MediaFormat::BMP_IMAGE));
-    cipherbird_str_free(abi.detail);
-    cipherbird_str_free(abi.error);
+    cipherbird_file_inspection_free(&abi);
     std::filesystem::remove_all(dir);
 }
 
@@ -215,7 +215,9 @@ TEST("analysis/capacity-bmp-png-gif") {
         REQUIRE(cap.is_ok());
         CHECK(c.want > 0);
         CHECK(cap.value().max_payload_bytes == c.want);
-        CHECK(cipherbird_stego_capacity(cover.c_str()) == c.want);
+        std::size_t abi_cap = 0;
+        CHECK_STATUS(cipherbird_stego_capacity(cover.c_str(), &abi_cap), CIPHERBIRD_OK);
+        CHECK(abi_cap == c.want);
         std::vector<uint8_t> full(c.want, 0x5A);
         REQUIRE(SE::embed(cover, sp(full), out).is_ok());
         auto back = SE::extract(out);
@@ -224,12 +226,14 @@ TEST("analysis/capacity-bmp-png-gif") {
         full.push_back(0);
         CHECK(SE::embed(cover, sp(full), out).is_err());
         const std::string cut = cut_copy(cover, dir + "/cut" + c.ext, file_size(cover) / 2);
-        CHECK(cipherbird_stego_capacity(cut.c_str()) == 0);
+        abi_cap = 1;
+        CHECK_STATUS(cipherbird_stego_capacity(cut.c_str(), &abi_cap), CIPHERBIRD_E_FORMAT);
+        CHECK(abi_cap == 0 && v4::has_error());
     }
     std::filesystem::remove_all(dir);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
 void run_tests_stego_analysis() {
     RUN("analysis/inspect-valid-and-mismatch");
     RUN("analysis/content-digest-tamper");

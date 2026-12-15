@@ -1,24 +1,24 @@
 #pragma once
 
 /**
- * ╔════════════════════════════════════════════════════════════════════════════╗
- * ║  crypto::Frost — FROST(Ed25519, SHA-512) threshold Schnorr signatures        ║
- * ║  (RFC 9591)                                                                  ║
- * ║                                                                            ║
- * ║  t-of-n parties jointly produce ONE ordinary Ed25519 signature without ever  ║
- * ║  reconstructing the signing key — no single party can sign, and any t can.   ║
- * ║  The output verifies with standard Ed25519 verification against the group    ║
- * ║  public key, so verifiers need to know nothing about the threshold setup.    ║
- * ║                                                                            ║
- * ║  Two rounds:                                                                ║
- * ║    1. each signer commits to a pair of nonces (commit)                       ║
- * ║    2. each signer, given the message + everyone's commitments, returns a     ║
- * ║       signature share (sign); a coordinator aggregates them (aggregate)      ║
- * ║                                                                            ║
- * ║  Built on libsodium's edwards25519 scalar/point arithmetic (mod L). No new   ║
- * ║  cryptography — a faithful implementation of RFC 9591, validated against     ║
- * ║  its official FROST(Ed25519, SHA-512) test vectors.                          ║
- * ╚════════════════════════════════════════════════════════════════════════════╝
+ * +============================================================================+
+ * |  crypto::Frost - FROST(Ed25519, SHA-512) threshold Schnorr signatures        |
+ * |  (RFC 9591)                                                                  |
+ * |                                                                            |
+ * |  t-of-n parties jointly produce ONE ordinary Ed25519 signature without ever  |
+ * |  reconstructing the signing key - no single party can sign, and any t can.   |
+ * |  The output verifies with standard Ed25519 verification against the group    |
+ * |  public key, so verifiers need to know nothing about the threshold setup.    |
+ * |                                                                            |
+ * |  Two rounds:                                                                |
+ * |    1. each signer commits to a pair of nonces (commit)                       |
+ * |    2. each signer, given the message + everyone's commitments, returns a     |
+ * |       signature share (sign); a coordinator aggregates them (aggregate)      |
+ * |                                                                            |
+ * |  Built on libsodium's edwards25519 scalar/point arithmetic (mod L). No new   |
+ * |  cryptography - a faithful implementation of RFC 9591, validated against     |
+ * |  its official FROST(Ed25519, SHA-512) test vectors.                          |
+ * +============================================================================+
  */
 
 #include "types.hpp"
@@ -47,8 +47,8 @@ public:
     };
     struct Commitment {                  // a participant's public round-1 commitment
         uint16_t     identifier;
-        SecureBuffer hiding;             // D_i = hiding_nonce · B   (32-byte point)
-        SecureBuffer binding;            // E_i = binding_nonce · B
+        SecureBuffer hiding;             // D_i = hiding_nonce * B   (32-byte point)
+        SecureBuffer binding;            // E_i = binding_nonce * B
     };
     struct Nonces {                      // a participant's secret round-1 nonces
         SecureBuffer hiding;             // 32-byte scalar
@@ -57,10 +57,10 @@ public:
     struct KeyGen {                      // trusted-dealer output
         SecureBuffer              group_public_key;   // 32-byte point
         std::vector<SignerShare>  shares;             // one per participant
-        std::vector<SecureBuffer> public_shares;      // PK_i = sk_i · B (for verify_share)
+        std::vector<SecureBuffer> public_shares;      // PK_i = sk_i * B (for verify_share)
     };
 
-    // ── Trusted-dealer key generation ─────────────────────────────────────────
+    // -- Trusted-dealer key generation -----------------------------------------
     /// Sample a random group key and split it into `n` shares, any `t` of which
     /// can sign. Returns the group public key + per-participant secret shares.
     [[nodiscard]] static Result<KeyGen> keygen(uint16_t n, uint16_t t) {
@@ -85,10 +85,12 @@ public:
         return Result<KeyGen>::ok(std::move(out));
     }
 
-    // ── Round 1: commit ───────────────────────────────────────────────────────
+    // -- Round 1: commit -------------------------------------------------------
     /// Generate a fresh nonce pair and its public commitment for `share`.
     [[nodiscard]] static Result<std::pair<Nonces, Commitment>>
     commit(const SignerShare& share) {
+        if (share.secret.size() != SCALAR_BYTES)
+            return Result<std::pair<Nonces, Commitment>>::err("FROST: invalid argument: secret share must be 32 bytes");
         return commit_with_nonces(share.identifier,
                                   nonce_generate(share.secret.span()),
                                   nonce_generate(share.secret.span()));
@@ -97,6 +99,8 @@ public:
     /// Deterministic variant (test vectors / caller-provided nonces).
     [[nodiscard]] static Result<std::pair<Nonces, Commitment>>
     commit_with_nonces(uint16_t identifier, SecureBuffer hiding, SecureBuffer binding) {
+        if (hiding.size() != SCALAR_BYTES || binding.size() != SCALAR_BYTES)
+            return Result<std::pair<Nonces, Commitment>>::err("FROST: invalid argument: nonces must be 32 bytes");
         Commitment c{ identifier, SecureBuffer(ELEMENT_BYTES), SecureBuffer(ELEMENT_BYTES) };
         if (crypto_scalarmult_ed25519_base_noclamp(c.hiding.data(), hiding.data()) != 0 ||
             crypto_scalarmult_ed25519_base_noclamp(c.binding.data(), binding.data()) != 0)
@@ -105,13 +109,17 @@ public:
             { Nonces{ std::move(hiding), std::move(binding) }, std::move(c) });
     }
 
-    // ── Round 2: signature share ──────────────────────────────────────────────
+    // -- Round 2: signature share ----------------------------------------------
     /// Produce this participant's signature share. `commitments` is the full set
     /// of round-1 commitments from every participating signer (including self).
     [[nodiscard]] static Result<SecureBuffer>
     sign(const SignerShare& share, std::span<const uint8_t> group_public_key,
          const Nonces& nonces, std::span<const uint8_t> message,
          const std::vector<Commitment>& commitments) {
+        if (share.secret.size() != SCALAR_BYTES || nonces.hiding.size() != SCALAR_BYTES
+            || nonces.binding.size() != SCALAR_BYTES || group_public_key.size() != ELEMENT_BYTES
+            || !commitments_sized(commitments))
+            return Result<SecureBuffer>::err("FROST: invalid argument: share, nonce, key or commitment has the wrong length");
         auto bind = compute_binding_factors(group_public_key, commitments, message);
         auto R = compute_group_commitment(commitments, bind);
         if (R.is_err()) return Result<SecureBuffer>::err(R.error().message);
@@ -133,11 +141,16 @@ public:
         return Result<SecureBuffer>::ok(std::move(z));
     }
 
-    // ── Aggregate → one Ed25519 signature ─────────────────────────────────────
+    // -- Aggregate to one Ed25519 signature -------------------------------------
     [[nodiscard]] static Result<SecureBuffer>
     aggregate(std::span<const uint8_t> group_public_key, std::span<const uint8_t> message,
               const std::vector<Commitment>& commitments,
               const std::vector<SecureBuffer>& sig_shares) {
+        if (group_public_key.size() != ELEMENT_BYTES || !commitments_sized(commitments))
+            return Result<SecureBuffer>::err("FROST: invalid argument: key or commitment has the wrong length");
+        for (const auto& share : sig_shares)
+            if (share.size() != SCALAR_BYTES)
+                return Result<SecureBuffer>::err("FROST: invalid argument: signature share must be 32 bytes");
         auto bind = compute_binding_factors(group_public_key, commitments, message);
         auto R = compute_group_commitment(commitments, bind);
         if (R.is_err()) return Result<SecureBuffer>::err(R.error().message);
@@ -164,6 +177,11 @@ public:
                  std::span<const uint8_t> sig_share, const Commitment& commitment,
                  std::span<const uint8_t> group_public_key, std::span<const uint8_t> message,
                  const std::vector<Commitment>& commitments) {
+        if (public_share.size() != ELEMENT_BYTES || sig_share.size() != SCALAR_BYTES
+            || commitment.hiding.size() != ELEMENT_BYTES
+            || commitment.binding.size() != ELEMENT_BYTES
+            || group_public_key.size() != ELEMENT_BYTES || !commitments_sized(commitments))
+            return Result<bool>::err("FROST: invalid argument: share, commitment or key has the wrong length");
         auto bind = compute_binding_factors(group_public_key, commitments, message);
         auto R = compute_group_commitment(commitments, bind);
         if (R.is_err()) return Result<bool>::err(R.error().message);
@@ -200,7 +218,7 @@ public:
 private:
     static constexpr std::string_view CTX = "FROST-ED25519-SHA512-v1";
 
-    // ── scalar / point helpers (all mod L) ────────────────────────────────────
+    // -- scalar / point helpers (all mod L) ------------------------------------
     static SecureBuffer random_scalar() {
         SecureBuffer s(SCALAR_BYTES);
         crypto_core_ed25519_scalar_random(s.data());
@@ -228,7 +246,7 @@ private:
         SecureBuffer o(SCALAR_BYTES); crypto_core_ed25519_scalar_reduce(o.data(), h64.data()); return o;
     }
 
-    // f(x) via Horner over L, coeffs low→high.
+    // f(x) via Horner over L, coeffs low to high.
     static SecureBuffer poly_eval(const std::vector<SecureBuffer>& coeffs, uint16_t x) {
         SecureBuffer xs = scalar_from_id(x);
         SecureBuffer acc(SCALAR_BYTES); // 0
@@ -239,7 +257,7 @@ private:
         return acc;
     }
 
-    // ── hashing (RFC 9591 §6.1) ───────────────────────────────────────────────
+    // -- hashing (RFC 9591 section 6.1) -----------------------------------------------
     static SecureBuffer sha512(std::span<const uint8_t> a, std::span<const uint8_t> b = {},
                                std::span<const uint8_t> c = {}) {
         std::vector<uint8_t> in;
@@ -260,7 +278,7 @@ private:
     static SecureBuffer H_scalar(const char* label, std::span<const uint8_t> m) {
         return reduce64(sha512(ctx(), lit(label), m).span());
     }
-    // H2 (challenge): SHA512(m) reduced — no context, for Ed25519 compatibility.
+    // H2 (challenge): SHA512(m) reduced - no context, for Ed25519 compatibility.
     static SecureBuffer challenge(std::span<const uint8_t> R, std::span<const uint8_t> pk,
                                   std::span<const uint8_t> msg) {
         std::vector<uint8_t> in;
@@ -282,7 +300,7 @@ private:
         return o;
     }
 
-    // ── binding factors, group commitment, Lagrange (RFC 9591 §4) ─────────────
+    // -- binding factors, group commitment, Lagrange (RFC 9591 section 4) -------------
     struct BindingFactor { uint16_t identifier; SecureBuffer factor; };
 
     static std::vector<uint8_t> encode_commitments(const std::vector<Commitment>& cs) {
@@ -316,12 +334,17 @@ private:
         }
         return out;
     }
+    static bool commitments_sized(const std::vector<Commitment>& cs) {
+        for (const auto& c : cs)
+            if (c.hiding.size() != ELEMENT_BYTES || c.binding.size() != ELEMENT_BYTES) return false;
+        return true;
+    }
     static SecureBuffer binding_factor_for(const std::vector<BindingFactor>& bs, uint16_t id) {
         for (const auto& b : bs)
             if (b.identifier == id) return SecureBuffer(b.factor.span().data(), b.factor.span().size());
         return SecureBuffer(SCALAR_BYTES);
     }
-    // R = Σ (D_i + rho_i · E_i)
+    // R = sum (D_i + rho_i * E_i)
     static Result<SecureBuffer>
     compute_group_commitment(const std::vector<Commitment>& cs, const std::vector<BindingFactor>& bs) {
         bool have = false;
@@ -341,7 +364,7 @@ private:
         if (!have) return Result<SecureBuffer>::err("FROST: no commitments");
         return Result<SecureBuffer>::ok(std::move(R));
     }
-    // λ_i = Π_{j≠i} x_j / (x_j − x_i)  over L
+    // lambda_i = prod_{j!=i} x_j / (x_j - x_i)  over L
     static Result<SecureBuffer> interpolating_value(const std::vector<uint16_t>& ids, uint16_t i) {
         SecureBuffer num(SCALAR_BYTES); num.data()[0] = 1;  // 1
         SecureBuffer den(SCALAR_BYTES); den.data()[0] = 1;

@@ -5,11 +5,11 @@
  * Boundary contract: no C++ exception may cross the extern "C" boundary,
  * which is undefined behaviour in the host runtime (Dart, Go, Node, ...).
  * Every entry point that can allocate is a function-try-block whose catch
- * returns a safe failure value through the CL_FAIL_* macros below, and those
- * handlers only call dup_err_cstr() (malloc based, noexcept), so they cannot
- * throw. A NULL pointer with a non-zero length is reported as an argument
- * error, a failed allocation as "out of memory", and a successful buffer
- * result always has non-NULL data, so NULL data means an error.
+ * clause is CL_STATUS, which turns each exception into a status through
+ * fail(), a noexcept call that copies the message into a thread-local
+ * buffer. A NULL pointer with a non-zero length is CIPHERBIRD_E_ARGUMENT, a
+ * failed allocation CIPHERBIRD_E_NOMEM, and every out-parameter is zeroed
+ * on entry (CL_OUT), so a failure leaves nothing to free.
  *
  * The helpers are defined once, in helpers.cpp, in the cipherbird_bridge
  * namespace; the shared and framework engines keep them hidden behind their
@@ -37,6 +37,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -68,34 +69,29 @@ T to_cbuf_all(const B&... bufs) {
     return std::apply([](auto&... b) { return T{ b... }; }, c);
 }
 
-/** Heap-duplicate a C++ string as a C string. */
+/** Heap-duplicate a C++ string as a C string (for struct fields such as
+ *  CryptoEntropyInfo.path); throws std::bad_alloc on failure. */
 char* dup_str(const std::string& s);
 
-/** Heap-duplicate a C string literal; noexcept, so safe to call from catch. */
-char* dup_err_cstr(const char* s) noexcept;
+/** A malloc'd buffer of n bytes (one byte when n is 0, so data is never
+ *  NULL) for output written in place; throws std::bad_alloc. */
+CryptoBuffer alloc_buf(size_t n);
 
-/** Make a success CryptoBufferResult. */
-CryptoBufferResult ok_buf(const crypto::SecureBuffer& sb);
+/** The status a C++ error message implies (status.cpp, docs/ABI_V4.md). */
+CryptoStatus classify(std::string_view message) noexcept;
 
-/** Make a success CryptoBufferResult from a public buffer. */
-CryptoBufferResult ok_buf(const crypto::PublicBuffer& d);
+/** Records message as this thread's last error and returns status. */
+CryptoStatus fail(CryptoStatus status, std::string_view message) noexcept;
 
-/** A malloc'd output buffer of n bytes for a digest written in place. */
-CryptoBufferResult digest_buf(size_t n);
+/** Records message under the status classify() gives it. */
+CryptoStatus fail_from(std::string_view message) noexcept;
 
-/** Make an error CryptoBufferResult. */
-CryptoBufferResult err_buf(const std::string& msg);
-
-/** Make an error CryptoBufferResult from a literal; never throws, so the
- *  stubs that have no function-try-block may call it. */
-CryptoBufferResult err_buf(const char* msg) noexcept;
-
-/** Make a null CryptoBuffer. */
-CryptoBuffer null_buf();
+/** Clears this thread's last error and returns CIPHERBIRD_OK. */
+CryptoStatus succeed() noexcept;
 
 /** A span over caller memory. A NULL pointer with a non-zero length throws
- *  std::invalid_argument, which the C ABI functions report as an error
- *  instead of reading through the NULL pointer. */
+ *  std::invalid_argument, which the C ABI functions report as
+ *  CIPHERBIRD_E_ARGUMENT instead of reading through the NULL pointer. */
 std::span<const uint8_t> sp(const uint8_t* p, size_t n);
 
 /** A SecureBuffer copy of caller memory, checked like sp(). */
@@ -104,53 +100,49 @@ crypto::SecureBuffer sbuf(const uint8_t* p, size_t n);
 /** A PublicBuffer copy of caller memory, checked like sp(). */
 crypto::PublicBuffer pbuf(const uint8_t* p, size_t n);
 
-/** A success result holding a copy of any contiguous byte container. */
+/** Stores a copy of bytes in *out and succeeds. */
+CryptoStatus put(CryptoBuffer* out, std::span<const uint8_t> bytes);
+
+/** Stores a copy of any contiguous byte container in *out and succeeds. */
 template <class B>
-CryptoBufferResult ok_bytes(const B& bytes) {
-    return { to_cbuf(std::span<const uint8_t>(bytes.data(), bytes.size())), nullptr };
+CryptoStatus put(CryptoBuffer* out, const B& bytes) {
+    return put(out, std::span<const uint8_t>(bytes.data(), bytes.size()));
 }
 
-/** The C form of a crypto::Result whose value is bytes: its error message,
- *  or a copy of the value. */
+/** The C form of a crypto::Result whose value is bytes: a copy in *out, or
+ *  the error's status and message. */
 template <class R>
-CryptoBufferResult buf_result(const R& r) {
-    if (r.is_err()) return err_buf(r.error().message);
-    return ok_bytes(r.value());
+CryptoStatus put_result(CryptoBuffer* out, const R& r) {
+    if (r.is_err()) return fail_from(r.error().message);
+    return put(out, r.value());
 }
 
-/** The C form of a crypto::Result whose value is not returned: ok, or the
- *  error's message. */
+/** The status of a crypto::Result whose value is not returned. */
 template <class R>
-CryptoResult status_result(const R& r) {
-    if (r.is_err()) return CryptoResult{ 0, dup_str(r.error().message) };
-    return CryptoResult{ 1, nullptr };
+CryptoStatus status_of(const R& r) {
+    if (r.is_err()) return fail_from(r.error().message);
+    return succeed();
 }
 
-/** Stores a copy of msg in *out_error when the caller passed an error slot. */
-void set_error(char** out_error, const std::string& msg);
-
-/** Clears the caller's error slot on success. */
-inline void clear_error(char** out_error) noexcept {
-    if (out_error) *out_error = nullptr;
+/** Fills a struct of C buffers from every source buffer and succeeds. */
+template <class T, class... B>
+CryptoStatus put_all(T* out, const B&... bufs) {
+    *out = to_cbuf_all<T>(bufs...);
+    return succeed();
 }
 
-/** The C form of a key-pair result: both keys, or two NULL buffers. */
+/** The C form of a key-pair result. */
 template <class R>
-CryptoKeyPair keypair_result(const R& r) {
-    if (r.is_err()) return CryptoKeyPair{};
-    return to_cbuf_all<CryptoKeyPair>(r.value().public_key, r.value().secret_key);
+CryptoStatus put_keypair(CryptoKeyPair* out, const R& r) {
+    if (r.is_err()) return fail_from(r.error().message);
+    return put_all(out, r.value().public_key, r.value().secret_key);
 }
 
-/** The C form of an encapsulation result, reporting a failure through
- *  out_error. */
+/** The C form of an encapsulation result. */
 template <class R>
-CryptoKemEncapsResult encaps_result(const R& r, char** out_error) {
-    if (r.is_err()) {
-        set_error(out_error, r.error().message);
-        return CryptoKemEncapsResult{};
-    }
-    clear_error(out_error);
-    return to_cbuf_all<CryptoKemEncapsResult>(r.value().ciphertext, r.value().shared_secret);
+CryptoStatus put_encaps(CryptoKemEncapsResult* out, const R& r) {
+    if (r.is_err()) return fail_from(r.error().message);
+    return put_all(out, r.value().ciphertext, r.value().shared_secret);
 }
 
 inline constexpr const char* kNotInProfile = "not available in this build profile";
@@ -166,42 +158,20 @@ crypto::SecureBuffer sb_from(const CryptoBuffer& cb);
 
 using namespace cipherbird_bridge;
 
-/* Exception-isolation fallbacks, one per return type, used as the catch
- * clause of each function-try-block. */
+/* Validates an out-parameter and zeroes what it points to, so a failure
+ * leaves it safe to free. A NULL out-parameter is an argument error. */
+#define CL_OUT(o) \
+    do { \
+        if (!(o)) return fail(CIPHERBIRD_E_ARGUMENT, "invalid argument: " #o " is NULL"); \
+        *(o) = {}; \
+    } while (0)
 
-#define CL_FAIL_BUFRES \
-    catch (const std::bad_alloc&) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr("out of memory") }; } \
-    catch (const std::invalid_argument& e) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr(e.what()) }; } \
-    catch (...) { return CryptoBufferResult{ {nullptr, 0}, dup_err_cstr("internal error") }; }
-#define CL_FAIL_BUF    catch (...) { return CryptoBuffer{nullptr, 0}; }
-#define CL_FAIL_INT    catch (...) { return 0; }
-#define CL_FAIL_PTR    catch (...) { return nullptr; }
-#define CL_FAIL_VOID   catch (...) { return; }
-#define CL_FAIL_KP     catch (...) { return CryptoKeyPair{}; }
-#define CL_FAIL_BUNDLE \
-    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoAsymBundle{}; } \
-    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoAsymBundle{}; } \
-    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoAsymBundle{}; }
-#define CL_FAIL_BUNDLE_NOERR catch (...) { return CryptoAsymBundle{}; }
-#define CL_FAIL_PKT \
-    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoPacket{}; } \
-    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoPacket{}; } \
-    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoPacket{}; }
-#define CL_FAIL_HANDLE \
-    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return nullptr; } \
-    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return nullptr; } \
-    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
-#define CL_FAIL_DERIVED catch (...) { return CryptoDerivedKeys{}; }
-#define CL_FAIL_KEM \
-    catch (const std::bad_alloc&) { if (out_error) *out_error = dup_err_cstr("out of memory"); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; } \
-    catch (const std::invalid_argument& e) { if (out_error) *out_error = dup_err_cstr(e.what()); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; } \
-    catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return CryptoKemEncapsResult{ {nullptr,0}, {nullptr,0} }; }
-#define CL_FAIL_INFO   catch (...) { return CryptoEntropyInfo{nullptr, 0, 0, 0.0}; }
-#define CL_FAIL_RESULT \
-    catch (const std::bad_alloc&) { return CryptoResult{0, dup_err_cstr("out of memory")}; } \
-    catch (const std::invalid_argument& e) { return CryptoResult{0, dup_err_cstr(e.what())}; } \
-    catch (...) { return CryptoResult{0, dup_err_cstr("internal error")}; }
-#define CL_FAIL_SIZE   catch (...) { return 0; }
-#define CL_FAIL_PASETO catch (...) { if (out_len) *out_len = 0; return CIPHERBIRD_PASETO_ERR_INTERNAL; }
+/* The catch clause of every function-try-block: no exception crosses the C
+ * boundary, and each becomes a status. */
+#define CL_STATUS \
+    catch (const std::bad_alloc&) { return fail(CIPHERBIRD_E_NOMEM, "out of memory"); } \
+    catch (const std::invalid_argument& e) { return fail(CIPHERBIRD_E_ARGUMENT, e.what()); } \
+    catch (const std::exception& e) { return fail(CIPHERBIRD_E_INTERNAL, e.what()); } \
+    catch (...) { return fail(CIPHERBIRD_E_INTERNAL, "internal error"); }
 
 #endif

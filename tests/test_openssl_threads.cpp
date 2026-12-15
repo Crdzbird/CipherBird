@@ -226,7 +226,7 @@ void install_handler() {
 /// thread never came back.
 int cold_child(const Family& family, bool with_init) {
     install_handler();
-    if (with_init ? cipherbird_init() != 0 : sodium_init() < 0) return 1;
+    if (with_init ? cipherbird_init() != CIPHERBIRD_OK : sodium_init() < 0) return 1;
     std::atomic<int> ready{0}, finished{0}, bad{0};
     std::atomic<bool> go{false}, release{false};
     std::vector<pthread_t> ids(kChildThreads);
@@ -271,7 +271,7 @@ int cold_child(const Family& family, bool with_init) {
 /// when a thread never finished exiting.
 int exit_child(const Family& family) {
     install_handler();
-    if (cipherbird_init() != 0 || family.round(0xFF) != 0) return 1;
+    if (cipherbird_init() != CIPHERBIRD_OK || family.round(0xFF) != 0) return 1;
     const int waves = env_count("CIPHERBIRD_OPENSSL_EXIT_WAVES", kExitWaves);
     const int threads = env_count("CIPHERBIRD_OPENSSL_EXIT_THREADS", kExitThreads);
     std::atomic<int> bad{0};
@@ -328,9 +328,10 @@ int unload_call(void* handle, std::string_view kind) {
     const auto keygen = reinterpret_cast<decltype(&cipherbird_p256_keygen)>(dlsym(handle, "cipherbird_p256_keygen"));
     const auto release = reinterpret_cast<decltype(&cipherbird_keypair_free)>(dlsym(handle, "cipherbird_keypair_free"));
     if (init == nullptr || available == nullptr || keygen == nullptr || release == nullptr) return 1;
-    if (init() != 0 || available() == 0) return 1;
-    CryptoKeyPair pair = keygen();
-    const bool made = pair.public_key.data != nullptr && pair.secret_key.data != nullptr;
+    if (init() != CIPHERBIRD_OK || available() == 0) return 1;
+    CryptoKeyPair pair{};
+    const bool made = keygen(&pair) == CIPHERBIRD_OK && pair.public_key.data != nullptr &&
+                      pair.secret_key.data != nullptr;
     release(&pair);
     return made ? 0 : 1;
 }

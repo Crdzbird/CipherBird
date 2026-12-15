@@ -38,20 +38,19 @@ try {
 }
 
 const CryptoBuffer = koffi.struct('CryptoBuffer', { data: 'void *', len: 'size_t' });
-const CryptoBufferResult = koffi.struct('CryptoBufferResult', { buf: CryptoBuffer, error: 'void *' });
-const cipherbird_keccak256 = lib.func('CryptoBufferResult cipherbird_keccak256(uint8_t *msg, size_t len)');
+const cipherbird_keccak256 = lib.func('int32_t cipherbird_keccak256(uint8_t *msg, size_t len, _Out_ CryptoBuffer *out)');
 const cipherbird_buffer_free = lib.func('void cipherbird_buffer_free(CryptoBuffer *buf)');
-const cipherbird_str_free = lib.func('void cipherbird_str_free(void *s)');
+const cipherbird_last_error = lib.func('const char *cipherbird_last_error(void)');
 
 function nativeKeccak(buf) {
-  const res = cipherbird_keccak256(buf, buf.length);
-  if (!res.buf.data || Number(res.buf.len) === 0) {
-    if (res.error) cipherbird_str_free(res.error);
-    throw new Error('native keccak256 returned empty');
+  const res = {};
+  const status = cipherbird_keccak256(buf, buf.length, res);
+  if (status !== 0) {
+    throw new Error(`native keccak256 failed (${status}): ${cipherbird_last_error()}`);
   }
-  const n = Number(res.buf.len);
-  const out = Buffer.from(koffi.decode(res.buf.data, 'uint8_t', n)).toString('hex');
-  cipherbird_buffer_free(res.buf);
+  const n = Number(res.len);
+  const out = Buffer.from(koffi.decode(res.data, 'uint8_t', n)).toString('hex');
+  cipherbird_buffer_free(res);
   return out;
 }
 
@@ -83,8 +82,8 @@ for (const s of ['', 'abc', 'The quick brown fox jumps over the lazy dog']) {
 }
 
 if (mismatches === 0) {
-  console.log(`keccak_cross_check: OK — ${checked} inputs match js-sha3 exactly`);
+  console.log(`keccak_cross_check: OK - ${checked} inputs match js-sha3 exactly`);
   process.exit(0);
 }
-console.error(`keccak_cross_check: FAILED — ${mismatches}/${checked} mismatched`);
+console.error(`keccak_cross_check: FAILED - ${mismatches}/${checked} mismatched`);
 process.exit(1);

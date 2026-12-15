@@ -1,5 +1,6 @@
 #include "test_framework.hpp"
 #include "../bridge/cipherbird_c.h"
+#include "c_abi_v4.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -45,20 +46,7 @@ std::vector<uint8_t> slurp(const std::string& path) {
     return { std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>() };
 }
 
-std::vector<uint8_t> take(CryptoBufferResult r) {
-    std::vector<uint8_t> out;
-    if (r.buf.data) out.assign(r.buf.data, r.buf.data + r.buf.len);
-    cipherbird_buffer_free(&r.buf);
-    if (r.error) cipherbird_str_free(r.error);
-    return out;
-}
-
-std::string error_of(CryptoBufferResult r) {
-    std::string e = r.error ? r.error : "";
-    if (r.error) cipherbird_str_free(r.error);
-    cipherbird_buffer_free(&r.buf);
-    return e;
-}
+using v4::take_ok;
 
 uint8_t wire(MediaFormat f) { return static_cast<uint8_t>(f); }
 
@@ -79,31 +67,39 @@ TEST("stego-bytes/agree-with-files") {
 
         REQUIRE(SE::embed(cover_path, kPayload, out_path).is_ok());
         const auto from_file = slurp(out_path);
-        const auto from_bytes = take(cipherbird_stego_embed_bytes(
-            cover.data(), cover.size(), wire(c.format), kPayload.data(), kPayload.size()));
+        CryptoBuffer b{};
+        const auto from_bytes = take_ok(cipherbird_stego_embed_bytes(
+            cover.data(), cover.size(), wire(c.format), kPayload.data(), kPayload.size(), &b), b);
         CHECK(!from_bytes.empty());
         CHECK(from_bytes == from_file);
 
-        CHECK(take(cipherbird_stego_extract_bytes(from_bytes.data(), from_bytes.size(), wire(c.format)))
+        CHECK(take_ok(cipherbird_stego_extract_bytes(from_bytes.data(), from_bytes.size(), wire(c.format), &b), b)
               == kPayload);
 
-        CHECK(cipherbird_stego_capacity_bytes(cover.data(), cover.size(), wire(c.format))
-              == cipherbird_stego_capacity(cover_path.c_str()));
+        size_t cap_bytes = 1;
+        size_t cap_file = 2;
+        CHECK_STATUS(cipherbird_stego_capacity_bytes(cover.data(), cover.size(), wire(c.format), &cap_bytes),
+                     CIPHERBIRD_OK);
+        CHECK_STATUS(cipherbird_stego_capacity(cover_path.c_str(), &cap_file), CIPHERBIRD_OK);
+        CHECK(cap_bytes == cap_file);
 
-        auto by_file = cipherbird_stego_inspect(cover_path.c_str());
-        auto by_bytes = cipherbird_stego_inspect_bytes(cover.data(), cover.size(), wire(c.format));
-        CHECK(by_bytes.error == nullptr);
+        CryptoFileInspection by_file{};
+        CryptoFileInspection by_bytes{};
+        CHECK_STATUS(cipherbird_stego_inspect(cover_path.c_str(), &by_file), CIPHERBIRD_OK);
+        CHECK_STATUS(cipherbird_stego_inspect_bytes(cover.data(), cover.size(), wire(c.format), &by_bytes),
+                     CIPHERBIRD_OK);
         CHECK(by_bytes.parses == by_file.parses);
         CHECK(by_bytes.format == by_file.format);
         CHECK(by_bytes.ext_matches == by_file.ext_matches);
         CHECK(by_bytes.width == by_file.width);
         CHECK(by_bytes.height == by_file.height);
         CHECK(by_bytes.file_size == by_file.file_size);
-        cipherbird_str_free(by_file.detail);
-        cipherbird_str_free(by_bytes.detail);
+        cipherbird_file_inspection_free(&by_file);
+        cipherbird_file_inspection_free(&by_bytes);
 
-        CHECK(take(cipherbird_stego_content_digest_bytes(cover.data(), cover.size()))
-              == take(cipherbird_stego_content_digest(cover_path.c_str())));
+        CryptoBuffer d{};
+        CHECK(take_ok(cipherbird_stego_content_digest_bytes(cover.data(), cover.size(), &b), b)
+              == take_ok(cipherbird_stego_content_digest(cover_path.c_str(), &d), d));
 
         std::filesystem::remove(cover_path);
         std::filesystem::remove(out_path);
@@ -120,13 +116,15 @@ TEST("stego-bytes/keyed") {
     const std::vector<uint8_t> wrong(32, 0xa5);
     const auto f = wire(MediaFormat::PNG_IMAGE);
 
-    const auto carrier = take(cipherbird_stego_embed_keyed_bytes(
-        cover.data(), cover.size(), f, kPayload.data(), kPayload.size(), key.data(), key.size()));
+    CryptoBuffer b{};
+    const auto carrier = take_ok(cipherbird_stego_embed_keyed_bytes(
+        cover.data(), cover.size(), f, kPayload.data(), kPayload.size(), key.data(), key.size(), &b), b);
     REQUIRE(!carrier.empty());
-    CHECK(take(cipherbird_stego_extract_keyed_bytes(carrier.data(), carrier.size(), f, key.data(), key.size()))
-          == kPayload);
-    CHECK(!error_of(cipherbird_stego_extract_keyed_bytes(
-        carrier.data(), carrier.size(), f, wrong.data(), wrong.size())).empty());
+    CHECK(take_ok(cipherbird_stego_extract_keyed_bytes(carrier.data(), carrier.size(), f, key.data(), key.size(),
+                                                       &b), b) == kPayload);
+    CHECK_STATUS(cipherbird_stego_extract_keyed_bytes(
+        carrier.data(), carrier.size(), f, wrong.data(), wrong.size(), &b), CIPHERBIRD_E_FORMAT);
+    CHECK(v4::zeroed(b) && v4::has_error());
     std::filesystem::remove(cover_path);
 }
 
@@ -142,20 +140,21 @@ TEST("stego-bytes/encrypted") {
     const std::vector<uint8_t> wrong(32, 0x22);
     const auto f = wire(MediaFormat::PPM_IMAGE);
 
-    const auto carrier = take(cipherbird_stego_embed_encrypted_bytes(
-        cover.data(), cover.size(), f, kPayload.data(), kPayload.size(), key.data(), key.size()));
+    CryptoBuffer b{};
+    const auto carrier = take_ok(cipherbird_stego_embed_encrypted_bytes(
+        cover.data(), cover.size(), f, kPayload.data(), kPayload.size(), key.data(), key.size(), &b), b);
     REQUIRE(!carrier.empty());
-    CHECK(take(cipherbird_stego_extract_decrypt_bytes(carrier.data(), carrier.size(), f, key.data(), key.size()))
-          == kPayload);
-    CHECK(!error_of(cipherbird_stego_extract_decrypt_bytes(
-        carrier.data(), carrier.size(), f, wrong.data(), wrong.size())).empty());
+    CHECK(take_ok(cipherbird_stego_extract_decrypt_bytes(carrier.data(), carrier.size(), f, key.data(), key.size(),
+                                                         &b), b) == kPayload);
+    CHECK_STATUS(cipherbird_stego_extract_decrypt_bytes(
+        carrier.data(), carrier.size(), f, wrong.data(), wrong.size(), &b), CIPHERBIRD_E_FORMAT);
+    CHECK(v4::zeroed(b) && v4::has_error());
 
-    auto r = cipherbird_stego_embed_encrypted(cover_path.c_str(), kPayload.data(), kPayload.size(),
-                                              out_path.c_str(), key.data(), key.size());
-    REQUIRE(r.ok == 1);
+    REQUIRE_STATUS(cipherbird_stego_embed_encrypted(cover_path.c_str(), kPayload.data(), kPayload.size(),
+                                                    out_path.c_str(), key.data(), key.size()), CIPHERBIRD_OK);
     const auto written = slurp(out_path);
-    CHECK(take(cipherbird_stego_extract_decrypt_bytes(written.data(), written.size(), f, key.data(), key.size()))
-          == kPayload);
+    CHECK(take_ok(cipherbird_stego_extract_decrypt_bytes(written.data(), written.size(), f, key.data(), key.size(),
+                                                         &b), b) == kPayload);
     std::filesystem::remove(cover_path);
     std::filesystem::remove(out_path);
 }
@@ -168,18 +167,19 @@ TEST("stego-bytes/detect-hidden") {
     REQUIRE(MG::generate_bmp(cover_path, 128, 96).is_ok());
     const auto cover = slurp(cover_path);
     const auto f = wire(MediaFormat::BMP_IMAGE);
-    const auto carrier = take(cipherbird_stego_embed_bytes(
-        cover.data(), cover.size(), f, kPayload.data(), kPayload.size()));
+    CryptoBuffer b{};
+    const auto carrier = take_ok(cipherbird_stego_embed_bytes(
+        cover.data(), cover.size(), f, kPayload.data(), kPayload.size(), &b), b);
     REQUIRE(!carrier.empty());
 
-    auto found = cipherbird_stego_detect_hidden_bytes(carrier.data(), carrier.size(), f);
-    CHECK(found.error == nullptr);
+    CryptoHiddenDataReport found{};
+    CHECK_STATUS(cipherbird_stego_detect_hidden_bytes(carrier.data(), carrier.size(), f, &found), CIPHERBIRD_OK);
     CHECK(found.cipherbird_payload == 1);
-    cipherbird_str_free(found.note);
-    auto clean = cipherbird_stego_detect_hidden_bytes(cover.data(), cover.size(), f);
-    CHECK(clean.error == nullptr);
+    cipherbird_hidden_data_report_free(&found);
+    CryptoHiddenDataReport clean{};
+    CHECK_STATUS(cipherbird_stego_detect_hidden_bytes(cover.data(), cover.size(), f, &clean), CIPHERBIRD_OK);
     CHECK(clean.cipherbird_payload == 0);
-    cipherbird_str_free(clean.note);
+    cipherbird_hidden_data_report_free(&clean);
     std::filesystem::remove(cover_path);
 }
 
@@ -189,30 +189,43 @@ TEST("stego-bytes/bad-input") {
     const std::vector<uint8_t> junk = { 1, 2, 3, 4, 5, 6, 7, 8 };
     const uint8_t png = wire(MediaFormat::PNG_IMAGE);
 
-    CHECK(error_of(cipherbird_stego_extract_bytes(junk.data(), junk.size(), 11)) == "stego: unknown media format");
-    CHECK(error_of(cipherbird_stego_embed_bytes(junk.data(), junk.size(), 0xFF, junk.data(), junk.size()))
-          == "stego: unknown media format");
-    CHECK(cipherbird_stego_capacity_bytes(junk.data(), junk.size(), 11) == 0);
-    CHECK(error_of(cipherbird_stego_extract_bytes(nullptr, 4, png)).find("NULL pointer") != std::string::npos);
-    CHECK(!error_of(cipherbird_stego_extract_bytes(nullptr, 0, png)).empty());
-    CHECK(!error_of(cipherbird_stego_embed_bytes(junk.data(), junk.size(), png, junk.data(), junk.size())).empty());
-    CHECK(cipherbird_stego_capacity_bytes(junk.data(), junk.size(), png) == 0);
+    const std::string unknown_format = "stego: unknown media format";
+    CryptoBuffer b{};
+    CHECK_STATUS(cipherbird_stego_extract_bytes(junk.data(), junk.size(), 11, &b), CIPHERBIRD_E_ARGUMENT);
+    CHECK(std::string(cipherbird_last_error()) == unknown_format && v4::zeroed(b));
+    CHECK_STATUS(cipherbird_stego_embed_bytes(junk.data(), junk.size(), 0xFF, junk.data(), junk.size(), &b),
+                 CIPHERBIRD_E_ARGUMENT);
+    CHECK(std::string(cipherbird_last_error()) == unknown_format && v4::zeroed(b));
+    size_t cap = 1;
+    CHECK_STATUS(cipherbird_stego_capacity_bytes(junk.data(), junk.size(), 11, &cap), CIPHERBIRD_E_ARGUMENT);
+    CHECK(cap == 0);
+    CHECK_STATUS(cipherbird_stego_extract_bytes(nullptr, 4, png, &b), CIPHERBIRD_E_ARGUMENT);
+    CHECK(std::string(cipherbird_last_error()).find("NULL pointer") != std::string::npos);
+    CHECK_STATUS(cipherbird_stego_extract_bytes(nullptr, 0, png, &b), CIPHERBIRD_E_IO);
+    CHECK(v4::zeroed(b) && v4::has_error());
+    CHECK_STATUS(cipherbird_stego_embed_bytes(junk.data(), junk.size(), png, junk.data(), junk.size(), &b),
+                 CIPHERBIRD_E_FORMAT);
+    CHECK(v4::zeroed(b) && v4::has_error());
+    cap = 1;
+    CHECK_STATUS(cipherbird_stego_capacity_bytes(junk.data(), junk.size(), png, &cap), CIPHERBIRD_E_FORMAT);
+    CHECK(cap == 0);
 
-    auto ins = cipherbird_stego_inspect_bytes(nullptr, 3, png);
-    CHECK(ins.error != nullptr);
-    cipherbird_str_free(ins.error);
-    auto unknown = cipherbird_stego_inspect_bytes(junk.data(), junk.size(), 200);
-    CHECK(unknown.error != nullptr);
-    cipherbird_str_free(unknown.error);
-    auto hid = cipherbird_stego_detect_hidden_bytes(junk.data(), junk.size(), 99);
-    CHECK(hid.error != nullptr);
-    cipherbird_str_free(hid.error);
+    CryptoFileInspection ins{};
+    CHECK_STATUS(cipherbird_stego_inspect_bytes(nullptr, 3, png, &ins), CIPHERBIRD_E_ARGUMENT);
+    CHECK(ins.detail == nullptr && v4::has_error());
+    CHECK_STATUS(cipherbird_stego_inspect_bytes(junk.data(), junk.size(), 200, &ins), CIPHERBIRD_E_ARGUMENT);
+    CHECK(ins.detail == nullptr && v4::has_error());
+    CryptoHiddenDataReport hid{};
+    CHECK_STATUS(cipherbird_stego_detect_hidden_bytes(junk.data(), junk.size(), 99, &hid), CIPHERBIRD_E_ARGUMENT);
+    CHECK(hid.note == nullptr && v4::has_error());
 
     for (uint8_t f = 0; f <= wire(MediaFormat::MP4_VIDEO); ++f) {
-        CHECK(!error_of(cipherbird_stego_extract_bytes(junk.data(), junk.size(), f)).empty());
-        auto i = cipherbird_stego_inspect_bytes(junk.data(), junk.size(), f);
-        cipherbird_str_free(i.detail);
-        cipherbird_str_free(i.error);
+        CHECK(cipherbird_stego_extract_bytes(junk.data(), junk.size(), f, &b) != CIPHERBIRD_OK);
+        CHECK(v4::zeroed(b) && v4::has_error());
+        CryptoFileInspection i{};
+        if (cipherbird_stego_inspect_bytes(junk.data(), junk.size(), f, &i) != CIPHERBIRD_OK)
+            CHECK(i.detail == nullptr && v4::has_error());
+        cipherbird_file_inspection_free(&i);
     }
 }
 

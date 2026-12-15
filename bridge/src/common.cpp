@@ -22,54 +22,33 @@ CRYPTO_API void cipherbird_buffer_free(CryptoBuffer* buf) {
     buf->len = 0;
 }
 
-CRYPTO_API void cipherbird_str_free(char* str) {
-    std::free(str);
-}
-
-CRYPTO_API void cipherbird_result_free(CryptoResult* r) {
-    if (!r) return;
-    free_str(r->error);
-}
-
-CRYPTO_API void cipherbird_buffer_result_free(CryptoBufferResult* r) {
-    if (!r) return;
-    cipherbird_buffer_free(&r->buf);
-    free_str(r->error);
-}
-
 CRYPTO_API void cipherbird_file_inspection_free(CryptoFileInspection* r) {
     if (!r) return;
     free_str(r->detail);
-    free_str(r->error);
 }
 
 CRYPTO_API void cipherbird_hidden_data_report_free(CryptoHiddenDataReport* r) {
     if (!r) return;
     free_str(r->note);
-    free_str(r->error);
 }
 
 CRYPTO_API void cipherbird_health_report_free(CryptoHealthReport* r) {
-    if (!r) return;
-    free_str(r->error);
+    (void)r;
 }
 
 CRYPTO_API void cipherbird_health_report2_free(CryptoHealthReport2* r) {
     if (!r) return;
     free_str(r->summary);
-    free_str(r->error);
 }
 
 CRYPTO_API void cipherbird_live_feed_report_free(CryptoLiveFeedReport* r) {
     if (!r) return;
     free_str(r->reason);
-    free_str(r->error);
 }
 
 CRYPTO_API void cipherbird_live_status_free(CryptoLiveStatus* r) {
     if (!r) return;
     free_str(r->last_reason);
-    free_str(r->error);
 }
 
 CRYPTO_API void cipherbird_keypair_free(CryptoKeyPair* kp) {
@@ -148,39 +127,45 @@ const randombytes_implementation wasm_random_impl = {
 void (*cipherbird_testing_init_override)(void) = nullptr;
 #endif
 
-/* Returns 0 on success and -1 on any failure. This function must not share
- * the generic int fallback, whose 0 would read as success here. */
-CRYPTO_API int cipherbird_init(void) {
+/* Returns CIPHERBIRD_OK, or CIPHERBIRD_E_FAILED with the reason when the
+ * random source or a library could not be initialised. */
+CRYPTO_API CryptoStatus cipherbird_init(void) {
     try {
 #ifdef __EMSCRIPTEN__
-        if (randombytes_set_implementation(&wasm_random_impl) != 0) return -1;
+        if (randombytes_set_implementation(&wasm_random_impl) != 0)
+            return fail(CIPHERBIRD_E_FAILED, "init: the random source could not be installed");
 #endif
 #ifdef CIPHERBIRD_TESTING
         if (cipherbird_testing_init_override) {
             cipherbird_testing_init_override();
-            return 0;
+            return succeed();
         }
 #endif
         crypto::init();
-        return 0;
+        return succeed();
+    } catch (const std::exception& e) {
+        return fail(CIPHERBIRD_E_FAILED, e.what());
     } catch (...) {
-        return -1;
+        return fail(CIPHERBIRD_E_FAILED, "init: initialisation failed");
     }
 }
 
-CRYPTO_API CryptoBufferResult cipherbird_random_bytes(size_t n) try {
+CRYPTO_API CryptoStatus cipherbird_random_bytes(size_t n, CryptoBuffer* out) try {
+    CL_OUT(out);
 #ifdef CIPHERBIRD_PROFILE_FIPS
     auto r = crypto::fips::Random::bytes(n);
-    return buf_result(r);
+    return put_result(out, r);
 #else
-    return ok_buf(crypto::random_bytes(n));
+    return put(out, crypto::random_bytes(n));
 #endif
-} CL_FAIL_BUFRES
+} CL_STATUS
 
-CRYPTO_API int cipherbird_secure_equal(const uint8_t* a, size_t a_len,
+CRYPTO_API CryptoStatus cipherbird_secure_equal(const uint8_t* a, size_t a_len,
                                        const uint8_t* b, size_t b_len) try {
-    return crypto::secure_equal(sp(a, a_len), sp(b, b_len)) ? 1 : 0;
-} CL_FAIL_INT
+    if (!crypto::secure_equal(sp(a, a_len), sp(b, b_len)))
+        return fail(CIPHERBIRD_E_VERIFY, "secure_equal: the values differ");
+    return succeed();
+} CL_STATUS
 
 
 

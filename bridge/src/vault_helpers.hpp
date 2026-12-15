@@ -20,12 +20,9 @@ inline bool vault_kdf_preset(int preset, crypto::KdfParams& out) {
     }
 }
 
+/* All three buffers or none: a failed allocation frees what was made. */
 inline CryptoPacket packet_from_cpp(const crypto::EncryptedPacket& pkt) {
-    return {
-        to_cbuf(pkt.ciphertext),
-        to_cbuf(pkt.signature),
-        to_cbuf(pkt.kdf_salt)
-    };
+    return to_cbuf_all<CryptoPacket>(pkt.ciphertext, pkt.signature, pkt.kdf_salt);
 }
 
 inline crypto::EncryptedPacket packet_to_cpp(const CryptoPacket* p) {

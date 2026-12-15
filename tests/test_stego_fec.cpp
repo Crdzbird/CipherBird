@@ -1,9 +1,10 @@
-// crypto::stego::fec — forward error correction codec. Correction capability is
+// crypto::stego::fec - forward error correction codec. Correction capability is
 // validated by injecting KNOWN bit-error patterns (the honest analogue of a KAT
 // for an error-correcting code): each scheme must recover within its bound and
 // (for the repetition codes) fail beyond it.
 #include "test_framework.hpp"
 #include "cipherbird_c.h"
+#include "c_abi_v4.hpp"
 using namespace test;
 
 namespace fec = crypto::stego::fec;
@@ -37,7 +38,7 @@ TEST("fec/repetition3-corrects-one-flip-per-bit") {
 TEST("fec/repetition3-fails-beyond-bound") {
     auto data = msg();
     auto enc = fec::encode(sp(data), fec::Scheme::Repetition3);
-    // Flip TWO of three copies of the very first bit → majority now wrong.
+    // Flip TWO of three copies of the very first bit to majority now wrong.
     flip(enc, 0); flip(enc, 1);
     auto dec = fec::decode(sp(enc), fec::Scheme::Repetition3, data.size());
     REQUIRE(dec.is_ok());
@@ -57,7 +58,7 @@ TEST("fec/repetition5-corrects-two-flips-per-bit") {
 TEST("fec/hamming74-corrects-one-flip-per-block") {
     auto data = msg();
     auto enc = fec::encode(sp(data), fec::Scheme::Hamming74);
-    // One flip in every 7-bit codeword (position 2 of each block) — all corrected.
+    // One flip in every 7-bit codeword (position 2 of each block) - all corrected.
     for (std::size_t blk = 0; blk * 7 + 2 < enc.size() * 8; ++blk) flip(enc, blk * 7 + 2);
     auto dec = fec::decode(sp(enc), fec::Scheme::Hamming74, data.size());
     REQUIRE(dec.is_ok());
@@ -66,7 +67,7 @@ TEST("fec/hamming74-corrects-one-flip-per-block") {
 
 TEST("fec/hamming74-single-error-every-position") {
     // For a single byte, exhaustively flip each of the 14 encoded bits (two
-    // codewords) one at a time — Hamming must correct every single-bit error.
+    // codewords) one at a time - Hamming must correct every single-bit error.
     std::vector<uint8_t> data = { 0x9C };
     auto base = fec::encode(sp(data), fec::Scheme::Hamming74);
     for (std::size_t pos = 0; pos < base.size() * 8; ++pos) {
@@ -104,11 +105,10 @@ TEST("fec/perfect-codes-cannot-detect-overflow") {
     for (Case c : { Case{1, 3, 2}, Case{2, 5, 3}, Case{3, 7, 2} }) {
         auto enc = fec::encode(sp(data), static_cast<fec::Scheme>(c.scheme));
         for (std::size_t k = 0; k < c.flips; ++k) flip(enc, k);
-        CryptoBufferResult r = cipherbird_fec_decode(enc.data(), enc.size(), c.scheme, data.size());
-        CHECK(r.error == nullptr);
-        REQUIRE(r.buf.data != nullptr);
-        CHECK(std::vector<uint8_t>(r.buf.data, r.buf.data + r.buf.len) != data);
-        cipherbird_buffer_free(&r.buf);
+        v4::Buf r;
+        CHECK_STATUS(cipherbird_fec_decode(enc.data(), enc.size(), c.scheme, data.size(), r.out()), CIPHERBIRD_OK);
+        REQUIRE(r.data() != nullptr);
+        CHECK(r.vec() != data);
     }
 }
 
@@ -121,7 +121,7 @@ TEST("fec/overhead-and-short-buffer") {
     CHECK(fec::decode(sp(tiny), fec::Scheme::Hamming74, 4).is_err());
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// -----------------------------------------------------------------------------
 void run_tests_stego_fec() {
     RUN("fec/roundtrip-no-errors");
     RUN("fec/repetition3-corrects-one-flip-per-bit");

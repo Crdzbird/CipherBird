@@ -11,35 +11,41 @@ extern "C" {
 
 
 
-CRYPTO_API CryptoKeyPair cipherbird_hpke_keygen(void) try {
+CRYPTO_API CryptoStatus cipherbird_hpke_keygen(CryptoKeyPair* out) try {
+    CL_OUT(out);
     auto kp = crypto::Hpke::generate_keypair();
-    return to_cbuf_all<CryptoKeyPair>(kp.public_key, kp.secret_key);
-} CL_FAIL_KP
+    return put_all(out, kp.public_key, kp.secret_key);
+} CL_STATUS
 
-CRYPTO_API CryptoKeyPair cipherbird_hpke_derive_keypair(const uint8_t* ikm, size_t ikm_len) try {
+CRYPTO_API CryptoStatus cipherbird_hpke_derive_keypair(const uint8_t* ikm, size_t ikm_len, CryptoKeyPair* out) try {
+    CL_OUT(out);
     auto r = crypto::Hpke::derive_keypair(sp(ikm, ikm_len));
-    return keypair_result(r);
-} CL_FAIL_KP
+    return put_keypair(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_s(
+CRYPTO_API CryptoStatus cipherbird_hpke_setup_s(
     int kdf, int aead, int mode,
     const uint8_t* pkR, size_t pkR_len,
     const uint8_t* info, size_t info_len,
     const uint8_t* psk, size_t psk_len,
     const uint8_t* psk_id, size_t psk_id_len,
     const uint8_t* skS, size_t skS_len,
-    CryptoBuffer* out_enc, char** out_error) try {
-    if (out_enc) *out_enc = CryptoBuffer{ nullptr, 0 };
+    CryptoBuffer* out_enc,
+    CryptoHpkeContext* out) try {
+    CL_OUT(out_enc);
+    CL_OUT(out);
     auto r = crypto::Hpke::setup_s(
         hpke_mode(mode), hpke_kdf(kdf), hpke_aead(aead),
         sp(pkR, pkR_len), sp(info, info_len),
         sp(psk, psk_len), sp(psk_id, psk_id_len), sp(skS, skS_len));
-    if (r.is_err()) { set_error(out_error, r.error().message); return nullptr; }
-    if (out_enc) *out_enc = to_cbuf(r.value().enc);
-    return new cipherbird_hpke_context_s{ std::move(r.value().ctx) };
-} catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
+    if (r.is_err()) return fail_from(r.error().message);
+    std::unique_ptr<cipherbird_hpke_context_s> ctx(new cipherbird_hpke_context_s{ std::move(r.value().ctx) });
+    *out_enc = to_cbuf(r.value().enc);
+    *out = ctx.release();
+    return succeed();
+} CL_STATUS
 
-CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r(
+CRYPTO_API CryptoStatus cipherbird_hpke_setup_r(
     int kdf, int aead, int mode,
     const uint8_t* enc, size_t enc_len,
     const uint8_t* skR, size_t skR_len,
@@ -47,35 +53,43 @@ CRYPTO_API CryptoHpkeContext cipherbird_hpke_setup_r(
     const uint8_t* psk, size_t psk_len,
     const uint8_t* psk_id, size_t psk_id_len,
     const uint8_t* pkS, size_t pkS_len,
-    char** out_error) try {
+    CryptoHpkeContext* out) try {
+    CL_OUT(out);
     auto r = crypto::Hpke::setup_r(
         hpke_mode(mode), hpke_kdf(kdf), hpke_aead(aead),
         sp(enc, enc_len), sp(skR, skR_len), sp(info, info_len),
         sp(psk, psk_len), sp(psk_id, psk_id_len), sp(pkS, pkS_len));
-    if (r.is_err()) { set_error(out_error, r.error().message); return nullptr; }
-    return new cipherbird_hpke_context_s{ std::move(r.value()) };
-} catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
+    if (r.is_err()) return fail_from(r.error().message);
+    *out = new cipherbird_hpke_context_s{ std::move(r.value()) };
+    return succeed();
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_hpke_seal(
-    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* pt, size_t pt_len) try {
-    if (!h) return err_buf("HPKE: null context");
+CRYPTO_API CryptoStatus cipherbird_hpke_seal(
+    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* pt, size_t pt_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!h) return fail(CIPHERBIRD_E_ARGUMENT, "HPKE: null context");
     auto r = h->ctx.seal(sp(aad, aad_len), sp(pt, pt_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_hpke_open(
-    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* ct, size_t ct_len) try {
-    if (!h) return err_buf("HPKE: null context");
+CRYPTO_API CryptoStatus cipherbird_hpke_open(
+    CryptoHpkeContext h, const uint8_t* aad, size_t aad_len, const uint8_t* ct, size_t ct_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!h) return fail(CIPHERBIRD_E_ARGUMENT, "HPKE: null context");
     auto r = h->ctx.open(sp(aad, aad_len), sp(ct, ct_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_hpke_export(
-    CryptoHpkeContext h, const uint8_t* exporter_context, size_t ctx_len, size_t length) try {
-    if (!h) return err_buf("HPKE: null context");
+CRYPTO_API CryptoStatus cipherbird_hpke_export(
+    CryptoHpkeContext h, const uint8_t* exporter_context, size_t ctx_len, size_t length,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!h) return fail(CIPHERBIRD_E_ARGUMENT, "HPKE: null context");
     auto r = h->ctx.export_secret(sp(exporter_context, ctx_len), length);
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
 CRYPTO_API void cipherbird_hpke_context_free(CryptoHpkeContext h) {
     delete h;

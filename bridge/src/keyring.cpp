@@ -7,107 +7,127 @@
 #include "handles.hpp"
 #include "vault_helpers.hpp"
 
+namespace {
+struct KeyringHardwareSlot { CryptoBuffer key_id; CryptoBuffer blob; };
+}
+
 extern "C" {
 
-CRYPTO_API CryptoKeyringHandle cipherbird_keyring_create(void) try {
-    return new cipherbird_keyring_s{crypto::Keyring::create()};
-} CL_FAIL_PTR
+CRYPTO_API CryptoStatus cipherbird_keyring_create(CryptoKeyringHandle* out) try {
+    CL_OUT(out);
+    *out = new cipherbird_keyring_s{crypto::Keyring::create()};
+    return succeed();
+} CL_STATUS
 
-CRYPTO_API int cipherbird_keyring_add_device_slot(
+CRYPTO_API CryptoStatus cipherbird_keyring_add_device_slot(
     CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len) try {
-    if (!kr) return 0;
-    return kr->kr.add_device_slot(sp(factor_key, len)).is_ok() ? 1 : 0;
-} CL_FAIL_INT
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
+    return status_of(kr->kr.add_device_slot(sp(factor_key, len)));
+} CL_STATUS
 
-CRYPTO_API int cipherbird_keyring_add_passphrase_slot(
+CRYPTO_API CryptoStatus cipherbird_keyring_add_passphrase_slot(
     CryptoKeyringHandle kr, const char* passphrase, int kdf_preset) try {
-    if (!kr || !passphrase) return 0;
+    if (!kr || !passphrase) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring/passphrase");
     crypto::KdfParams params{};
-    if (!vault_kdf_preset(kdf_preset, params)) return 0;
-    return kr->kr.add_passphrase_slot(passphrase, params).is_ok() ? 1 : 0;
-} CL_FAIL_INT
+    if (!vault_kdf_preset(kdf_preset, params)) return fail(CIPHERBIRD_E_ARGUMENT, "keyring: unknown KDF preset");
+    return status_of(kr->kr.add_passphrase_slot(passphrase, params));
+} CL_STATUS
 
 CRYPTO_API size_t cipherbird_keyring_slot_count(CryptoKeyringHandle kr) try {
     if (!kr) return 0;
     return kr->kr.slot_count();
-} CL_FAIL_SIZE
+} catch (...) { return 0; }
 
-CRYPTO_API int cipherbird_keyring_remove_slot(CryptoKeyringHandle kr, size_t index) try {
-    if (!kr) return 0;
-    return kr->kr.remove_slot(index).is_ok() ? 1 : 0;
-} CL_FAIL_INT
+CRYPTO_API CryptoStatus cipherbird_keyring_remove_slot(CryptoKeyringHandle kr, size_t index) try {
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
+    return status_of(kr->kr.remove_slot(index));
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_keyring_serialise(CryptoKeyringHandle kr) try {
-    if (!kr) return err_buf("null keyring");
-    return ok_buf(kr->kr.serialise());
-} CL_FAIL_BUFRES
+CRYPTO_API CryptoStatus cipherbird_keyring_serialise(CryptoKeyringHandle kr, CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
+    return put(out, kr->kr.serialise());
+} CL_STATUS
 
-CRYPTO_API CryptoKeyringHandle cipherbird_keyring_deserialise(
-    const uint8_t* blob, size_t len, char** out_error) try {
+CRYPTO_API CryptoStatus cipherbird_keyring_deserialise(
+    const uint8_t* blob, size_t len,
+    CryptoKeyringHandle* out) try {
+    CL_OUT(out);
     auto r = crypto::Keyring::deserialise(sp(blob, len));
     if (r.is_err()) {
-        set_error(out_error, r.error().message);
-        return nullptr;
+        return fail_from(r.error().message);
     }
-    clear_error(out_error);
-    return new cipherbird_keyring_s{std::move(r.value())};
-} catch (...) { if (out_error) *out_error = dup_err_cstr("internal error"); return nullptr; }
+    *out = new cipherbird_keyring_s{std::move(r.value())};
+    return succeed();
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_device(
-    CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len) try {
-    if (!kr) return err_buf("null keyring");
+CRYPTO_API CryptoStatus cipherbird_keyring_unlock_with_device(
+    CryptoKeyringHandle kr, const uint8_t* factor_key, size_t len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
     auto r = kr->kr.unlock_with_device(sp(factor_key, len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_keyring_add_hardware_slot(
-    CryptoKeyringHandle kr, const uint8_t* key_id, size_t key_id_len) try {
-    if (!kr) return err_buf("null keyring");
+CRYPTO_API CryptoStatus cipherbird_keyring_add_hardware_slot(
+    CryptoKeyringHandle kr, const uint8_t* key_id, size_t key_id_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
     auto r = kr->kr.add_hardware_slot(sp(key_id, key_id_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API int cipherbird_keyring_set_hardware_blob(
+CRYPTO_API CryptoStatus cipherbird_keyring_set_hardware_blob(
     CryptoKeyringHandle kr, size_t index, const uint8_t* blob, size_t blob_len) try {
-    if (!kr) return 0;
-    return kr->kr.set_hardware_blob(index, sp(blob, blob_len)).is_ok() ? 1 : 0;
-} CL_FAIL_INT
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
+    return status_of(kr->kr.set_hardware_blob(index, sp(blob, blob_len)));
+} CL_STATUS
 
 static_assert(CIPHERBIRD_SLOT_PASSPHRASE == static_cast<int>(crypto::Keyring::SlotType::Passphrase));
 static_assert(CIPHERBIRD_SLOT_DEVICE == static_cast<int>(crypto::Keyring::SlotType::DeviceKey));
 static_assert(CIPHERBIRD_SLOT_HARDWARE == static_cast<int>(crypto::Keyring::SlotType::HardwareWrapped));
 
-CRYPTO_API int cipherbird_keyring_slot_type(CryptoKeyringHandle kr, size_t index) try {
-    if (!kr) return -1;
+CRYPTO_API CryptoStatus cipherbird_keyring_slot_type(CryptoKeyringHandle kr, size_t index, int* out_type) try {
+    CL_OUT(out_type);
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
     auto r = kr->kr.slot_type(index);
-    return r.is_ok() ? static_cast<int>(r.value()) : -1;
-} catch (...) { return -1; }
+    if (r.is_err()) return fail_from(r.error().message);
+    *out_type = static_cast<int>(r.value());
+    return succeed();
+} CL_STATUS
 
-CRYPTO_API int cipherbird_keyring_hardware_slot(
+CRYPTO_API CryptoStatus cipherbird_keyring_hardware_slot(
     CryptoKeyringHandle kr, size_t index, CryptoBuffer* out_key_id, CryptoBuffer* out_blob) try {
-    if (out_key_id) *out_key_id = CryptoBuffer{ nullptr, 0 };
-    if (out_blob) *out_blob = CryptoBuffer{ nullptr, 0 };
-    if (!kr) return 0;
+    CL_OUT(out_key_id);
+    CL_OUT(out_blob);
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
     auto r = kr->kr.hardware_slot(index);
-    if (r.is_err()) return 0;
-    if (out_key_id) *out_key_id = to_cbuf(r.value().first.span());
-    if (out_blob) *out_blob = to_cbuf(r.value().second.span());
-    return 1;
-} CL_FAIL_INT
+    if (r.is_err()) return fail_from(r.error().message);
+    const auto both = to_cbuf_all<KeyringHardwareSlot>(r.value().first.span(), r.value().second.span());
+    *out_key_id = both.key_id;
+    *out_blob = both.blob;
+    return succeed();
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_hardware(
-    CryptoKeyringHandle kr, size_t index, const uint8_t* factor, size_t factor_len) try {
-    if (!kr) return err_buf("null keyring");
+CRYPTO_API CryptoStatus cipherbird_keyring_unlock_with_hardware(
+    CryptoKeyringHandle kr, size_t index, const uint8_t* factor, size_t factor_len,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!kr) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring");
     auto r = kr->kr.unlock_with_hardware(index, sp(factor, factor_len));
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
-CRYPTO_API CryptoBufferResult cipherbird_keyring_unlock_with_passphrase(
-    CryptoKeyringHandle kr, const char* passphrase) try {
-    if (!kr || !passphrase) return err_buf("null keyring/passphrase");
+CRYPTO_API CryptoStatus cipherbird_keyring_unlock_with_passphrase(
+    CryptoKeyringHandle kr, const char* passphrase,
+    CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (!kr || !passphrase) return fail(CIPHERBIRD_E_ARGUMENT, "null keyring/passphrase");
     auto r = kr->kr.unlock_with_passphrase(passphrase);
-    return buf_result(r);
-} CL_FAIL_BUFRES
+    return put_result(out, r);
+} CL_STATUS
 
 CRYPTO_API void cipherbird_keyring_free(CryptoKeyringHandle kr) {
     delete kr;
