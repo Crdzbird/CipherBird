@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
+- The binding speaks C ABI 4: every engine call returns a status and the
+  message of a failure comes from `cipherbird_last_error()`, read on the
+  thread of the call (inside the worker job for `cipherbird.async`). A failed
+  call throws `CipherBirdError` with `status`, `statusName` and the engine's
+  message; `Status` and `statusName()` are exported. The public API is
+  unchanged: checks still answer booleans (false for a failed check, a bad
+  argument or malformed input), the token errors keep their messages and
+  RangeError, and `ZstdError` keeps `refusal` and `code` and now extends
+  `CipherBirdError`. An engine of any other ABI major is refused on load.
 - Linux x64, Linux arm64 and Windows x64 engines are bundled under
   `prebuilds/`, next to the macOS one. They are the pinned, attested desktop
   engines, staged by `scripts/release/stage_desktop.sh` before publishing,

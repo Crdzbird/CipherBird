@@ -223,6 +223,34 @@ else console.log(report.reason);
 live.close();
 ```
 
+## Errors
+
+A failed engine call throws a `CipherBirdError`. Its `status` is the
+engine's `CIPHERBIRD_*` code, one of `cipherbird.Status` (`argument`,
+`verify`, `format`, `unavailable`, `nomem`, `buffer`, `state`, `io`,
+`limit`, `failed`, `internal`), `statusName` its name, and `message` the
+engine's text for that failure. Branch on `status`, not on the text:
+
+```js
+try {
+  cipherbird.xchacha20Decrypt(ciphertext, key);
+} catch (e) {
+  if (e instanceof cipherbird.CipherBirdError && e.status === cipherbird.Status.verify) {
+    /* tampered, or the wrong key */
+  }
+}
+```
+
+Checks keep answering a boolean: `ed25519Verify`, `secureEqual`,
+`sealedAddressedTo` and the other verify calls return false for a check
+that does not hold, a bad argument or malformed input, and throw for
+anything else (a feature outside the build profile, memory). The token
+calls keep their fixed messages and their RangeError for a bad argument, and
+`ZstdError` keeps `refusal` and `code`; both carry `status` and
+`statusName` too and answer `instanceof CipherBirdError`. Errors from
+`cipherbird.async` arrive with the same fields. The package needs an engine
+speaking C ABI 4 (`cipherbird.ABI_MAJOR`) and refuses any other on load.
+
 ## Off the main thread
 
 `cipherbird.async.<method>(...args)` runs any data-in, data-out method of
@@ -251,9 +279,9 @@ afterwards.
 npm test
 ```
 
-runs the smoke, parity, bytes, easy-mode, namespace, worker, security,
-Noise, extensibility and BBS suites and the three demos against the bundled
-engine. The parity suite checks that every function in the engine's C header
+runs the smoke, parity, errors, bytes, easy-mode, namespace, worker,
+security, Noise, extensibility and BBS suites and the three demos against the
+bundled engine. The parity suite checks that every function in the engine's C header
 is declared by the binding when the header is reachable.
 
 ## Licence

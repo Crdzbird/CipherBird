@@ -12,6 +12,19 @@
 'use strict';
 const path = require('node:path');
 
+const { CipherBirdError, decorate } = require('./errors');
+
+/* Rebuild an error the worker described: the class it had, with its status fields. */
+function rebuild(d) {
+  if (!d || typeof d !== 'object') return new Error(String(d));
+  const Base = { RangeError, TypeError, SyntaxError }[d.name] || Error;
+  if (typeof d.status !== 'number') { const e = new Base(d.message); if (d.name) e.name = d.name; return e; }
+  const e = Base === Error ? new CipherBirdError(d.status, d.message, d.statusName) : decorate(new Base(d.message), d.status, d.statusName);
+  if (d.name && d.name !== e.name && Base === Error) e.name = d.name;
+  if (d.refusal !== undefined) { e.refusal = d.refusal; e.code = d.code; }
+  return e;
+}
+
 const revive = (v) => {
   if (v instanceof Uint8Array && !Buffer.isBuffer(v)) return Buffer.from(v.buffer, v.byteOffset, v.byteLength);
   if (Array.isArray(v)) return v.map(revive);
@@ -37,7 +50,7 @@ module.exports = (api) => {
       if (!p) return;
       pending.delete(m.id);
       if (pending.size === 0) worker.unref();
-      if (m.ok) p.resolve(revive(m.value)); else p.reject(new Error(m.error));
+      if (m.ok) p.resolve(revive(m.value)); else p.reject(rebuild(m.error));
     });
     const fail = (err) => {
       for (const p of pending.values()) p.reject(err instanceof Error ? err : new Error(String(err)));

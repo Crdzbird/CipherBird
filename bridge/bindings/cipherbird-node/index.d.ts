@@ -37,6 +37,26 @@ export function init(): void;
 export function version(): string;
 /** The engine's C ABI version: major in the high 16 bits, minor in the low 16. */
 export function abiVersion(): number;
+/** The C ABI major version this package requires (4); the engine refuses to load under any other. */
+export const ABI_MAJOR: 4;
+
+/** The CIPHERBIRD_* status codes of C ABI v4. New codes may appear in a minor engine version. */
+export const Status: Readonly<{
+  ok: 0; argument: 1; verify: 2; format: 3; unavailable: 4; nomem: 5;
+  buffer: 6; state: 7; io: 8; limit: 9; failed: 10; internal: 11;
+}>;
+/** The CIPHERBIRD_* name of a status, such as 'CIPHERBIRD_E_VERIFY'. */
+export function statusName(status: number): string;
+/**
+ * A failed engine call: status is the CIPHERBIRD_* code (a value of Status),
+ * statusName its name and message the engine's text for this failure. The
+ * token RangeErrors carry the same fields and answer instanceof CipherBirdError.
+ */
+export class CipherBirdError extends Error {
+  constructor(status: number, message?: string, statusName?: string);
+  readonly status: number;
+  readonly statusName: string;
+}
 /** The path of the engine this package loads: CIPHERBIRD_LIBRARY, else the bundled one for this platform. */
 export function libraryPath(): string;
 /** The raw CIPHERBIRD_FEATURE_* bits of the engine. */
@@ -871,8 +891,8 @@ export const ZstdRefusal: Readonly<{
 }>;
 /** The flag bits of cipherbird_zstd_decompress. */
 export const ZstdFlags: Readonly<{ oneFrame: 1; requireContentSize: 2 }>;
-/** A zstd input the engine refused. */
-export class ZstdError extends Error {
+/** A zstd input the engine refused: status as on every CipherBirdError, refusal the ZstdRefusal key and code its 1.x value. */
+export class ZstdError extends CipherBirdError {
   readonly code: number;
   readonly refusal: keyof typeof ZstdRefusal | null;
 }

@@ -40,11 +40,24 @@ function resolveMethod(method) {
   return target.bind(owner);
 }
 
+/*
+ * The error as plain data. The method ran on this thread from the call to
+ * the read of the engine's thread-local message, so status, statusName and
+ * message already describe this call; the main thread rebuilds the error.
+ */
+function describe(e) {
+  if (!e || typeof e !== 'object') return { name: 'Error', message: String(e) };
+  const out = { name: e.name || 'Error', message: e.message || String(e) };
+  if (typeof e.status === 'number') { out.status = e.status; out.statusName = e.statusName; }
+  if (e.refusal !== undefined) { out.refusal = e.refusal; out.code = e.code; }
+  return out;
+}
+
 parentPort.on('message', ({ id, method, args }) => {
   try {
     const value = resolveMethod(method)(...args.map(revive));
     parentPort.postMessage({ id, ok: true, value: plain(value) });
   } catch (e) {
-    parentPort.postMessage({ id, ok: false, error: e && e.message ? e.message : String(e) });
+    parentPort.postMessage({ id, ok: false, error: describe(e) });
   }
 });

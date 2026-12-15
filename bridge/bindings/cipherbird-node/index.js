@@ -15,6 +15,7 @@
 'use strict';
 const path = require('node:path');
 const koffi = require('koffi');
+const { Status, statusName, decorate, CipherBirdError } = require('./lib/errors');
 
 /* Resolve the bundled native library for this platform and architecture. */
 const fs = require('node:fs');
@@ -42,469 +43,469 @@ function resolveLibPath() {
  * triggers the (memoized) load. No `await` is ever required to call crypto.
  */
 let _native = null;
-let _lib = null;
+/** The C ABI major version this package is written against (CIPHERBIRD_ABI_VERSION >> 16). */
+const ABI_MAJOR = 4;
 function ensureLoaded() {
   if (_native) return _native;
   const lib = koffi.load(resolveLibPath());
-  _lib = lib;
+  const abi = lib.func('uint32_t cipherbird_abi_version()')() >>> 0;
+  if ((abi >>> 16) !== ABI_MAJOR) {
+    throw new Error(`cipherbird: the engine speaks C ABI ${abi >>> 16}.${abi & 0xffff}; this package needs ABI ${ABI_MAJOR}`);
+  }
 
   /* Structs (registered once, on first load). */
   const CryptoBuffer = koffi.struct('CryptoBuffer', { data: 'void *', len: 'size_t' });
-  const CryptoBufferResult = koffi.struct('CryptoBufferResult', { buf: CryptoBuffer, error: 'void *' });
   koffi.struct('CryptoPacket', { ciphertext: CryptoBuffer, signature: CryptoBuffer, kdf_salt: CryptoBuffer });
   koffi.struct('CryptoKeyPair', { public_key: CryptoBuffer, secret_key: CryptoBuffer });
   koffi.struct('CryptoAsymBundle', { box_public: CryptoBuffer, box_secret: CryptoBuffer, sign_public: CryptoBuffer, sign_secret: CryptoBuffer });
   koffi.struct('CryptoKemEncapsResult', { ciphertext: CryptoBuffer, shared_secret: CryptoBuffer });
   koffi.struct('CryptoDerivedKeys', { symmetric_key: CryptoBuffer, vault_master_key: CryptoBuffer, signing_seed: CryptoBuffer, box_seed: CryptoBuffer, stream_key: CryptoBuffer, raw_entropy: CryptoBuffer });
   koffi.struct('CryptoEntropyInfo', { path: 'void *', file_size: 'uint64_t', chunks_read: 'uint64_t', entropy_bits: 'double' });
-  koffi.struct('CryptoResult', { ok: 'int', error: 'void *' });
-  koffi.struct('CryptoFileInspection', { parses: 'int', format: 'uint8', ext_matches: 'int', width: 'uint64_t', height: 'uint64_t', file_size: 'uint64_t', detail: 'void *', error: 'void *' });
-  koffi.struct('CryptoHiddenDataReport', { cipherbird_payload: 'int', lsb_chi_square: 'double', lsb_embedding_likelihood: 'double', samples_analysed: 'uint64_t', note: 'void *', error: 'void *' });
-  koffi.struct('CryptoHealthReport', { min_entropy_per_byte: 'double', longest_run: 'uint64_t', max_window_count: 'uint64_t', rct_passed: 'int', apt_passed: 'int', error: 'void *' });
+  koffi.struct('CryptoFileInspection', { parses: 'int', format: 'uint8', ext_matches: 'int', width: 'uint64_t', height: 'uint64_t', file_size: 'uint64_t', detail: 'void *' });
+  koffi.struct('CryptoHiddenDataReport', { cipherbird_payload: 'int', lsb_chi_square: 'double', lsb_embedding_likelihood: 'double', samples_analysed: 'uint64_t', note: 'void *' });
+  koffi.struct('CryptoHealthReport', { min_entropy_per_byte: 'double', longest_run: 'uint64_t', max_window_count: 'uint64_t', rct_passed: 'int', apt_passed: 'int' });
   koffi.struct('CryptoSealedInfo', { ok: 'uint8', version: 'uint8', suite: 'uint8', streaming: 'uint8', fingerprint: koffi.array('uint8', 16), kem_ciphertext_len: 'size_t' });
-  koffi.struct('CryptoFrostKeyGen', { group_public_key: CryptoBuffer, secret_shares: CryptoBuffer, public_shares: CryptoBuffer, count: 'size_t', error: 'void *' });
-  koffi.struct('CryptoFrostCommit', { hiding_nonce: CryptoBuffer, binding_nonce: CryptoBuffer, hiding_commit: CryptoBuffer, binding_commit: CryptoBuffer, error: 'void *' });
-  koffi.struct('CryptoOprfBlind', { blind: CryptoBuffer, blinded_element: CryptoBuffer, error: 'void *' });
-  koffi.struct('CryptoOpaqueRecord', { record: CryptoBuffer, export_key: CryptoBuffer, error: 'void *' });
-  koffi.struct('CryptoOpaqueKe1', { ke1: CryptoBuffer, client_state: CryptoBuffer, error: 'void *' });
-  koffi.struct('CryptoOpaqueKe2', { ke2: CryptoBuffer, server_state: CryptoBuffer, error: 'void *' });
-  koffi.struct('CryptoOpaqueKe3', { ke3: CryptoBuffer, session_key: CryptoBuffer, export_key: CryptoBuffer, error: 'void *' });
+  koffi.struct('CryptoFrostKeyGen', { group_public_key: CryptoBuffer, secret_shares: CryptoBuffer, public_shares: CryptoBuffer, count: 'size_t' });
+  koffi.struct('CryptoFrostCommit', { hiding_nonce: CryptoBuffer, binding_nonce: CryptoBuffer, hiding_commit: CryptoBuffer, binding_commit: CryptoBuffer });
+  koffi.struct('CryptoOprfBlind', { blind: CryptoBuffer, blinded_element: CryptoBuffer });
+  koffi.struct('CryptoOpaqueRecord', { record: CryptoBuffer, export_key: CryptoBuffer });
+  koffi.struct('CryptoOpaqueKe1', { ke1: CryptoBuffer, client_state: CryptoBuffer });
+  koffi.struct('CryptoOpaqueKe2', { ke2: CryptoBuffer, server_state: CryptoBuffer });
+  koffi.struct('CryptoOpaqueKe3', { ke3: CryptoBuffer, session_key: CryptoBuffer, export_key: CryptoBuffer });
 
-  koffi.struct('CryptoHealthReport2', { min_entropy_per_byte: 'double', mcv_bits_per_byte: 'double', markov_bits_per_byte: 'double', floor_bits_per_byte: 'double', sample_bytes: 'uint64_t', longest_run: 'uint64_t', rct_cutoff: 'uint64_t', max_window_count: 'uint64_t', apt_cutoff: 'uint64_t', apt_window: 'uint64_t', rct_passed: 'int', apt_passed: 'int', summary: 'void *', error: 'void *' });
-  koffi.struct('CryptoLiveFeedReport', { accepted: 'int', credited_bits: 'double', credited_bits_total: 'double', ready: 'int', min_entropy_per_byte: 'double', longest_run: 'uint64_t', rct_cutoff: 'uint64_t', rct_passed: 'int', apt_passed: 'int', reason: 'void *', error: 'void *' });
-  koffi.struct('CryptoLiveStatus', { chunks_fed: 'uint64_t', chunks_accepted: 'uint64_t', chunks_rejected: 'uint64_t', bytes_fed: 'uint64_t', reseeds: 'uint64_t', credited_bits_total: 'double', credited_bits_since_reseed: 'double', min_credited_bits: 'double', ready: 'int', last_min_entropy_per_byte: 'double', last_longest_run: 'uint64_t', last_rct_cutoff: 'uint64_t', last_reason: 'void *', error: 'void *' });
+  koffi.struct('CryptoHealthReport2', { min_entropy_per_byte: 'double', mcv_bits_per_byte: 'double', markov_bits_per_byte: 'double', floor_bits_per_byte: 'double', sample_bytes: 'uint64_t', longest_run: 'uint64_t', rct_cutoff: 'uint64_t', max_window_count: 'uint64_t', apt_cutoff: 'uint64_t', apt_window: 'uint64_t', rct_passed: 'int', apt_passed: 'int', summary: 'void *' });
+  koffi.struct('CryptoLiveFeedReport', { accepted: 'int', credited_bits: 'double', credited_bits_total: 'double', ready: 'int', min_entropy_per_byte: 'double', longest_run: 'uint64_t', rct_cutoff: 'uint64_t', rct_passed: 'int', apt_passed: 'int', reason: 'void *' });
+  koffi.struct('CryptoLiveStatus', { chunks_fed: 'uint64_t', chunks_accepted: 'uint64_t', chunks_rejected: 'uint64_t', bytes_fed: 'uint64_t', reseeds: 'uint64_t', credited_bits_total: 'double', credited_bits_since_reseed: 'double', min_credited_bits: 'double', ready: 'int', last_min_entropy_per_byte: 'double', last_longest_run: 'uint64_t', last_rct_cutoff: 'uint64_t', last_reason: 'void *' });
   koffi.struct('CryptoFipsStatus', { loaded: 'int', self_tests_passed: 'int', approved_mode: 'int', provider_name: 'void *', provider_version: 'void *', module_directory: 'void *', config_file: 'void *' });
   const f = (sig) => lib.func(sig);
-  _native = {
-  init: f('int cipherbird_init()'), version: f('const char *cipherbird_version()'),
+  const native = {
+  init: f('int cipherbird_init()'), lastError: f('const char *cipherbird_last_error()'),
+  statusName: f('const char *cipherbird_status_name(int)'), version: f('const char *cipherbird_version()'),
   abiVersion: f('uint32_t cipherbird_abi_version()'), features: f('uint32_t cipherbird_features()'),
-  resultFree: f('void cipherbird_result_free(CryptoResult*)'),
-  bufferResultFree: f('void cipherbird_buffer_result_free(CryptoBufferResult*)'),
   fileInspectionFree: f('void cipherbird_file_inspection_free(CryptoFileInspection*)'),
   hiddenDataReportFree: f('void cipherbird_hidden_data_report_free(CryptoHiddenDataReport*)'),
   healthReportFree: f('void cipherbird_health_report_free(CryptoHealthReport*)'),
   healthReport2Free: f('void cipherbird_health_report2_free(CryptoHealthReport2*)'),
   liveFeedReportFree: f('void cipherbird_live_feed_report_free(CryptoLiveFeedReport*)'),
   liveStatusFree: f('void cipherbird_live_status_free(CryptoLiveStatus*)'),
-  random: f('CryptoBufferResult cipherbird_random_bytes(size_t)'),
-  sha256: f('CryptoBufferResult cipherbird_sha256(uint8_t*, size_t)'),
-  sha512: f('CryptoBufferResult cipherbird_sha512(uint8_t*, size_t)'),
-  blake2b: f('CryptoBufferResult cipherbird_blake2b(uint8_t*, size_t, uint8_t*, size_t)'),
-  blake3: f('CryptoBufferResult cipherbird_blake3(uint8_t*, size_t, size_t)'),
-  hmac256: f('CryptoBufferResult cipherbird_hmac_sha256(uint8_t*, size_t, uint8_t*, size_t)'),
+  random: f('int cipherbird_random_bytes(size_t, _Out_ CryptoBuffer*)'),
+  sha256: f('int cipherbird_sha256(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sha512: f('int cipherbird_sha512(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  blake2b: f('int cipherbird_blake2b(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  blake3: f('int cipherbird_blake3(uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
+  hmac256: f('int cipherbird_hmac_sha256(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   hmac256v: f('int cipherbird_hmac_sha256_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  hkdf: f('CryptoBufferResult cipherbird_hkdf_derive(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, size_t)'),
-  argonHash: f('CryptoBufferResult cipherbird_argon2id_hash_str(const char*, uint64_t, size_t)'),
+  hkdf: f('int cipherbird_hkdf_derive(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
+  argonHash: f('int cipherbird_argon2id_hash_str(const char*, uint64_t, size_t, _Out_ CryptoBuffer*)'),
   argonVerify: f('int cipherbird_argon2id_verify_str(const char*, const char*)'),
-  argonHashZ: f('CryptoBufferResult cipherbird_argon2id_hash_str(uint8_t*, uint64_t, size_t)'),
+  argonHashZ: f('int cipherbird_argon2id_hash_str(uint8_t*, uint64_t, size_t, _Out_ CryptoBuffer*)'),
   argonVerifyZ: f('int cipherbird_argon2id_verify_str(uint8_t*, const char*)'),
-  symKeygen: f('CryptoBufferResult cipherbird_sym_keygen()'),
-  xEnc: f('CryptoBufferResult cipherbird_xchacha20_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  xDec: f('CryptoBufferResult cipherbird_xchacha20_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  symKeygen: f('int cipherbird_sym_keygen(_Out_ CryptoBuffer*)'),
+  xEnc: f('int cipherbird_xchacha20_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  xDec: f('int cipherbird_xchacha20_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   aesAvail: f('int cipherbird_aes256gcm_available()'),
-  aesEnc: f('CryptoBufferResult cipherbird_aes256gcm_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  aesDec: f('CryptoBufferResult cipherbird_aes256gcm_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  edKeygen: f('CryptoKeyPair cipherbird_ed25519_keygen()'),
-  edSign: f('CryptoBufferResult cipherbird_ed25519_sign(uint8_t*, size_t, uint8_t*, size_t)'),
+  aesEnc: f('int cipherbird_aes256gcm_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  aesDec: f('int cipherbird_aes256gcm_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  edKeygen: f('int cipherbird_ed25519_keygen(_Out_ CryptoKeyPair*)'),
+  edSign: f('int cipherbird_ed25519_sign(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   edVerify: f('int cipherbird_ed25519_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  xKeygen: f('CryptoKeyPair cipherbird_x25519_keygen()'),
-  xShared: f('CryptoBufferResult cipherbird_x25519_shared_secret(uint8_t*, size_t, uint8_t*, size_t)'),
-  boxKeygen: f('CryptoKeyPair cipherbird_box_keygen()'),
-  boxEnc: f('CryptoBufferResult cipherbird_box_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  boxDec: f('CryptoBufferResult cipherbird_box_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  sealEnc: f('CryptoBufferResult cipherbird_sealedbox_encrypt(uint8_t*, size_t, uint8_t*, size_t)'),
-  sealDec: f('CryptoBufferResult cipherbird_sealedbox_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  vCreate: f('void *cipherbird_vault_create(uint8_t*, size_t, int)'),
-  vSeal: f('CryptoPacket cipherbird_vault_seal(void*, uint8_t*, size_t, const char*, _Out_ void**)'),
-  vOpen: f('CryptoBufferResult cipherbird_vault_open(void*, CryptoPacket*, const char*)'),
+  xKeygen: f('int cipherbird_x25519_keygen(_Out_ CryptoKeyPair*)'),
+  xShared: f('int cipherbird_x25519_shared_secret(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  boxKeygen: f('int cipherbird_box_keygen(_Out_ CryptoKeyPair*)'),
+  boxEnc: f('int cipherbird_box_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  boxDec: f('int cipherbird_box_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealEnc: f('int cipherbird_sealedbox_encrypt(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealDec: f('int cipherbird_sealedbox_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  vCreate: f('int cipherbird_vault_create(uint8_t*, size_t, int, _Out_ void**)'),
+  vSeal: f('int cipherbird_vault_seal(void*, uint8_t*, size_t, const char*, _Out_ CryptoPacket*)'),
+  vOpen: f('int cipherbird_vault_open(void*, CryptoPacket*, const char*, _Out_ CryptoBuffer*)'),
   vFree: f('void cipherbird_vault_free(void*)'),
-  kemKeygen: f('CryptoKeyPair cipherbird_ml_kem_keygen(int)'),
-  kemEncaps: f('CryptoKemEncapsResult cipherbird_ml_kem_encapsulate(uint8_t*, size_t, int, _Out_ void**)'),
-  kemDecaps: f('CryptoBufferResult cipherbird_ml_kem_decapsulate(uint8_t*, size_t, uint8_t*, size_t, int)'),
-  hyKeygen: f('CryptoKeyPair cipherbird_hybrid_kem_keygen()'),
-  hyEncaps: f('CryptoKemEncapsResult cipherbird_hybrid_kem_encapsulate(uint8_t*, size_t, _Out_ void**)'),
-  hyDecaps: f('CryptoBufferResult cipherbird_hybrid_kem_decapsulate(uint8_t*, size_t, uint8_t*, size_t)'),
-  snKeygen: f('CryptoKeyPair cipherbird_sntrup_x25519_keygen()'),
-  snEncaps: f('CryptoKemEncapsResult cipherbird_sntrup_x25519_encapsulate(uint8_t*, size_t, _Out_ void**)'),
-  snDecaps: f('CryptoBufferResult cipherbird_sntrup_x25519_decapsulate(uint8_t*, size_t, uint8_t*, size_t)'),
-  dsaKeygen: f('CryptoKeyPair cipherbird_ml_dsa_keygen(int)'),
-  dsaSign: f('CryptoBufferResult cipherbird_ml_dsa_sign(uint8_t*, size_t, uint8_t*, size_t, int)'),
+  kemKeygen: f('int cipherbird_ml_kem_keygen(int, _Out_ CryptoKeyPair*)'),
+  kemEncaps: f('int cipherbird_ml_kem_encapsulate(uint8_t*, size_t, int, _Out_ CryptoKemEncapsResult*)'),
+  kemDecaps: f('int cipherbird_ml_kem_decapsulate(uint8_t*, size_t, uint8_t*, size_t, int, _Out_ CryptoBuffer*)'),
+  hyKeygen: f('int cipherbird_hybrid_kem_keygen(_Out_ CryptoKeyPair*)'),
+  hyEncaps: f('int cipherbird_hybrid_kem_encapsulate(uint8_t*, size_t, _Out_ CryptoKemEncapsResult*)'),
+  hyDecaps: f('int cipherbird_hybrid_kem_decapsulate(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  snKeygen: f('int cipherbird_sntrup_x25519_keygen(_Out_ CryptoKeyPair*)'),
+  snEncaps: f('int cipherbird_sntrup_x25519_encapsulate(uint8_t*, size_t, _Out_ CryptoKemEncapsResult*)'),
+  snDecaps: f('int cipherbird_sntrup_x25519_decapsulate(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  dsaKeygen: f('int cipherbird_ml_dsa_keygen(int, _Out_ CryptoKeyPair*)'),
+  dsaSign: f('int cipherbird_ml_dsa_sign(uint8_t*, size_t, uint8_t*, size_t, int, _Out_ CryptoBuffer*)'),
   dsaVerify: f('int cipherbird_ml_dsa_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, int)'),
-  blsKeygen: f('CryptoKeyPair cipherbird_bls_keygen()'),
-  blsSign: f('CryptoBufferResult cipherbird_bls_sign(uint8_t*, size_t, uint8_t*, size_t)'),
+  blsKeygen: f('int cipherbird_bls_keygen(_Out_ CryptoKeyPair*)'),
+  blsSign: f('int cipherbird_bls_sign(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   blsVerify: f('int cipherbird_bls_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  krCreate: f('void *cipherbird_keyring_create()'),
+  krCreate: f('int cipherbird_keyring_create(_Out_ void**)'),
   krAddDev: f('int cipherbird_keyring_add_device_slot(void*, uint8_t*, size_t)'),
   krAddPw: f('int cipherbird_keyring_add_passphrase_slot(void*, const char*, int)'),
   krCount: f('size_t cipherbird_keyring_slot_count(void*)'),
-  krSer: f('CryptoBufferResult cipherbird_keyring_serialise(void*)'),
-  krDeser: f('void *cipherbird_keyring_deserialise(uint8_t*, size_t, _Out_ void**)'),
-  krUnlockDev: f('CryptoBufferResult cipherbird_keyring_unlock_with_device(void*, uint8_t*, size_t)'),
-  krUnlockPw: f('CryptoBufferResult cipherbird_keyring_unlock_with_passphrase(void*, const char*)'),
+  krSer: f('int cipherbird_keyring_serialise(void*, _Out_ CryptoBuffer*)'),
+  krDeser: f('int cipherbird_keyring_deserialise(uint8_t*, size_t, _Out_ void**)'),
+  krUnlockDev: f('int cipherbird_keyring_unlock_with_device(void*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  krUnlockPw: f('int cipherbird_keyring_unlock_with_passphrase(void*, const char*, _Out_ CryptoBuffer*)'),
   krAddPwZ: f('int cipherbird_keyring_add_passphrase_slot(void*, uint8_t*, int)'),
-  krUnlockPwZ: f('CryptoBufferResult cipherbird_keyring_unlock_with_passphrase(void*, uint8_t*)'),
+  krUnlockPwZ: f('int cipherbird_keyring_unlock_with_passphrase(void*, uint8_t*, _Out_ CryptoBuffer*)'),
   krFree: f('void cipherbird_keyring_free(void*)'),
   bufFree: f('void cipherbird_buffer_free(CryptoBuffer*)'),
   pktFree: f('void cipherbird_packet_free(CryptoPacket*)'),
   kpFree: f('void cipherbird_keypair_free(CryptoKeyPair*)'),
   kemFree: f('void cipherbird_kem_encaps_free(CryptoKemEncapsResult*)'),
-  strFree: f('void cipherbird_str_free(void*)'),
   bundleFree: f('void cipherbird_bundle_free(CryptoAsymBundle*)'),
   derivedFree: f('void cipherbird_derived_keys_free(CryptoDerivedKeys*)'),
   entInfoFree: f('void cipherbird_entropy_info_free(CryptoEntropyInfo*)'),
 
   /* Hash / KDF */
-  blake3Keyed: f('CryptoBufferResult cipherbird_blake3_keyed(uint8_t*, size_t, uint8_t*, size_t, size_t)'),
-  blake3Derive: f('CryptoBufferResult cipherbird_blake3_derive_key(const char*, uint8_t*, size_t, size_t)'),
-  hmac512: f('CryptoBufferResult cipherbird_hmac_sha512(uint8_t*, size_t, uint8_t*, size_t)'),
+  blake3Keyed: f('int cipherbird_blake3_keyed(uint8_t*, size_t, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
+  blake3Derive: f('int cipherbird_blake3_derive_key(const char*, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
+  hmac512: f('int cipherbird_hmac_sha512(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   hmac512v: f('int cipherbird_hmac_sha512_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  hkdfExtract: f('CryptoBufferResult cipherbird_hkdf_extract(uint8_t*, size_t, uint8_t*, size_t)'),
-  hkdfExpand: f('CryptoBufferResult cipherbird_hkdf_expand(uint8_t*, size_t, uint8_t*, size_t, size_t)'),
-  argonDerive: f('CryptoBufferResult cipherbird_argon2id_derive(const char*, uint8_t*, size_t, size_t, uint64_t, size_t)'),
-  argonDeriveZ: f('CryptoBufferResult cipherbird_argon2id_derive(uint8_t*, uint8_t*, size_t, size_t, uint64_t, size_t)'),
+  hkdfExtract: f('int cipherbird_hkdf_extract(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  hkdfExpand: f('int cipherbird_hkdf_expand(uint8_t*, size_t, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
+  argonDerive: f('int cipherbird_argon2id_derive(const char*, uint8_t*, size_t, size_t, uint64_t, size_t, _Out_ CryptoBuffer*)'),
+  argonDeriveZ: f('int cipherbird_argon2id_derive(uint8_t*, uint8_t*, size_t, size_t, uint64_t, size_t, _Out_ CryptoBuffer*)'),
 
   /* Symmetric: committing AEAD + streaming */
-  cmtEnc: f('CryptoBufferResult cipherbird_committing_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  cmtDec: f('CryptoBufferResult cipherbird_committing_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  streamEncCreate: f('void *cipherbird_stream_enc_create(uint8_t*)'),
-  streamEncHeader: f('CryptoBufferResult cipherbird_stream_enc_header(void*)'),
-  streamEncPush: f('CryptoBufferResult cipherbird_stream_enc_push(void*, uint8_t*, size_t, uint8_t)'),
+  cmtEnc: f('int cipherbird_committing_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  cmtDec: f('int cipherbird_committing_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  streamEncCreate: f('int cipherbird_stream_enc_create(uint8_t*, _Out_ void**)'),
+  streamEncHeader: f('int cipherbird_stream_enc_header(void*, _Out_ CryptoBuffer*)'),
+  streamEncPush: f('int cipherbird_stream_enc_push(void*, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
   streamEncFree: f('void cipherbird_stream_enc_free(void*)'),
-  streamDecCreate: f('void *cipherbird_stream_dec_create(uint8_t*, uint8_t*)'),
-  streamDecPull: f('CryptoBufferResult cipherbird_stream_dec_pull(void*, uint8_t*, size_t, _Out_ uint8_t*)'),
+  streamDecCreate: f('int cipherbird_stream_dec_create(uint8_t*, uint8_t*, _Out_ void**)'),
+  streamDecPull: f('int cipherbird_stream_dec_pull(void*, uint8_t*, size_t, _Out_ uint8_t*, _Out_ CryptoBuffer*)'),
   streamDecFree: f('void cipherbird_stream_dec_free(void*)'),
 
   /* Asymmetric extras */
-  edKeygenSeed: f('CryptoKeyPair cipherbird_ed25519_keygen_from_seed(uint8_t*, size_t)'),
+  edKeygenSeed: f('int cipherbird_ed25519_keygen_from_seed(uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
   secureEqual: f('int cipherbird_secure_equal(uint8_t*, size_t, uint8_t*, size_t)'),
 
   /* Post-quantum: SLH-DSA + hybrid signatures */
-  slhKeygen: f('CryptoKeyPair cipherbird_slh_dsa_keygen(int, int)'),
-  slhSign: f('CryptoBufferResult cipherbird_slh_dsa_sign(uint8_t*, size_t, uint8_t*, size_t, int, int)'),
+  slhKeygen: f('int cipherbird_slh_dsa_keygen(int, int, _Out_ CryptoKeyPair*)'),
+  slhSign: f('int cipherbird_slh_dsa_sign(uint8_t*, size_t, uint8_t*, size_t, int, int, _Out_ CryptoBuffer*)'),
   slhVerify: f('int cipherbird_slh_dsa_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, int, int)'),
-  hsKeygen: f('CryptoKeyPair cipherbird_hybrid_sig_keygen()'),
-  hsSign: f('CryptoBufferResult cipherbird_hybrid_sig_sign(uint8_t*, size_t, uint8_t*, size_t)'),
+  hsKeygen: f('int cipherbird_hybrid_sig_keygen(_Out_ CryptoKeyPair*)'),
+  hsSign: f('int cipherbird_hybrid_sig_sign(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   hsVerify: f('int cipherbird_hybrid_sig_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
 
   /* BLS extras */
-  blsKeygenIkm: f('CryptoKeyPair cipherbird_bls_keygen_from_ikm(uint8_t*, size_t)'),
-  blsAgg: f('CryptoBufferResult cipherbird_bls_aggregate(const uint8_t**, size_t*, size_t)'),
+  blsKeygenIkm: f('int cipherbird_bls_keygen_from_ikm(uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  blsAgg: f('int cipherbird_bls_aggregate(const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*)'),
   blsAggVerify: f('int cipherbird_bls_aggregate_verify(const uint8_t**, size_t*, const uint8_t**, size_t*, size_t, uint8_t*, size_t)'),
 
   /* Vault + packet serialisation */
-  vFromEntropy: f('void *cipherbird_vault_from_entropy(void*, int)'),
-  vPubKey: f('CryptoBufferResult cipherbird_vault_public_key(void*)'),
-  vSealBoost: f('CryptoPacket cipherbird_vault_seal_boosted(void*, uint8_t*, size_t, const char*, void*, _Out_ void**)'),
-  vOpenBoost: f('CryptoBufferResult cipherbird_vault_open_boosted(void*, CryptoPacket*, const char*, void*)'),
-  pktSer: f('CryptoBufferResult cipherbird_packet_serialise(CryptoPacket*)'),
-  pktDeser: f('CryptoPacket cipherbird_packet_deserialise(uint8_t*, size_t, _Out_ void**)'),
+  vFromEntropy: f('int cipherbird_vault_from_entropy(void*, int, _Out_ void**)'),
+  vPubKey: f('int cipherbird_vault_public_key(void*, _Out_ CryptoBuffer*)'),
+  vSealBoost: f('int cipherbird_vault_seal_boosted(void*, uint8_t*, size_t, const char*, void*, _Out_ CryptoPacket*)'),
+  vOpenBoost: f('int cipherbird_vault_open_boosted(void*, CryptoPacket*, const char*, void*, _Out_ CryptoBuffer*)'),
+  pktSer: f('int cipherbird_packet_serialise(CryptoPacket*, _Out_ CryptoBuffer*)'),
+  pktDeser: f('int cipherbird_packet_deserialise(uint8_t*, size_t, _Out_ CryptoPacket*)'),
 
   /* Asymmetric vault */
-  asymBundleGen: f('CryptoAsymBundle cipherbird_asym_bundle_generate()'),
-  asymVSeal: f('CryptoPacket cipherbird_asym_vault_seal(CryptoAsymBundle*, uint8_t*, size_t, uint8_t*, size_t, const char*, _Out_ void**)'),
-  asymVOpen: f('CryptoBufferResult cipherbird_asym_vault_open(CryptoPacket*, CryptoAsymBundle*, uint8_t*, size_t, const char*)'),
+  asymBundleGen: f('int cipherbird_asym_bundle_generate(_Out_ CryptoAsymBundle*)'),
+  asymVSeal: f('int cipherbird_asym_vault_seal(CryptoAsymBundle*, uint8_t*, size_t, uint8_t*, size_t, const char*, _Out_ CryptoPacket*)'),
+  asymVOpen: f('int cipherbird_asym_vault_open(CryptoPacket*, CryptoAsymBundle*, uint8_t*, size_t, const char*, _Out_ CryptoBuffer*)'),
 
   /* Keyring extra */
   krRemove: f('int cipherbird_keyring_remove_slot(void*, size_t)'),
 
   /* Media entropy */
-  entFromFile: f('void *cipherbird_entropy_from_file(const char*, _Out_ void**)'),
-  entFromFileDet: f('void *cipherbird_entropy_from_file_deterministic(const char*, _Out_ void**)'),
-  entFromFiles: f('void *cipherbird_entropy_from_files(const char**, size_t, _Out_ void**)'),
-  entFromFilesDet: f('void *cipherbird_entropy_from_files_deterministic(const char**, size_t, _Out_ void**)'),
-  entDeriveAll: f('CryptoDerivedKeys cipherbird_entropy_derive_all(void*)'),
-  entSymKey: f('CryptoBufferResult cipherbird_entropy_symmetric_key(void*)'),
-  entRaw: f('CryptoBufferResult cipherbird_entropy_raw(void*)'),
-  entBoost: f('CryptoBufferResult cipherbird_entropy_boost(void*)'),
-  entInfo: f('CryptoEntropyInfo cipherbird_entropy_info(void*)'),
-  entRefresh: f('void cipherbird_entropy_refresh(void*)'),
-  entAsymBundle: f('CryptoAsymBundle cipherbird_entropy_asym_bundle(void*, _Out_ void**)'),
+  entFromFile: f('int cipherbird_entropy_from_file(const char*, _Out_ void**)'),
+  entFromFileDet: f('int cipherbird_entropy_from_file_deterministic(const char*, _Out_ void**)'),
+  entFromFiles: f('int cipherbird_entropy_from_files(const char**, size_t, _Out_ void**)'),
+  entFromFilesDet: f('int cipherbird_entropy_from_files_deterministic(const char**, size_t, _Out_ void**)'),
+  entDeriveAll: f('int cipherbird_entropy_derive_all(void*, _Out_ CryptoDerivedKeys*)'),
+  entSymKey: f('int cipherbird_entropy_symmetric_key(void*, _Out_ CryptoBuffer*)'),
+  entRaw: f('int cipherbird_entropy_raw(void*, _Out_ CryptoBuffer*)'),
+  entBoost: f('int cipherbird_entropy_boost(void*, _Out_ CryptoBuffer*)'),
+  entInfo: f('int cipherbird_entropy_info(void*, _Out_ CryptoEntropyInfo*)'),
+  entRefresh: f('int cipherbird_entropy_refresh(void*)'),
+  entAsymBundle: f('int cipherbird_entropy_asym_bundle(void*, _Out_ CryptoAsymBundle*)'),
   entFree: f('void cipherbird_entropy_free(void*)'),
-  keyFromFile: f('CryptoBufferResult cipherbird_key_from_file(const char*)'),
-  sealFromFile: f('CryptoPacket cipherbird_seal_from_file(const char*, const char*, const char*, _Out_ void**)'),
-  openFromFile: f('CryptoBufferResult cipherbird_open_from_file(const char*, CryptoPacket*, const char*)'),
+  keyFromFile: f('int cipherbird_key_from_file(const char*, _Out_ CryptoBuffer*)'),
+  sealFromFile: f('int cipherbird_seal_from_file(const char*, const char*, const char*, _Out_ CryptoPacket*)'),
+  openFromFile: f('int cipherbird_open_from_file(const char*, CryptoPacket*, const char*, _Out_ CryptoBuffer*)'),
 
   /* EVM / Bitcoin interop */
-  keccak: f('CryptoBufferResult cipherbird_keccak256(uint8_t*, size_t)'),
-  ripemd: f('CryptoBufferResult cipherbird_ripemd160(uint8_t*, size_t)'),
-  secpKeygen: f('CryptoKeyPair cipherbird_secp256k1_keygen()'),
-  secpPub: f('CryptoBufferResult cipherbird_secp256k1_pubkey(uint8_t*, size_t, int)'),
-  secpSign: f('CryptoBufferResult cipherbird_secp256k1_sign(uint8_t*, uint8_t*, size_t)'),
+  keccak: f('int cipherbird_keccak256(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  ripemd: f('int cipherbird_ripemd160(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  secpKeygen: f('int cipherbird_secp256k1_keygen(_Out_ CryptoKeyPair*)'),
+  secpPub: f('int cipherbird_secp256k1_pubkey(uint8_t*, size_t, int, _Out_ CryptoBuffer*)'),
+  secpSign: f('int cipherbird_secp256k1_sign(uint8_t*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   secpVerify: f('int cipherbird_secp256k1_verify(uint8_t*, uint8_t*, size_t, uint8_t*, size_t)'),
-  secpRecover: f('CryptoBufferResult cipherbird_secp256k1_recover(uint8_t*, uint8_t*)'),
+  secpRecover: f('int cipherbird_secp256k1_recover(uint8_t*, uint8_t*, _Out_ CryptoBuffer*)'),
   /* P-256 ECDSA with SHA-256 (ES256): raw r || s signatures, strict PKCS#8 import. */
   p256Available: f('int cipherbird_p256_available()'),
-  p256Keygen: f('CryptoKeyPair cipherbird_p256_keygen()'),
-  p256Pub: f('CryptoBufferResult cipherbird_p256_public_key(uint8_t*, size_t)'),
-  p256Sign: f('CryptoBufferResult cipherbird_p256_sign(uint8_t*, size_t, uint8_t*, size_t)'),
+  p256Keygen: f('int cipherbird_p256_keygen(_Out_ CryptoKeyPair*)'),
+  p256Pub: f('int cipherbird_p256_public_key(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  p256Sign: f('int cipherbird_p256_sign(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   p256Verify: f('int cipherbird_p256_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  p256Pkcs8Der: f('CryptoBufferResult cipherbird_p256_import_pkcs8_der(uint8_t*, size_t)'),
-  p256Pkcs8Pem: f('CryptoBufferResult cipherbird_p256_import_pkcs8_pem(uint8_t*, size_t)'),
+  p256Pkcs8Der: f('int cipherbird_p256_import_pkcs8_der(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  p256Pkcs8Pem: f('int cipherbird_p256_import_pkcs8_pem(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
 
   /* Steganography */
-  stegoEmbed: f('CryptoResult cipherbird_stego_embed(const char*, uint8_t*, size_t, const char*)'),
-  stegoExtract: f('CryptoBufferResult cipherbird_stego_extract(const char*)'),
-  stegoCapacity: f('size_t cipherbird_stego_capacity(const char*)'),
+  stegoEmbed: f('int cipherbird_stego_embed(const char*, uint8_t*, size_t, const char*)'),
+  stegoExtract: f('int cipherbird_stego_extract(const char*, _Out_ CryptoBuffer*)'),
+  stegoCapacity: f('int cipherbird_stego_capacity(const char*, _Out_ size_t*)'),
 
   /* MolecularVault */
-  molSeal: f('CryptoBufferResult cipherbird_molecular_seal(uint8_t*, size_t, const char*, uint8_t*, size_t, uint64_t, size_t)'),
-  molOpen: f('CryptoBufferResult cipherbird_molecular_open(uint8_t*, size_t, const char*, uint8_t*, size_t)'),
-  molSealZ: f('CryptoBufferResult cipherbird_molecular_seal(uint8_t*, size_t, uint8_t*, uint8_t*, size_t, uint64_t, size_t)'),
-  molOpenZ: f('CryptoBufferResult cipherbird_molecular_open(uint8_t*, size_t, uint8_t*, uint8_t*, size_t)'),
-  molSealKey: f('CryptoBufferResult cipherbird_molecular_seal_with_key(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  molOpenKey: f('CryptoBufferResult cipherbird_molecular_open_with_key(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  molSeal: f('int cipherbird_molecular_seal(uint8_t*, size_t, const char*, uint8_t*, size_t, uint64_t, size_t, _Out_ CryptoBuffer*)'),
+  molOpen: f('int cipherbird_molecular_open(uint8_t*, size_t, const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  molSealZ: f('int cipherbird_molecular_seal(uint8_t*, size_t, uint8_t*, uint8_t*, size_t, uint64_t, size_t, _Out_ CryptoBuffer*)'),
+  molOpenZ: f('int cipherbird_molecular_open(uint8_t*, size_t, uint8_t*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  molSealKey: f('int cipherbird_molecular_seal_with_key(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  molOpenKey: f('int cipherbird_molecular_open_with_key(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
 
   /* Suite: one-call advanced combinations */
-  suiteSealPq: f('CryptoBufferResult cipherbird_suite_seal_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteSealPqSntrup: f('CryptoBufferResult cipherbird_suite_seal_pq_sntrup(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteOpenPq: f('CryptoBufferResult cipherbird_suite_open_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteSealSignedPq: f('CryptoBufferResult cipherbird_suite_seal_signed_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteSealSignedPqSntrup: f('CryptoBufferResult cipherbird_suite_seal_signed_pq_sntrup(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteOpenSignedPq: f('CryptoBufferResult cipherbird_suite_open_signed_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteSealWithFile: f('CryptoBufferResult cipherbird_suite_seal_with_file(uint8_t*, size_t, const char*, uint8_t*, size_t)'),
-  suiteOpenWithFile: f('CryptoBufferResult cipherbird_suite_open_with_file(uint8_t*, size_t, const char*, uint8_t*, size_t)'),
-  suiteSealKrDev: f('CryptoBufferResult cipherbird_suite_seal_with_keyring_device(uint8_t*, size_t, void*, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteOpenKrDev: f('CryptoBufferResult cipherbird_suite_open_with_keyring_device(uint8_t*, size_t, void*, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteSealKrPw: f('CryptoBufferResult cipherbird_suite_seal_with_keyring_passphrase(uint8_t*, size_t, void*, const char*, uint8_t*, size_t)'),
-  suiteOpenKrPw: f('CryptoBufferResult cipherbird_suite_open_with_keyring_passphrase(uint8_t*, size_t, void*, const char*, uint8_t*, size_t)'),
-  suiteSealKrPwZ: f('CryptoBufferResult cipherbird_suite_seal_with_keyring_passphrase(uint8_t*, size_t, void*, uint8_t*, uint8_t*, size_t)'),
-  suiteOpenKrPwZ: f('CryptoBufferResult cipherbird_suite_open_with_keyring_passphrase(uint8_t*, size_t, void*, uint8_t*, uint8_t*, size_t)'),
-  suiteSealThr: f('CryptoBufferResult cipherbird_suite_seal_threshold(uint8_t*, size_t, uint8_t, uint8_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealPq: f('int cipherbird_suite_seal_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealPqSntrup: f('int cipherbird_suite_seal_pq_sntrup(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenPq: f('int cipherbird_suite_open_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealSignedPq: f('int cipherbird_suite_seal_signed_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealSignedPqSntrup: f('int cipherbird_suite_seal_signed_pq_sntrup(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenSignedPq: f('int cipherbird_suite_open_signed_pq(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealWithFile: f('int cipherbird_suite_seal_with_file(uint8_t*, size_t, const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenWithFile: f('int cipherbird_suite_open_with_file(uint8_t*, size_t, const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealKrDev: f('int cipherbird_suite_seal_with_keyring_device(uint8_t*, size_t, void*, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenKrDev: f('int cipherbird_suite_open_with_keyring_device(uint8_t*, size_t, void*, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealKrPw: f('int cipherbird_suite_seal_with_keyring_passphrase(uint8_t*, size_t, void*, const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenKrPw: f('int cipherbird_suite_open_with_keyring_passphrase(uint8_t*, size_t, void*, const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealKrPwZ: f('int cipherbird_suite_seal_with_keyring_passphrase(uint8_t*, size_t, void*, uint8_t*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenKrPwZ: f('int cipherbird_suite_open_with_keyring_passphrase(uint8_t*, size_t, void*, uint8_t*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteSealThr: f('int cipherbird_suite_seal_threshold(uint8_t*, size_t, uint8_t, uint8_t, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
   /* Flagship/Fortress sealed messaging (tier 0=Flagship, 1=Fortress). */
-  sealedGenRecip: f('CryptoKeyPair cipherbird_sealed_generate_recipient(int)'),
-  sealedGenSender: f('CryptoKeyPair cipherbird_sealed_generate_sender(int)'),
-  sealedSeal: f('CryptoBufferResult cipherbird_sealed_seal(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  sealedOpen: f('CryptoBufferResult cipherbird_sealed_open(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  sealedInspect: f('CryptoSealedInfo cipherbird_sealed_inspect(uint8_t*, size_t)'),
+  sealedGenRecip: f('int cipherbird_sealed_generate_recipient(int, _Out_ CryptoKeyPair*)'),
+  sealedGenSender: f('int cipherbird_sealed_generate_sender(int, _Out_ CryptoKeyPair*)'),
+  sealedSeal: f('int cipherbird_sealed_seal(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealedOpen: f('int cipherbird_sealed_open(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealedInspect: f('int cipherbird_sealed_inspect(uint8_t*, size_t, _Out_ CryptoSealedInfo*)'),
   sealedAddr: f('int cipherbird_sealed_addressed_to(uint8_t*, size_t, uint8_t*, size_t)'),
-  sealedSealerBegin: f('void *cipherbird_sealed_sealer_begin(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  sealedSealerPreamble: f('CryptoBufferResult cipherbird_sealed_sealer_preamble(void *)'),
-  sealedSealerPush: f('CryptoBufferResult cipherbird_sealed_sealer_push(void *, uint8_t*, size_t)'),
-  sealedSealerFinalize: f('CryptoBufferResult cipherbird_sealed_sealer_finalize(void *, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealedSealerBegin: f('int cipherbird_sealed_sealer_begin(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  sealedSealerPreamble: f('int cipherbird_sealed_sealer_preamble(void *, _Out_ CryptoBuffer*)'),
+  sealedSealerPush: f('int cipherbird_sealed_sealer_push(void *, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealedSealerFinalize: f('int cipherbird_sealed_sealer_finalize(void *, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
   sealedSealerFree: f('void cipherbird_sealed_sealer_free(void *)'),
-  sealedOpenerBegin: f('void *cipherbird_sealed_opener_begin(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  sealedOpenerPull: f('CryptoBufferResult cipherbird_sealed_opener_pull(void *, uint8_t*, size_t, _Out_ int*)'),
-  sealedOpenerFinalize: f('CryptoBufferResult cipherbird_sealed_opener_finalize(void *, uint8_t*, size_t)'),
+  sealedOpenerBegin: f('int cipherbird_sealed_opener_begin(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  sealedOpenerPull: f('int cipherbird_sealed_opener_pull(void *, uint8_t*, size_t, _Out_ int*, _Out_ CryptoBuffer*)'),
+  sealedOpenerFinalize: f('int cipherbird_sealed_opener_finalize(void *, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   sealedOpenerFree: f('void cipherbird_sealed_opener_free(void *)'),
   /* Session: PQ forward-secret ratchet (hybrid KEM Double Ratchet). */
-  sessGenPrekey: f('CryptoKeyPair cipherbird_session_generate_prekey()'),
-  sessInitiate: f('void *cipherbird_session_initiate(uint8_t*, size_t, _Out_ void**)'),
-  sessHandshake: f('CryptoBufferResult cipherbird_session_handshake(void *)'),
-  sessAccept: f('void *cipherbird_session_accept(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  sessEncrypt: f('CryptoBufferResult cipherbird_session_encrypt(void *, uint8_t*, size_t, uint8_t*, size_t)'),
-  sessDecrypt: f('CryptoBufferResult cipherbird_session_decrypt(void *, uint8_t*, size_t, uint8_t*, size_t)'),
+  sessGenPrekey: f('int cipherbird_session_generate_prekey(_Out_ CryptoKeyPair*)'),
+  sessInitiate: f('int cipherbird_session_initiate(uint8_t*, size_t, _Out_ void**)'),
+  sessHandshake: f('int cipherbird_session_handshake(void *, _Out_ CryptoBuffer*)'),
+  sessAccept: f('int cipherbird_session_accept(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  sessEncrypt: f('int cipherbird_session_encrypt(void *, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sessDecrypt: f('int cipherbird_session_decrypt(void *, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   sessFree: f('void cipherbird_session_free(void *)'),
 
   /* FROST(Ed25519, SHA-512): RFC 9591 threshold signatures. */
-  frostKeygen: f('CryptoFrostKeyGen cipherbird_frost_keygen(uint16_t, uint16_t)'),
+  frostKeygen: f('int cipherbird_frost_keygen(uint16_t, uint16_t, _Out_ CryptoFrostKeyGen*)'),
   frostKgFree: f('void cipherbird_frost_keygen_free(CryptoFrostKeyGen*)'),
-  frostCommit: f('CryptoFrostCommit cipherbird_frost_commit(uint8_t*, size_t, uint16_t)'),
-  frostCommitNonces: f('CryptoFrostCommit cipherbird_frost_commit_with_nonces(uint16_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  frostCommit: f('int cipherbird_frost_commit(uint8_t*, size_t, uint16_t, _Out_ CryptoFrostCommit*)'),
+  frostCommitNonces: f('int cipherbird_frost_commit_with_nonces(uint16_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoFrostCommit*)'),
   frostCommitFree: f('void cipherbird_frost_commit_free(CryptoFrostCommit*)'),
-  frostSign: f('CryptoBufferResult cipherbird_frost_sign(uint16_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint16_t*, uint8_t*, uint8_t*, size_t)'),
-  frostAggregate: f('CryptoBufferResult cipherbird_frost_aggregate(uint8_t*, size_t, uint8_t*, size_t, uint16_t*, uint8_t*, uint8_t*, size_t, uint8_t*)'),
+  frostSign: f('int cipherbird_frost_sign(uint16_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint16_t*, uint8_t*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  frostAggregate: f('int cipherbird_frost_aggregate(uint8_t*, size_t, uint8_t*, size_t, uint16_t*, uint8_t*, uint8_t*, size_t, uint8_t*, _Out_ CryptoBuffer*)'),
   frostVerify: f('int cipherbird_frost_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
   frostVerifyShare: f('int cipherbird_frost_verify_share(uint16_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint16_t*, uint8_t*, uint8_t*, size_t)'),
 
   /* HPKE (RFC 9180): DHKEM(X25519, HKDF-SHA256). */
-  hpkeKeygen: f('CryptoKeyPair cipherbird_hpke_keygen()'),
-  hpkeDerive: f('CryptoKeyPair cipherbird_hpke_derive_keypair(uint8_t*, size_t)'),
-  hpkeSetupS: f('void* cipherbird_hpke_setup_s(int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ void**)'),
-  hpkeSetupR: f('void* cipherbird_hpke_setup_r(int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  hpkeSeal: f('CryptoBufferResult cipherbird_hpke_seal(void*, uint8_t*, size_t, uint8_t*, size_t)'),
-  hpkeOpen: f('CryptoBufferResult cipherbird_hpke_open(void*, uint8_t*, size_t, uint8_t*, size_t)'),
-  hpkeExport: f('CryptoBufferResult cipherbird_hpke_export(void*, uint8_t*, size_t, size_t)'),
+  hpkeKeygen: f('int cipherbird_hpke_keygen(_Out_ CryptoKeyPair*)'),
+  hpkeDerive: f('int cipherbird_hpke_derive_keypair(uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  hpkeSetupS: f('int cipherbird_hpke_setup_s(int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ void**)'),
+  hpkeSetupR: f('int cipherbird_hpke_setup_r(int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  hpkeSeal: f('int cipherbird_hpke_seal(void*, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  hpkeOpen: f('int cipherbird_hpke_open(void*, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  hpkeExport: f('int cipherbird_hpke_export(void*, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
   hpkeCtxFree: f('void cipherbird_hpke_context_free(void*)'),
 
   /* ECVRF (RFC 9381): verifiable random function. */
-  ecvrfKeygen: f('CryptoKeyPair cipherbird_ecvrf_keygen()'),
-  ecvrfPubkey: f('CryptoBufferResult cipherbird_ecvrf_public_key(uint8_t*, size_t)'),
-  ecvrfProve: f('CryptoBufferResult cipherbird_ecvrf_prove(uint8_t*, size_t, uint8_t*, size_t)'),
-  ecvrfProofToHash: f('CryptoBufferResult cipherbird_ecvrf_proof_to_hash(uint8_t*, size_t)'),
-  ecvrfVerify: f('CryptoBufferResult cipherbird_ecvrf_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  ecvrfKeygen: f('int cipherbird_ecvrf_keygen(_Out_ CryptoKeyPair*)'),
+  ecvrfPubkey: f('int cipherbird_ecvrf_public_key(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  ecvrfProve: f('int cipherbird_ecvrf_prove(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  ecvrfProofToHash: f('int cipherbird_ecvrf_proof_to_hash(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  ecvrfVerify: f('int cipherbird_ecvrf_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
 
   /* OPRF (RFC 9497): oblivious pseudorandom function. */
-  oprfDerive: f('CryptoKeyPair cipherbird_oprf_derive_keypair(uint8_t*, size_t, uint8_t*, size_t)'),
-  oprfBlind: f('CryptoOprfBlind cipherbird_oprf_blind(uint8_t*, size_t)'),
-  oprfBlindScalar: f('CryptoOprfBlind cipherbird_oprf_blind_with_scalar(uint8_t*, size_t, uint8_t*, size_t)'),
+  oprfDerive: f('int cipherbird_oprf_derive_keypair(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  oprfBlind: f('int cipherbird_oprf_blind(uint8_t*, size_t, _Out_ CryptoOprfBlind*)'),
+  oprfBlindScalar: f('int cipherbird_oprf_blind_with_scalar(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoOprfBlind*)'),
   oprfBlindFree: f('void cipherbird_oprf_blind_free(CryptoOprfBlind*)'),
-  oprfBlindEval: f('CryptoBufferResult cipherbird_oprf_blind_evaluate(uint8_t*, size_t, uint8_t*, size_t)'),
-  oprfFinalize: f('CryptoBufferResult cipherbird_oprf_finalize(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  oprfEvaluate: f('CryptoBufferResult cipherbird_oprf_evaluate(uint8_t*, size_t, uint8_t*, size_t)'),
+  oprfBlindEval: f('int cipherbird_oprf_blind_evaluate(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  oprfFinalize: f('int cipherbird_oprf_finalize(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  oprfEvaluate: f('int cipherbird_oprf_evaluate(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
 
   /* OPAQUE aPAKE (OPAQUE-3DH, ristretto255-SHA-512). */
-  opaqueRegRequest: f('CryptoOprfBlind cipherbird_opaque_registration_request(uint8_t*, size_t)'),
-  opaqueRegResponse: f('CryptoBufferResult cipherbird_opaque_registration_response(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  opaqueFinalize: f('CryptoOpaqueRecord cipherbird_opaque_finalize_request(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  opaqueRegRequest: f('int cipherbird_opaque_registration_request(uint8_t*, size_t, _Out_ CryptoOprfBlind*)'),
+  opaqueRegResponse: f('int cipherbird_opaque_registration_response(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  opaqueFinalize: f('int cipherbird_opaque_finalize_request(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoOpaqueRecord*)'),
   opaqueRecordFree: f('void cipherbird_opaque_record_free(CryptoOpaqueRecord*)'),
-  opaqueClientInit: f('CryptoOpaqueKe1 cipherbird_opaque_client_init(uint8_t*, size_t)'),
+  opaqueClientInit: f('int cipherbird_opaque_client_init(uint8_t*, size_t, _Out_ CryptoOpaqueKe1*)'),
   opaqueKe1Free: f('void cipherbird_opaque_ke1_free(CryptoOpaqueKe1*)'),
-  opaqueServerRespond: f('CryptoOpaqueKe2 cipherbird_opaque_server_respond(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  opaqueServerRespond: f('int cipherbird_opaque_server_respond(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoOpaqueKe2*)'),
   opaqueKe2Free: f('void cipherbird_opaque_ke2_free(CryptoOpaqueKe2*)'),
-  opaqueClientFinish: f('CryptoOpaqueKe3 cipherbird_opaque_client_finish(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  opaqueClientFinish: f('int cipherbird_opaque_client_finish(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoOpaqueKe3*)'),
   opaqueKe3Free: f('void cipherbird_opaque_ke3_free(CryptoOpaqueKe3*)'),
-  opaqueServerFinish: f('CryptoBufferResult cipherbird_opaque_server_finish(uint8_t*, size_t, uint8_t*, size_t)'),
+  opaqueServerFinish: f('int cipherbird_opaque_server_finish(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
 
   /* BBS signatures + selective disclosure (BLS12-381-SHA-256). */
-  bbsKeygen: f('CryptoKeyPair cipherbird_bbs_keygen(uint8_t*, size_t, uint8_t*, size_t)'),
-  bbsSkToPk: f('CryptoBufferResult cipherbird_bbs_sk_to_pk(uint8_t*, size_t)'),
-  bbsSign: f('CryptoBufferResult cipherbird_bbs_sign(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t)'),
+  bbsKeygen: f('int cipherbird_bbs_keygen(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  bbsSkToPk: f('int cipherbird_bbs_sk_to_pk(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  bbsSign: f('int cipherbird_bbs_sign(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*)'),
   bbsVerify: f('int cipherbird_bbs_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t)'),
-  bbsProofGen: f('CryptoBufferResult cipherbird_bbs_proof_gen(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint64_t*, size_t)'),
+  bbsProofGen: f('int cipherbird_bbs_proof_gen(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint64_t*, size_t, _Out_ CryptoBuffer*)'),
   bbsProofVerify: f('int cipherbird_bbs_proof_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint64_t*, size_t)'),
   /* BBS per-verifier pseudonyms + blind issuance (draft -per-verifier-linkability-02). */
-  bbsCommitWithNym: f('CryptoBufferResult cipherbird_bbs_commit_with_nym(const uint8_t**, size_t*, size_t, const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*)'),
-  bbsBlindSignWithNym: f('CryptoBufferResult cipherbird_bbs_blind_sign_with_nym(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint8_t*, size_t, uint64_t)'),
-  bbsFinalizeNymSecrets: f('CryptoBufferResult cipherbird_bbs_finalize_nym_secrets(const uint8_t**, size_t*, size_t, uint8_t*, size_t)'),
-  bbsCalculatePseudonym: f('CryptoBufferResult cipherbird_bbs_calculate_pseudonym(uint8_t*, size_t, const uint8_t**, size_t*, size_t)'),
-  bbsProofGenWithPseudonym: f('CryptoBufferResult cipherbird_bbs_proof_gen_with_pseudonym(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, const uint8_t**, size_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint64_t*, size_t, uint64_t*, size_t, _Out_ CryptoBuffer*)'),
+  bbsCommitWithNym: f('int cipherbird_bbs_commit_with_nym(const uint8_t**, size_t*, size_t, const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
+  bbsBlindSignWithNym: f('int cipherbird_bbs_blind_sign_with_nym(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint8_t*, size_t, uint64_t, _Out_ CryptoBuffer*)'),
+  bbsFinalizeNymSecrets: f('int cipherbird_bbs_finalize_nym_secrets(const uint8_t**, size_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  bbsCalculatePseudonym: f('int cipherbird_bbs_calculate_pseudonym(uint8_t*, size_t, const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*)'),
+  bbsProofGenWithPseudonym: f('int cipherbird_bbs_proof_gen_with_pseudonym(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, const uint8_t**, size_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, uint64_t*, size_t, uint64_t*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
   bbsProofVerifyWithPseudonym: f('int cipherbird_bbs_proof_verify_with_pseudonym(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint64_t, uint64_t, const uint8_t**, size_t*, size_t, uint64_t*, size_t)'),
   /* Standalone blind issuance (draft-irtf-cfrg-bbs-blind-signatures-02, no pseudonyms). */
-  bbsBlindCommit: f('CryptoBufferResult cipherbird_bbs_blind_commit(const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*)'),
-  bbsBlindSign: f('CryptoBufferResult cipherbird_bbs_blind_sign(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t)'),
+  bbsBlindCommit: f('int cipherbird_bbs_blind_commit(const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
+  bbsBlindSign: f('int cipherbird_bbs_blind_sign(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, _Out_ CryptoBuffer*)'),
   bbsVerifyBlindSign: f('int cipherbird_bbs_verify_blind_sign(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const uint8_t**, size_t*, size_t, const uint8_t**, size_t*, size_t, uint8_t*, size_t)'),
-  bbsHashToScalar: f('CryptoBufferResult cipherbird_bbs_hash_to_scalar(uint8_t*, size_t, uint8_t*, size_t)'),
+  bbsHashToScalar: f('int cipherbird_bbs_hash_to_scalar(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   /* Incremental BLAKE3 + Noise XX. */
-  b3Create: f('void *cipherbird_blake3_hasher_create(uint8_t*, size_t)'),
+  b3Create: f('int cipherbird_blake3_hasher_create(uint8_t*, size_t, _Out_ void**)'),
   b3Update: f('int cipherbird_blake3_hasher_update(void*, uint8_t*, size_t)'),
-  b3Finalize: f('CryptoBufferResult cipherbird_blake3_hasher_finalize(void*, size_t)'),
+  b3Finalize: f('int cipherbird_blake3_hasher_finalize(void*, size_t, _Out_ CryptoBuffer*)'),
   b3Free: f('void cipherbird_blake3_hasher_free(void*)'),
-  noiseCreate: f('void *cipherbird_noise_create(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  noiseWrite: f('CryptoBufferResult cipherbird_noise_write_message(void*, uint8_t*, size_t)'),
-  noiseRead: f('CryptoBufferResult cipherbird_noise_read_message(void*, uint8_t*, size_t)'),
+  noiseCreate: f('int cipherbird_noise_create(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  noiseWrite: f('int cipherbird_noise_write_message(void*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  noiseRead: f('int cipherbird_noise_read_message(void*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   noiseFinished: f('int cipherbird_noise_handshake_finished(void*)'),
-  noiseHash: f('CryptoBufferResult cipherbird_noise_handshake_hash(void*)'),
-  noiseRemote: f('CryptoBufferResult cipherbird_noise_remote_static(void*)'),
+  noiseHash: f('int cipherbird_noise_handshake_hash(void*, _Out_ CryptoBuffer*)'),
+  noiseRemote: f('int cipherbird_noise_remote_static(void*, _Out_ CryptoBuffer*)'),
   noiseSplit: f('int cipherbird_noise_split(void*)'),
-  noiseEnc: f('CryptoBufferResult cipherbird_noise_encrypt(void*, uint8_t*, size_t, uint8_t*, size_t)'),
-  noiseDec: f('CryptoBufferResult cipherbird_noise_decrypt(void*, uint8_t*, size_t, uint8_t*, size_t)'),
-  noiseDecAt: f('CryptoBufferResult cipherbird_noise_decrypt_at(void*, uint64_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  noiseEnc: f('int cipherbird_noise_encrypt(void*, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  noiseDec: f('int cipherbird_noise_decrypt(void*, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  noiseDecAt: f('int cipherbird_noise_decrypt_at(void*, uint64_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   noiseFree: f('void cipherbird_noise_free(void*)'),
   /* Stateful RNGs, advanced steganography, composed carriers and FEC. */
-  drbgInstantiate: f('void *cipherbird_drbg_instantiate(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  drbgGenerate: f('CryptoBufferResult cipherbird_drbg_generate(void*, size_t, uint8_t*, size_t)'),
-  drbgReseed: f('CryptoResult cipherbird_drbg_reseed(void*, uint8_t*, size_t, uint8_t*, size_t)'),
+  drbgInstantiate: f('int cipherbird_drbg_instantiate(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  drbgGenerate: f('int cipherbird_drbg_generate(void*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  drbgReseed: f('int cipherbird_drbg_reseed(void*, uint8_t*, size_t, uint8_t*, size_t)'),
   drbgFree: f('void cipherbird_drbg_free(void*)'),
-  fortunaNew: f('void *cipherbird_fortuna_new()'),
-  fortunaAdd: f('void cipherbird_fortuna_add_entropy(void*, uint8_t, uint8_t*, size_t)'),
-  fortunaGen: f('CryptoBufferResult cipherbird_fortuna_generate(void*, size_t)'),
-  fortunaReseed: f('void cipherbird_fortuna_reseed(void*)'),
+  fortunaNew: f('int cipherbird_fortuna_new(_Out_ void**)'),
+  fortunaAdd: f('int cipherbird_fortuna_add_entropy(void*, uint8_t, uint8_t*, size_t)'),
+  fortunaGen: f('int cipherbird_fortuna_generate(void*, size_t, _Out_ CryptoBuffer*)'),
+  fortunaReseed: f('int cipherbird_fortuna_reseed(void*)'),
   fortunaCount: f('uint64_t cipherbird_fortuna_reseed_count(void*)'),
   fortunaFree: f('void cipherbird_fortuna_free(void*)'),
-  stegoEmbedKeyed: f('CryptoResult cipherbird_stego_embed_keyed(const char*, uint8_t*, size_t, const char*, uint8_t*, size_t)'),
-  stegoExtractKeyed: f('CryptoBufferResult cipherbird_stego_extract_keyed(const char*, uint8_t*, size_t)'),
-  stegoEmbedEncrypted: f('CryptoResult cipherbird_stego_embed_encrypted(const char*, uint8_t*, size_t, const char*, uint8_t*, size_t)'),
-  stegoExtractDecrypt: f('CryptoBufferResult cipherbird_stego_extract_decrypt(const char*, uint8_t*, size_t)'),
-  stegoInspect: f('CryptoFileInspection cipherbird_stego_inspect(const char*)'),
-  stegoDetectHidden: f('CryptoHiddenDataReport cipherbird_stego_detect_hidden(const char*)'),
-  stegoContentDigest: f('CryptoBufferResult cipherbird_stego_content_digest(const char*)'),
-  stegoEmbedBytes: f('CryptoBufferResult cipherbird_stego_embed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t)'),
-  stegoExtractBytes: f('CryptoBufferResult cipherbird_stego_extract_bytes(uint8_t*, size_t, uint8_t)'),
-  stegoCapacityBytes: f('size_t cipherbird_stego_capacity_bytes(uint8_t*, size_t, uint8_t)'),
-  stegoEmbedKeyedBytes: f('CryptoBufferResult cipherbird_stego_embed_keyed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  stegoExtractKeyedBytes: f('CryptoBufferResult cipherbird_stego_extract_keyed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t)'),
-  stegoEmbedEncryptedBytes: f('CryptoBufferResult cipherbird_stego_embed_encrypted_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  stegoExtractDecryptBytes: f('CryptoBufferResult cipherbird_stego_extract_decrypt_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t)'),
-  stegoInspectBytes: f('CryptoFileInspection cipherbird_stego_inspect_bytes(uint8_t*, size_t, uint8_t)'),
-  stegoContentDigestBytes: f('CryptoBufferResult cipherbird_stego_content_digest_bytes(uint8_t*, size_t)'),
-  stegoDetectHiddenBytes: f('CryptoHiddenDataReport cipherbird_stego_detect_hidden_bytes(uint8_t*, size_t, uint8_t)'),
-  entFromBytes: f('void *cipherbird_entropy_from_bytes(uint8_t*, size_t, int, double, int, _Out_ void**)'),
-  assessHealthBytes: f('CryptoHealthReport2 cipherbird_entropy_assess_health_bytes(uint8_t*, size_t, size_t, double)'),
-  keyFromBytes: f('CryptoBufferResult cipherbird_key_from_bytes(uint8_t*, size_t)'),
-  sealWithBytes: f('CryptoPacket cipherbird_seal_with_bytes(uint8_t*, size_t, const char*, const char*, _Out_ void**)'),
-  openWithBytes: f('CryptoBufferResult cipherbird_open_with_bytes(uint8_t*, size_t, CryptoPacket*, const char*)'),
-  suiteSealWithMedia: f('CryptoBufferResult cipherbird_suite_seal_with_media(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteOpenWithMedia: f('CryptoBufferResult cipherbird_suite_open_with_media(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  physicalSealBytes: f('CryptoBufferResult cipherbird_physical_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
-  physicalOpenBytes: f('CryptoBufferResult cipherbird_physical_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
-  imageFactorSealBytes: f('CryptoBufferResult cipherbird_image_factor_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
-  imageFactorOpenBytes: f('CryptoBufferResult cipherbird_image_factor_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
-  hpkeStegoSealBytes: f('CryptoBufferResult cipherbird_hpke_stego_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
-  hpkeStegoOpenBytes: f('CryptoBufferResult cipherbird_hpke_stego_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t)'),
-  assessFileHealth: f('CryptoHealthReport cipherbird_entropy_assess_file_health(const char*, size_t)'),
-  fecEncode: f('CryptoBufferResult cipherbird_fec_encode(uint8_t*, size_t, int)'),
-  fecDecode: f('CryptoBufferResult cipherbird_fec_decode(uint8_t*, size_t, int, size_t)'),
-  physicalSeal: f('CryptoResult cipherbird_physical_seal(const char*, uint8_t*, size_t, uint8_t*, size_t, const char*, const char*)'),
-  physicalOpen: f('CryptoBufferResult cipherbird_physical_open(const char*, uint8_t*, size_t, const char*)'),
-  imageFactorSeal: f('CryptoResult cipherbird_image_factor_seal(uint8_t*, size_t, const char*, uint8_t*, size_t, uint8_t*, size_t, const char*, const char*)'),
-  imageFactorOpen: f('CryptoBufferResult cipherbird_image_factor_open(uint8_t*, size_t, const char*, uint8_t*, size_t, const char*)'),
-  hpkeStegoSeal: f('CryptoBufferResult cipherbird_hpke_stego_seal(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const char*, const char*)'),
-  hpkeStegoOpen: f('CryptoBufferResult cipherbird_hpke_stego_open(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const char*)'),
-  bbsRandomScalar: f('CryptoBufferResult cipherbird_bbs_random_scalar()'),
-  suiteOpenThr: f('CryptoBufferResult cipherbird_suite_open_threshold(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suiteEvmAddr: f('CryptoBufferResult cipherbird_suite_evm_address(uint8_t*, size_t)'),
+  stegoEmbedKeyed: f('int cipherbird_stego_embed_keyed(const char*, uint8_t*, size_t, const char*, uint8_t*, size_t)'),
+  stegoExtractKeyed: f('int cipherbird_stego_extract_keyed(const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoEmbedEncrypted: f('int cipherbird_stego_embed_encrypted(const char*, uint8_t*, size_t, const char*, uint8_t*, size_t)'),
+  stegoExtractDecrypt: f('int cipherbird_stego_extract_decrypt(const char*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoInspect: f('int cipherbird_stego_inspect(const char*, _Out_ CryptoFileInspection*)'),
+  stegoDetectHidden: f('int cipherbird_stego_detect_hidden(const char*, _Out_ CryptoHiddenDataReport*)'),
+  stegoContentDigest: f('int cipherbird_stego_content_digest(const char*, _Out_ CryptoBuffer*)'),
+  stegoEmbedBytes: f('int cipherbird_stego_embed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoExtractBytes: f('int cipherbird_stego_extract_bytes(uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  stegoCapacityBytes: f('int cipherbird_stego_capacity_bytes(uint8_t*, size_t, uint8_t, _Out_ size_t*)'),
+  stegoEmbedKeyedBytes: f('int cipherbird_stego_embed_keyed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoExtractKeyedBytes: f('int cipherbird_stego_extract_keyed_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoEmbedEncryptedBytes: f('int cipherbird_stego_embed_encrypted_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoExtractDecryptBytes: f('int cipherbird_stego_extract_decrypt_bytes(uint8_t*, size_t, uint8_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoInspectBytes: f('int cipherbird_stego_inspect_bytes(uint8_t*, size_t, uint8_t, _Out_ CryptoFileInspection*)'),
+  stegoContentDigestBytes: f('int cipherbird_stego_content_digest_bytes(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  stegoDetectHiddenBytes: f('int cipherbird_stego_detect_hidden_bytes(uint8_t*, size_t, uint8_t, _Out_ CryptoHiddenDataReport*)'),
+  entFromBytes: f('int cipherbird_entropy_from_bytes(uint8_t*, size_t, int, double, int, _Out_ void**)'),
+  assessHealthBytes: f('int cipherbird_entropy_assess_health_bytes(uint8_t*, size_t, size_t, double, _Out_ CryptoHealthReport2*)'),
+  keyFromBytes: f('int cipherbird_key_from_bytes(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sealWithBytes: f('int cipherbird_seal_with_bytes(uint8_t*, size_t, const char*, const char*, _Out_ CryptoPacket*)'),
+  openWithBytes: f('int cipherbird_open_with_bytes(uint8_t*, size_t, CryptoPacket*, const char*, _Out_ CryptoBuffer*)'),
+  suiteSealWithMedia: f('int cipherbird_suite_seal_with_media(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteOpenWithMedia: f('int cipherbird_suite_open_with_media(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  physicalSealBytes: f('int cipherbird_physical_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  physicalOpenBytes: f('int cipherbird_physical_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  imageFactorSealBytes: f('int cipherbird_image_factor_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  imageFactorOpenBytes: f('int cipherbird_image_factor_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  hpkeStegoSealBytes: f('int cipherbird_hpke_stego_seal_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
+  hpkeStegoOpenBytes: f('int cipherbird_hpke_stego_open_bytes(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t, _Out_ CryptoBuffer*)'),
+  assessFileHealth: f('int cipherbird_entropy_assess_file_health(const char*, size_t, _Out_ CryptoHealthReport*)'),
+  fecEncode: f('int cipherbird_fec_encode(uint8_t*, size_t, int, _Out_ CryptoBuffer*)'),
+  fecDecode: f('int cipherbird_fec_decode(uint8_t*, size_t, int, size_t, _Out_ CryptoBuffer*)'),
+  physicalSeal: f('int cipherbird_physical_seal(const char*, uint8_t*, size_t, uint8_t*, size_t, const char*, const char*)'),
+  physicalOpen: f('int cipherbird_physical_open(const char*, uint8_t*, size_t, const char*, _Out_ CryptoBuffer*)'),
+  imageFactorSeal: f('int cipherbird_image_factor_seal(uint8_t*, size_t, const char*, uint8_t*, size_t, uint8_t*, size_t, const char*, const char*)'),
+  imageFactorOpen: f('int cipherbird_image_factor_open(uint8_t*, size_t, const char*, uint8_t*, size_t, const char*, _Out_ CryptoBuffer*)'),
+  hpkeStegoSeal: f('int cipherbird_hpke_stego_seal(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const char*, const char*, _Out_ CryptoBuffer*)'),
+  hpkeStegoOpen: f('int cipherbird_hpke_stego_open(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, const char*, _Out_ CryptoBuffer*)'),
+  bbsRandomScalar: f('int cipherbird_bbs_random_scalar(_Out_ CryptoBuffer*)'),
+  suiteOpenThr: f('int cipherbird_suite_open_threshold(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suiteEvmAddr: f('int cipherbird_suite_evm_address(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   /* Media entropy with an explicit policy and the calibrated health report. */
-  entFromFilePolicy: f('void *cipherbird_entropy_from_file_with_policy(const char*, int, double, int, _Out_ void**)'),
-  assessFileHealth2: f('CryptoHealthReport2 cipherbird_entropy_assess_file_health_v2(const char*, size_t, double)'),
+  entFromFilePolicy: f('int cipherbird_entropy_from_file_with_policy(const char*, int, double, int, _Out_ void**)'),
+  assessFileHealth2: f('int cipherbird_entropy_assess_file_health_v2(const char*, size_t, double, _Out_ CryptoHealthReport2*)'),
   /* Live entropy: a continuous source fed by a stream. */
-  liveNew: f('void *cipherbird_live_entropy_new(double, int, double, _Out_ void**)'),
-  liveFeed: f('CryptoLiveFeedReport cipherbird_live_entropy_feed(void*, uint8_t*, size_t, uint8_t)'),
-  liveGenerate: f('CryptoBufferResult cipherbird_live_entropy_generate(void*, size_t)'),
-  liveStatus: f('CryptoLiveStatus cipherbird_live_entropy_status(void*)'),
+  liveNew: f('int cipherbird_live_entropy_new(double, int, double, _Out_ void**)'),
+  liveFeed: f('int cipherbird_live_entropy_feed(void*, uint8_t*, size_t, uint8_t, _Out_ CryptoLiveFeedReport*)'),
+  liveGenerate: f('int cipherbird_live_entropy_generate(void*, size_t, _Out_ CryptoBuffer*)'),
+  liveStatus: f('int cipherbird_live_entropy_status(void*, _Out_ CryptoLiveStatus*)'),
   liveFree: f('void cipherbird_live_entropy_free(void*)'),
   /* Keyring hardware slots (a platform key module wraps the factor). */
-  krAddHw: f('CryptoBufferResult cipherbird_keyring_add_hardware_slot(void*, uint8_t*, size_t)'),
+  krAddHw: f('int cipherbird_keyring_add_hardware_slot(void*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   krSetHwBlob: f('int cipherbird_keyring_set_hardware_blob(void*, size_t, uint8_t*, size_t)'),
-  krSlotType: f('int cipherbird_keyring_slot_type(void*, size_t)'),
+  krSlotType: f('int cipherbird_keyring_slot_type(void*, size_t, _Out_ int*)'),
   krHwSlot: f('int cipherbird_keyring_hardware_slot(void*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
-  krUnlockHw: f('CryptoBufferResult cipherbird_keyring_unlock_with_hardware(void*, size_t, uint8_t*, size_t)'),
+  krUnlockHw: f('int cipherbird_keyring_unlock_with_hardware(void*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   /* X-Wing (ML-KEM-768 + X25519). */
-  xwKeygen: f('CryptoKeyPair cipherbird_xwing_keygen()'),
-  xwFromSeed: f('CryptoKeyPair cipherbird_xwing_keypair_from_seed(uint8_t*, size_t)'),
-  xwEncaps: f('CryptoKemEncapsResult cipherbird_xwing_encapsulate(uint8_t*, size_t, _Out_ void**)'),
-  xwDecaps: f('CryptoBufferResult cipherbird_xwing_decapsulate(uint8_t*, size_t, uint8_t*, size_t)'),
+  xwKeygen: f('int cipherbird_xwing_keygen(_Out_ CryptoKeyPair*)'),
+  xwFromSeed: f('int cipherbird_xwing_keypair_from_seed(uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  xwEncaps: f('int cipherbird_xwing_encapsulate(uint8_t*, size_t, _Out_ CryptoKemEncapsResult*)'),
+  xwDecaps: f('int cipherbird_xwing_decapsulate(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   /* HPKE with a selectable KEM. */
   hpkeKemAvail: f('int cipherbird_hpke_kem_available(int)'),
-  hpkeKeygenKem: f('CryptoKeyPair cipherbird_hpke_keygen_kem(int)'),
-  hpkeDeriveKem: f('CryptoKeyPair cipherbird_hpke_derive_keypair_kem(int, uint8_t*, size_t)'),
-  hpkeSetupSKem: f('void* cipherbird_hpke_setup_s_kem(int, int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ void**)'),
-  hpkeSetupRKem: f('void* cipherbird_hpke_setup_r_kem(int, int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  hpkeKeygenKem: f('int cipherbird_hpke_keygen_kem(int, _Out_ CryptoKeyPair*)'),
+  hpkeDeriveKem: f('int cipherbird_hpke_derive_keypair_kem(int, uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  hpkeSetupSKem: f('int cipherbird_hpke_setup_s_kem(int, int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ void**)'),
+  hpkeSetupRKem: f('int cipherbird_hpke_setup_r_kem(int, int, int, int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
   /* Suite v2 signed sealed envelopes. */
-  suite2Seal: f('CryptoBufferResult cipherbird_suite2_seal(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, int)'),
-  suite2Open: f('CryptoBufferResult cipherbird_suite2_open(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  suite2SuiteOf: f('int cipherbird_suite2_suite_of(uint8_t*, size_t)'),
+  suite2Seal: f('int cipherbird_suite2_seal(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, int, _Out_ CryptoBuffer*)'),
+  suite2Open: f('int cipherbird_suite2_open(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  suite2SuiteOf: f('int cipherbird_suite2_suite_of(uint8_t*, size_t, _Out_ int*)'),
   /* Session v2: the X-Wing ratchet behind an authenticated handshake. */
-  sess2GenPrekey: f('CryptoKeyPair cipherbird_session2_generate_prekey(uint8_t*, size_t)'),
-  sess2VerifyPrekey: f('CryptoBufferResult cipherbird_session2_verify_prekey(uint8_t*, size_t, uint8_t*, size_t)'),
-  sess2Initiate: f('void *cipherbird_session2_initiate(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  sess2Handshake: f('CryptoBufferResult cipherbird_session2_handshake(void *)'),
-  sess2Claimed: f('CryptoBufferResult cipherbird_session2_claimed_initiator(uint8_t*, size_t)'),
-  sess2Accept: f('void *cipherbird_session2_accept(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
-  sess2Encrypt: f('CryptoBufferResult cipherbird_session2_encrypt(void *, uint8_t*, size_t, uint8_t*, size_t)'),
-  sess2Decrypt: f('CryptoBufferResult cipherbird_session2_decrypt(void *, uint8_t*, size_t, uint8_t*, size_t)'),
+  sess2GenPrekey: f('int cipherbird_session2_generate_prekey(uint8_t*, size_t, _Out_ CryptoKeyPair*)'),
+  sess2VerifyPrekey: f('int cipherbird_session2_verify_prekey(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sess2Initiate: f('int cipherbird_session2_initiate(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  sess2Handshake: f('int cipherbird_session2_handshake(void *, _Out_ CryptoBuffer*)'),
+  sess2Claimed: f('int cipherbird_session2_claimed_initiator(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sess2Accept: f('int cipherbird_session2_accept(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ void**)'),
+  sess2Encrypt: f('int cipherbird_session2_encrypt(void *, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  sess2Decrypt: f('int cipherbird_session2_decrypt(void *, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   sess2Free: f('void cipherbird_session2_free(void *)'),
   /* FIPS profile (OpenSSL FIPS Provider); every call fails outside that profile. */
   fipsAvailable: f('int cipherbird_fips_available()'),
-  fipsInit: f('CryptoResult cipherbird_fips_init(const char*, const char*)'),
-  fipsStatus: f('CryptoFipsStatus cipherbird_fips_status()'),
+  fipsInit: f('int cipherbird_fips_init(const char*, const char*)'),
+  fipsStatus: f('int cipherbird_fips_status(_Out_ CryptoFipsStatus*)'),
   fipsStatusFree: f('void cipherbird_fips_status_free(CryptoFipsStatus*)'),
-  fipsDigest: f('CryptoBufferResult cipherbird_fips_digest(int, uint8_t*, size_t)'),
-  fipsHmac: f('CryptoBufferResult cipherbird_fips_hmac(int, uint8_t*, size_t, uint8_t*, size_t)'),
+  fipsDigest: f('int cipherbird_fips_digest(int, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsHmac: f('int cipherbird_fips_hmac(int, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   fipsHmacVerify: f('int cipherbird_fips_hmac_verify(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  fipsHkdf: f('CryptoBufferResult cipherbird_fips_hkdf(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, size_t)'),
-  fipsPbkdf2: f('CryptoBufferResult cipherbird_fips_pbkdf2(int, uint8_t*, size_t, uint8_t*, size_t, uint32_t, size_t)'),
-  fipsRandom: f('CryptoBufferResult cipherbird_fips_random(size_t)'),
-  fipsAesGcmEnc: f('CryptoBufferResult cipherbird_fips_aes_gcm_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  fipsAesGcmDec: f('CryptoBufferResult cipherbird_fips_aes_gcm_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  fipsP256Keygen: f('CryptoKeyPair cipherbird_fips_p256_keygen()'),
-  fipsP256Ecdh: f('CryptoBufferResult cipherbird_fips_p256_ecdh(uint8_t*, size_t, uint8_t*, size_t)'),
-  fipsP256Sign: f('CryptoBufferResult cipherbird_fips_p256_sign(uint8_t*, size_t, uint8_t*, size_t)'),
+  fipsHkdf: f('int cipherbird_fips_hkdf(int, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
+  fipsPbkdf2: f('int cipherbird_fips_pbkdf2(int, uint8_t*, size_t, uint8_t*, size_t, uint32_t, size_t, _Out_ CryptoBuffer*)'),
+  fipsRandom: f('int cipherbird_fips_random(size_t, _Out_ CryptoBuffer*)'),
+  fipsAesGcmEnc: f('int cipherbird_fips_aes_gcm_encrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsAesGcmDec: f('int cipherbird_fips_aes_gcm_decrypt(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsP256Keygen: f('int cipherbird_fips_p256_keygen(_Out_ CryptoKeyPair*)'),
+  fipsP256Ecdh: f('int cipherbird_fips_p256_ecdh(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsP256Sign: f('int cipherbird_fips_p256_sign(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   fipsP256Verify: f('int cipherbird_fips_p256_verify(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  fipsP256Pub: f('CryptoBufferResult cipherbird_fips_p256_public_key(uint8_t*, size_t)'),
-  fipsEnvCreate: f('void *cipherbird_fips_envelope_create(_Out_ void**)'),
-  fipsEnvDeser: f('void *cipherbird_fips_envelope_deserialise(uint8_t*, size_t, _Out_ void**)'),
-  fipsEnvAddPw: f('CryptoResult cipherbird_fips_envelope_add_passphrase_slot(void*, uint8_t*, size_t, uint32_t)'),
-  fipsEnvAddKey: f('CryptoResult cipherbird_fips_envelope_add_key_slot(void*, uint8_t*, size_t)'),
-  fipsEnvUnlockPw: f('CryptoBufferResult cipherbird_fips_envelope_unlock_with_passphrase(void*, uint8_t*, size_t)'),
-  fipsEnvUnlockKey: f('CryptoBufferResult cipherbird_fips_envelope_unlock_with_key(void*, uint8_t*, size_t)'),
-  fipsEnvRemove: f('CryptoResult cipherbird_fips_envelope_remove_slot(void*, size_t)'),
+  fipsP256Pub: f('int cipherbird_fips_p256_public_key(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsEnvCreate: f('int cipherbird_fips_envelope_create(_Out_ void**)'),
+  fipsEnvDeser: f('int cipherbird_fips_envelope_deserialise(uint8_t*, size_t, _Out_ void**)'),
+  fipsEnvAddPw: f('int cipherbird_fips_envelope_add_passphrase_slot(void*, uint8_t*, size_t, uint32_t)'),
+  fipsEnvAddKey: f('int cipherbird_fips_envelope_add_key_slot(void*, uint8_t*, size_t)'),
+  fipsEnvUnlockPw: f('int cipherbird_fips_envelope_unlock_with_passphrase(void*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsEnvUnlockKey: f('int cipherbird_fips_envelope_unlock_with_key(void*, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
+  fipsEnvRemove: f('int cipherbird_fips_envelope_remove_slot(void*, size_t)'),
   fipsEnvCount: f('size_t cipherbird_fips_envelope_slot_count(void*)'),
-  fipsEnvSer: f('CryptoBufferResult cipherbird_fips_envelope_serialise(void*)'),
+  fipsEnvSer: f('int cipherbird_fips_envelope_serialise(void*, _Out_ CryptoBuffer*)'),
   fipsEnvFree: f('void cipherbird_fips_envelope_free(void*)'),
-  fipsHpkeSeal: f('CryptoBufferResult cipherbird_fips_hpke_p256_seal(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
-  fipsHpkeOpen: f('CryptoBufferResult cipherbird_fips_hpke_p256_open(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
+  fipsHpkeSeal: f('int cipherbird_fips_hpke_p256_seal(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*, _Out_ CryptoBuffer*)'),
+  fipsHpkeOpen: f('int cipherbird_fips_hpke_p256_open(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   /* Keyed BLAKE2b with a chosen output length, allocating and into a caller buffer. */
-  blake2bKeyed: f('CryptoBufferResult cipherbird_blake2b_keyed(uint8_t*, size_t, uint8_t*, size_t, size_t)'),
+  blake2bKeyed: f('int cipherbird_blake2b_keyed(uint8_t*, size_t, uint8_t*, size_t, size_t, _Out_ CryptoBuffer*)'),
   blake2bKeyedInto: f('int cipherbird_blake2b_keyed_into(uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
   /* PASETO v4.local and the cb1 tokens: one call each, into caller buffers. */
   pasetoEncLen: f('size_t cipherbird_paseto_v4_local_encrypt_len(size_t, size_t)'),
@@ -520,15 +521,17 @@ function ensureLoaded() {
   cb1PubSign: f('int cipherbird_cb1_public_sign(uint8_t*, size_t, _Out_ size_t*, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
   cb1PubVerify: f('int cipherbird_cb1_public_verify(uint8_t*, size_t, _Out_ size_t*, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
   /* The generic token API: every format by name (docs/TOKEN_API.md). */
-  tokenFormats: f('size_t cipherbird_token_formats(uint8_t*, size_t)'),
-  tokenIssueLen: f('size_t cipherbird_token_issue_len(const char*, size_t, size_t)'),
-  tokenAcceptCap: f('size_t cipherbird_token_accept_cap(const char*, size_t)'),
+  tokenFormats: f('int cipherbird_token_formats(uint8_t*, size_t, _Out_ size_t*)'),
+  tokenIssueLen: f('int cipherbird_token_issue_len(const char*, size_t, size_t, _Out_ size_t*)'),
+  tokenAcceptCap: f('int cipherbird_token_accept_cap(const char*, size_t, _Out_ size_t*)'),
   tokenKeygen: f('int cipherbird_token_keygen(const char*, uint8_t*, size_t, _Out_ size_t*, uint8_t*, size_t, _Out_ size_t*)'),
   tokenIssue: f('int cipherbird_token_issue(const char*, uint8_t*, size_t, _Out_ size_t*, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
   tokenAccept: f('int cipherbird_token_accept(const char*, uint8_t*, size_t, _Out_ size_t*, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t, uint8_t*, size_t)'),
-  tokenPeekFormat: f('size_t cipherbird_token_peek_format(uint8_t*, size_t, uint8_t*, size_t)'),
+  tokenPeekFormat: f('int cipherbird_token_peek_format(uint8_t*, size_t, uint8_t*, size_t, _Out_ size_t*)'),
+  zstd: f('int cipherbird_zstd_decompress(uint8_t*, size_t, size_t, uint32_t, _Out_ CryptoBuffer*)'),
   tokenPeekFooter: f('int cipherbird_token_peek_footer(uint8_t*, size_t, uint8_t*, size_t, _Out_ size_t*)'),
   };
+  _native = native;
   return _native;
 }
 
@@ -547,15 +550,49 @@ function decodeBytes(ptr, len) {
 }
 const b = (cb) => (!cb.data || Number(cb.len) === 0) ? Buffer.alloc(0)
   : decodeBytes(cb.data, Number(cb.len));
-function consume(r) {
-  if ((!r.buf.data || Number(r.buf.len) === 0) && r.error) {
-    const m = koffi.decode(r.error, 'char', -1); fn.strFree(r.error); throw new Error(m);
-  }
-  const out = b(r.buf); fn.bufFree(r.buf); return out;
+
+/*
+ * Statuses (C ABI v4). Every fallible call returns a CIPHERBIRD_* status and
+ * writes its result through a trailing out-parameter. The message of a
+ * failure is thread-local in the engine, so failure() must run on the thread
+ * that made the call and before any other engine call: every helper below
+ * reads it immediately after the call it checks. The async worker runs a
+ * whole method, call and read together, inside one job on its own thread.
+ */
+function failure(status) {
+  const message = fn.lastError();
+  const name = fn.statusName(status);
+  return new CipherBirdError(status, message, name);
 }
+function check(status) { if (status !== Status.ok) throw failure(status); }
+/* A check that answered a boolean before ABI v4: a failed check, a bad argument or malformed input is false; anything else throws. */
+function verdict(status) {
+  if (status === Status.ok) return true;
+  if (status === Status.verify || status === Status.argument || status === Status.format) return false;
+  throw failure(status);
+}
+/* A CryptoBuffer out-parameter, freed (wiped) once copied. */
+function takeBuf(o) { const out = b(o); fn.bufFree(o); return out; }
+/* Call f(...args, &CryptoBuffer) and return the bytes. */
+function ob(f, ...args) { const o = {}; check(f(...args, o)); return takeBuf(o); }
+/* Call f(...args, &T) for an output struct; the caller frees it. */
+function ostruct(f, ...args) { const o = {}; check(f(...args, o)); return o; }
+/* Call f(...args, &handle) and return the handle. */
+function oh(f, ...args) { const o = [null]; check(f(...args, o)); return o[0]; }
 function kp(k) { const pub = b(k.public_key), sec = b(k.secret_key); fn.kpFree(k); return { publicKey: pub, secretKey: sec }; }
-function requiredKp(k, what) {
-  const pair = kp(k);
+/* Call f(...args, &CryptoKeyPair) and return { publicKey, secretKey }. */
+function okp(f, ...args) { return kp(ostruct(f, ...args)); }
+/* A count or selector written through an out-parameter. A bad argument or malformed input answers `fallback`, the value v3 returned for it; other failures throw. */
+function outCount(fallback, f, ...args) {
+  const o = [0];
+  const s = f(...args, o);
+  if (s === Status.ok) return Number(o[0]);
+  if (s === Status.argument || s === Status.format) return fallback;
+  throw failure(s);
+}
+/* A NUL-terminated string an output struct owns; the struct's free releases it. */
+const strOf = (p) => (p ? koffi.decode(p, 'char', -1) : '');
+function requiredKp(pair, what) {
   if (pair.publicKey.length === 0 || pair.secretKey.length === 0) throw new Error(`cipherbird: ${what} key derivation is not available in this engine`);
   return pair;
 }
@@ -611,9 +648,6 @@ function splitShareRecords(blob) {
   return out;
 }
 
-/* Throw if a `_Out_ void**` error slot was populated. */
-function outErr(e) { if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); } }
-
 /* CryptoAsymBundle <-> JS { boxPublic, boxSecret, signPublic, signSecret }. */
 function bundle(bd) {
   const out = { boxPublic: b(bd.box_public), boxSecret: b(bd.box_secret), signPublic: b(bd.sign_public), signSecret: b(bd.sign_secret) };
@@ -637,7 +671,7 @@ function pktTo(p) { return { ciphertext: { data: u8(p.ciphertext), len: p.cipher
  */
 function _warm() {
   const a = ensureLoaded();
-  if (a.init() !== 0) throw new Error('cipherbird: init failed');
+  check(a.init());
   a.version();
   return true;
 }
@@ -701,15 +735,12 @@ const _optPL = (o) => (o && o.purpose ? u8(o.purpose).length : 0);
  */
 class SealedStreamSealer {
   constructor(handle) { this._h = handle; }
-  preamble() { return consume(fn.sealedSealerPreamble(this._h)); }
-  push(chunk) { return consume(fn.sealedSealerPush(this._h, u8(chunk), u8(chunk).length)); }
+  preamble() { return ob(fn.sealedSealerPreamble, this._h); }
+  push(chunk) { return ob(fn.sealedSealerPush, this._h, u8(chunk), u8(chunk).length); }
   finalize(last = null) {
     const outTrailer = {};
-    const ciphertext = consume(fn.sealedSealerFinalize(this._h, last ? u8(last) : null, last ? u8(last).length : 0, outTrailer));
-    const trailer = (outTrailer.data && Number(outTrailer.len) > 0)
-      ? decodeBytes(outTrailer.data, Number(outTrailer.len)) : Buffer.alloc(0);
-    fn.bufFree(outTrailer);
-    return { ciphertext, trailer };
+    const ciphertext = ob(fn.sealedSealerFinalize, this._h, last ? u8(last) : null, last ? u8(last).length : 0, outTrailer);
+    return { ciphertext, trailer: takeBuf(outTrailer) };
   }
   close() { if (this._h) { fn.sealedSealerFree(this._h); this._h = null; } }
 }
@@ -722,10 +753,10 @@ class SealedStreamOpener {
   constructor(handle) { this._h = handle; }
   pull(ct) {
     const outFinal = [0];
-    const plaintext = consume(fn.sealedOpenerPull(this._h, u8(ct), u8(ct).length, outFinal));
+    const plaintext = ob(fn.sealedOpenerPull, this._h, u8(ct), u8(ct).length, outFinal);
     return { plaintext, final: outFinal[0] === 1 };
   }
-  finalize(trailer) { consume(fn.sealedOpenerFinalize(this._h, u8(trailer), u8(trailer).length)); return true; }
+  finalize(trailer) { ob(fn.sealedOpenerFinalize, this._h, u8(trailer), u8(trailer).length); return true; }
   close() { if (this._h) { fn.sealedOpenerFree(this._h); this._h = null; } }
 }
 
@@ -741,38 +772,32 @@ class Identity {
     this.senderPublic = senderPublic; this.senderSecret = senderSecret;
   }
   static generate(tier = SealedTier.Flagship) {
-    const r = kp(fn.sealedGenRecip(tier));
-    const s = kp(fn.sealedGenSender(tier));
+    const r = okp(fn.sealedGenRecip, tier);
+    const s = okp(fn.sealedGenSender, tier);
     return new Identity(tier, r.publicKey, r.secretKey, s.publicKey, s.secretKey);
   }
   seal(plaintext, recipientPublic, opts = null) {
-    return consume(fn.sealedSeal(this.tier, u8(plaintext), u8(plaintext).length,
+    return ob(fn.sealedSeal, this.tier, u8(plaintext), u8(plaintext).length,
       u8(recipientPublic), u8(recipientPublic).length, u8(this.senderSecret), u8(this.senderSecret).length,
-      _optA(opts), _optAL(opts), _optP(opts), _optPL(opts)));
+      _optA(opts), _optAL(opts), _optP(opts), _optPL(opts));
   }
   open(envelope, senderPublic, opts = null) {
-    return consume(fn.sealedOpen(this.tier, u8(envelope), u8(envelope).length,
+    return ob(fn.sealedOpen, this.tier, u8(envelope), u8(envelope).length,
       u8(this.recipientSecret), u8(this.recipientSecret).length,
       u8(this.recipientPublic), u8(this.recipientPublic).length,
       u8(senderPublic), u8(senderPublic).length,
-      _optA(opts), _optAL(opts), _optP(opts), _optPL(opts)));
+      _optA(opts), _optAL(opts), _optP(opts), _optPL(opts));
   }
   newStreamSealer(recipientPublic, opts = null) {
-    const e = [null];
-    const h = fn.sealedSealerBegin(this.tier, u8(recipientPublic), u8(recipientPublic).length,
-      u8(this.senderSecret), u8(this.senderSecret).length, _optP(opts), _optPL(opts), e);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    if (!h) throw new Error('cipherbird: stream sealer begin failed');
+    const h = oh(fn.sealedSealerBegin, this.tier, u8(recipientPublic), u8(recipientPublic).length,
+      u8(this.senderSecret), u8(this.senderSecret).length, _optP(opts), _optPL(opts));
     return new SealedStreamSealer(h);
   }
   newStreamOpener(preamble, senderPublic, opts = null) {
-    const e = [null];
-    const h = fn.sealedOpenerBegin(this.tier, u8(preamble), u8(preamble).length,
+    const h = oh(fn.sealedOpenerBegin, this.tier, u8(preamble), u8(preamble).length,
       u8(this.recipientSecret), u8(this.recipientSecret).length,
       u8(this.recipientPublic), u8(this.recipientPublic).length,
-      u8(senderPublic), u8(senderPublic).length, _optP(opts), _optPL(opts), e);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    if (!h) throw new Error('cipherbird: stream opener begin failed');
+      u8(senderPublic), u8(senderPublic).length, _optP(opts), _optPL(opts));
     return new SealedStreamOpener(h);
   }
 }
@@ -785,37 +810,31 @@ class Session {
   constructor(handle) { this._h = handle; }
 
   /** Responder: generate a prekey (hybrid-KEM keypair). Publish publicKey. */
-  static generatePrekey() { return kp(fn.sessGenPrekey()); }
+  static generatePrekey() { return okp(fn.sessGenPrekey); }
 
   /** Initiator: start a session to the responder's prekey public key. */
   static initiate(responderPrekeyPublic) {
-    const e = [null];
-    const h = fn.sessInitiate(u8(responderPrekeyPublic), u8(responderPrekeyPublic).length, e);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    if (!h) throw new Error('cipherbird: session initiate failed');
+    const h = oh(fn.sessInitiate, u8(responderPrekeyPublic), u8(responderPrekeyPublic).length);
     return new Session(h);
   }
 
   /** The handshake message to send to the responder (Session.accept). */
-  handshake() { return consume(fn.sessHandshake(this._h)); }
+  handshake() { return ob(fn.sessHandshake, this._h); }
 
   /** Responder: accept a handshake with your prekey (public + secret). */
   static accept(handshake, prekeyPublic, prekeySecret) {
-    const e = [null];
-    const h = fn.sessAccept(u8(handshake), u8(handshake).length,
-      u8(prekeyPublic), u8(prekeyPublic).length, u8(prekeySecret), u8(prekeySecret).length, e);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    if (!h) throw new Error('cipherbird: session accept failed');
+    const h = oh(fn.sessAccept, u8(handshake), u8(handshake).length,
+      u8(prekeyPublic), u8(prekeyPublic).length, u8(prekeySecret), u8(prekeySecret).length);
     return new Session(h);
   }
 
   encrypt(plaintext, aad = null) {
-    return consume(fn.sessEncrypt(this._h, u8(plaintext), u8(plaintext).length,
-      aad ? u8(aad) : null, aad ? u8(aad).length : 0));
+    return ob(fn.sessEncrypt, this._h, u8(plaintext), u8(plaintext).length,
+      aad ? u8(aad) : null, aad ? u8(aad).length : 0);
   }
   decrypt(message, aad = null) {
-    return consume(fn.sessDecrypt(this._h, u8(message), u8(message).length,
-      aad ? u8(aad) : null, aad ? u8(aad).length : 0));
+    return ob(fn.sessDecrypt, this._h, u8(message), u8(message).length,
+      aad ? u8(aad) : null, aad ? u8(aad).length : 0);
   }
   close() { if (this._h) { fn.sessFree(this._h); this._h = null; } }
 }
@@ -838,7 +857,6 @@ class Session {
  * Frost.verify(msg, sig, kg.groupPublicKey);     true (standard Ed25519)
  */
 function frostCommitOut(c, identifier) {
-  if (c.error) { const m = koffi.decode(c.error, 'char', -1); fn.frostCommitFree(c); throw new Error(m); }
   const nonces = { hiding: b(c.hiding_nonce), binding: b(c.binding_nonce) };
   const commitment = { identifier, hiding: b(c.hiding_commit), binding: b(c.binding_commit) };
   fn.frostCommitFree(c);
@@ -855,8 +873,7 @@ function frostBufs(cs) {
 const Frost = {
   /** Trusted-dealer split: any t of n shares can sign. Share i has identifier i+1. */
   keygen(n, t) {
-    const kg = fn.frostKeygen(n, t);
-    if (kg.error) { const m = koffi.decode(kg.error, 'char', -1); fn.frostKgFree(kg); throw new Error(m); }
+    const kg = ostruct(fn.frostKeygen, n, t);
     const count = Number(kg.count);
     const groupPublicKey = b(kg.group_public_key);
     const secs = b(kg.secret_shares), pubs = b(kg.public_shares);
@@ -870,41 +887,41 @@ const Frost = {
   },
   /** Round 1: fresh random {nonces, commitment} for a share. Keep nonces secret. */
   commit(shareSecret, identifier) {
-    return frostCommitOut(fn.frostCommit(u8(shareSecret), u8(shareSecret).length, identifier), identifier);
+    return frostCommitOut(ostruct(fn.frostCommit, u8(shareSecret), u8(shareSecret).length, identifier), identifier);
   },
   /** Deterministic round-1 commit from caller nonces (test vectors). */
   commitWithNonces(identifier, hiding, binding) {
-    return frostCommitOut(fn.frostCommitNonces(identifier, u8(hiding), u8(hiding).length, u8(binding), u8(binding).length), identifier);
+    return frostCommitOut(ostruct(fn.frostCommitNonces, identifier, u8(hiding), u8(hiding).length, u8(binding), u8(binding).length), identifier);
   },
   /** Round 2: this participant's 32-byte signature share. */
   sign(identifier, shareSecret, groupPublicKey, nonces, msg, commitments) {
     const { ids, hid, bnd } = frostBufs(commitments);
-    return consume(fn.frostSign(identifier, u8(shareSecret), u8(shareSecret).length,
+    return ob(fn.frostSign, identifier, u8(shareSecret), u8(shareSecret).length,
       u8(groupPublicKey), u8(groupPublicKey).length,
       u8(nonces.hiding), u8(nonces.hiding).length,
       u8(nonces.binding), u8(nonces.binding).length,
-      u8(msg), u8(msg).length, ids, hid, bnd, commitments.length));
+      u8(msg), u8(msg).length, ids, hid, bnd, commitments.length);
   },
   /** Aggregate shares -> one 64-byte Ed25519 signature. */
   aggregate(groupPublicKey, msg, commitments, sigShares) {
     const { ids, hid, bnd } = frostBufs(commitments);
     const flat = Buffer.concat(sigShares.map(u8));
-    return consume(fn.frostAggregate(u8(groupPublicKey), u8(groupPublicKey).length,
-      u8(msg), u8(msg).length, ids, hid, bnd, commitments.length, flat));
+    return ob(fn.frostAggregate, u8(groupPublicKey), u8(groupPublicKey).length,
+      u8(msg), u8(msg).length, ids, hid, bnd, commitments.length, flat);
   },
   /** Verify an aggregate signature (standard Ed25519). */
   verify(msg, sig, groupPublicKey) {
-    return fn.frostVerify(u8(msg), u8(msg).length, u8(sig), u8(sig).length, u8(groupPublicKey), u8(groupPublicKey).length) === 1;
+    return verdict(fn.frostVerify(u8(msg), u8(msg).length, u8(sig), u8(sig).length, u8(groupPublicKey), u8(groupPublicKey).length));
   },
   /** Verify one participant's signature share against its public share. */
   verifyShare(identifier, publicShare, sigShare, commitment, groupPublicKey, msg, commitments) {
     const { ids, hid, bnd } = frostBufs(commitments);
-    return fn.frostVerifyShare(identifier, u8(publicShare), u8(publicShare).length,
+    return verdict(fn.frostVerifyShare(identifier, u8(publicShare), u8(publicShare).length,
       u8(sigShare), u8(sigShare).length,
       u8(commitment.hiding), u8(commitment.hiding).length,
       u8(commitment.binding), u8(commitment.binding).length,
       u8(groupPublicKey), u8(groupPublicKey).length,
-      u8(msg), u8(msg).length, ids, hid, bnd, commitments.length) === 1;
+      u8(msg), u8(msg).length, ids, hid, bnd, commitments.length));
   },
 };
 
@@ -923,35 +940,30 @@ const optr = (x) => (x ? u8(x) : null);
 /** An established one-directional HPKE context. close() when done. */
 class HpkeContext {
   constructor(handle) { this._h = handle; }
-  seal(plaintext, aad = null) { return consume(fn.hpkeSeal(this._h, optr(aad), olen(aad), u8(plaintext), u8(plaintext).length)); }
-  open(ciphertext, aad = null) { return consume(fn.hpkeOpen(this._h, optr(aad), olen(aad), u8(ciphertext), u8(ciphertext).length)); }
-  export(exporterContext, length) { return consume(fn.hpkeExport(this._h, optr(exporterContext), olen(exporterContext), length)); }
+  seal(plaintext, aad = null) { return ob(fn.hpkeSeal, this._h, optr(aad), olen(aad), u8(plaintext), u8(plaintext).length); }
+  open(ciphertext, aad = null) { return ob(fn.hpkeOpen, this._h, optr(aad), olen(aad), u8(ciphertext), u8(ciphertext).length); }
+  export(exporterContext, length) { return ob(fn.hpkeExport, this._h, optr(exporterContext), olen(exporterContext), length); }
   close() { if (this._h) { fn.hpkeCtxFree(this._h); this._h = null; } }
 }
 
 const Hpke = {
   Kdf: HpkeKdf, Aead: HpkeAead, Mode: HpkeMode,
-  keygen() { return kp(fn.hpkeKeygen()); },
-  deriveKeyPair(ikm) { return kp(fn.hpkeDerive(u8(ikm), u8(ikm).length)); },
+  keygen() { return okp(fn.hpkeKeygen); },
+  deriveKeyPair(ikm) { return okp(fn.hpkeDerive, u8(ikm), u8(ikm).length); },
   /** Sender key schedule. opts: { psk, pskId, skS } as needed by the mode. */
   setupS(kdf, aead, mode, recipientPublic, info, opts = {}) {
-    const encBox = [{}]; const e = [null];
-    const h = fn.hpkeSetupS(kdf, aead, mode, u8(recipientPublic), u8(recipientPublic).length,
+    const encBox = [{}];
+    const h = oh(fn.hpkeSetupS, kdf, aead, mode, u8(recipientPublic), u8(recipientPublic).length,
       u8(info), u8(info).length, optr(opts.psk), olen(opts.psk), optr(opts.pskId), olen(opts.pskId),
-      optr(opts.skS), olen(opts.skS), encBox, e);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    if (!h) throw new Error('cipherbird: hpke setup_s failed');
+      optr(opts.skS), olen(opts.skS), encBox);
     const enc = b(encBox[0]); fn.bufFree(encBox[0]);
     return { enc, context: new HpkeContext(h) };
   },
   /** Receiver key schedule. opts: { psk, pskId, pkS } as needed by the mode. */
   setupR(kdf, aead, mode, enc, recipientSecret, info, opts = {}) {
-    const e = [null];
-    const h = fn.hpkeSetupR(kdf, aead, mode, u8(enc), u8(enc).length,
+    const h = oh(fn.hpkeSetupR, kdf, aead, mode, u8(enc), u8(enc).length,
       u8(recipientSecret), u8(recipientSecret).length, u8(info), u8(info).length,
-      optr(opts.psk), olen(opts.psk), optr(opts.pskId), olen(opts.pskId), optr(opts.pkS), olen(opts.pkS), e);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    if (!h) throw new Error('cipherbird: hpke setup_r failed');
+      optr(opts.psk), olen(opts.psk), optr(opts.pskId), olen(opts.pskId), optr(opts.pkS), olen(opts.pkS));
     return new HpkeContext(h);
   },
   /** Single-shot base-mode encryption -> { enc, ct }. */
@@ -972,13 +984,13 @@ const Hpke = {
  * anyone can verify with the public key. verify throws on an invalid proof.
  */
 const Ecvrf = {
-  keygen() { return kp(fn.ecvrfKeygen()); },
-  publicKey(secretKey) { return consume(fn.ecvrfPubkey(u8(secretKey), u8(secretKey).length)); },
-  prove(secretKey, alpha) { return consume(fn.ecvrfProve(u8(secretKey), u8(secretKey).length, u8(alpha), u8(alpha).length)); },
-  proofToHash(proof) { return consume(fn.ecvrfProofToHash(u8(proof), u8(proof).length)); },
+  keygen() { return okp(fn.ecvrfKeygen); },
+  publicKey(secretKey) { return ob(fn.ecvrfPubkey, u8(secretKey), u8(secretKey).length); },
+  prove(secretKey, alpha) { return ob(fn.ecvrfProve, u8(secretKey), u8(secretKey).length, u8(alpha), u8(alpha).length); },
+  proofToHash(proof) { return ob(fn.ecvrfProofToHash, u8(proof), u8(proof).length); },
   /** Returns the 64-byte beta on success; throws if the proof is invalid. */
   verify(publicKey, alpha, proof) {
-    return consume(fn.ecvrfVerify(u8(publicKey), u8(publicKey).length, u8(alpha), u8(alpha).length, u8(proof), u8(proof).length));
+    return ob(fn.ecvrfVerify, u8(publicKey), u8(publicKey).length, u8(alpha), u8(alpha).length, u8(proof), u8(proof).length);
   },
 };
 
@@ -989,32 +1001,32 @@ const Ecvrf = {
  */
 const Bbs = {
   keygen(keyMaterial, keyInfo = null) {
-    const k = kp(fn.bbsKeygen(u8(keyMaterial), u8(keyMaterial).length, keyInfo ? u8(keyInfo) : null, keyInfo ? u8(keyInfo).length : 0));
+    const k = okp(fn.bbsKeygen, u8(keyMaterial), u8(keyMaterial).length, keyInfo ? u8(keyInfo) : null, keyInfo ? u8(keyInfo).length : 0);
     if (k.publicKey.length === 0) throw new Error('cipherbird: bbs keygen failed (key material must be >= 32 bytes)');
     return k;
   },
-  skToPk(secretKey) { return consume(fn.bbsSkToPk(u8(secretKey), u8(secretKey).length)); },
+  skToPk(secretKey) { return ob(fn.bbsSkToPk, u8(secretKey), u8(secretKey).length); },
   sign(secretKey, publicKey, header, messages) {
     const m = messages.map(u8);
-    return consume(fn.bbsSign(u8(secretKey), u8(secretKey).length, u8(publicKey), u8(publicKey).length,
-      u8(header), u8(header).length, m, m.map((x) => x.length), m.length));
+    return ob(fn.bbsSign, u8(secretKey), u8(secretKey).length, u8(publicKey), u8(publicKey).length,
+      u8(header), u8(header).length, m, m.map((x) => x.length), m.length);
   },
   verify(publicKey, signature, header, messages) {
     const m = messages.map(u8);
-    return fn.bbsVerify(u8(publicKey), u8(publicKey).length, u8(signature), u8(signature).length,
-      u8(header), u8(header).length, m, m.map((x) => x.length), m.length) === 1;
+    return verdict(fn.bbsVerify(u8(publicKey), u8(publicKey).length, u8(signature), u8(signature).length,
+      u8(header), u8(header).length, m, m.map((x) => x.length), m.length));
   },
   proofGen(publicKey, signature, header, ph, messages, disclosedIndexes) {
     const m = messages.map(u8);
-    return consume(fn.bbsProofGen(u8(publicKey), u8(publicKey).length, u8(signature), u8(signature).length,
+    return ob(fn.bbsProofGen, u8(publicKey), u8(publicKey).length, u8(signature), u8(signature).length,
       u8(header), u8(header).length, u8(ph), u8(ph).length, m, m.map((x) => x.length), m.length,
-      disclosedIndexes, disclosedIndexes.length));
+      disclosedIndexes, disclosedIndexes.length);
   },
   proofVerify(publicKey, proof, header, ph, disclosedMessages, disclosedIndexes) {
     const m = disclosedMessages.map(u8);
-    return fn.bbsProofVerify(u8(publicKey), u8(publicKey).length, u8(proof), u8(proof).length,
+    return verdict(fn.bbsProofVerify(u8(publicKey), u8(publicKey).length, u8(proof), u8(proof).length,
       u8(header), u8(header).length, u8(ph), u8(ph).length, m, m.map((x) => x.length), m.length,
-      disclosedIndexes, disclosedIndexes.length) === 1;
+      disclosedIndexes, disclosedIndexes.length));
   },
 
   /*
@@ -1027,41 +1039,41 @@ const Bbs = {
   commitWithNym(committedMessages, proverNyms) {
     const cm = committedMessages.map(u8); const pm = proverNyms.map(u8);
     const outBlind = {};
-    const cwp = consume(fn.bbsCommitWithNym(cm, cm.map((x) => x.length), cm.length,
-      pm, pm.map((x) => x.length), pm.length, outBlind));
+    const cwp = ob(fn.bbsCommitWithNym, cm, cm.map((x) => x.length), cm.length,
+      pm, pm.map((x) => x.length), pm.length, outBlind);
     const secretProverBlind = b(outBlind); fn.bufFree(outBlind);
     return { commitmentWithProof: cwp, secretProverBlind };
   },
   /** Blind-sign over the commitment + signer messages -> 80-byte signature. */
   blindSignWithNym(secretKey, publicKey, commitmentWithProof, header, messages, signerNymEntropy, lengthNymVector) {
     const m = messages.map(u8);
-    return consume(fn.bbsBlindSignWithNym(u8(secretKey), u8(secretKey).length, u8(publicKey), u8(publicKey).length,
+    return ob(fn.bbsBlindSignWithNym, u8(secretKey), u8(secretKey).length, u8(publicKey), u8(publicKey).length,
       u8(commitmentWithProof), u8(commitmentWithProof).length, u8(header), u8(header).length,
-      m, m.map((x) => x.length), m.length, u8(signerNymEntropy), u8(signerNymEntropy).length, lengthNymVector));
+      m, m.map((x) => x.length), m.length, u8(signerNymEntropy), u8(signerNymEntropy).length, lengthNymVector);
   },
   /** nym_secrets = proverNyms with the last element += signerNymEntropy (concatenated 32-byte scalars). */
   finalizeNymSecrets(proverNyms, signerNymEntropy) {
     const pm = proverNyms.map(u8);
-    return consume(fn.bbsFinalizeNymSecrets(pm, pm.map((x) => x.length), pm.length,
-      u8(signerNymEntropy), u8(signerNymEntropy).length));
+    return ob(fn.bbsFinalizeNymSecrets, pm, pm.map((x) => x.length), pm.length,
+      u8(signerNymEntropy), u8(signerNymEntropy).length);
   },
   /** Deterministic pseudonym (48-byte compressed G1 point) for a context. */
   calculatePseudonym(contextId, nymSecrets) {
     const nm = nymSecrets.map(u8);
-    return consume(fn.bbsCalculatePseudonym(u8(contextId), u8(contextId).length, nm, nm.map((x) => x.length), nm.length));
+    return ob(fn.bbsCalculatePseudonym, u8(contextId), u8(contextId).length, nm, nm.map((x) => x.length), nm.length);
   },
   /** Pseudonym-bound selective-disclosure proof -> { proof, pseudonym }. */
   proofGenWithPseudonym(publicKey, signature, header, ph, contextId, signerMessages, committedMessages,
     secretProverBlind, nymSecrets, disclosedSignerIndexes, disclosedCommittedIndexes) {
     const sm = signerMessages.map(u8); const cm = committedMessages.map(u8); const nm = nymSecrets.map(u8);
     const outNym = {};
-    const proof = consume(fn.bbsProofGenWithPseudonym(u8(publicKey), u8(publicKey).length,
+    const proof = ob(fn.bbsProofGenWithPseudonym, u8(publicKey), u8(publicKey).length,
       u8(signature), u8(signature).length, u8(header), u8(header).length, u8(ph), u8(ph).length,
       u8(contextId), u8(contextId).length, sm, sm.map((x) => x.length), sm.length,
       cm, cm.map((x) => x.length), cm.length, u8(secretProverBlind), u8(secretProverBlind).length,
       nm, nm.map((x) => x.length), nm.length,
       disclosedSignerIndexes, disclosedSignerIndexes.length,
-      disclosedCommittedIndexes, disclosedCommittedIndexes.length, outNym));
+      disclosedCommittedIndexes, disclosedCommittedIndexes.length, outNym);
     const pseudonym = b(outNym); fn.bufFree(outNym);
     return { proof, pseudonym };
   },
@@ -1070,10 +1082,10 @@ const Bbs = {
   proofVerifyWithPseudonym(publicKey, proof, header, ph, contextId, pseudonym, L, lengthNymVector,
     disclosedMessages, disclosedIndexes) {
     const m = disclosedMessages.map(u8);
-    return fn.bbsProofVerifyWithPseudonym(u8(publicKey), u8(publicKey).length, u8(proof), u8(proof).length,
+    return verdict(fn.bbsProofVerifyWithPseudonym(u8(publicKey), u8(publicKey).length, u8(proof), u8(proof).length,
       u8(header), u8(header).length, u8(ph), u8(ph).length, u8(contextId), u8(contextId).length,
       u8(pseudonym), u8(pseudonym).length, L, lengthNymVector,
-      m, m.map((x) => x.length), m.length, disclosedIndexes, disclosedIndexes.length) === 1;
+      m, m.map((x) => x.length), m.length, disclosedIndexes, disclosedIndexes.length));
   },
 
   /*
@@ -1085,23 +1097,23 @@ const Bbs = {
   blindCommit(committedMessages) {
     const cm = committedMessages.map(u8);
     const outBlind = {};
-    const cwp = consume(fn.bbsBlindCommit(cm, cm.map((x) => x.length), cm.length, outBlind));
+    const cwp = ob(fn.bbsBlindCommit, cm, cm.map((x) => x.length), cm.length, outBlind);
     const secretProverBlind = b(outBlind); fn.bufFree(outBlind);
     return { commitmentWithProof: cwp, secretProverBlind };
   },
   /** Blind-sign over the commitment + signer messages -> 80-byte signature. */
   blindSign(secretKey, publicKey, commitmentWithProof, header, messages) {
     const m = messages.map(u8);
-    return consume(fn.bbsBlindSign(u8(secretKey), u8(secretKey).length, u8(publicKey), u8(publicKey).length,
+    return ob(fn.bbsBlindSign, u8(secretKey), u8(secretKey).length, u8(publicKey), u8(publicKey).length,
       u8(commitmentWithProof), u8(commitmentWithProof).length, u8(header), u8(header).length,
-      m, m.map((x) => x.length), m.length));
+      m, m.map((x) => x.length), m.length);
   },
   /** Verify a blind signature over messages + committedMessages using secretProverBlind. */
   verifyBlindSign(publicKey, signature, header, messages, committedMessages, secretProverBlind) {
     const m = messages.map(u8); const cm = committedMessages.map(u8);
-    return fn.bbsVerifyBlindSign(u8(publicKey), u8(publicKey).length, u8(signature), u8(signature).length,
+    return verdict(fn.bbsVerifyBlindSign(u8(publicKey), u8(publicKey).length, u8(signature), u8(signature).length,
       u8(header), u8(header).length, m, m.map((x) => x.length), m.length,
-      cm, cm.map((x) => x.length), cm.length, u8(secretProverBlind), u8(secretProverBlind).length) === 1;
+      cm, cm.map((x) => x.length), cm.length, u8(secretProverBlind), u8(secretProverBlind).length));
   },
 
   /*
@@ -1112,10 +1124,10 @@ const Bbs = {
   /** Deterministically map (msg, dst) -> canonical scalar in [0, r). Use for a
    *  stable per-holder nym seed: nymSeed = hashToScalar(memberSecret, dst). */
   hashToScalar(msg, dst) {
-    return consume(fn.bbsHashToScalar(u8(msg), u8(msg).length, u8(dst), u8(dst).length));
+    return ob(fn.bbsHashToScalar, u8(msg), u8(msg).length, u8(dst), u8(dst).length);
   },
   /** A fresh cryptographically-random canonical scalar in [0, r) (32 bytes BE). */
-  randomScalar() { return consume(fn.bbsRandomScalar()); },
+  randomScalar() { return ob(fn.bbsRandomScalar); },
 };
 
 /*
@@ -1125,32 +1137,30 @@ const Bbs = {
  */
 const Oprf = {
   deriveKeyPair(seed, info = null) {
-    const k = kp(fn.oprfDerive(u8(seed), u8(seed).length, info ? u8(info) : null, info ? u8(info).length : 0));
+    const k = okp(fn.oprfDerive, u8(seed), u8(seed).length, info ? u8(info) : null, info ? u8(info).length : 0);
     if (k.publicKey.length === 0) throw new Error('cipherbird: oprf derive_keypair failed');
     return k;
   },
   blind(input) {
-    const r = fn.oprfBlind(u8(input), u8(input).length);
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.oprfBlindFree(r); throw new Error(m); }
+    const r = ostruct(fn.oprfBlind, u8(input), u8(input).length);
     const out = { blind: b(r.blind), blindedElement: b(r.blinded_element) };
     fn.oprfBlindFree(r);
     return out;
   },
   blindWithScalar(input, blindScalar) {
-    const r = fn.oprfBlindScalar(u8(input), u8(input).length, u8(blindScalar), u8(blindScalar).length);
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.oprfBlindFree(r); throw new Error(m); }
+    const r = ostruct(fn.oprfBlindScalar, u8(input), u8(input).length, u8(blindScalar), u8(blindScalar).length);
     const out = { blind: b(r.blind), blindedElement: b(r.blinded_element) };
     fn.oprfBlindFree(r);
     return out;
   },
   blindEvaluate(secretKey, blindedElement) {
-    return consume(fn.oprfBlindEval(u8(secretKey), u8(secretKey).length, u8(blindedElement), u8(blindedElement).length));
+    return ob(fn.oprfBlindEval, u8(secretKey), u8(secretKey).length, u8(blindedElement), u8(blindedElement).length);
   },
   finalize(input, blindScalar, evaluatedElement) {
-    return consume(fn.oprfFinalize(u8(input), u8(input).length, u8(blindScalar), u8(blindScalar).length, u8(evaluatedElement), u8(evaluatedElement).length));
+    return ob(fn.oprfFinalize, u8(input), u8(input).length, u8(blindScalar), u8(blindScalar).length, u8(evaluatedElement), u8(evaluatedElement).length);
   },
   evaluate(secretKey, input) {
-    return consume(fn.oprfEvaluate(u8(secretKey), u8(secretKey).length, u8(input), u8(input).length));
+    return ob(fn.oprfEvaluate, u8(secretKey), u8(secretKey).length, u8(input), u8(input).length);
   },
 };
 
@@ -1161,58 +1171,53 @@ const Oprf = {
  */
 const Opaque = {
   registrationRequest(password) {
-    const r = fn.opaqueRegRequest(u8(password), u8(password).length);
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.oprfBlindFree(r); throw new Error(m); }
+    const r = ostruct(fn.opaqueRegRequest, u8(password), u8(password).length);
     const out = { blind: b(r.blind), request: b(r.blinded_element) };
     fn.oprfBlindFree(r);
     return out;
   },
   registrationResponse(request, serverPublicKey, credentialIdentifier, oprfSeed) {
-    return consume(fn.opaqueRegResponse(u8(request), u8(request).length, u8(serverPublicKey), u8(serverPublicKey).length,
-      u8(credentialIdentifier), u8(credentialIdentifier).length, u8(oprfSeed), u8(oprfSeed).length));
+    return ob(fn.opaqueRegResponse, u8(request), u8(request).length, u8(serverPublicKey), u8(serverPublicKey).length,
+      u8(credentialIdentifier), u8(credentialIdentifier).length, u8(oprfSeed), u8(oprfSeed).length);
   },
   finalizeRequest(password, blind, response, serverIdentity = null, clientIdentity = null) {
-    const r = fn.opaqueFinalize(u8(password), u8(password).length, u8(blind), u8(blind).length,
+    const r = ostruct(fn.opaqueFinalize, u8(password), u8(password).length, u8(blind), u8(blind).length,
       u8(response), u8(response).length, optr(serverIdentity), olen(serverIdentity), optr(clientIdentity), olen(clientIdentity));
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.opaqueRecordFree(r); throw new Error(m); }
     const out = { record: b(r.record), exportKey: b(r.export_key) };
     fn.opaqueRecordFree(r);
     return out;
   },
   clientInit(password) {
-    const r = fn.opaqueClientInit(u8(password), u8(password).length);
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.opaqueKe1Free(r); throw new Error(m); }
+    const r = ostruct(fn.opaqueClientInit, u8(password), u8(password).length);
     const out = { ke1: b(r.ke1), clientState: b(r.client_state) };
     fn.opaqueKe1Free(r);
     return out;
   },
   serverRespond(context, serverPrivateKey, serverPublicKey, record, credentialIdentifier, oprfSeed, ke1, serverIdentity = null, clientIdentity = null) {
-    const r = fn.opaqueServerRespond(u8(context), u8(context).length, u8(serverPrivateKey), u8(serverPrivateKey).length,
+    const r = ostruct(fn.opaqueServerRespond, u8(context), u8(context).length, u8(serverPrivateKey), u8(serverPrivateKey).length,
       u8(serverPublicKey), u8(serverPublicKey).length, u8(record), u8(record).length,
       u8(credentialIdentifier), u8(credentialIdentifier).length, u8(oprfSeed), u8(oprfSeed).length, u8(ke1), u8(ke1).length,
       optr(serverIdentity), olen(serverIdentity), optr(clientIdentity), olen(clientIdentity));
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.opaqueKe2Free(r); throw new Error(m); }
     const out = { ke2: b(r.ke2), serverState: b(r.server_state) };
     fn.opaqueKe2Free(r);
     return out;
   },
   /** Authenticates the server; throws on a wrong password / server auth failure. */
   clientFinish(clientState, ke2, context, serverIdentity = null, clientIdentity = null) {
-    const r = fn.opaqueClientFinish(u8(clientState), u8(clientState).length, u8(ke2), u8(ke2).length,
+    const r = ostruct(fn.opaqueClientFinish, u8(clientState), u8(clientState).length, u8(ke2), u8(ke2).length,
       u8(context), u8(context).length, optr(serverIdentity), olen(serverIdentity), optr(clientIdentity), olen(clientIdentity));
-    if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.opaqueKe3Free(r); throw new Error(m); }
     const out = { ke3: b(r.ke3), sessionKey: b(r.session_key), exportKey: b(r.export_key) };
     fn.opaqueKe3Free(r);
     return out;
   },
   serverFinish(serverState, ke3) {
-    return consume(fn.opaqueServerFinish(u8(serverState), u8(serverState).length, u8(ke3), u8(ke3).length));
+    return ob(fn.opaqueServerFinish, u8(serverState), u8(serverState).length, u8(ke3), u8(ke3).length);
   },
 };
 
 /* Public envelope metadata (no secrets). */
 function sealedInspect(envelope) {
-  const i = fn.sealedInspect(u8(envelope), u8(envelope).length);
+  const i = ostruct(fn.sealedInspect, u8(envelope), u8(envelope).length);
   if (!i.ok) throw new Error('cipherbird: unrecognizable sealed envelope');
   return {
     version: i.version, suite: i.suite, streaming: i.streaming === 1,
@@ -1220,7 +1225,7 @@ function sealedInspect(envelope) {
   };
 }
 function sealedAddressedTo(envelope, recipientPublic) {
-  return fn.sealedAddr(u8(envelope), u8(envelope).length, u8(recipientPublic), u8(recipientPublic).length) === 1;
+  return verdict(fn.sealedAddr(u8(envelope), u8(envelope).length, u8(recipientPublic), u8(recipientPublic).length));
 }
 
 
@@ -1230,11 +1235,10 @@ function sealedAddressedTo(envelope, recipientPublic) {
 class Drbg {
   constructor(handle) { this._h = handle; }
   /** Generate `n` (<= 65536) bytes, optionally mixing in `additional` for this call. */
-  generate(n, additional = null) { return consume(fn.drbgGenerate(this._h, n, optr(additional), olen(additional))); }
+  generate(n, additional = null) { return ob(fn.drbgGenerate, this._h, n, optr(additional), olen(additional)); }
   /** Reseed with fresh entropy plus optional additional input. */
   reseed(entropy, additional = null) {
-    const r = fn.drbgReseed(this._h, u8(entropy), u8(entropy).length, optr(additional), olen(additional));
-    if (r.ok !== 1) { const m = r.error ? koffi.decode(r.error, 'char', -1) : 'drbg reseed failed'; if (r.error) fn.strFree(r.error); throw new Error(m); }
+    check(fn.drbgReseed(this._h, u8(entropy), u8(entropy).length, optr(additional), olen(additional)));
   }
   /** Release the native handle. Idempotent. */
   close() { if (this._h) { fn.drbgFree(this._h); this._h = null; } }
@@ -1244,11 +1248,11 @@ class Drbg {
 class Fortuna {
   constructor(handle) { this._h = handle; }
   /** Add an entropy event from logical source `sourceId` (0..255). Distinct sources must use distinct ids. */
-  addEntropy(sourceId, data) { fn.fortunaAdd(this._h, sourceId, u8(data), u8(data).length); }
+  addEntropy(sourceId, data) { check(fn.fortunaAdd(this._h, sourceId, u8(data), u8(data).length)); }
   /** Generate `n` bytes. Throws until the pool has reseeded at least once. */
-  generate(n) { return consume(fn.fortunaGen(this._h, n)); }
+  generate(n) { return ob(fn.fortunaGen, this._h, n); }
   /** Force a reseed now. */
-  reseed() { fn.fortunaReseed(this._h); }
+  reseed() { check(fn.fortunaReseed(this._h)); }
   /** Reseed count; 0 means never seeded. */
   reseedCount() { return Number(fn.fortunaCount(this._h)); }
   /** Release the native handle. Idempotent. */
@@ -1257,21 +1261,15 @@ class Fortuna {
 
 const Rng = {
   /** Cryptographically-secure bytes straight from the OS CSPRNG: the right default. */
-  bytes: (n) => consume(fn.random(n)),
+  bytes: (n) => ob(fn.random, n),
   /** Instantiate an HMAC-DRBG from a caller-supplied seed. */
   drbg(entropy, { nonce = null, personalization = null } = {}) {
-    const e = [null];
-    const h = fn.drbgInstantiate(u8(entropy), u8(entropy).length, optr(nonce), olen(nonce),
-                                 optr(personalization), olen(personalization), e);
-    outErr(e);
-    if (!h) throw new Error('cipherbird: drbg instantiate failed');
-    return new Drbg(h);
+    return new Drbg(oh(fn.drbgInstantiate, u8(entropy), u8(entropy).length, optr(nonce), olen(nonce),
+      optr(personalization), olen(personalization)));
   },
   /** Create a new, unseeded Fortuna pool. */
   fortuna() {
-    const h = fn.fortunaNew();
-    if (!h) throw new Error('cipherbird: fortuna alloc failed');
-    return new Fortuna(h);
+    return new Fortuna(oh(fn.fortunaNew));
   },
 };
 
@@ -1281,43 +1279,38 @@ const MediaFormat = {
   6: 'aviVideo', 7: 'gifImage', 8: 'jpegImage', 9: 'mp3Audio', 10: 'mp4Video', 255: 'unknown',
 };
 
-function checkOk(r, what) {
-  if (r.ok !== 1) { const m = r.error ? koffi.decode(r.error, 'char', -1) : what; if (r.error) fn.strFree(r.error); throw new Error(m); }
-}
-function takeStr(ptr) { if (!ptr) return ''; const v = koffi.decode(ptr, 'char', -1); fn.strFree(ptr); return v; }
-function throwIfErr(r) { if (r.error) { const m = koffi.decode(r.error, 'char', -1); fn.strFree(r.error); throw new Error(m); } }
 
 const StegoAdvanced = {
   /** Embed under a key: placement is permuted, so without the key the bits cannot be located. */
   embedKeyed(coverPath, payload, outputPath, key) {
-    checkOk(fn.stegoEmbedKeyed(coverPath, u8(payload), u8(payload).length, outputPath, u8(key), u8(key).length), 'stego embed_keyed failed');
+    check(fn.stegoEmbedKeyed(coverPath, u8(payload), u8(payload).length, outputPath, u8(key), u8(key).length));
   },
   /** Extract a keyed payload. Throws on the wrong key. */
-  extractKeyed: (stegoPath, key) => consume(fn.stegoExtractKeyed(stegoPath, u8(key), u8(key).length)),
+  extractKeyed: (stegoPath, key) => ob(fn.stegoExtractKeyed, stegoPath, u8(key), u8(key).length),
   /** AEAD-encrypt then hide: the one to reach for by default. */
   embedEncrypted(coverPath, plaintext, outputPath, masterKey) {
-    checkOk(fn.stegoEmbedEncrypted(coverPath, u8(plaintext), u8(plaintext).length, outputPath, u8(masterKey), u8(masterKey).length), 'stego embed_encrypted failed');
+    check(fn.stegoEmbedEncrypted(coverPath, u8(plaintext), u8(plaintext).length, outputPath, u8(masterKey), u8(masterKey).length));
   },
   /** Extract and decrypt. Fails closed on a wrong key or tampered carrier. */
-  extractDecrypt: (stegoPath, masterKey) => consume(fn.stegoExtractDecrypt(stegoPath, u8(masterKey), u8(masterKey).length)),
+  extractDecrypt: (stegoPath, masterKey) => ob(fn.stegoExtractDecrypt, stegoPath, u8(masterKey), u8(masterKey).length),
   /** Structural validity and true format (not the extension). */
-  inspect: (path) => inspectionOf(fn.stegoInspect(path)),
+  inspect: (path) => inspectionOf(ostruct(fn.stegoInspect, path)),
   /** Heuristic hidden-data probe. cipherbirdPayload true is conclusive; the statistics never prove absence. */
-  detectHidden: (path) => hiddenReportOf(fn.stegoDetectHidden(path)),
+  detectHidden: (path) => hiddenReportOf(ostruct(fn.stegoDetectHidden, path)),
   /** Digest of decoded content rather than file bytes: stable across re-encoding. */
-  contentDigest: (path) => consume(fn.stegoContentDigest(path)),
+  contentDigest: (path) => ob(fn.stegoContentDigest, path),
 };
 
 function inspectionOf(r) {
-  const detail = takeStr(r.detail);
-  throwIfErr(r);
+  const detail = strOf(r.detail);
+  fn.fileInspectionFree(r);
   return { parses: r.parses === 1, format: MediaFormat[r.format] ?? 'unknown', extensionMatches: r.ext_matches === 1,
            width: Number(r.width), height: Number(r.height), fileSize: Number(r.file_size), detail };
 }
 
 function hiddenReportOf(r) {
-  const note = takeStr(r.note);
-  throwIfErr(r);
+  const note = strOf(r.note);
+  fn.hiddenDataReportFree(r);
   return { cipherbirdPayload: r.cipherbird_payload === 1, lsbChiSquare: r.lsb_chi_square,
            lsbEmbeddingLikelihood: r.lsb_embedding_likelihood, samplesAnalysed: Number(r.samples_analysed), note };
 }
@@ -1329,20 +1322,20 @@ function hiddenReportOf(r) {
  */
 const StegoBytes = {
   embed: (cover, format, payload) =>
-    consume(fn.stegoEmbedBytes(u8(cover), u8(cover).length, format, u8(payload), u8(payload).length)),
-  extract: (stego, format) => consume(fn.stegoExtractBytes(u8(stego), u8(stego).length, format)),
-  capacity: (cover, format) => Number(fn.stegoCapacityBytes(u8(cover), u8(cover).length, format)),
-  embedKeyed: (cover, format, payload, key) => consume(fn.stegoEmbedKeyedBytes(
-    u8(cover), u8(cover).length, format, u8(payload), u8(payload).length, u8(key), u8(key).length)),
+    ob(fn.stegoEmbedBytes, u8(cover), u8(cover).length, format, u8(payload), u8(payload).length),
+  extract: (stego, format) => ob(fn.stegoExtractBytes, u8(stego), u8(stego).length, format),
+  capacity: (cover, format) => outCount(0, fn.stegoCapacityBytes, u8(cover), u8(cover).length, format),
+  embedKeyed: (cover, format, payload, key) => ob(fn.stegoEmbedKeyedBytes,
+    u8(cover), u8(cover).length, format, u8(payload), u8(payload).length, u8(key), u8(key).length),
   extractKeyed: (stego, format, key) =>
-    consume(fn.stegoExtractKeyedBytes(u8(stego), u8(stego).length, format, u8(key), u8(key).length)),
-  embedEncrypted: (cover, format, plaintext, masterKey) => consume(fn.stegoEmbedEncryptedBytes(
-    u8(cover), u8(cover).length, format, u8(plaintext), u8(plaintext).length, u8(masterKey), u8(masterKey).length)),
-  extractDecrypt: (stego, format, masterKey) => consume(fn.stegoExtractDecryptBytes(
-    u8(stego), u8(stego).length, format, u8(masterKey), u8(masterKey).length)),
-  inspect: (bytes, format) => inspectionOf(fn.stegoInspectBytes(u8(bytes), u8(bytes).length, format)),
-  contentDigest: (bytes) => consume(fn.stegoContentDigestBytes(u8(bytes), u8(bytes).length)),
-  detectHidden: (bytes, format) => hiddenReportOf(fn.stegoDetectHiddenBytes(u8(bytes), u8(bytes).length, format)),
+    ob(fn.stegoExtractKeyedBytes, u8(stego), u8(stego).length, format, u8(key), u8(key).length),
+  embedEncrypted: (cover, format, plaintext, masterKey) => ob(fn.stegoEmbedEncryptedBytes,
+    u8(cover), u8(cover).length, format, u8(plaintext), u8(plaintext).length, u8(masterKey), u8(masterKey).length),
+  extractDecrypt: (stego, format, masterKey) => ob(fn.stegoExtractDecryptBytes,
+    u8(stego), u8(stego).length, format, u8(masterKey), u8(masterKey).length),
+  inspect: (bytes, format) => inspectionOf(ostruct(fn.stegoInspectBytes, u8(bytes), u8(bytes).length, format)),
+  contentDigest: (bytes) => ob(fn.stegoContentDigestBytes, u8(bytes), u8(bytes).length),
+  detectHidden: (bytes, format) => hiddenReportOf(ostruct(fn.stegoDetectHiddenBytes, u8(bytes), u8(bytes).length, format)),
 };
 
 const bytesArg = (b) => (b ? u8(b) : Buffer.alloc(0));
@@ -1356,35 +1349,30 @@ const pairs = (...items) => items.flatMap((b) => { const v = bytesArg(b); return
  */
 const MediaBytes = {
   entropy(bytes, deterministic, minBitsPerByte, requireRct) {
-    const e = [null];
-    const h = fn.entFromBytes(u8(bytes), u8(bytes).length, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0, e);
-    return handleOut(h, e, 'entropy harvest');
+    return oh(fn.entFromBytes, u8(bytes), u8(bytes).length, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0);
   },
-  health: (bytes, maxBytes, floor) => healthReportOf(fn.assessHealthBytes(u8(bytes), u8(bytes).length, maxBytes, floor)),
-  key: (bytes) => consume(fn.keyFromBytes(u8(bytes), u8(bytes).length)),
+  health: (bytes, maxBytes, floor) => healthReportOf(ostruct(fn.assessHealthBytes, u8(bytes), u8(bytes).length, maxBytes, floor)),
+  key: (bytes) => ob(fn.keyFromBytes, u8(bytes), u8(bytes).length),
   seal(bytes, plaintext, aad) {
-    const e = [null];
-    const pkt = fn.sealWithBytes(u8(bytes), u8(bytes).length, plaintext, aad, e);
-    outErr(e);
-    return pktFrom(pkt);
+    return pktFrom(ostruct(fn.sealWithBytes, u8(bytes), u8(bytes).length, plaintext, aad));
   },
-  open: (bytes, packet, aad) => consume(fn.openWithBytes(u8(bytes), u8(bytes).length, pktTo(packet), aad)),
-  suiteSeal: (pt, media, aad) => consume(fn.suiteSealWithMedia(...pairs(pt, media, aad))),
-  suiteOpen: (env, media, aad) => consume(fn.suiteOpenWithMedia(...pairs(env, media, aad))),
+  open: (bytes, packet, aad) => ob(fn.openWithBytes, u8(bytes), u8(bytes).length, pktTo(packet), aad),
+  suiteSeal: (pt, media, aad) => ob(fn.suiteSealWithMedia, ...pairs(pt, media, aad)),
+  suiteOpen: (env, media, aad) => ob(fn.suiteOpenWithMedia, ...pairs(env, media, aad)),
   physicalSeal: (keyMedia, plaintext, aad, cover, format) =>
-    consume(fn.physicalSealBytes(...pairs(keyMedia, plaintext, aad, cover), format)),
-  physicalOpen: (keyMedia, aad, stego, format) => consume(fn.physicalOpenBytes(...pairs(keyMedia, aad, stego), format)),
+    ob(fn.physicalSealBytes, ...pairs(keyMedia, plaintext, aad, cover), format),
+  physicalOpen: (keyMedia, aad, stego, format) => ob(fn.physicalOpenBytes, ...pairs(keyMedia, aad, stego), format),
   imageFactorSeal: (seed, image, plaintext, aad, cover, format) =>
-    consume(fn.imageFactorSealBytes(...pairs(seed, image, plaintext, aad, cover), format)),
+    ob(fn.imageFactorSealBytes, ...pairs(seed, image, plaintext, aad, cover), format),
   imageFactorOpen: (seed, image, aad, stego, format) =>
-    consume(fn.imageFactorOpenBytes(...pairs(seed, image, aad, stego), format)),
+    ob(fn.imageFactorOpenBytes, ...pairs(seed, image, aad, stego), format),
   hpkeStegoSeal(recipientPublic, plaintext, aad, info, cover, format) {
     const outEnc = {};
-    const carrier = consume(fn.hpkeStegoSealBytes(...pairs(recipientPublic, plaintext, aad, info, cover), format, outEnc));
-    return { enc: takeOutBuf(outEnc), carrier };
+    const carrier = ob(fn.hpkeStegoSealBytes, ...pairs(recipientPublic, plaintext, aad, info, cover), format, outEnc);
+    return { enc: takeBuf(outEnc), carrier };
   },
   hpkeStegoOpen: (recipientSecret, enc, aad, info, stego, format) =>
-    consume(fn.hpkeStegoOpenBytes(...pairs(recipientSecret, enc, aad, info, stego), format)),
+    ob(fn.hpkeStegoOpenBytes, ...pairs(recipientSecret, enc, aad, info, stego), format),
 };
 
 /** SP 800-90B health assessment of a file's entropy: the calibrated report with every number behind the verdict and a summary. */
@@ -1397,31 +1385,31 @@ const FecScheme = { none: 0, repetition3: 1, repetition5: 2, hamming74: 3 };
 
 const Composed = {
   /** FEC-encode before embedding when the carrier may be degraded in transit. */
-  fecEncode: (data, scheme) => consume(fn.fecEncode(u8(data), u8(data).length, scheme)),
+  fecEncode: (data, scheme) => ob(fn.fecEncode, u8(data), u8(data).length, scheme),
   /** FEC-decode, recovering `originalLength` bytes. */
-  fecDecode: (data, scheme, originalLength) => consume(fn.fecDecode(u8(data), u8(data).length, scheme, originalLength)),
+  fecDecode: (data, scheme, originalLength) => ob(fn.fecDecode, u8(data), u8(data).length, scheme, originalLength),
   /** Seal under a key derived from a key-media file, hidden in a separate cover. Both files are needed to open. */
   physicalSeal({ keyMediaPath, plaintext, coverPath, outputPath, aad = null }) {
-    checkOk(fn.physicalSeal(keyMediaPath, u8(plaintext), u8(plaintext).length, optr(aad), olen(aad), coverPath, outputPath), 'physical seal failed');
+    check(fn.physicalSeal(keyMediaPath, u8(plaintext), u8(plaintext).length, optr(aad), olen(aad), coverPath, outputPath));
   },
   /** Recover a physicalSeal message. */
-  physicalOpen: ({ keyMediaPath, stegoPath, aad = null }) => consume(fn.physicalOpen(keyMediaPath, optr(aad), olen(aad), stegoPath)),
+  physicalOpen: ({ keyMediaPath, stegoPath, aad = null }) => ob(fn.physicalOpen, keyMediaPath, optr(aad), olen(aad), stegoPath),
   /** Two factors: the OPRF secret (know) AND the exact reference image (have). */
   imageFactorSeal({ oprfSecretSeed, referenceImagePath, plaintext, coverPath, outputPath, aad = null }) {
-    checkOk(fn.imageFactorSeal(u8(oprfSecretSeed), u8(oprfSecretSeed).length, referenceImagePath,
-            u8(plaintext), u8(plaintext).length, optr(aad), olen(aad), coverPath, outputPath), 'image factor seal failed');
+    check(fn.imageFactorSeal(u8(oprfSecretSeed), u8(oprfSecretSeed).length, referenceImagePath,
+            u8(plaintext), u8(plaintext).length, optr(aad), olen(aad), coverPath, outputPath));
   },
   /** Recover an imageFactorSeal message. */
   imageFactorOpen: ({ oprfSecretSeed, referenceImagePath, stegoPath, aad = null }) =>
-    consume(fn.imageFactorOpen(u8(oprfSecretSeed), u8(oprfSecretSeed).length, referenceImagePath, optr(aad), olen(aad), stegoPath)),
+    ob(fn.imageFactorOpen, u8(oprfSecretSeed), u8(oprfSecretSeed).length, referenceImagePath, optr(aad), olen(aad), stegoPath),
   /** Seal to an HPKE public key and hide it. Returns `enc`: transmit it alongside the carrier. */
   hpkeStegoSeal: ({ recipientPublic, plaintext, coverPath, outputPath, aad = null, info = null }) =>
-    consume(fn.hpkeStegoSeal(u8(recipientPublic), u8(recipientPublic).length, u8(plaintext), u8(plaintext).length,
-            optr(aad), olen(aad), optr(info), olen(info), coverPath, outputPath)),
+    ob(fn.hpkeStegoSeal, u8(recipientPublic), u8(recipientPublic).length, u8(plaintext), u8(plaintext).length,
+            optr(aad), olen(aad), optr(info), olen(info), coverPath, outputPath),
   /** Open an hpkeStegoSeal carrier with the recipient secret and the `enc` value. */
   hpkeStegoOpen: ({ recipientSecret, enc, stegoPath, aad = null, info = null }) =>
-    consume(fn.hpkeStegoOpen(u8(recipientSecret), u8(recipientSecret).length, u8(enc), u8(enc).length,
-            optr(aad), olen(aad), optr(info), olen(info), stegoPath)),
+    ob(fn.hpkeStegoOpen, u8(recipientSecret), u8(recipientSecret).length, u8(enc), u8(enc).length,
+            optr(aad), olen(aad), optr(info), olen(info), stegoPath),
 };
 
 
@@ -1976,10 +1964,10 @@ class Blake3Hasher {
   constructor(handle) { this._h = handle; }
   /** Feed bytes. Throws after finalize(). */
   update(data) {
-    if (fn.b3Update(this._h, u8(data), u8(data).length) !== 1) throw new Error('cipherbird: blake3 update failed (closed or finalized?)');
+    check(fn.b3Update(this._h, u8(data), u8(data).length));
   }
   /** Produce the digest; outLen 0 = 32 bytes, larger uses extendable output. No further updates afterwards. */
-  finalize(outLen = 0) { return consume(fn.b3Finalize(this._h, outLen)); }
+  finalize(outLen = 0) { return ob(fn.b3Finalize, this._h, outLen); }
   /** Release the native handle. Idempotent. */
   close() { if (this._h) { fn.b3Free(this._h); this._h = null; } }
 }
@@ -1994,21 +1982,21 @@ class Blake3Hasher {
 class Noise {
   constructor(handle) { this._h = handle; }
   /** Next handshake message on this side's turn, embedding an optional payload. */
-  writeMessage(payload = null) { return consume(fn.noiseWrite(this._h, optr(payload), olen(payload))); }
+  writeMessage(payload = null) { return ob(fn.noiseWrite, this._h, optr(payload), olen(payload)); }
   /** Consume the peer's handshake message; returns its embedded payload. */
-  readMessage(message) { return consume(fn.noiseRead(this._h, u8(message), u8(message).length)); }
+  readMessage(message) { return ob(fn.noiseRead, this._h, u8(message), u8(message).length); }
   /** True once all three handshake messages are processed. */
   handshakeFinished() { return fn.noiseFinished(this._h) === 1; }
   /** 32-byte channel-binding value both sides agree on after the handshake. */
-  handshakeHash() { return consume(fn.noiseHash(this._h)); }
+  handshakeHash() { return ob(fn.noiseHash, this._h); }
   /** The peer's static X25519 public key learned in the handshake: pin it to stop MITM. */
-  remoteStatic() { return consume(fn.noiseRemote(this._h)); }
+  remoteStatic() { return ob(fn.noiseRemote, this._h); }
   /** Derive the transport states (Noise Split). Throws if unfinished or already split. */
-  split() { if (fn.noiseSplit(this._h) !== 1) throw new Error('cipherbird: noise split failed (handshake unfinished or already split)'); }
+  split() { check(fn.noiseSplit(this._h)); }
   /** Seal one transport record (after split). */
-  encrypt(plaintext, ad = null) { return consume(fn.noiseEnc(this._h, u8(plaintext), u8(plaintext).length, optr(ad), olen(ad))); }
+  encrypt(plaintext, ad = null) { return ob(fn.noiseEnc, this._h, u8(plaintext), u8(plaintext).length, optr(ad), olen(ad)); }
   /** Open the next record in sequence (after split). */
-  decrypt(ciphertext, ad = null) { return consume(fn.noiseDec(this._h, u8(ciphertext), u8(ciphertext).length, optr(ad), olen(ad))); }
+  decrypt(ciphertext, ad = null) { return ob(fn.noiseDec, this._h, u8(ciphertext), u8(ciphertext).length, optr(ad), olen(ad)); }
   /**
    * Open the record sent at `nonceCounter` WITHOUT advancing the session counter, so
    * several records can be opened at once. Caller's duty: use each sender counter
@@ -2017,7 +2005,7 @@ class Noise {
    * There is deliberately no explicit-nonce encrypt (nonce reuse leaks the key).
    */
   decryptAt(nonceCounter, ciphertext, ad = null) {
-    return consume(fn.noiseDecAt(this._h, BigInt(nonceCounter), u8(ciphertext), u8(ciphertext).length, optr(ad), olen(ad)));
+    return ob(fn.noiseDecAt, this._h, BigInt(nonceCounter), u8(ciphertext), u8(ciphertext).length, optr(ad), olen(ad));
   }
   /** Release the native handle. Idempotent. */
   close() { if (this._h) { fn.noiseFree(this._h); this._h = null; } }
@@ -2026,16 +2014,14 @@ class Noise {
 /** Incremental BLAKE3; pass a 32-byte key for keyed (MAC) mode. */
 function blake3Hasher(key = null) {
   if (key !== null && u8(key).length !== 32) throw new Error('cipherbird: BLAKE3 key must be exactly 32 bytes');
-  const h = fn.b3Create(optr(key), olen(key));
-  if (!h) throw new Error('cipherbird: blake3 hasher create failed (BLAKE3 not enabled?)');
+  const h = oh(fn.b3Create, optr(key), olen(key));
   return new Blake3Hasher(h);
 }
 
 /** Create a Noise XX state from this side's X25519 keypair (see x25519Keygen). Both sides must use the same prologue. */
 function noise(initiator, staticPublic, staticSecret, prologue = null) {
   if (u8(staticPublic).length !== 32 || u8(staticSecret).length !== 32) throw new Error('cipherbird: Noise static keys must be 32 bytes each');
-  const h = fn.noiseCreate(initiator ? 1 : 0, u8(staticPublic), 32, u8(staticSecret), 32, optr(prologue), olen(prologue));
-  if (!h) throw new Error('cipherbird: noise create failed');
+  const h = oh(fn.noiseCreate, initiator ? 1 : 0, u8(staticPublic), 32, u8(staticSecret), 32, optr(prologue), olen(prologue));
   return new Noise(h);
 }
 
@@ -2046,39 +2032,27 @@ function noise(initiator, staticPublic, staticSecret, prologue = null) {
  * report, keyring hardware slots and the FIPS profile.
  */
 
-/* A handle-returning call with an _Out_ void** error slot. */
-function handleOut(h, e, what) {
-  outErr(e);
-  if (!h) throw new Error(`cipherbird: ${what} failed`);
-  return h;
-}
-function kemOut(r, e) {
+/* Call f(...args, &CryptoKemEncapsResult) and return { ciphertext, sharedSecret }. */
+function kemOut(f, ...args) {
+  const r = ostruct(f, ...args);
   const ss = b(r.shared_secret), ct = b(r.ciphertext); fn.kemFree(r);
-  outErr(e);
   return { ciphertext: ct, sharedSecret: ss };
-}
-function takeOutBuf(box) {
-  const out = (box.data && Number(box.len) > 0)
-    ? decodeBytes(box.data, Number(box.len)) : Buffer.alloc(0);
-  fn.bufFree(box);
-  return out;
 }
 
 /* X-Wing (ML-KEM-768 + X25519, draft-connolly-cfrg-xwing-kem): public key 1216 bytes, secret key the 32-byte seed. */
 const XWing = {
-  keygen() { return kp(fn.xwKeygen()); },
+  keygen() { return okp(fn.xwKeygen); },
   /** The key pair a 32-byte seed expands to. */
   keypairFromSeed(seed) {
     const s = seedOfLength(seed, (n) => n === 32, 'X-Wing seed must be 32 bytes');
-    return requiredKp(fn.xwFromSeed(s, s.length), 'X-Wing');
+    return requiredKp(okp(fn.xwFromSeed, s, s.length), 'X-Wing');
   },
   /** Returns { ciphertext (1120 bytes), sharedSecret (32 bytes) }. */
   encapsulate(publicKey) {
-    const e = [null];
-    return kemOut(fn.xwEncaps(u8(publicKey), u8(publicKey).length, e), e);
+    return kemOut(fn.xwEncaps, u8(publicKey), u8(publicKey).length);
   },
   decapsulate(ciphertext, secretKey) {
-    return consume(fn.xwDecaps(u8(ciphertext), u8(ciphertext).length, u8(secretKey), u8(secretKey).length));
+    return ob(fn.xwDecaps, u8(ciphertext), u8(ciphertext).length, u8(secretKey), u8(secretKey).length);
   },
 };
 
@@ -2087,24 +2061,22 @@ const HpkeKem = { DhkemX25519: 0x0020, MlKem768: 0x0041, XWing: 0x647A };
 Hpke.Kem = HpkeKem;
 /** Whether this build offers `kem`. */
 Hpke.kemAvailable = (kem) => fn.hpkeKemAvail(kem) === 1;
-Hpke.keygenKem = (kem) => kp(fn.hpkeKeygenKem(kem));
-Hpke.deriveKeyPairKem = (kem, ikm) => kp(fn.hpkeDeriveKem(kem, u8(ikm), u8(ikm).length));
+Hpke.keygenKem = (kem) => okp(fn.hpkeKeygenKem, kem);
+Hpke.deriveKeyPairKem = (kem, ikm) => okp(fn.hpkeDeriveKem, kem, u8(ikm), u8(ikm).length);
 /** Sender key schedule with a chosen KEM. PQ KEMs support base and psk modes. opts: { psk, pskId, skS }. */
 Hpke.setupSKem = (kem, kdf, aead, mode, recipientPublic, info, opts = {}) => {
-  const encBox = {}; const e = [null];
-  const h = fn.hpkeSetupSKem(kem, kdf, aead, mode, u8(recipientPublic), u8(recipientPublic).length,
+  const encBox = {};
+  const h = oh(fn.hpkeSetupSKem, kem, kdf, aead, mode, u8(recipientPublic), u8(recipientPublic).length,
     u8(info), u8(info).length, optr(opts.psk), olen(opts.psk), optr(opts.pskId), olen(opts.pskId),
-    optr(opts.skS), olen(opts.skS), encBox, e);
-  handleOut(h, e, 'hpke setup_s');
-  return { enc: takeOutBuf(encBox), context: new HpkeContext(h) };
+    optr(opts.skS), olen(opts.skS), encBox);
+  return { enc: takeBuf(encBox), context: new HpkeContext(h) };
 };
 /** Receiver key schedule with a chosen KEM. opts: { psk, pskId, pkS }. */
 Hpke.setupRKem = (kem, kdf, aead, mode, enc, recipientSecret, info, opts = {}) => {
-  const e = [null];
-  const h = fn.hpkeSetupRKem(kem, kdf, aead, mode, u8(enc), u8(enc).length,
+  const h = oh(fn.hpkeSetupRKem, kem, kdf, aead, mode, u8(enc), u8(enc).length,
     u8(recipientSecret), u8(recipientSecret).length, u8(info), u8(info).length,
-    optr(opts.psk), olen(opts.psk), optr(opts.pskId), olen(opts.pskId), optr(opts.pkS), olen(opts.pkS), e);
-  return new HpkeContext(handleOut(h, e, 'hpke setup_r'));
+    optr(opts.psk), olen(opts.psk), optr(opts.pskId), olen(opts.pskId), optr(opts.pkS), olen(opts.pkS));
+  return new HpkeContext(h);
 };
 
 /* Suite v2: the signature binds recipient, KEM ciphertext and AAD. */
@@ -2118,16 +2090,16 @@ const EngineFeature = Object.freeze({
 });
 /** Seal to an X-Wing (or hybrid) KEM public key, signed by a hybridSigKeygen secret. */
 function suite2Seal(plaintext, recipientKemPublic, signerSigSecret, aad = null, suite = Suite2Id.xWingSig) {
-  return consume(fn.suite2Seal(u8(plaintext), u8(plaintext).length, u8(recipientKemPublic), u8(recipientKemPublic).length,
-    u8(signerSigSecret), u8(signerSigSecret).length, optr(aad), olen(aad), suite));
+  return ob(fn.suite2Seal, u8(plaintext), u8(plaintext).length, u8(recipientKemPublic), u8(recipientKemPublic).length,
+    u8(signerSigSecret), u8(signerSigSecret).length, optr(aad), olen(aad), suite);
 }
 /** Open an envelope; fails unless the signature over this recipient, ciphertext and aad verifies. */
 function suite2Open(envelope, recipientKemSecret, recipientKemPublic, signerSigPublic, aad = null) {
-  return consume(fn.suite2Open(u8(envelope), u8(envelope).length, u8(recipientKemSecret), u8(recipientKemSecret).length,
-    u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigPublic), u8(signerSigPublic).length, optr(aad), olen(aad)));
+  return ob(fn.suite2Open, u8(envelope), u8(envelope).length, u8(recipientKemSecret), u8(recipientKemSecret).length,
+    u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigPublic), u8(signerSigPublic).length, optr(aad), olen(aad));
 }
 /** The suite id of a v2 envelope, or 0 when it is not one. */
-function suite2SuiteOf(envelope) { return fn.suite2SuiteOf(u8(envelope), u8(envelope).length); }
+function suite2SuiteOf(envelope) { return outCount(0, fn.suite2SuiteOf, u8(envelope), u8(envelope).length); }
 
 /*
  * Session v2: the X-Wing forward-secret ratchet behind an authenticated
@@ -2137,39 +2109,37 @@ class Session2 {
   constructor(handle) { this._h = handle; }
   /** Responder: publicKey is the signed prekey bundle to publish, secretKey the 32-byte X-Wing seed to keep. */
   static generatePrekey(responderSigSecret) {
-    return kp(fn.sess2GenPrekey(u8(responderSigSecret), u8(responderSigSecret).length));
+    return okp(fn.sess2GenPrekey, u8(responderSigSecret), u8(responderSigSecret).length);
   }
   /** The X-Wing public key inside a bundle, after its signature verified against the responder identity. */
   static verifyPrekey(bundle, responderSigPublic) {
-    return consume(fn.sess2VerifyPrekey(u8(bundle), u8(bundle).length, u8(responderSigPublic), u8(responderSigPublic).length));
+    return ob(fn.sess2VerifyPrekey, u8(bundle), u8(bundle).length, u8(responderSigPublic), u8(responderSigPublic).length);
   }
   /** The initiator identity a handshake claims, before verification. Look the expected identity up with it; never trust it. */
   static claimedInitiator(handshake) {
-    return consume(fn.sess2Claimed(u8(handshake), u8(handshake).length));
+    return ob(fn.sess2Claimed, u8(handshake), u8(handshake).length);
   }
   /** Initiator: verify the bundle, key to it and sign the handshake with the initiator identity. */
   static initiate(bundle, responderSigPublic, initiatorSigPublic, initiatorSigSecret) {
-    const e = [null];
-    const h = fn.sess2Initiate(u8(bundle), u8(bundle).length, u8(responderSigPublic), u8(responderSigPublic).length,
-      u8(initiatorSigPublic), u8(initiatorSigPublic).length, u8(initiatorSigSecret), u8(initiatorSigSecret).length, e);
-    return new Session2(handleOut(h, e, 'session2 initiate'));
+    const h = oh(fn.sess2Initiate, u8(bundle), u8(bundle).length, u8(responderSigPublic), u8(responderSigPublic).length,
+      u8(initiatorSigPublic), u8(initiatorSigPublic).length, u8(initiatorSigSecret), u8(initiatorSigSecret).length);
+    return new Session2(h);
   }
   /** Responder: accept a handshake only from expectedInitiatorSigPublic. */
   static accept(handshake, bundle, prekeySecret, responderSigPublic, responderSigSecret, expectedInitiatorSigPublic) {
-    const e = [null];
-    const h = fn.sess2Accept(u8(handshake), u8(handshake).length, u8(bundle), u8(bundle).length,
+    const h = oh(fn.sess2Accept, u8(handshake), u8(handshake).length, u8(bundle), u8(bundle).length,
       u8(prekeySecret), u8(prekeySecret).length, u8(responderSigPublic), u8(responderSigPublic).length,
       u8(responderSigSecret), u8(responderSigSecret).length,
-      u8(expectedInitiatorSigPublic), u8(expectedInitiatorSigPublic).length, e);
-    return new Session2(handleOut(h, e, 'session2 accept'));
+      u8(expectedInitiatorSigPublic), u8(expectedInitiatorSigPublic).length);
+    return new Session2(h);
   }
   /** The handshake message to send to the responder (Session2.accept). Empty on a responder. */
-  handshake() { return consume(fn.sess2Handshake(this._h)); }
+  handshake() { return ob(fn.sess2Handshake, this._h); }
   encrypt(plaintext, aad = null) {
-    return consume(fn.sess2Encrypt(this._h, u8(plaintext), u8(plaintext).length, optr(aad), olen(aad)));
+    return ob(fn.sess2Encrypt, this._h, u8(plaintext), u8(plaintext).length, optr(aad), olen(aad));
   }
   decrypt(message, aad = null) {
-    return consume(fn.sess2Decrypt(this._h, u8(message), u8(message).length, optr(aad), olen(aad)));
+    return ob(fn.sess2Decrypt, this._h, u8(message), u8(message).length, optr(aad), olen(aad));
   }
   close() { if (this._h) { fn.sess2Free(this._h); this._h = null; } }
 }
@@ -2186,27 +2156,29 @@ class LiveEntropy {
   constructor(handle) { this._h = handle; }
   /** Assess, mix and (when the policy allows) credit one chunk from logical source `sourceId`; chunks under 1024 bytes are mixed but never credited. */
   feed(chunk, sourceId = 0) {
-    const r = fn.liveFeed(this._h, u8(chunk), u8(chunk).length, sourceId);
-    throwIfErr(r);
+    const r = ostruct(fn.liveFeed, this._h, u8(chunk), u8(chunk).length, sourceId);
+    const reason = strOf(r.reason);
+    fn.liveFeedReportFree(r);
     return {
       accepted: r.accepted === 1, creditedBits: r.credited_bits, creditedBitsTotal: r.credited_bits_total,
       ready: r.ready === 1, minEntropyPerByte: r.min_entropy_per_byte, longestRun: Number(r.longest_run),
       rctCutoff: Number(r.rct_cutoff), rctPassed: r.rct_passed === 1, aptPassed: r.apt_passed === 1,
-      reason: takeStr(r.reason),
+      reason,
     };
   }
   /** Draw `n` bytes (at most 65536). Throws until the first seed is earned. */
-  generate(n) { return consume(fn.liveGenerate(this._h, n)); }
+  generate(n) { return ob(fn.liveGenerate, this._h, n); }
   /** Counters, credit and the last verdict. */
   status() {
-    const s = fn.liveStatus(this._h);
-    throwIfErr(s);
+    const s = ostruct(fn.liveStatus, this._h);
+    const lastReason = strOf(s.last_reason);
+    fn.liveStatusFree(s);
     return {
       chunksFed: Number(s.chunks_fed), chunksAccepted: Number(s.chunks_accepted), chunksRejected: Number(s.chunks_rejected),
       bytesFed: Number(s.bytes_fed), reseeds: Number(s.reseeds), creditedBitsTotal: s.credited_bits_total,
       creditedBitsSinceReseed: s.credited_bits_since_reseed, minCreditedBits: s.min_credited_bits, ready: s.ready === 1,
       lastMinEntropyPerByte: s.last_min_entropy_per_byte, lastLongestRun: Number(s.last_longest_run),
-      lastRctCutoff: Number(s.last_rct_cutoff), lastReason: takeStr(s.last_reason),
+      lastRctCutoff: Number(s.last_rct_cutoff), lastReason,
     };
   }
   /** Release the native handle. Idempotent. */
@@ -2214,32 +2186,29 @@ class LiveEntropy {
 }
 /** A LiveEntropy source under a policy: chunks below minBitsPerByte of min-entropy are not credited, nor, with requireRct, chunks that fail the repetition-count test; the generator seeds after minCreditedBits. */
 function liveEntropy({ minBitsPerByte = 1.0, requireRct = true, minCreditedBits = 256 } = {}) {
-  const e = [null];
-  const h = fn.liveNew(minBitsPerByte, requireRct ? 1 : 0, minCreditedBits, e);
-  return new LiveEntropy(handleOut(h, e, 'live entropy'));
+  return new LiveEntropy(oh(fn.liveNew, minBitsPerByte, requireRct ? 1 : 0, minCreditedBits));
 }
 Rng.live = liveEntropy;
 
 /** The full SP 800-90B verdict for a file with every number behind it and a one-line-per-signal summary. */
 function assessFileHealthV2(path, maxBytes = 1 << 20, floorBitsPerByte = 1.0) {
-  return healthReportOf(fn.assessFileHealth2(path, maxBytes, floorBitsPerByte));
+  return healthReportOf(ostruct(fn.assessFileHealth2, path, maxBytes, floorBitsPerByte));
 }
-/** The calibrated health report as a plain object; throws when it carries an error. */
+/** The calibrated health report as a plain object; frees the native report. */
 function healthReportOf(r) {
-  throwIfErr(r);
+  const summary = strOf(r.summary);
+  fn.healthReport2Free(r);
   return {
     minEntropyPerByte: r.min_entropy_per_byte, mcvBitsPerByte: r.mcv_bits_per_byte, markovBitsPerByte: r.markov_bits_per_byte,
     floorBitsPerByte: r.floor_bits_per_byte, sampleBytes: Number(r.sample_bytes), longestRun: Number(r.longest_run),
     rctCutoff: Number(r.rct_cutoff), maxWindowCount: Number(r.max_window_count), aptCutoff: Number(r.apt_cutoff),
-    aptWindow: Number(r.apt_window), rctPassed: r.rct_passed === 1, aptPassed: r.apt_passed === 1, summary: takeStr(r.summary),
+    aptWindow: Number(r.apt_window), rctPassed: r.rct_passed === 1, aptPassed: r.apt_passed === 1, summary,
     get healthy() { return this.rctPassed && this.aptPassed; },
   };
 }
 /** Harvest like entropyFromFile (or the deterministic variant) under a policy: the file is refused below minBitsPerByte of min-entropy (0 accepts any file) and, with requireRct, when it fails the repetition-count test. */
 function entropyFromFileWithPolicy(path, { deterministic = false, minBitsPerByte = 1.0, requireRct = true } = {}) {
-  const e = [null];
-  const h = fn.entFromFilePolicy(path, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0, e);
-  return handleOut(h, e, 'entropy harvest');
+  return oh(fn.entFromFilePolicy, path, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0);
 }
 
 /*
@@ -2252,17 +2221,17 @@ function entropyFromFileWithPolicy(path, { deterministic = false, minBitsPerByte
  * carry version 2.
  */
 const KeyringSlotType = Object.freeze({ passphrase: 0, device: 1, hardware: 2 });
-function keyringAddHardwareSlot(kr, keyId) { return consume(fn.krAddHw(kr, u8(keyId), u8(keyId).length)); }
-function keyringSetHardwareBlob(kr, index, blob) { return fn.krSetHwBlob(kr, index, u8(blob), u8(blob).length) === 1; }
+function keyringAddHardwareSlot(kr, keyId) { return ob(fn.krAddHw, kr, u8(keyId), u8(keyId).length); }
+function keyringSetHardwareBlob(kr, index, blob) { return verdict(fn.krSetHwBlob(kr, index, u8(blob), u8(blob).length)); }
 /** Slot type at `index`: 0 passphrase, 1 device, 2 hardware; -1 for a bad index. */
-function keyringSlotType(kr, index) { return fn.krSlotType(kr, index); }
+function keyringSlotType(kr, index) { return outCount(-1, fn.krSlotType, kr, index); }
 /** Key id and module-wrapped factor of the hardware slot at `index`. */
 function keyringHardwareSlot(kr, index) {
   const outId = {}; const outBlob = {};
-  if (fn.krHwSlot(kr, index, outId, outBlob) !== 1) throw new Error(`cipherbird: slot ${index} is not a hardware slot`);
-  return { keyId: takeOutBuf(outId), blob: takeOutBuf(outBlob) };
+  check(fn.krHwSlot(kr, index, outId, outBlob));
+  return { keyId: takeBuf(outId), blob: takeBuf(outBlob) };
 }
-function keyringUnlockWithHardware(kr, index, factor) { return consume(fn.krUnlockHw(kr, index, u8(factor), u8(factor).length)); }
+function keyringUnlockWithHardware(kr, index, factor) { return ob(fn.krUnlockHw, kr, index, u8(factor), u8(factor).length); }
 
 /*
  * FIPS profile: everything here runs inside the OpenSSL FIPS Provider when the
@@ -2270,23 +2239,22 @@ function keyringUnlockWithHardware(kr, index, factor) { return consume(fn.krUnlo
  * false and every call throws.
  */
 const FipsHash = Object.freeze({ Sha256: 0, Sha384: 1, Sha512: 2, Sha3_256: 3 });
-const strOf = (p) => (p ? koffi.decode(p, 'char', -1) : '');
 
 /** A key envelope ("FKR1"): a 32-byte master secret wrapped by up to 16 passphrase (PBKDF2-SHA256) or key-factor (HKDF-SHA256) slots under AES-256-GCM. Adding a slot needs an unlocked envelope. close() when done. */
 class FipsEnvelope {
   constructor(handle) { this._h = handle; }
   /** Add a passphrase slot; iterations at least 1000. */
   addPassphraseSlot(passphrase, iterations = 600000) {
-    checkOk(fn.fipsEnvAddPw(this._h, u8(passphrase), u8(passphrase).length, iterations), 'fips envelope add passphrase slot failed');
+    check(fn.fipsEnvAddPw(this._h, u8(passphrase), u8(passphrase).length, iterations));
   }
   /** Add a key-factor slot; factor at least 32 bytes. */
-  addKeySlot(factor) { checkOk(fn.fipsEnvAddKey(this._h, u8(factor), u8(factor).length), 'fips envelope add key slot failed'); }
-  unlockWithPassphrase(passphrase) { return consume(fn.fipsEnvUnlockPw(this._h, u8(passphrase), u8(passphrase).length)); }
-  unlockWithKey(factor) { return consume(fn.fipsEnvUnlockKey(this._h, u8(factor), u8(factor).length)); }
-  removeSlot(index) { checkOk(fn.fipsEnvRemove(this._h, index), 'fips envelope remove slot failed'); }
+  addKeySlot(factor) { check(fn.fipsEnvAddKey(this._h, u8(factor), u8(factor).length)); }
+  unlockWithPassphrase(passphrase) { return ob(fn.fipsEnvUnlockPw, this._h, u8(passphrase), u8(passphrase).length); }
+  unlockWithKey(factor) { return ob(fn.fipsEnvUnlockKey, this._h, u8(factor), u8(factor).length); }
+  removeSlot(index) { check(fn.fipsEnvRemove(this._h, index)); }
   get slotCount() { return Number(fn.fipsEnvCount(this._h)); }
   /** The "FKR1" blob to store. */
-  serialise() { return consume(fn.fipsEnvSer(this._h)); }
+  serialise() { return ob(fn.fipsEnvSer, this._h); }
   close() { if (this._h) { fn.fipsEnvFree(this._h); this._h = null; } }
 }
 
@@ -2295,10 +2263,15 @@ const Fips = {
   /** Whether the loaded engine is the fips profile. */
   available: () => fn.fipsAvailable() === 1,
   /** Load the validated module from moduleDir with the OpenSSL config at configFile, run its self tests and enter approved mode. Null falls back to CIPHERBIRD_FIPS_MODULE_DIR and CIPHERBIRD_FIPS_CONFIG. */
-  init({ moduleDir = null, configFile = null } = {}) { checkOk(fn.fipsInit(moduleDir, configFile), 'fips init failed'); },
-  /** The provider state in this process. */
+  init({ moduleDir = null, configFile = null } = {}) { check(fn.fipsInit(moduleDir, configFile)); },
+  /** The provider state in this process; nothing loaded outside the fips profile. */
   status() {
-    const s = fn.fipsStatus();
+    const s = {};
+    const rc = fn.fipsStatus(s);
+    if (rc === Status.unavailable) {
+      return { loaded: false, selfTestsPassed: false, approvedMode: false, providerName: '', providerVersion: '', moduleDirectory: '', configFile: '' };
+    }
+    check(rc);
     const out = {
       loaded: s.loaded === 1, selfTestsPassed: s.self_tests_passed === 1, approvedMode: s.approved_mode === 1,
       providerName: strOf(s.provider_name), providerVersion: strOf(s.provider_version),
@@ -2307,51 +2280,50 @@ const Fips = {
     fn.fipsStatusFree(s);
     return out;
   },
-  digest: (hash, data) => consume(fn.fipsDigest(hash, u8(data), u8(data).length)),
+  digest: (hash, data) => ob(fn.fipsDigest, hash, u8(data), u8(data).length),
   /** HMAC of data under key (at least 14 bytes). */
-  hmac: (hash, key, data) => consume(fn.fipsHmac(hash, u8(key), u8(key).length, u8(data), u8(data).length)),
+  hmac: (hash, key, data) => ob(fn.fipsHmac, hash, u8(key), u8(key).length, u8(data), u8(data).length),
   /** Constant-time HMAC check. */
-  hmacVerify: (hash, key, data, tag) => fn.fipsHmacVerify(hash, u8(key), u8(key).length, u8(data), u8(data).length, u8(tag), u8(tag).length) === 1,
+  hmacVerify: (hash, key, data, tag) => verdict(fn.fipsHmacVerify(hash, u8(key), u8(key).length, u8(data), u8(data).length, u8(tag), u8(tag).length)),
   /** HKDF extract-and-expand (SP 800-56C r2). */
   hkdf: (hash, ikm, outLen = 32, { salt = null, info = null } = {}) =>
-    consume(fn.fipsHkdf(hash, u8(ikm), u8(ikm).length, optr(salt), olen(salt), optr(info), olen(info), outLen)),
+    ob(fn.fipsHkdf, hash, u8(ikm), u8(ikm).length, optr(salt), olen(salt), optr(info), olen(info), outLen),
   /** PBKDF2 (SP 800-132): salt at least 16 bytes, iterations at least 1000, output at least 14 bytes. */
   pbkdf2: (hash, password, salt, { iterations = 600000, outLen = 32 } = {}) =>
-    consume(fn.fipsPbkdf2(hash, u8(password), u8(password).length, u8(salt), u8(salt).length, iterations, outLen)),
+    ob(fn.fipsPbkdf2, hash, u8(password), u8(password).length, u8(salt), u8(salt).length, iterations, outLen),
   /** Bytes from the module's CTR_DRBG. */
-  random: (n) => consume(fn.fipsRandom(n)),
+  random: (n) => ob(fn.fipsRandom, n),
   /** AES-256-GCM with the IV built inside the module: wire = iv(12) | ciphertext | tag(16). */
   aesGcmEncrypt: (key, plaintext, aad = null) =>
-    consume(fn.fipsAesGcmEnc(u8(key), u8(key).length, u8(plaintext), u8(plaintext).length, optr(aad), olen(aad))),
+    ob(fn.fipsAesGcmEnc, u8(key), u8(key).length, u8(plaintext), u8(plaintext).length, optr(aad), olen(aad)),
   /** Decrypt a wire blob; any failure is "authentication failed". */
   aesGcmDecrypt: (key, wire, aad = null) =>
-    consume(fn.fipsAesGcmDec(u8(key), u8(key).length, u8(wire), u8(wire).length, optr(aad), olen(aad))),
+    ob(fn.fipsAesGcmDec, u8(key), u8(key).length, u8(wire), u8(wire).length, optr(aad), olen(aad)),
   /** P-256: public key 65 bytes uncompressed, private key 32 bytes. */
-  p256Keygen: () => kp(fn.fipsP256Keygen()),
+  p256Keygen: () => okp(fn.fipsP256Keygen),
   /** ECDH shared secret (32 bytes). */
-  p256Ecdh: (privateKey, peerPublic) => consume(fn.fipsP256Ecdh(u8(privateKey), u8(privateKey).length, u8(peerPublic), u8(peerPublic).length)),
+  p256Ecdh: (privateKey, peerPublic) => ob(fn.fipsP256Ecdh, u8(privateKey), u8(privateKey).length, u8(peerPublic), u8(peerPublic).length),
   /** ECDSA with SHA-256, DER signature. */
-  p256Sign: (privateKey, message) => consume(fn.fipsP256Sign(u8(privateKey), u8(privateKey).length, u8(message), u8(message).length)),
+  p256Sign: (privateKey, message) => ob(fn.fipsP256Sign, u8(privateKey), u8(privateKey).length, u8(message), u8(message).length),
   p256Verify: (publicKey, message, signature) =>
-    fn.fipsP256Verify(u8(publicKey), u8(publicKey).length, u8(message), u8(message).length, u8(signature), u8(signature).length) === 1,
+    verdict(fn.fipsP256Verify(u8(publicKey), u8(publicKey).length, u8(message), u8(message).length, u8(signature), u8(signature).length)),
   /** The public point of a private scalar, computed by libcrypto outside the module boundary. */
-  p256PublicKey: (privateKey) => consume(fn.fipsP256Pub(u8(privateKey), u8(privateKey).length)),
+  p256PublicKey: (privateKey) => ob(fn.fipsP256Pub, u8(privateKey), u8(privateKey).length),
   /** One-shot HPKE base mode, DHKEM(P-256) + HKDF-SHA256 + AES-256-GCM. Returns { enc, ciphertext }. */
   hpkeP256Seal(recipientPublic, plaintext, { info = null, aad = null } = {}) {
     const encBox = {};
-    const ciphertext = consume(fn.fipsHpkeSeal(u8(recipientPublic), u8(recipientPublic).length, optr(info), olen(info),
-      optr(aad), olen(aad), u8(plaintext), u8(plaintext).length, encBox));
-    return { enc: takeOutBuf(encBox), ciphertext };
+    const ciphertext = ob(fn.fipsHpkeSeal, u8(recipientPublic), u8(recipientPublic).length, optr(info), olen(info),
+      optr(aad), olen(aad), u8(plaintext), u8(plaintext).length, encBox);
+    return { enc: takeBuf(encBox), ciphertext };
   },
   hpkeP256Open: (enc, recipientSecret, recipientPublic, ciphertext, { info = null, aad = null } = {}) =>
-    consume(fn.fipsHpkeOpen(u8(enc), u8(enc).length, u8(recipientSecret), u8(recipientSecret).length,
-      u8(recipientPublic), u8(recipientPublic).length, optr(info), olen(info), optr(aad), olen(aad), u8(ciphertext), u8(ciphertext).length)),
+    ob(fn.fipsHpkeOpen, u8(enc), u8(enc).length, u8(recipientSecret), u8(recipientSecret).length,
+      u8(recipientPublic), u8(recipientPublic).length, optr(info), olen(info), optr(aad), olen(aad), u8(ciphertext), u8(ciphertext).length),
   /** A fresh envelope with a module-generated master secret and no slots. */
-  envelopeCreate() { const e = [null]; return new FipsEnvelope(handleOut(fn.fipsEnvCreate(e), e, 'fips envelope create')); },
+  envelopeCreate() { return new FipsEnvelope(oh(fn.fipsEnvCreate)); },
   /** A stored envelope; unlock it before adding slots. */
   envelopeDeserialise(blob) {
-    const e = [null];
-    return new FipsEnvelope(handleOut(fn.fipsEnvDeser(u8(blob), u8(blob).length, e), e, 'fips envelope deserialise'));
+    return new FipsEnvelope(oh(fn.fipsEnvDeser, u8(blob), u8(blob).length));
   },
 };
 
@@ -2365,12 +2337,39 @@ const Fips = {
  * one "invalid token" error, so a caller cannot be used as an oracle.
  */
 const TokenStatus = Object.freeze({ ok: 0, invalid: -1, argument: -2, internal: -3, unavailable: -4, format: -5 });
-function tokenError(rc, what) {
-  if (rc === TokenStatus.invalid) return new Error(`cipherbird: invalid ${what} token`);
-  if (rc === TokenStatus.argument) return new RangeError(`cipherbird: ${what} argument out of range`);
-  if (rc === TokenStatus.unavailable) return new Error(`cipherbird: ${what} is not available in this build profile`);
-  if (rc === TokenStatus.format) return new Error(`cipherbird: unknown token format ${what}`);
-  return new Error(`cipherbird: ${what} backend failure`);
+const TOKEN_ENGINE_STATUS = Object.freeze({
+  [TokenStatus.invalid]: Status.verify, [TokenStatus.argument]: Status.argument, [TokenStatus.internal]: Status.internal,
+  [TokenStatus.unavailable]: Status.unavailable, [TokenStatus.format]: Status.argument,
+});
+/* The token error of a TokenStatus, with the engine status that stands behind it. */
+function tokenError(rc, what, status = TOKEN_ENGINE_STATUS[rc]) {
+  if (rc === TokenStatus.invalid) return decorate(new Error(`cipherbird: invalid ${what} token`), status);
+  if (rc === TokenStatus.argument) return decorate(new RangeError(`cipherbird: ${what} argument out of range`), status);
+  if (rc === TokenStatus.unavailable) return decorate(new Error(`cipherbird: ${what} is not available in this build profile`), status);
+  if (rc === TokenStatus.format) return decorate(new Error(`cipherbird: unknown token format ${what}`), status);
+  return decorate(new Error(`cipherbird: ${what} backend failure`), status);
+}
+/*
+ * The token error of a failed engine status, read right after the call. The
+ * token messages stay fixed so a caller cannot be used as an oracle; the
+ * engine's own text only tells an unknown format from a bad argument, both
+ * CIPHERBIRD_E_ARGUMENT.
+ */
+function tokenFailure(status, what) {
+  const message = fn.lastError();
+  let rc = TokenStatus.internal;
+  if (status === Status.verify || status === Status.format) rc = TokenStatus.invalid;
+  if (status === Status.argument || status === Status.limit) rc = /unknown format/.test(message) ? TokenStatus.format : TokenStatus.argument;
+  if (status === Status.unavailable) rc = TokenStatus.unavailable;
+  return tokenError(rc, what, status);
+}
+/* A token size query: 0 for an unknown or unavailable format or a length out of range, as before ABI v4. */
+function tokenSize(f, ...args) {
+  const o = [0];
+  const rc = f(...args, o);
+  if (rc === Status.ok) return Number(o[0]);
+  if (rc === Status.argument || rc === Status.unavailable || rc === Status.limit) return 0;
+  throw tokenFailure(rc, String(args[0]));
 }
 function sealToken(lenFn, encFn, what, key, msg, footer, implicit) {
   const n = Number(lenFn(olen(msg), olen(footer)));
@@ -2378,7 +2377,7 @@ function sealToken(lenFn, encFn, what, key, msg, footer, implicit) {
   const out = Buffer.alloc(n);
   const outLen = [0];
   const rc = encFn(out, n, outLen, u8(key), u8(key).length, optr(msg), olen(msg), optr(footer), olen(footer), optr(implicit), olen(implicit));
-  if (rc !== TokenStatus.ok) throw tokenError(rc, what);
+  if (rc !== Status.ok) throw tokenFailure(rc, what);
   return out.subarray(0, Number(outLen[0])).toString('latin1');
 }
 function openToken(capFn, decFn, what, token, key, footer, implicit) {
@@ -2388,7 +2387,7 @@ function openToken(capFn, decFn, what, token, key, footer, implicit) {
   const out = Buffer.alloc(cap);
   const outLen = [0];
   const rc = decFn(out, cap, outLen, t, t.length, u8(key), u8(key).length, optr(footer), olen(footer), optr(implicit), olen(implicit));
-  if (rc !== TokenStatus.ok) { out.fill(0); throw tokenError(rc, what); }
+  if (rc !== Status.ok) { const err = tokenFailure(rc, what); out.fill(0); throw err; }
   return Buffer.from(out.subarray(0, Number(outLen[0])));
 }
 
@@ -2431,21 +2430,25 @@ const tokenText = (token) => Buffer.from(String(token), 'latin1');
 const Tokens = {
   /** Every format the engine knows, available or not: {format, purpose, standard, key_bytes, public_key_bytes, secret_key_bytes, signature_bytes, max_input_bytes, available}. */
   formats() {
-    const n = Number(fn.tokenFormats(null, 0));
-    const out = Buffer.alloc(n);
-    if (Number(fn.tokenFormats(out, n)) !== n) throw tokenError(TokenStatus.internal, 'token table');
-    return JSON.parse(out.toString('utf8'));
+    const need = [0];
+    const rc = fn.tokenFormats(null, 0, need);
+    if (rc !== Status.buffer) throw tokenFailure(rc === Status.ok ? Status.internal : rc, 'token table');
+    const out = Buffer.alloc(Number(need[0]));
+    const len = [0];
+    const got = fn.tokenFormats(out, out.length, len);
+    if (got !== Status.ok) throw tokenFailure(got, 'token table');
+    return JSON.parse(out.subarray(0, Number(len[0])).toString('utf8'));
   },
   /** Exact token length for a payload and footer; 0 for an unknown or unavailable format or a length out of range. */
-  issueLen: (format, payloadLen, footerLen = 0) => Number(fn.tokenIssueLen(String(format), payloadLen, footerLen)),
+  issueLen: (format, payloadLen, footerLen = 0) => tokenSize(fn.tokenIssueLen, String(format), payloadLen, footerLen),
   /** Output capacity accept needs for a token of tokenLen bytes; 0 for an unknown or unavailable format or a length no valid token has. */
-  acceptCap: (format, tokenLen) => Number(fn.tokenAcceptCap(String(format), tokenLen)),
+  acceptCap: (format, tokenLen) => tokenSize(fn.tokenAcceptCap, String(format), tokenLen),
   /** A fresh key: {secretKey, publicKey} with publicKey null for a local format. */
   keygen(format) {
     const secret = Buffer.alloc(4096), pub = Buffer.alloc(1984);
     const a = [0], b = [0];
     const rc = fn.tokenKeygen(String(format), secret, secret.length, a, pub, pub.length, b);
-    if (rc !== TokenStatus.ok) { secret.fill(0); throw tokenError(rc, String(format)); }
+    if (rc !== Status.ok) { const err = tokenFailure(rc, String(format)); secret.fill(0); throw err; }
     const secretKey = Buffer.from(secret.subarray(0, Number(a[0])));
     secret.fill(0);
     const publicKey = Number(b[0]) ? Buffer.from(pub.subarray(0, Number(b[0]))) : null;
@@ -2458,7 +2461,7 @@ const Tokens = {
     const out = Buffer.alloc(n === 0 ? 1 : n);
     const outLen = [0];
     const rc = fn.tokenIssue(what, out, n, outLen, u8(key), u8(key).length, optr(payload), olen(payload), optr(footer), olen(footer), optr(implicit), olen(implicit));
-    if (rc !== TokenStatus.ok) throw tokenError(rc, what);
+    if (rc !== Status.ok) throw tokenFailure(rc, what);
     if (n === 0) throw tokenError(TokenStatus.internal, what);
     return out.subarray(0, Number(outLen[0])).toString('latin1');
   },
@@ -2470,7 +2473,7 @@ const Tokens = {
     const out = Buffer.alloc(cap);
     const outLen = [0];
     const rc = fn.tokenAccept(what, cap ? out : null, cap, outLen, t, t.length, u8(key), u8(key).length, optr(expectedFooter), olen(expectedFooter), optr(implicit), olen(implicit));
-    if (rc !== TokenStatus.ok) { out.fill(0); throw tokenError(rc, what); }
+    if (rc !== Status.ok) { const err = tokenFailure(rc, what); out.fill(0); throw err; }
     if (cap === 0) throw tokenError(TokenStatus.invalid, what);
     return Buffer.from(out.subarray(0, Number(outLen[0])));
   },
@@ -2478,11 +2481,15 @@ const Tokens = {
   peekFormat(token) {
     const t = tokenText(token);
     if (t.length === 0) return '';
-    const n = Number(fn.tokenPeekFormat(t, t.length, null, 0));
-    if (n === 0) return '';
-    const out = Buffer.alloc(n);
-    fn.tokenPeekFormat(t, t.length, out, n);
-    return out.toString('latin1');
+    const need = [0];
+    const rc = fn.tokenPeekFormat(t, t.length, null, 0, need);
+    if (rc === Status.format) return '';
+    if (rc !== Status.buffer) throw tokenFailure(rc === Status.ok ? Status.internal : rc, 'token');
+    const out = Buffer.alloc(Number(need[0]));
+    const len = [0];
+    const got = fn.tokenPeekFormat(t, t.length, out, out.length, len);
+    if (got !== Status.ok) throw tokenFailure(got, 'token');
+    return out.subarray(0, Number(len[0])).toString('latin1');
   },
   /** The decoded footer of a token, UNVERIFIED, for choosing a key by its id; null when the token has no footer. The footer accept compares is the caller's expectedFooter, never this one. */
   peekFooter(token) {
@@ -2490,7 +2497,7 @@ const Tokens = {
     const out = Buffer.alloc(t.length);
     const outLen = [0];
     const rc = fn.tokenPeekFooter(t, t.length, t.length ? out : null, t.length, outLen);
-    if (rc !== TokenStatus.ok) throw tokenError(rc, 'token');
+    if (rc !== Status.ok) throw tokenFailure(rc, 'token');
     return Number(outLen[0]) ? Buffer.from(out.subarray(0, Number(outLen[0]))) : null;
   },
 };
@@ -2508,37 +2515,46 @@ function p256Split(both) {
 
 /** BLAKE2b computed natively at outLen bytes (1 to 64), unkeyed or with a 16 to 64 byte key. */
 function blake2bKeyed(msg, key = null, outLen = 32) {
-  return consume(fn.blake2bKeyed(optr(msg), olen(msg), optr(key), olen(key), outLen));
+  return ob(fn.blake2bKeyed, optr(msg), olen(msg), optr(key), olen(key), outLen);
 }
 /** blake2bKeyed written into `out`, whose length selects the digest length; returns `out`. */
 function blake2bKeyedInto(out, msg, key = null) {
   const rc = fn.blake2bKeyedInto(out, out.length, optr(msg), olen(msg), optr(key), olen(key));
-  if (rc !== TokenStatus.ok) throw tokenError(rc, 'BLAKE2b');
+  if (rc !== Status.ok) throw tokenFailure(rc, 'BLAKE2b');
   return out;
 }
 
-/*
- * zstd decompression. Resolved on first use rather than with the table above,
- * so an engine built before cipherbird_zstd_decompress existed still loads.
- */
+/* zstd decompression: bounded output, one frame or several, and the refusals of ZstdRefusal. */
 const ZstdRefusal = Object.freeze({
   malformed: -2, tooLarge: -3, noContentSize: -4, trailingData: -5, frameCount: -6, dictionary: -7,
 });
 const ZstdFlags = Object.freeze({ oneFrame: 1, requireContentSize: 2 });
-let _zstd = null;
-function zstdNative() {
-  ensureLoaded();
-  if (!_zstd) _zstd = _lib.func('int cipherbird_zstd_decompress(uint8_t*, size_t, size_t, uint32_t, _Out_ CryptoBuffer*)');
-  return _zstd;
+/*
+ * The ZstdRefusal of a failed status. ABI v4 folds the four malformed-input
+ * refusals into CIPHERBIRD_E_FORMAT; the engine's message names which one.
+ */
+function zstdRefusalOf(status, message) {
+  if (status === Status.limit) return 'tooLarge';
+  if (status === Status.unavailable) return 'dictionary';
+  if (status !== Status.format) return null;
+  if (/data follows the last frame/.test(message)) return 'trailingData';
+  if (/not exactly one zstd frame/.test(message)) return 'frameCount';
+  if (/declares no content size/.test(message)) return 'noContentSize';
+  return 'malformed';
 }
-/** A zstd input the engine refused; `refusal` is a key of ZstdRefusal and `code` its engine return code. */
-class ZstdError extends Error {
-  constructor(code) {
-    const refusal = Object.keys(ZstdRefusal).find((k) => ZstdRefusal[k] === code);
-    super(refusal ? `cipherbird: zstd input refused: ${refusal}` : `cipherbird: zstd decompression failed with code ${code}`);
+/**
+ * A zstd input the engine refused or could not decompress: `status` and
+ * `statusName` as on every CipherBirdError, `refusal` a key of ZstdRefusal
+ * (null for an argument or memory failure) and `code` the 1.x return code
+ * (-1 for a bad argument, -8 for an internal failure).
+ */
+class ZstdError extends CipherBirdError {
+  constructor(status, message, name) {
+    const refusal = zstdRefusalOf(status, message);
+    super(status, refusal ? `cipherbird: zstd input refused: ${refusal} (${message})` : message, name);
     this.name = 'ZstdError';
-    this.code = code;
-    this.refusal = refusal || null;
+    this.code = refusal ? ZstdRefusal[refusal] : (status === Status.argument ? -1 : -8);
+    this.refusal = refusal;
   }
 }
 /**
@@ -2549,9 +2565,9 @@ function zstdDecompress(src, maxOutput, { oneFrame = false, requireContentSize =
   if (!Number.isSafeInteger(maxOutput) || maxOutput < 0) throw new RangeError('cipherbird: zstd maxOutput must be a non-negative integer');
   const flags = (oneFrame ? ZstdFlags.oneFrame : 0) | (requireContentSize ? ZstdFlags.requireContentSize : 0);
   const box = {};
-  const rc = zstdNative()(optr(src), olen(src), maxOutput, flags, box);
-  if (rc !== 0) throw new ZstdError(rc);
-  return takeOutBuf(box);
+  const rc = fn.zstd(optr(src), olen(src), maxOutput, flags, box);
+  if (rc !== Status.ok) throw new ZstdError(rc, fn.lastError(), fn.statusName(rc));
+  return takeBuf(box);
 }
 
 module.exports = {
@@ -2569,12 +2585,18 @@ module.exports = {
   maximumSecurity() { return new Recipe(module.exports, SecurityProfile.maximum); },
   preload,
   _warm,
-  init() { if (fn.init() !== 0) throw new Error('cipherbird: init failed'); },
+  init() { check(fn.init()); },
+  /** The CIPHERBIRD_* status codes; a failed call throws a CipherBirdError whose `status` is one of them. */
+  Status, CipherBirdError,
+  /** The CIPHERBIRD_* name of a status, such as 'CIPHERBIRD_E_VERIFY'. */
+  statusName,
   version: () => fn.version(),
   /** The path of the engine this package loads: CIPHERBIRD_LIBRARY, else the bundled one. */
   libraryPath: resolveLibPath,
   /** The engine's C ABI version: major in the high 16 bits, minor in the low 16. */
   abiVersion: () => fn.abiVersion(),
+  /** The C ABI major version this package requires; the engine refuses to load under any other. */
+  ABI_MAJOR,
   /** The raw CIPHERBIRD_FEATURE_* bits of the engine. */
   featureBits: () => fn.features() >>> 0,
   /** The names of the EngineFeature families the engine was built with. */
@@ -2582,251 +2604,238 @@ module.exports = {
     const bits = fn.features() >>> 0;
     return Object.keys(EngineFeature).filter((k) => ((bits & EngineFeature[k]) >>> 0) !== 0);
   },
-  randomBytes: (n) => consume(fn.random(n)),
+  randomBytes: (n) => ob(fn.random, n),
 
-  sha256: (m) => consume(fn.sha256(u8(m), u8(m).length)),
-  sha512: (m) => consume(fn.sha512(u8(m), u8(m).length)),
-  blake2b: (m, key = null) => consume(fn.blake2b(u8(m), u8(m).length, key ? u8(key) : null, key ? u8(key).length : 0)),
-  blake3: (m, len = 32) => consume(fn.blake3(u8(m), u8(m).length, len)),
-  hmacSha256: (m, key) => consume(fn.hmac256(u8(m), u8(m).length, u8(key), u8(key).length)),
-  hmacSha256Verify: (m, mac, key) => fn.hmac256v(u8(m), u8(m).length, u8(mac), u8(mac).length, u8(key), u8(key).length) === 1,
-  argon2idHashStr: (pw, ops = 2, mem = 67108864) => withPassword(pw, (z) => consume(fn.argonHashZ(z, ops, mem)).toString('latin1').replace(/\0+$/, '')),
-  argon2idVerifyStr: (pw, phc) => withPassword(pw, (z) => fn.argonVerifyZ(z, phc) === 1),
+  sha256: (m) => ob(fn.sha256, u8(m), u8(m).length),
+  sha512: (m) => ob(fn.sha512, u8(m), u8(m).length),
+  blake2b: (m, key = null) => ob(fn.blake2b, u8(m), u8(m).length, key ? u8(key) : null, key ? u8(key).length : 0),
+  blake3: (m, len = 32) => ob(fn.blake3, u8(m), u8(m).length, len),
+  hmacSha256: (m, key) => ob(fn.hmac256, u8(m), u8(m).length, u8(key), u8(key).length),
+  hmacSha256Verify: (m, mac, key) => verdict(fn.hmac256v(u8(m), u8(m).length, u8(mac), u8(mac).length, u8(key), u8(key).length)),
+  argon2idHashStr: (pw, ops = 2, mem = 67108864) => withPassword(pw, (z) => ob(fn.argonHashZ, z, ops, mem).toString('latin1').replace(/\0+$/, '')),
+  argon2idVerifyStr: (pw, phc) => withPassword(pw, (z) => verdict(fn.argonVerifyZ(z, phc))),
 
-  symKeygen: () => consume(fn.symKeygen()),
-  xchacha20Encrypt: (pt, key, aad = null) => consume(fn.xEnc(u8(pt), u8(pt).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  xchacha20Decrypt: (ct, key, aad = null) => consume(fn.xDec(u8(ct), u8(ct).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  symKeygen: () => ob(fn.symKeygen),
+  xchacha20Encrypt: (pt, key, aad = null) => ob(fn.xEnc, u8(pt), u8(pt).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  xchacha20Decrypt: (ct, key, aad = null) => ob(fn.xDec, u8(ct), u8(ct).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
   aes256gcmAvailable: () => fn.aesAvail() === 1,
-  aes256gcmEncrypt: (pt, key, aad = null) => consume(fn.aesEnc(u8(pt), u8(pt).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  aes256gcmDecrypt: (ct, key, aad = null) => consume(fn.aesDec(u8(ct), u8(ct).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  aes256gcmEncrypt: (pt, key, aad = null) => ob(fn.aesEnc, u8(pt), u8(pt).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  aes256gcmDecrypt: (ct, key, aad = null) => ob(fn.aesDec, u8(ct), u8(ct).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
 
-  ed25519Keygen: () => kp(fn.edKeygen()),
-  ed25519Sign: (m, sk) => consume(fn.edSign(u8(m), u8(m).length, u8(sk), u8(sk).length)),
-  ed25519Verify: (m, sig, pk) => fn.edVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length) === 1,
-  x25519Keygen: () => kp(fn.xKeygen()),
-  x25519SharedSecret: (sk, pk) => consume(fn.xShared(u8(sk), u8(sk).length, u8(pk), u8(pk).length)),
+  ed25519Keygen: () => okp(fn.edKeygen),
+  ed25519Sign: (m, sk) => ob(fn.edSign, u8(m), u8(m).length, u8(sk), u8(sk).length),
+  ed25519Verify: (m, sig, pk) => verdict(fn.edVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length)),
+  x25519Keygen: () => okp(fn.xKeygen),
+  x25519SharedSecret: (sk, pk) => ob(fn.xShared, u8(sk), u8(sk).length, u8(pk), u8(pk).length),
 
   /* Post-quantum */
-  mlKemKeygen: (level = 1) => kp(fn.kemKeygen(level)),
+  mlKemKeygen: (level = 1) => okp(fn.kemKeygen, level),
   mlKemEncapsulate(pk, level = 1) {
-    const e = [null]; const r = fn.kemEncaps(u8(pk), u8(pk).length, level, e);
-    const ss = b(r.shared_secret), ct = b(r.ciphertext); fn.kemFree(r);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    return { ciphertext: ct, sharedSecret: ss };
+    return kemOut(fn.kemEncaps, u8(pk), u8(pk).length, level);
   },
-  mlKemDecapsulate: (ct, sk, level = 1) => consume(fn.kemDecaps(u8(ct), u8(ct).length, u8(sk), u8(sk).length, level)),
+  mlKemDecapsulate: (ct, sk, level = 1) => ob(fn.kemDecaps, u8(ct), u8(ct).length, u8(sk), u8(sk).length, level),
 
   /* Hybrid X25519 + ML-KEM-768 */
-  hybridKemKeygen: () => kp(fn.hyKeygen()),
+  hybridKemKeygen: () => okp(fn.hyKeygen),
   hybridKemEncapsulate(pk) {
-    const e = [null]; const r = fn.hyEncaps(u8(pk), u8(pk).length, e);
-    const ss = b(r.shared_secret), ct = b(r.ciphertext); fn.kemFree(r);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    return { ciphertext: ct, sharedSecret: ss };
+    return kemOut(fn.hyEncaps, u8(pk), u8(pk).length);
   },
-  hybridKemDecapsulate: (ct, sk) => consume(fn.hyDecaps(u8(ct), u8(ct).length, u8(sk), u8(sk).length)),
+  hybridKemDecapsulate: (ct, sk) => ob(fn.hyDecaps, u8(ct), u8(ct).length, u8(sk), u8(sk).length),
 
   /* X25519 + sntrup761 hybrid KEM (defense-in-diversity; NTRU Prime family). */
-  sntrupX25519Keygen: () => kp(fn.snKeygen()),
+  sntrupX25519Keygen: () => okp(fn.snKeygen),
   sntrupX25519Encapsulate(pk) {
-    const e = [null]; const r = fn.snEncaps(u8(pk), u8(pk).length, e);
-    const ss = b(r.shared_secret), ct = b(r.ciphertext); fn.kemFree(r);
-    if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); }
-    return { ciphertext: ct, sharedSecret: ss };
+    return kemOut(fn.snEncaps, u8(pk), u8(pk).length);
   },
-  sntrupX25519Decapsulate: (ct, sk) => consume(fn.snDecaps(u8(ct), u8(ct).length, u8(sk), u8(sk).length)),
+  sntrupX25519Decapsulate: (ct, sk) => ob(fn.snDecaps, u8(ct), u8(ct).length, u8(sk), u8(sk).length),
 
-  blsKeygen: () => kp(fn.blsKeygen()),
-  blsSign: (m, sk) => consume(fn.blsSign(u8(m), u8(m).length, u8(sk), u8(sk).length)),
-  blsVerify: (m, sig, pk) => fn.blsVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length) === 1,
+  blsKeygen: () => okp(fn.blsKeygen),
+  blsSign: (m, sk) => ob(fn.blsSign, u8(m), u8(m).length, u8(sk), u8(sk).length),
+  blsVerify: (m, sig, pk) => verdict(fn.blsVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length)),
 
   /* Keyring */
-  keyringCreate: () => fn.krCreate(),
-  keyringAddDeviceSlot: (kr, factor) => fn.krAddDev(kr, u8(factor), u8(factor).length) === 1,
-  keyringAddPassphraseSlot: (kr, pw, kdf = 0) => withPassword(pw, (z) => fn.krAddPwZ(kr, z, kdf) === 1),
+  keyringCreate: () => oh(fn.krCreate),
+  keyringAddDeviceSlot: (kr, factor) => verdict(fn.krAddDev(kr, u8(factor), u8(factor).length)),
+  keyringAddPassphraseSlot: (kr, pw, kdf = 0) => withPassword(pw, (z) => verdict(fn.krAddPwZ(kr, z, kdf))),
   keyringSlotCount: (kr) => Number(fn.krCount(kr)),
-  keyringSerialise: (kr) => consume(fn.krSer(kr)),
-  keyringDeserialise(blob) { const e = [null]; const kr = fn.krDeser(u8(blob), u8(blob).length, e); if (e[0]) { const m = koffi.decode(e[0], 'char', -1); fn.strFree(e[0]); throw new Error(m); } return kr; },
-  keyringUnlockWithDevice: (kr, factor) => consume(fn.krUnlockDev(kr, u8(factor), u8(factor).length)),
-  keyringUnlockWithPassphrase: (kr, pw) => withPassword(pw, (z) => consume(fn.krUnlockPwZ(kr, z))),
-  keyringRemoveSlot: (kr, index) => fn.krRemove(kr, index) === 1,
+  keyringSerialise: (kr) => ob(fn.krSer, kr),
+  keyringDeserialise: (blob) => oh(fn.krDeser, u8(blob), u8(blob).length),
+  keyringUnlockWithDevice: (kr, factor) => ob(fn.krUnlockDev, kr, u8(factor), u8(factor).length),
+  keyringUnlockWithPassphrase: (kr, pw) => withPassword(pw, (z) => ob(fn.krUnlockPwZ, kr, z)),
+  keyringRemoveSlot: (kr, index) => verdict(fn.krRemove(kr, index)),
   keyringFree: (kr) => fn.krFree(kr),
 
   /* Hash / KDF extras */
-  blake3Keyed: (m, key, len = 32) => consume(fn.blake3Keyed(u8(m), u8(m).length, u8(key), u8(key).length, len)),
-  blake3DeriveKey: (ctx, ikm, len = 32) => consume(fn.blake3Derive(ctx, u8(ikm), u8(ikm).length, len)),
-  hmacSha512: (m, key) => consume(fn.hmac512(u8(m), u8(m).length, u8(key), u8(key).length)),
-  hmacSha512Verify: (m, mac, key) => fn.hmac512v(u8(m), u8(m).length, u8(mac), u8(mac).length, u8(key), u8(key).length) === 1,
+  blake3Keyed: (m, key, len = 32) => ob(fn.blake3Keyed, u8(m), u8(m).length, u8(key), u8(key).length, len),
+  blake3DeriveKey: (ctx, ikm, len = 32) => ob(fn.blake3Derive, ctx, u8(ikm), u8(ikm).length, len),
+  hmacSha512: (m, key) => ob(fn.hmac512, u8(m), u8(m).length, u8(key), u8(key).length),
+  hmacSha512Verify: (m, mac, key) => verdict(fn.hmac512v(u8(m), u8(m).length, u8(mac), u8(mac).length, u8(key), u8(key).length)),
   /** One-shot HKDF: extract + expand to `outLen` bytes. */
   hkdfDerive: (ikm, { salt = null, info = null, outLen = 32 } = {}) =>
-    consume(fn.hkdf(u8(ikm), u8(ikm).length, salt ? u8(salt) : null, salt ? u8(salt).length : 0,
-                    info ? u8(info) : null, info ? u8(info).length : 0, outLen)),
-  hkdfExtract: (ikm, salt = null) => consume(fn.hkdfExtract(salt ? u8(salt) : null, salt ? u8(salt).length : 0, u8(ikm), u8(ikm).length)),
-  hkdfExpand: (prk, info = null, len = 32) => consume(fn.hkdfExpand(u8(prk), u8(prk).length, info ? u8(info) : null, info ? u8(info).length : 0, len)),
-  argon2idDerive: (pw, salt, keyLen = 32, ops = 2, mem = 67108864) => withPassword(pw, (z) => consume(fn.argonDeriveZ(z, u8(salt), u8(salt).length, keyLen, ops, mem))),
+    ob(fn.hkdf, u8(ikm), u8(ikm).length, salt ? u8(salt) : null, salt ? u8(salt).length : 0,
+                    info ? u8(info) : null, info ? u8(info).length : 0, outLen),
+  hkdfExtract: (ikm, salt = null) => ob(fn.hkdfExtract, salt ? u8(salt) : null, salt ? u8(salt).length : 0, u8(ikm), u8(ikm).length),
+  hkdfExpand: (prk, info = null, len = 32) => ob(fn.hkdfExpand, u8(prk), u8(prk).length, info ? u8(info) : null, info ? u8(info).length : 0, len),
+  argon2idDerive: (pw, salt, keyLen = 32, ops = 2, mem = 67108864) => withPassword(pw, (z) => ob(fn.argonDeriveZ, z, u8(salt), u8(salt).length, keyLen, ops, mem)),
 
   /* Committing AEAD + streaming */
-  committingEncrypt: (pt, key, aad = null) => consume(fn.cmtEnc(u8(pt), u8(pt).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  committingDecrypt: (ct, key, aad = null) => consume(fn.cmtDec(u8(ct), u8(ct).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  streamEncryptorCreate: (key) => fn.streamEncCreate(u8(key)),
-  streamEncHeader: (h) => consume(fn.streamEncHeader(h)),
-  streamEncPush: (h, pt, tag = 0) => consume(fn.streamEncPush(h, u8(pt), u8(pt).length, tag)),
+  committingEncrypt: (pt, key, aad = null) => ob(fn.cmtEnc, u8(pt), u8(pt).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  committingDecrypt: (ct, key, aad = null) => ob(fn.cmtDec, u8(ct), u8(ct).length, u8(key), u8(key).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  streamEncryptorCreate: (key) => oh(fn.streamEncCreate, u8(key)),
+  streamEncHeader: (h) => ob(fn.streamEncHeader, h),
+  streamEncPush: (h, pt, tag = 0) => ob(fn.streamEncPush, h, u8(pt), u8(pt).length, tag),
   streamEncFree: (h) => fn.streamEncFree(h),
-  streamDecryptorCreate: (key, hdr) => fn.streamDecCreate(u8(key), u8(hdr)),
-  streamDecPull(h, ct) { const tag = Buffer.alloc(1); const out = consume(fn.streamDecPull(h, u8(ct), u8(ct).length, tag)); return { plaintext: out, tag: tag[0] }; },
+  streamDecryptorCreate: (key, hdr) => oh(fn.streamDecCreate, u8(key), u8(hdr)),
+  streamDecPull(h, ct) { const tag = Buffer.alloc(1); const out = ob(fn.streamDecPull, h, u8(ct), u8(ct).length, tag); return { plaintext: out, tag: tag[0] }; },
   streamDecFree: (h) => fn.streamDecFree(h),
 
   /* Asymmetric extras */
-  ed25519KeygenFromSeed: (seed) => kp(fn.edKeygenSeed(u8(seed), u8(seed).length)),
-  secureEqual: (a, c) => fn.secureEqual(u8(a), u8(a).length, u8(c), u8(c).length) === 1,
+  ed25519KeygenFromSeed: (seed) => okp(fn.edKeygenSeed, u8(seed), u8(seed).length),
+  secureEqual: (a, c) => verdict(fn.secureEqual(u8(a), u8(a).length, u8(c), u8(c).length)),
 
   /* Post-quantum: SLH-DSA (level 0/1/2 = 128/192/256; hashFamily 0=SHA2,1=SHAKE) + hybrid sig */
-  slhDsaKeygen: (level = 0, hashFamily = 0) => kp(fn.slhKeygen(level, hashFamily)),
-  slhDsaSign: (m, sk, level = 0, hashFamily = 0) => consume(fn.slhSign(u8(m), u8(m).length, u8(sk), u8(sk).length, level, hashFamily)),
-  slhDsaVerify: (m, sig, pk, level = 0, hashFamily = 0) => fn.slhVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length, level, hashFamily) === 1,
-  hybridSigKeygen: () => kp(fn.hsKeygen()),
-  hybridSigSign: (m, sk) => consume(fn.hsSign(u8(m), u8(m).length, u8(sk), u8(sk).length)),
-  hybridSigVerify: (m, sig, pk) => fn.hsVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length) === 1,
+  slhDsaKeygen: (level = 0, hashFamily = 0) => okp(fn.slhKeygen, level, hashFamily),
+  slhDsaSign: (m, sk, level = 0, hashFamily = 0) => ob(fn.slhSign, u8(m), u8(m).length, u8(sk), u8(sk).length, level, hashFamily),
+  slhDsaVerify: (m, sig, pk, level = 0, hashFamily = 0) => verdict(fn.slhVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length, level, hashFamily)),
+  hybridSigKeygen: () => okp(fn.hsKeygen),
+  hybridSigSign: (m, sk) => ob(fn.hsSign, u8(m), u8(m).length, u8(sk), u8(sk).length),
+  hybridSigVerify: (m, sig, pk) => verdict(fn.hsVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length)),
 
   /* BLS extras */
   blsKeygenFromIkm(ikm) {
     const m = seedOfLength(ikm, (n) => n >= 32, 'BLS keygen IKM must be at least 32 bytes');
-    return requiredKp(fn.blsKeygenIkm(m, m.length), 'BLS');
+    return requiredKp(okp(fn.blsKeygenIkm, m, m.length), 'BLS');
   },
-  blsAggregate(sigs) { const arr = sigs.map(u8); return consume(fn.blsAgg(arr, arr.map((s) => s.length), arr.length)); },
-  blsAggregateVerify(msgs, pks, agg) { const m = msgs.map(u8), p = pks.map(u8); return fn.blsAggVerify(m, m.map((x) => x.length), p, p.map((x) => x.length), m.length, u8(agg), u8(agg).length) === 1; },
+  blsAggregate(sigs) { const arr = sigs.map(u8); return ob(fn.blsAgg, arr, arr.map((s) => s.length), arr.length); },
+  blsAggregateVerify(msgs, pks, agg) { const m = msgs.map(u8), p = pks.map(u8); return verdict(fn.blsAggVerify(m, m.map((x) => x.length), p, p.map((x) => x.length), m.length, u8(agg), u8(agg).length)); },
 
   /* Vault + packet serialisation */
-  vaultCreate: (masterKey, kdf = 0) => fn.vCreate(u8(masterKey), u8(masterKey).length, kdf),
-  vaultFromEntropy: (h, kdf = 0) => fn.vFromEntropy(h, kdf),
-  vaultPublicKey: (v) => consume(fn.vPubKey(v)),
-  vaultSeal(v, pt, aad = '') { const e = [null]; const p = fn.vSeal(v, u8(pt), u8(pt).length, aad, e); outErr(e); return pktFrom(p); },
-  vaultOpen: (v, pkt, aad = '') => consume(fn.vOpen(v, pktTo(pkt), aad)),
-  vaultSealBoosted(v, pt, aad, boost) { const e = [null]; const p = fn.vSealBoost(v, u8(pt), u8(pt).length, aad, boost, e); outErr(e); return pktFrom(p); },
-  vaultOpenBoosted: (v, pkt, aad, boost) => consume(fn.vOpenBoost(v, pktTo(pkt), aad, boost)),
+  vaultCreate: (masterKey, kdf = 0) => oh(fn.vCreate, u8(masterKey), u8(masterKey).length, kdf),
+  vaultFromEntropy: (h, kdf = 0) => oh(fn.vFromEntropy, h, kdf),
+  vaultPublicKey: (v) => ob(fn.vPubKey, v),
+  vaultSeal: (v, pt, aad = '') => pktFrom(ostruct(fn.vSeal, v, u8(pt), u8(pt).length, aad)),
+  vaultOpen: (v, pkt, aad = '') => ob(fn.vOpen, v, pktTo(pkt), aad),
+  vaultSealBoosted: (v, pt, aad, boost) => pktFrom(ostruct(fn.vSealBoost, v, u8(pt), u8(pt).length, aad, boost)),
+  vaultOpenBoosted: (v, pkt, aad, boost) => ob(fn.vOpenBoost, v, pktTo(pkt), aad, boost),
   vaultFree: (v) => fn.vFree(v),
-  packetSerialise: (pkt) => consume(fn.pktSer(pktTo(pkt))),
-  packetDeserialise(data) { const e = [null]; const p = fn.pktDeser(u8(data), u8(data).length, e); outErr(e); return pktFrom(p); },
+  packetSerialise: (pkt) => ob(fn.pktSer, pktTo(pkt)),
+  packetDeserialise: (data) => pktFrom(ostruct(fn.pktDeser, u8(data), u8(data).length)),
 
   /* Asymmetric vault */
-  asymBundleGenerate: () => bundle(fn.asymBundleGen()),
-  asymVaultSeal(sender, recipientBoxPub, pt, aad = '') { const e = [null]; const p = fn.asymVSeal(bundleToC(sender), u8(recipientBoxPub), u8(recipientBoxPub).length, u8(pt), u8(pt).length, aad, e); outErr(e); return pktFrom(p); },
-  asymVaultOpen: (pkt, recipient, senderSignPub, aad = '') => consume(fn.asymVOpen(pktTo(pkt), bundleToC(recipient), u8(senderSignPub), u8(senderSignPub).length, aad)),
+  asymBundleGenerate: () => bundle(ostruct(fn.asymBundleGen)),
+  asymVaultSeal: (sender, recipientBoxPub, pt, aad = '') => pktFrom(ostruct(fn.asymVSeal, bundleToC(sender), u8(recipientBoxPub), u8(recipientBoxPub).length, u8(pt), u8(pt).length, aad)),
+  asymVaultOpen: (pkt, recipient, senderSignPub, aad = '') => ob(fn.asymVOpen, pktTo(pkt), bundleToC(recipient), u8(senderSignPub), u8(senderSignPub).length, aad),
 
   /* Media entropy */
-  entropyFromFile(p) { const e = [null]; const h = fn.entFromFile(p, e); outErr(e); return h; },
-  entropyFromFileDeterministic(p) { const e = [null]; const h = fn.entFromFileDet(p, e); outErr(e); return h; },
-  entropyFromFiles(paths) { const e = [null]; const h = fn.entFromFiles(paths, paths.length, e); outErr(e); return h; },
-  entropyFromFilesDeterministic(paths) { const e = [null]; const h = fn.entFromFilesDet(paths, paths.length, e); outErr(e); return h; },
-  entropyDeriveAll: (h) => derived(fn.entDeriveAll(h)),
-  entropySymmetricKey: (h) => consume(fn.entSymKey(h)),
-  entropyRaw: (h) => consume(fn.entRaw(h)),
-  entropyBoost: (h) => consume(fn.entBoost(h)),
-  entropyInfo(h) { const i = fn.entInfo(h); const out = { path: i.path ? koffi.decode(i.path, 'char', -1) : '', fileSize: Number(i.file_size), chunksRead: Number(i.chunks_read), entropyBits: i.entropy_bits }; fn.entInfoFree(i); return out; },
-  entropyRefresh: (h) => fn.entRefresh(h),
-  entropyAsymBundle(h) { const e = [null]; const bd = fn.entAsymBundle(h, e); outErr(e); return bundle(bd); },
+  entropyFromFile: (p) => oh(fn.entFromFile, p),
+  entropyFromFileDeterministic: (p) => oh(fn.entFromFileDet, p),
+  entropyFromFiles: (paths) => oh(fn.entFromFiles, paths, paths.length),
+  entropyFromFilesDeterministic: (paths) => oh(fn.entFromFilesDet, paths, paths.length),
+  entropyDeriveAll: (h) => derived(ostruct(fn.entDeriveAll, h)),
+  entropySymmetricKey: (h) => ob(fn.entSymKey, h),
+  entropyRaw: (h) => ob(fn.entRaw, h),
+  entropyBoost: (h) => ob(fn.entBoost, h),
+  entropyInfo(h) { const i = ostruct(fn.entInfo, h); const out = { path: i.path ? koffi.decode(i.path, 'char', -1) : '', fileSize: Number(i.file_size), chunksRead: Number(i.chunks_read), entropyBits: i.entropy_bits }; fn.entInfoFree(i); return out; },
+  entropyRefresh: (h) => check(fn.entRefresh(h)),
+  entropyAsymBundle: (h) => bundle(ostruct(fn.entAsymBundle, h)),
   entropyFree: (h) => fn.entFree(h),
-  keyFromFile: (p) => consume(fn.keyFromFile(p)),
-  sealFromFile(p, plaintext, aad = '') { const e = [null]; const pkt = fn.sealFromFile(p, plaintext, aad, e); outErr(e); return pktFrom(pkt); },
-  openFromFile: (p, pkt, aad = '') => consume(fn.openFromFile(p, pktTo(pkt), aad)),
+  keyFromFile: (p) => ob(fn.keyFromFile, p),
+  sealFromFile: (p, plaintext, aad = '') => pktFrom(ostruct(fn.sealFromFile, p, plaintext, aad)),
+  openFromFile: (p, pkt, aad = '') => ob(fn.openFromFile, p, pktTo(pkt), aad),
 
   /* EVM / Bitcoin interop */
-  keccak256: (m) => consume(fn.keccak(u8(m), u8(m).length)),
-  ripemd160: (m) => consume(fn.ripemd(u8(m), u8(m).length)),
-  secp256k1Keygen: () => kp(fn.secpKeygen()),
-  secp256k1Pubkey: (sk, compressed = false) => consume(fn.secpPub(u8(sk), u8(sk).length, compressed ? 1 : 0)),
-  secp256k1Sign: (digest32, sk) => consume(fn.secpSign(u8(digest32), u8(sk), u8(sk).length)),
-  secp256k1Verify: (digest32, sig, pk) => fn.secpVerify(u8(digest32), u8(sig), u8(sig).length, u8(pk), u8(pk).length) === 1,
-  secp256k1Recover: (digest32, sig65) => consume(fn.secpRecover(u8(digest32), u8(sig65))),
+  keccak256: (m) => ob(fn.keccak, u8(m), u8(m).length),
+  ripemd160: (m) => ob(fn.ripemd, u8(m), u8(m).length),
+  secp256k1Keygen: () => okp(fn.secpKeygen),
+  secp256k1Pubkey: (sk, compressed = false) => ob(fn.secpPub, u8(sk), u8(sk).length, compressed ? 1 : 0),
+  secp256k1Sign: (digest32, sk) => ob(fn.secpSign, u8(digest32), u8(sk), u8(sk).length),
+  secp256k1Verify: (digest32, sig, pk) => verdict(fn.secpVerify(u8(digest32), u8(sig), u8(sig).length, u8(pk), u8(pk).length)),
+  secp256k1Recover: (digest32, sig65) => ob(fn.secpRecover, u8(digest32), u8(sig65)),
   /* P-256 ECDSA with SHA-256 (ES256). Secret key 32 bytes, public key 65 bytes uncompressed, signature 64 bytes r || s. */
   p256Available: () => fn.p256Available() !== 0,
   p256DeterministicNonces: () => fn.p256Available() === 2,
-  p256GenerateKey: () => p256Pair(kp(fn.p256Keygen())),
-  p256PublicKey: (sk) => consume(fn.p256Pub(u8(sk), u8(sk).length)),
-  p256Sign: (sk, message) => consume(fn.p256Sign(u8(sk), u8(sk).length, optr(message), olen(message))),
+  p256GenerateKey: () => p256Pair(okp(fn.p256Keygen)),
+  p256PublicKey: (sk) => ob(fn.p256Pub, u8(sk), u8(sk).length),
+  p256Sign: (sk, message) => ob(fn.p256Sign, u8(sk), u8(sk).length, optr(message), olen(message)),
   p256Verify: (pk, message, signature) => olen(pk) !== 0 && olen(signature) !== 0 &&
-    fn.p256Verify(u8(pk), u8(pk).length, optr(message), olen(message), u8(signature), u8(signature).length) === 1,
-  p256PrivateKeyFromPkcs8: (der) => p256Split(consume(fn.p256Pkcs8Der(optr(der), olen(der)))),
-  p256PrivateKeyFromPem: (pem) => { const t = typeof pem === 'string' ? Buffer.from(pem, 'latin1') : pem; return p256Split(consume(fn.p256Pkcs8Pem(optr(t), olen(t)))); },
+    verdict(fn.p256Verify(u8(pk), u8(pk).length, optr(message), olen(message), u8(signature), u8(signature).length)),
+  p256PrivateKeyFromPkcs8: (der) => p256Split(ob(fn.p256Pkcs8Der, optr(der), olen(der))),
+  p256PrivateKeyFromPem: (pem) => { const t = typeof pem === 'string' ? Buffer.from(pem, 'latin1') : pem; return p256Split(ob(fn.p256Pkcs8Pem, optr(t), olen(t))); },
 
   /* Steganography */
-  stegoEmbed(coverPath, payload, outputPath) { const r = fn.stegoEmbed(coverPath, u8(payload), u8(payload).length, outputPath); if (r.ok !== 1) { const m = r.error ? koffi.decode(r.error, 'char', -1) : 'stego embed failed'; if (r.error) fn.strFree(r.error); throw new Error(m); } },
-  stegoExtract: (stegoPath) => consume(fn.stegoExtract(stegoPath)),
-  stegoCapacity: (coverPath) => Number(fn.stegoCapacity(coverPath)),
+  stegoEmbed: (coverPath, payload, outputPath) => check(fn.stegoEmbed(coverPath, u8(payload), u8(payload).length, outputPath)),
+  stegoExtract: (stegoPath) => ob(fn.stegoExtract, stegoPath),
+  stegoCapacity: (coverPath) => outCount(0, fn.stegoCapacity, coverPath),
 
   /* MolecularVault: max-assurance layered encryption */
-  molecularSeal: (pt, passphrase, aad = null, ops = 0, mem = 0) => withPassword(passphrase, (z) => consume(fn.molSealZ(u8(pt), u8(pt).length, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0, ops, mem))),
-  molecularOpen: (env, passphrase, aad = null) => withPassword(passphrase, (z) => consume(fn.molOpenZ(u8(env), u8(env).length, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0))),
-  molecularSealWithKey: (pt, masterKey, aad = null) => consume(fn.molSealKey(u8(pt), u8(pt).length, u8(masterKey), u8(masterKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  molecularOpenWithKey: (env, masterKey, aad = null) => consume(fn.molOpenKey(u8(env), u8(env).length, u8(masterKey), u8(masterKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  molecularSeal: (pt, passphrase, aad = null, ops = 0, mem = 0) => withPassword(passphrase, (z) => ob(fn.molSealZ, u8(pt), u8(pt).length, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0, ops, mem)),
+  molecularOpen: (env, passphrase, aad = null) => withPassword(passphrase, (z) => ob(fn.molOpenZ, u8(env), u8(env).length, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  molecularSealWithKey: (pt, masterKey, aad = null) => ob(fn.molSealKey, u8(pt), u8(pt).length, u8(masterKey), u8(masterKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  molecularOpenWithKey: (env, masterKey, aad = null) => ob(fn.molOpenKey, u8(env), u8(env).length, u8(masterKey), u8(masterKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
 
   /*
    * Suite: one-call advanced combinations (needs OpenSSL + PQ)
    * Post-quantum message: hybrid X25519+ML-KEM-768 -> MolecularVault.
    */
-  suiteSealPq: (pt, recipientKemPublic, aad = null) => consume(fn.suiteSealPq(u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  suiteSealPq: (pt, recipientKemPublic, aad = null) => ob(fn.suiteSealPq, u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
   /* sntrup761 hybrid variant; suiteOpenPq auto-detects the KEM from the envelope. */
-  suiteSealPqSntrup: (pt, recipientKemPublic, aad = null) => consume(fn.suiteSealPqSntrup(u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  suiteOpenPq: (env, recipientKemSecret, aad = null) => consume(fn.suiteOpenPq(u8(env), u8(env).length, u8(recipientKemSecret), u8(recipientKemSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  suiteSealPqSntrup: (pt, recipientKemPublic, aad = null) => ob(fn.suiteSealPqSntrup, u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  suiteOpenPq: (env, recipientKemSecret, aad = null) => ob(fn.suiteOpenPq, u8(env), u8(env).length, u8(recipientKemSecret), u8(recipientKemSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
   /* Flagship: PQ confidentiality + PQ signature authenticity (verified auth-first). */
-  suiteSealSignedPq: (pt, recipientKemPublic, signerSigSecret, aad = null) => consume(fn.suiteSealSignedPq(u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigSecret), u8(signerSigSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  suiteSealSignedPqSntrup: (pt, recipientKemPublic, signerSigSecret, aad = null) => consume(fn.suiteSealSignedPqSntrup(u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigSecret), u8(signerSigSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  suiteOpenSignedPq: (env, recipientKemSecret, signerSigPublic, aad = null) => consume(fn.suiteOpenSignedPq(u8(env), u8(env).length, u8(recipientKemSecret), u8(recipientKemSecret).length, u8(signerSigPublic), u8(signerSigPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  suiteSealSignedPq: (pt, recipientKemPublic, signerSigSecret, aad = null) => ob(fn.suiteSealSignedPq, u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigSecret), u8(signerSigSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  suiteSealSignedPqSntrup: (pt, recipientKemPublic, signerSigSecret, aad = null) => ob(fn.suiteSealSignedPqSntrup, u8(pt), u8(pt).length, u8(recipientKemPublic), u8(recipientKemPublic).length, u8(signerSigSecret), u8(signerSigSecret).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  suiteOpenSignedPq: (env, recipientKemSecret, signerSigPublic, aad = null) => ob(fn.suiteOpenSignedPq, u8(env), u8(env).length, u8(recipientKemSecret), u8(recipientKemSecret).length, u8(signerSigPublic), u8(signerSigPublic).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
   /* File-as-key: deterministic media entropy from `path` derives the master. */
   /** suiteSealWithFile with the key media as bytes: the same bytes as a file derive the same master. */
   suiteSealWithMedia: (pt, keyMedia, aad = null) => MediaBytes.suiteSeal(pt, keyMedia, aad),
   /** suiteOpenWithFile with the key media as bytes. */
   suiteOpenWithMedia: (env, keyMedia, aad = null) => MediaBytes.suiteOpen(env, keyMedia, aad),
-  suiteSealWithFile: (pt, path, aad = null) => consume(fn.suiteSealWithFile(u8(pt), u8(pt).length, path, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  suiteOpenWithFile: (env, path, aad = null) => consume(fn.suiteOpenWithFile(u8(env), u8(env).length, path, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  suiteSealWithFile: (pt, path, aad = null) => ob(fn.suiteSealWithFile, u8(pt), u8(pt).length, path, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  suiteOpenWithFile: (env, path, aad = null) => ob(fn.suiteOpenWithFile, u8(env), u8(env).length, path, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
   /* Keyring-guarded (kr from keyringCreate()/keyringDeserialise()). */
-  suiteSealWithKeyringDevice: (pt, kr, factorKey, aad = null) => consume(fn.suiteSealKrDev(u8(pt), u8(pt).length, kr, u8(factorKey), u8(factorKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  suiteOpenWithKeyringDevice: (env, kr, factorKey, aad = null) => consume(fn.suiteOpenKrDev(u8(env), u8(env).length, kr, u8(factorKey), u8(factorKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
-  suiteSealWithKeyringPassphrase: (pt, kr, passphrase, aad = null) => withPassword(passphrase, (z) => consume(fn.suiteSealKrPwZ(u8(pt), u8(pt).length, kr, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0))),
-  suiteOpenWithKeyringPassphrase: (env, kr, passphrase, aad = null) => withPassword(passphrase, (z) => consume(fn.suiteOpenKrPwZ(u8(env), u8(env).length, kr, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0))),
+  suiteSealWithKeyringDevice: (pt, kr, factorKey, aad = null) => ob(fn.suiteSealKrDev, u8(pt), u8(pt).length, kr, u8(factorKey), u8(factorKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  suiteOpenWithKeyringDevice: (env, kr, factorKey, aad = null) => ob(fn.suiteOpenKrDev, u8(env), u8(env).length, kr, u8(factorKey), u8(factorKey).length, aad ? u8(aad) : null, aad ? u8(aad).length : 0),
+  suiteSealWithKeyringPassphrase: (pt, kr, passphrase, aad = null) => withPassword(passphrase, (z) => ob(fn.suiteSealKrPwZ, u8(pt), u8(pt).length, kr, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
+  suiteOpenWithKeyringPassphrase: (env, kr, passphrase, aad = null) => withPassword(passphrase, (z) => ob(fn.suiteOpenKrPwZ, u8(env), u8(env).length, kr, z, aad ? u8(aad) : null, aad ? u8(aad).length : 0)),
   /* EVM address (20 bytes) from a 65-byte uncompressed secp256k1 public key. */
-  suiteEvmAddress: (secp256k1PublicKey) => consume(fn.suiteEvmAddr(u8(secp256k1PublicKey), u8(secp256k1PublicKey).length)),
+  suiteEvmAddress: (secp256k1PublicKey) => ob(fn.suiteEvmAddr, u8(secp256k1PublicKey), u8(secp256k1PublicKey).length),
   /* Threshold (k-of-n): returns { envelope, shares:[record,...] }; open with any k. */
   suiteSealThreshold(pt, n, k, aad = null) {
     const outShares = {};
-    const env = consume(fn.suiteSealThr(u8(pt), u8(pt).length, n, k, aad ? u8(aad) : null, aad ? u8(aad).length : 0, outShares));
-    const blob = (outShares.data && Number(outShares.len) > 0)
-      ? decodeBytes(outShares.data, Number(outShares.len)) : Buffer.alloc(0);
-    fn.bufFree(outShares);
+    const env = ob(fn.suiteSealThr, u8(pt), u8(pt).length, n, k, aad ? u8(aad) : null, aad ? u8(aad).length : 0, outShares);
+    const blob = takeBuf(outShares);
     return { envelope: env, shares: splitShareRecords(blob) };
   },
   suiteOpenThreshold(env, shares, aad = null) {
     const blob = Buffer.concat(shares.map(u8));
-    return consume(fn.suiteOpenThr(u8(env), u8(env).length, blob, blob.length, aad ? u8(aad) : null, aad ? u8(aad).length : 0));
+    return ob(fn.suiteOpenThr, u8(env), u8(env).length, blob, blob.length, aad ? u8(aad) : null, aad ? u8(aad).length : 0);
   },
 
   /* Box and sealed box (X25519 + XSalsa20-Poly1305). */
-  boxKeygen: () => kp(fn.boxKeygen()),
-  boxEncrypt: (pt, recipientPub, senderSec) => consume(fn.boxEnc(u8(pt), u8(pt).length, u8(recipientPub), u8(recipientPub).length, u8(senderSec), u8(senderSec).length)),
-  boxDecrypt: (ct, senderPub, recipientSec) => consume(fn.boxDec(u8(ct), u8(ct).length, u8(senderPub), u8(senderPub).length, u8(recipientSec), u8(recipientSec).length)),
-  sealedboxEncrypt: (pt, recipientPub) => consume(fn.sealEnc(u8(pt), u8(pt).length, u8(recipientPub), u8(recipientPub).length)),
-  sealedboxDecrypt: (ct, recipientPub, recipientSec) => consume(fn.sealDec(u8(ct), u8(ct).length, u8(recipientPub), u8(recipientPub).length, u8(recipientSec), u8(recipientSec).length)),
+  boxKeygen: () => okp(fn.boxKeygen),
+  boxEncrypt: (pt, recipientPub, senderSec) => ob(fn.boxEnc, u8(pt), u8(pt).length, u8(recipientPub), u8(recipientPub).length, u8(senderSec), u8(senderSec).length),
+  boxDecrypt: (ct, senderPub, recipientSec) => ob(fn.boxDec, u8(ct), u8(ct).length, u8(senderPub), u8(senderPub).length, u8(recipientSec), u8(recipientSec).length),
+  sealedboxEncrypt: (pt, recipientPub) => ob(fn.sealEnc, u8(pt), u8(pt).length, u8(recipientPub), u8(recipientPub).length),
+  sealedboxDecrypt: (ct, recipientPub, recipientSec) => ob(fn.sealDec, u8(ct), u8(ct).length, u8(recipientPub), u8(recipientPub).length, u8(recipientSec), u8(recipientSec).length),
 
   /* ML-DSA (FIPS 204); level 0=44, 1=65, 2=87. */
-  mlDsaKeygen: (level = 1) => kp(fn.dsaKeygen(level)),
-  mlDsaSign: (m, sk, level = 1) => consume(fn.dsaSign(u8(m), u8(m).length, u8(sk), u8(sk).length, level)),
-  mlDsaVerify: (m, sig, pk, level = 1) => fn.dsaVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length, level) === 1,
+  mlDsaKeygen: (level = 1) => okp(fn.dsaKeygen, level),
+  mlDsaSign: (m, sk, level = 1) => ob(fn.dsaSign, u8(m), u8(m).length, u8(sk), u8(sk).length, level),
+  mlDsaVerify: (m, sig, pk, level = 1) => verdict(fn.dsaVerify(u8(m), u8(m).length, u8(sig), u8(sig).length, u8(pk), u8(pk).length, level)),
 
   /* SecretStream on a list of chunks: the last chunk carries the FINAL tag. */
   streamEncrypt(key, chunks) {
-    const h = fn.streamEncCreate(u8(key));
-    if (!h) throw new Error('cipherbird: stream encryptor create failed');
+    const h = oh(fn.streamEncCreate, u8(key));
     try {
-      const header = consume(fn.streamEncHeader(h));
-      const out = chunks.map((c, i) => consume(fn.streamEncPush(h, u8(c), u8(c).length, i === chunks.length - 1 ? 3 : 0)));
+      const header = ob(fn.streamEncHeader, h);
+      const out = chunks.map((c, i) => ob(fn.streamEncPush, h, u8(c), u8(c).length, i === chunks.length - 1 ? 3 : 0));
       return { header, chunks: out };
     } finally { fn.streamEncFree(h); }
   },
   streamDecrypt(key, header, chunks) {
-    const h = fn.streamDecCreate(u8(key), u8(header));
-    if (!h) throw new Error('cipherbird: stream decryptor create failed');
+    const h = oh(fn.streamDecCreate, u8(key), u8(header));
     try {
-      return chunks.map((c) => { const tag = Buffer.alloc(1); return consume(fn.streamDecPull(h, u8(c), u8(c).length, tag)); });
+      return chunks.map((c) => { const tag = Buffer.alloc(1); return ob(fn.streamDecPull, h, u8(c), u8(c).length, tag); });
     } finally { fn.streamDecFree(h); }
   },
 

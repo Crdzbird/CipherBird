@@ -20,6 +20,12 @@ if (!fs.existsSync(file)) {
 }
 const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
 const names = Object.fromEntries(Object.entries(doc.codes).map(([k, v]) => [v, k]));
+/* The C ABI v4 status behind each refusal of the 1.x code table. */
+const statusOf = {
+  argument: c.Status.argument, malformed: c.Status.format, no_content_size: c.Status.format,
+  trailing_data: c.Status.format, frame_count: c.Status.format, too_large: c.Status.limit,
+  dictionary: c.Status.unavailable, internal: c.Status.nomem,
+};
 assert.ok(doc.vectors.length >= 40);
 for (const v of doc.vectors) {
   let got = 'ok';
@@ -32,6 +38,8 @@ for (const v of doc.vectors) {
   } catch (e) {
     if (!(e instanceof c.ZstdError)) throw e;
     got = names[e.code];
+    assert.ok(e instanceof c.CipherBirdError, v.name);
+    assert.strictEqual(e.status, statusOf[got], v.name);
   }
   assert.strictEqual(got, v.result, v.name);
 }
