@@ -39,4 +39,7 @@ void add_symmetric_cases(void);
 void add_asymmetric_cases(void);
 void add_post_quantum_cases(void);
 
+/** The flow-* workflows. */
+void add_flow_cases(void);
+
 #endif

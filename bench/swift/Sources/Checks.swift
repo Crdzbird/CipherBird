@@ -25,9 +25,9 @@ enum Checks {
         }
     }
 
-    /// Aborts unless `digest` is `expected`, a known answer for "abc".
+    /// Aborts unless `digest` is `expected`.
     static func knownAnswer<D: Sequence>(_ digest: D, _ expected: String, _ what: String) where D.Element == UInt8 {
-        require(digest.map { String(format: "%02x", $0) }.joined() == expected, "\(what)(\"abc\")")
+        require(digest.map { String(format: "%02x", $0) }.joined() == expected, what)
     }
 }
 

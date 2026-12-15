@@ -6,6 +6,7 @@ import 'package:cipherbird_benchmark/src/bench_record.dart';
 import 'package:cipherbird_benchmark/src/benchmark_table.dart';
 import 'package:cipherbird_benchmark/src/budget.dart';
 import 'package:cipherbird_benchmark/src/ecdsa_probes.dart';
+import 'package:cipherbird_benchmark/src/flows/flow_probes.dart';
 import 'package:cipherbird_benchmark/src/hash_probes.dart';
 import 'package:cipherbird_benchmark/src/lib_notes.dart';
 import 'package:cipherbird_benchmark/src/lib_versions.dart';
@@ -29,6 +30,7 @@ Future<void> emitJsonl(
     ...await edProbes(lib),
     ...ecdsaProbes(lib),
     ...argonProbes(lib),
+    ...await flowProbes(lib),
   ];
   final measured = <BenchRecord>[];
   for (final p in probes) {

@@ -74,6 +74,7 @@ int main(int argc, char** argv) {
     add_symmetric_cases();
     add_asymmetric_cases();
     add_post_quantum_cases();
+    add_flow_cases();
     fprintf(stderr, "engine %s from %s: all correctness checks passed; timing %zu cases\n", cb.version(), library,
             case_count);
 

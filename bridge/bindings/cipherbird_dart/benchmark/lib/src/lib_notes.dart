@@ -20,6 +20,7 @@ const Map<String, String> _byOp = {
   'pointycastle secp256k1-sign':
       'RFC 6979 nonces (DET-ECDSA), no low-S and no recovery id',
   'pointycastle aes256gcm': 'AESEngine in GCMBlockCipher, new cipher per call',
+  'cryptography flow-merkle-tree': 'DartSha256.hashSync, no Future per call',
   'pointycastle aes256gcm-open':
       'AESEngine in GCMBlockCipher, new cipher per call',
 };

@@ -41,8 +41,8 @@ final class Bench {
         }
     }
 
-    /// Times `body` and writes its record.
-    func measure(_ lib: String, _ version: String, _ op: String, _ size: Int, _ notes: String,
+    /// Times `body`, which performs the operation `per` times, and writes its record.
+    func measure(_ lib: String, _ version: String, _ op: String, _ size: Int, _ notes: String, per: Int = 1,
                  _ body: () throws -> Int) rethrows {
         let start = Bench.now()
         var warm = 0
@@ -59,7 +59,7 @@ final class Bench {
             for _ in 0..<iters { sink &+= try body() }
             perOp.append(Double(Bench.now() - t0) / Double(iters))
         }
-        write(lib, version, op, size, iters, Bench.median(perOp), notes)
+        write(lib, version, op, size, iters * per, Bench.median(perOp) / Double(per), notes)
     }
 
     private static func median(_ values: [Double]) -> Double {

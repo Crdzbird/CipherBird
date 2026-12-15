@@ -19,6 +19,7 @@ add_executable(bench_c_abi
         src/main.c
         src/symmetric.c
         src/asymmetric.c
-        src/post_quantum.c)
+        src/post_quantum.c
+        src/flows.c)
 target_include_directories(bench_c_abi PRIVATE src ../core/src "${CIPHERBIRD_ROOT}/bridge")
 target_link_libraries(bench_c_abi PRIVATE ${CMAKE_DL_LIBS})
