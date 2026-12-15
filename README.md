@@ -1,5 +1,7 @@
 # CipherBird
 
+![CipherBird: post-quantum cryptography in C++20, one engine behind every binding](docs/brand/banner.png)
+
 [![cipherbird on pub.dev](https://img.shields.io/pub/v/cipherbird.svg?label=cipherbird)](https://pub.dev/packages/cipherbird)
 [![cipherbird_dart on pub.dev](https://img.shields.io/pub/v/cipherbird_dart.svg?label=cipherbird_dart)](https://pub.dev/packages/cipherbird_dart)
 [![Release v1.1.2](https://img.shields.io/github/v/tag/Crdzbird/CipherBird?label=release)](https://github.com/Crdzbird/CipherBird/releases/tag/v1.1.2)
@@ -25,8 +27,8 @@ in another.
 
 **Try it in your browser:** [crdzbird.github.io/CipherBird](https://crdzbird.github.io/CipherBird/)
 runs the WebAssembly engine with a tour of every capability (104 working demos,
-each with the cases that matter), an explorer that calls any of the 357 C ABI
-functions, and the Flutter showcase. The site's source is in [`site/`](site/README.md).
+each with the cases that matter), an explorer that calls any C ABI function
+by hand, and the Flutter showcase. The site's source is in [`site/`](site/README.md).
 
 ---
 

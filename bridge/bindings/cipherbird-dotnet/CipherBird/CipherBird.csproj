@@ -24,6 +24,7 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageReleaseNotes>See https://github.com/Crdzbird/CipherBird/blob/main/bridge/bindings/cipherbird-dotnet/CipherBird/CHANGELOG.md (also packed as CHANGELOG.md).</PackageReleaseNotes>
     <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
@@ -46,6 +47,7 @@
     <None Include="runtimes/**/*" Pack="true" PackagePath="runtimes/" CopyToOutputDirectory="PreserveNewest" />
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="CHANGELOG.md" Pack="true" PackagePath="/" />
+    <None Include="../../../../docs/brand/icon-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
     <None Include="../../../../LICENSE" Pack="true" PackagePath="/" Visible="false" />
     <None Include="../../../../NOTICE" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
