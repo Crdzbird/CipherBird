@@ -126,3 +126,6 @@ local/
 
 # The React example builds into dist/; it is not committed.
 bridge/bindings/react/dist/
+
+# Quick benchmark runs (bench/README.md); only full runs are kept.
+bench/results/quick/
