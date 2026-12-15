@@ -6,17 +6,14 @@ package cipherbird
 */
 import "C"
 
-import (
-	"errors"
-	"unsafe"
-)
+import "unsafe"
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// FROST(Ed25519, SHA-512) — t-of-n threshold Schnorr signatures (RFC 9591)
+// ===============================================================================
+// FROST(Ed25519, SHA-512) - t-of-n threshold Schnorr signatures (RFC 9591)
 //
 // t of n parties jointly produce ONE ordinary Ed25519 signature: no single
 // party can sign, any t can, and the result verifies with standard Ed25519
-// against the group public key — verifiers need know nothing of the threshold
+// against the group public key - verifiers need know nothing of the threshold
 // setup. Two rounds: everyone Commit()s, then everyone Sign()s over the message
 // plus the full commitment set, and a coordinator Aggregate()s the shares.
 //
@@ -32,14 +29,14 @@ import (
 //	s3, _ := cipherbird.FrostSign(4, kg.SecretShares[3], kg.GroupPublicKey, n3, msg, cs)
 //	sig, _ := cipherbird.FrostAggregate(kg.GroupPublicKey, msg, cs, [][]byte{s0, s1, s3})
 //	ok := cipherbird.FrostVerify(msg, sig, kg.GroupPublicKey)  // standard Ed25519
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // FrostKeyGen is a trusted-dealer split: the group public key plus one secret
 // share per participant. Share i (0-based) has FROST identifier i+1.
 type FrostKeyGen struct {
 	GroupPublicKey []byte   // 32 B
-	SecretShares   [][]byte // n × 32 B (secret scalars; keep private)
-	PublicShares   [][]byte // n × 32 B (points, for VerifyShare)
+	SecretShares   [][]byte // n x 32 B (secret scalars; keep private)
+	PublicShares   [][]byte // n x 32 B (points, for VerifyShare)
 }
 
 // FrostCommitment is a participant's public round-1 commitment.
@@ -87,11 +84,11 @@ func frostIDsPtr(ids []C.uint16_t) *C.uint16_t {
 
 // FrostKeygen splits a random group key into n shares, any t of which can sign.
 func FrostKeygen(n, t uint16) (*FrostKeyGen, error) {
-	kg := C.cipherbird_frost_keygen(C.uint16_t(n), C.uint16_t(t))
-	if kg.error != nil {
-		msg := C.GoString(kg.error)
-		C.cipherbird_frost_keygen_free(&kg)
-		return nil, errors.New(msg)
+	var kg C.CryptoFrostKeyGen
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_frost_keygen(C.uint16_t(n), C.uint16_t(t), &kg)
+	}); err != nil {
+		return nil, err
 	}
 	defer C.cipherbird_frost_keygen_free(&kg)
 
@@ -106,11 +103,10 @@ func FrostKeygen(n, t uint16) (*FrostKeyGen, error) {
 	return out, nil
 }
 
-func frostCommitOut(c C.CryptoFrostCommit, identifier uint16) (FrostNonces, FrostCommitment, error) {
-	if c.error != nil {
-		msg := C.GoString(c.error)
-		C.cipherbird_frost_commit_free(&c)
-		return FrostNonces{}, FrostCommitment{}, errors.New(msg)
+func frostCommitOut(identifier uint16, f func(out *C.CryptoFrostCommit) C.CryptoStatus) (FrostNonces, FrostCommitment, error) {
+	var c C.CryptoFrostCommit
+	if err := call(func() C.CryptoStatus { return f(&c) }); err != nil {
+		return FrostNonces{}, FrostCommitment{}, err
 	}
 	defer C.cipherbird_frost_commit_free(&c)
 	nonces := FrostNonces{Hiding: cbufBytes(c.hiding_nonce), Binding: cbufBytes(c.binding_nonce)}
@@ -125,15 +121,17 @@ func frostCommitOut(c C.CryptoFrostCommit, identifier uint16) (FrostNonces, Fros
 // FrostCommit generates a fresh random nonce pair + public commitment for a share.
 // Keep the returned nonces secret; publish the commitment.
 func FrostCommit(shareSecret []byte, identifier uint16) (FrostNonces, FrostCommitment, error) {
-	c := C.cipherbird_frost_commit(u8(shareSecret), C.size_t(len(shareSecret)), C.uint16_t(identifier))
-	return frostCommitOut(c, identifier)
+	return frostCommitOut(identifier, func(out *C.CryptoFrostCommit) C.CryptoStatus {
+		return C.cipherbird_frost_commit(u8(shareSecret), C.size_t(len(shareSecret)), C.uint16_t(identifier), out)
+	})
 }
 
 // FrostCommitWithNonces is the deterministic variant (test vectors / caller nonces).
 func FrostCommitWithNonces(identifier uint16, hiding, binding []byte) (FrostNonces, FrostCommitment, error) {
-	c := C.cipherbird_frost_commit_with_nonces(C.uint16_t(identifier),
-		u8(hiding), C.size_t(len(hiding)), u8(binding), C.size_t(len(binding)))
-	return frostCommitOut(c, identifier)
+	return frostCommitOut(identifier, func(out *C.CryptoFrostCommit) C.CryptoStatus {
+		return C.cipherbird_frost_commit_with_nonces(C.uint16_t(identifier),
+			u8(hiding), C.size_t(len(hiding)), u8(binding), C.size_t(len(binding)), out)
+	})
 }
 
 // FrostSign produces this participant's 32-byte signature share. commitments is
@@ -141,14 +139,16 @@ func FrostCommitWithNonces(identifier uint16, hiding, binding []byte) (FrostNonc
 func FrostSign(identifier uint16, shareSecret, groupPublicKey []byte,
 	nonces FrostNonces, msg []byte, commitments []FrostCommitment) ([]byte, error) {
 	ids, hid, bnd := frostCommitBufs(commitments)
-	return checkBufResult(C.cipherbird_frost_sign(
-		C.uint16_t(identifier),
-		u8(shareSecret), C.size_t(len(shareSecret)),
-		u8(groupPublicKey), C.size_t(len(groupPublicKey)),
-		u8(nonces.Hiding), C.size_t(len(nonces.Hiding)),
-		u8(nonces.Binding), C.size_t(len(nonces.Binding)),
-		u8(msg), C.size_t(len(msg)),
-		frostIDsPtr(ids), u8(hid), u8(bnd), C.size_t(len(commitments))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_frost_sign(
+			C.uint16_t(identifier),
+			u8(shareSecret), C.size_t(len(shareSecret)),
+			u8(groupPublicKey), C.size_t(len(groupPublicKey)),
+			u8(nonces.Hiding), C.size_t(len(nonces.Hiding)),
+			u8(nonces.Binding), C.size_t(len(nonces.Binding)),
+			u8(msg), C.size_t(len(msg)),
+			frostIDsPtr(ids), u8(hid), u8(bnd), C.size_t(len(commitments)), out)
+	})
 }
 
 // FrostAggregate combines signature shares into one 64-byte Ed25519 signature.
@@ -159,34 +159,40 @@ func FrostAggregate(groupPublicKey, msg []byte, commitments []FrostCommitment,
 	for i, s := range sigShares {
 		copy(flat[i*32:], s)
 	}
-	return checkBufResult(C.cipherbird_frost_aggregate(
-		u8(groupPublicKey), C.size_t(len(groupPublicKey)),
-		u8(msg), C.size_t(len(msg)),
-		frostIDsPtr(ids), u8(hid), u8(bnd), C.size_t(len(commitments)),
-		u8(flat)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_frost_aggregate(
+			u8(groupPublicKey), C.size_t(len(groupPublicKey)),
+			u8(msg), C.size_t(len(msg)),
+			frostIDsPtr(ids), u8(hid), u8(bnd), C.size_t(len(commitments)),
+			u8(flat), out)
+	})
 }
 
 // FrostVerify verifies an aggregate signature with standard Ed25519.
 func FrostVerify(msg, sig, groupPublicKey []byte) bool {
-	return C.cipherbird_frost_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(sig), C.size_t(len(sig)),
-		u8(groupPublicKey), C.size_t(len(groupPublicKey))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_frost_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(sig), C.size_t(len(sig)),
+			u8(groupPublicKey), C.size_t(len(groupPublicKey)))
+	})
 }
 
 // FrostVerifyShare checks a single participant's signature share against its
-// public share (coordinator robustness — identify a misbehaving signer).
+// public share (coordinator robustness - identify a misbehaving signer).
 func FrostVerifyShare(identifier uint16, publicShare, sigShare []byte,
 	commitment FrostCommitment, groupPublicKey, msg []byte,
 	commitments []FrostCommitment) bool {
 	ids, hid, bnd := frostCommitBufs(commitments)
-	return C.cipherbird_frost_verify_share(
-		C.uint16_t(identifier),
-		u8(publicShare), C.size_t(len(publicShare)),
-		u8(sigShare), C.size_t(len(sigShare)),
-		u8(commitment.Hiding), C.size_t(len(commitment.Hiding)),
-		u8(commitment.Binding), C.size_t(len(commitment.Binding)),
-		u8(groupPublicKey), C.size_t(len(groupPublicKey)),
-		u8(msg), C.size_t(len(msg)),
-		frostIDsPtr(ids), u8(hid), u8(bnd), C.size_t(len(commitments))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_frost_verify_share(
+			C.uint16_t(identifier),
+			u8(publicShare), C.size_t(len(publicShare)),
+			u8(sigShare), C.size_t(len(sigShare)),
+			u8(commitment.Hiding), C.size_t(len(commitment.Hiding)),
+			u8(commitment.Binding), C.size_t(len(commitment.Binding)),
+			u8(groupPublicKey), C.size_t(len(groupPublicKey)),
+			u8(msg), C.size_t(len(msg)),
+			frostIDsPtr(ids), u8(hid), u8(bnd), C.size_t(len(commitments)))
+	})
 }

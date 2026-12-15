@@ -97,25 +97,30 @@ func Cb1PublicVerifyCap(tokenLen int) int {
 // only Go allocation is the returned token.
 func Cb1LocalEncrypt(key, message, footer, implicit []byte) (string, error) {
 	if len(key) != Cb1LocalKeyBytes {
-		return "", ErrPasetoKey
+		return "", goError(StatusArgument, ErrPasetoKey)
 	}
 	if len(implicit) > Cb1MaxInputBytes {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	n := Cb1LocalEncryptLen(len(message), len(footer))
 	if n == 0 {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	out := make([]byte, n)
 	var outLen C.size_t
-	rc := C.cipherbird_cb1_local_encrypt(
-		u8(out), C.size_t(n), &outLen,
-		u8(key), C.size_t(len(key)),
-		u8(message), C.size_t(len(message)),
-		u8(footer), C.size_t(len(footer)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_PASETO_OK || int(outLen) != n {
-		return "", pasetoErr(rc)
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_cb1_local_encrypt(
+			u8(out), C.size_t(n), &outLen,
+			u8(key), C.size_t(len(key)),
+			u8(message), C.size_t(len(message)),
+			u8(footer), C.size_t(len(footer)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
+	if err != nil {
+		return "", err
+	}
+	if got != n {
+		return "", goError(StatusInternal, ErrPasetoInternal)
 	}
 	return unsafe.String(&out[0], n), nil
 }
@@ -148,19 +153,17 @@ func Cb1LocalDecryptTo(out []byte, token string, key, expectedFooter, implicit [
 		return 0, err
 	}
 	if len(out) < capN {
-		return 0, ErrPasetoArgument
+		return 0, goError(StatusArgument, ErrPasetoArgument)
 	}
 	var outLen C.size_t
-	rc := C.cipherbird_cb1_local_decrypt(
-		u8(out), C.size_t(capN), &outLen,
-		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
-		u8(key), C.size_t(len(key)),
-		u8(expectedFooter), C.size_t(len(expectedFooter)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_PASETO_OK {
-		return 0, pasetoErr(rc)
-	}
-	return int(outLen), nil
+	return tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_cb1_local_decrypt(
+			u8(out), C.size_t(capN), &outLen,
+			(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
+			u8(key), C.size_t(len(key)),
+			u8(expectedFooter), C.size_t(len(expectedFooter)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
 }
 
 // Cb1PublicSign signs message as a cb1.public token with a 4096-byte hybrid
@@ -169,25 +172,30 @@ func Cb1LocalDecryptTo(out []byte, token string, key, expectedFooter, implicit [
 // footer, implicit). The token carries the message in clear.
 func Cb1PublicSign(secretKey, message, footer, implicit []byte) (string, error) {
 	if len(secretKey) != Cb1SecretKeyBytes {
-		return "", ErrPasetoKey
+		return "", goError(StatusArgument, ErrPasetoKey)
 	}
 	if len(implicit) > Cb1MaxInputBytes {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	n := Cb1PublicSignLen(len(message), len(footer))
 	if n == 0 {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	out := make([]byte, n)
 	var outLen C.size_t
-	rc := C.cipherbird_cb1_public_sign(
-		u8(out), C.size_t(n), &outLen,
-		u8(secretKey), C.size_t(len(secretKey)),
-		u8(message), C.size_t(len(message)),
-		u8(footer), C.size_t(len(footer)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_PASETO_OK || int(outLen) != n {
-		return "", pasetoErr(rc)
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_cb1_public_sign(
+			u8(out), C.size_t(n), &outLen,
+			u8(secretKey), C.size_t(len(secretKey)),
+			u8(message), C.size_t(len(message)),
+			u8(footer), C.size_t(len(footer)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
+	if err != nil {
+		return "", err
+	}
+	if got != n {
+		return "", goError(StatusInternal, ErrPasetoInternal)
 	}
 	return unsafe.String(&out[0], n), nil
 }
@@ -217,19 +225,17 @@ func Cb1PublicVerifyTo(out []byte, token string, publicKey, expectedFooter, impl
 		return 0, err
 	}
 	if len(out) < capN {
-		return 0, ErrPasetoArgument
+		return 0, goError(StatusArgument, ErrPasetoArgument)
 	}
 	var outLen C.size_t
-	rc := C.cipherbird_cb1_public_verify(
-		u8(out), C.size_t(capN), &outLen,
-		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
-		u8(publicKey), C.size_t(len(publicKey)),
-		u8(expectedFooter), C.size_t(len(expectedFooter)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_PASETO_OK {
-		return 0, pasetoErr(rc)
-	}
-	return int(outLen), nil
+	return tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_cb1_public_verify(
+			u8(out), C.size_t(capN), &outLen,
+			(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
+			u8(publicKey), C.size_t(len(publicKey)),
+			u8(expectedFooter), C.size_t(len(expectedFooter)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
 }
 
 // Blake2bKeyedInto is [Blake2bKeyed] written straight into out, whose
@@ -238,27 +244,28 @@ func Cb1PublicVerifyTo(out []byte, token string, publicKey, expectedFooter, impl
 // bytes. On any error out is zeroed.
 func Blake2bKeyedInto(out, msg, key []byte) error {
 	if len(out) == 0 {
-		return ErrPasetoArgument
+		return goError(StatusArgument, ErrPasetoArgument)
 	}
-	rc := C.cipherbird_blake2b_keyed_into(
-		u8(out), C.size_t(len(out)),
-		u8(msg), C.size_t(len(msg)),
-		u8(key), C.size_t(len(key)))
-	if rc != C.CIPHERBIRD_PASETO_OK {
-		return pasetoErr(rc)
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_blake2b_keyed_into(
+			u8(out), C.size_t(len(out)),
+			u8(msg), C.size_t(len(msg)),
+			u8(key), C.size_t(len(key)))
+	}); err != nil {
+		return pasetoErr(err)
 	}
 	return nil
 }
 
 func cb1Cap(capN, keyLen, wantKey int, expectedFooter, implicit []byte) (int, error) {
 	if keyLen != wantKey {
-		return 0, ErrPasetoKey
+		return 0, goError(StatusArgument, ErrPasetoKey)
 	}
 	if len(expectedFooter) > Cb1MaxInputBytes || len(implicit) > Cb1MaxInputBytes {
-		return 0, ErrPasetoArgument
+		return 0, goError(StatusArgument, ErrPasetoArgument)
 	}
 	if capN == 0 {
-		return 0, ErrPasetoInvalid
+		return 0, goError(StatusVerify, ErrPasetoInvalid)
 	}
 	return capN, nil
 }

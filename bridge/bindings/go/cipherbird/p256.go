@@ -36,10 +36,17 @@ func P256DeterministicNonces() bool {
 // P256GenerateKey returns a fresh P-256 key pair: a 32-byte secret key and
 // its 65-byte uncompressed public key.
 func P256GenerateKey() (KeyPair, error) {
-	kp := C.cipherbird_p256_keygen()
-	out := KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	out, err := callKeyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_p256_keygen(out)
+	})
+	if err != nil {
+		if err.(*Error).Status == StatusUnavailable {
+			return KeyPair{}, withLegacy(err, ErrP256Unavailable)
+		}
+		return KeyPair{}, err
+	}
 	if len(out.Secret) != P256SecretKeyBytes || len(out.Public) != P256PublicKeyBytes {
-		return KeyPair{}, ErrP256Unavailable
+		return KeyPair{}, goError(StatusUnavailable, ErrP256Unavailable)
 	}
 	return out, nil
 }
@@ -47,7 +54,9 @@ func P256GenerateKey() (KeyPair, error) {
 // P256PublicKey returns the 65-byte public key of a 32-byte secret key. A
 // key of another length or outside 1..n-1 is an error.
 func P256PublicKey(secretKey []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_p256_public_key(u8(secretKey), C.size_t(len(secretKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_p256_public_key(u8(secretKey), C.size_t(len(secretKey)), out)
+	})
 }
 
 // P256Sign signs SHA-256(message) with ECDSA over P-256 and returns the
@@ -56,9 +65,11 @@ func P256PublicKey(secretKey []byte) ([]byte, error) {
 // normalised: a signature is malleable and must not be used as an
 // identifier.
 func P256Sign(secretKey, message []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_p256_sign(
-		u8(secretKey), C.size_t(len(secretKey)),
-		u8(message), C.size_t(len(message))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_p256_sign(
+			u8(secretKey), C.size_t(len(secretKey)),
+			u8(message), C.size_t(len(message)), out)
+	})
 }
 
 // P256Verify reports whether signature, 64 bytes of r || s with each half in
@@ -69,10 +80,12 @@ func P256Verify(publicKey, message, signature []byte) bool {
 	if len(publicKey) == 0 || len(signature) == 0 {
 		return false
 	}
-	return C.cipherbird_p256_verify(
-		u8(publicKey), C.size_t(len(publicKey)),
-		u8(message), C.size_t(len(message)),
-		u8(signature), C.size_t(len(signature))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_p256_verify(
+			u8(publicKey), C.size_t(len(publicKey)),
+			u8(message), C.size_t(len(message)),
+			u8(signature), C.size_t(len(signature)))
+	})
 }
 
 // P256PrivateKeyFromPKCS8 imports an unencrypted PKCS#8 private key in DER
@@ -82,7 +95,9 @@ func P256Verify(publicKey, message, signature []byte) bool {
 // does not belong to the scalar are all errors. Wipe the secret key with
 // [Secret.Wipe] when done.
 func P256PrivateKeyFromPKCS8(der []byte) (KeyPair, error) {
-	return p256Pair(checkBufResult(C.cipherbird_p256_import_pkcs8_der(u8(der), C.size_t(len(der)))))
+	return p256Pair(callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_p256_import_pkcs8_der(u8(der), C.size_t(len(der)), out)
+	}))
 }
 
 // P256PrivateKeyFromPEM is [P256PrivateKeyFromPKCS8] on one PEM block
@@ -90,7 +105,9 @@ func P256PrivateKeyFromPKCS8(der []byte) (KeyPair, error) {
 // may surround the block; ENCRYPTED PRIVATE KEY and EC PRIVATE KEY blocks
 // are refused by name.
 func P256PrivateKeyFromPEM(pem []byte) (KeyPair, error) {
-	return p256Pair(checkBufResult(C.cipherbird_p256_import_pkcs8_pem(u8(pem), C.size_t(len(pem)))))
+	return p256Pair(callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_p256_import_pkcs8_pem(u8(pem), C.size_t(len(pem)), out)
+	}))
 }
 
 func p256Pair(both []byte, err error) (KeyPair, error) {
@@ -99,7 +116,7 @@ func p256Pair(both []byte, err error) (KeyPair, error) {
 	}
 	defer Secret(both).Wipe()
 	if len(both) != P256SecretKeyBytes+P256PublicKeyBytes {
-		return KeyPair{}, ErrP256Unavailable
+		return KeyPair{}, goError(StatusUnavailable, ErrP256Unavailable)
 	}
 	return KeyPair{
 		Secret: append([]byte(nil), both[:P256SecretKeyBytes]...),

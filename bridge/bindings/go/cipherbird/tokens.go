@@ -60,17 +60,28 @@ type TokenKeys struct {
 // TokenFormats returns every token format the engine knows, available or
 // not, as the engine describes them.
 func TokenFormats() ([]TokenFormat, error) {
-	n := C.cipherbird_token_formats(nil, 0)
+	var n C.size_t
+	err := call(func() C.CryptoStatus { return C.cipherbird_token_formats(nil, 0, &n) })
+	if err != nil && err.(*Error).Status != StatusBuffer {
+		return nil, pasetoErr(err)
+	}
 	if n == 0 {
-		return nil, ErrPasetoInternal
+		return nil, goError(StatusInternal, ErrPasetoInternal)
 	}
 	buf := make([]byte, int(n))
-	if C.cipherbird_token_formats((*C.char)(unsafe.Pointer(&buf[0])), n) != n {
-		return nil, ErrPasetoInternal
+	var outLen C.size_t
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_formats((*C.char)(unsafe.Pointer(&buf[0])), n, &outLen)
+	}))
+	if err != nil {
+		return nil, err
+	}
+	if got != int(n) {
+		return nil, goError(StatusInternal, ErrPasetoInternal)
 	}
 	var out []TokenFormat
 	if err := json.Unmarshal(buf, &out); err != nil {
-		return nil, ErrPasetoInternal
+		return nil, goError(StatusInternal, ErrPasetoInternal)
 	}
 	return out, nil
 }
@@ -88,7 +99,22 @@ func TokenIssueLen(format string, payloadLen, footerLen int) int {
 	}
 	cf := cFormat(format)
 	defer C.free(unsafe.Pointer(cf))
-	return int(C.cipherbird_token_issue_len(cf, C.size_t(payloadLen), C.size_t(footerLen)))
+	n, _ := tokenIssueLen(cf, payloadLen, footerLen)
+	return n
+}
+
+func tokenIssueLen(cf *C.char, payloadLen, footerLen int) (int, error) {
+	var outLen C.size_t
+	return tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_issue_len(cf, C.size_t(payloadLen), C.size_t(footerLen), &outLen)
+	}))
+}
+
+func tokenAcceptCap(cf *C.char, tokenLen int) (int, error) {
+	var outCap C.size_t
+	return tokenResult(&outCap, call(func() C.CryptoStatus {
+		return C.cipherbird_token_accept_cap(cf, C.size_t(tokenLen), &outCap)
+	}))
 }
 
 // TokenAcceptCap returns the output capacity [TokenAcceptTo] requires for a
@@ -100,7 +126,8 @@ func TokenAcceptCap(format string, tokenLen int) int {
 	}
 	cf := cFormat(format)
 	defer C.free(unsafe.Pointer(cf))
-	return int(C.cipherbird_token_accept_cap(cf, C.size_t(tokenLen)))
+	n, _ := tokenAcceptCap(cf, tokenLen)
+	return n
 }
 
 // TokenKeygen returns a fresh key for format: the shared key of a local
@@ -111,11 +138,12 @@ func TokenKeygen(format string) (TokenKeys, error) {
 	secret := make([]byte, 4096)
 	public := make([]byte, 1984)
 	var secretLen, publicLen C.size_t
-	rc := C.cipherbird_token_keygen(cf,
-		u8(secret), C.size_t(len(secret)), &secretLen,
-		u8(public), C.size_t(len(public)), &publicLen)
-	if rc != C.CIPHERBIRD_TOKEN_OK {
-		return TokenKeys{}, pasetoErr(rc)
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_token_keygen(cf,
+			u8(secret), C.size_t(len(secret)), &secretLen,
+			u8(public), C.size_t(len(public)), &publicLen)
+	}); err != nil {
+		return TokenKeys{}, pasetoErr(err)
 	}
 	k := TokenKeys{Secret: secret[:int(secretLen):int(secretLen)]}
 	if publicLen != 0 {
@@ -131,31 +159,32 @@ func TokenKeygen(format string) (TokenKeys, error) {
 // allocates nothing; the only Go allocation is the returned token.
 func TokenIssue(format string, key, payload, footer, implicit []byte) (string, error) {
 	if len(payload) > Cb1MaxInputBytes || len(footer) > Cb1MaxInputBytes || len(implicit) > Cb1MaxInputBytes {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	cf := cFormat(format)
 	defer C.free(unsafe.Pointer(cf))
-	n := int(C.cipherbird_token_issue_len(cf, C.size_t(len(payload)), C.size_t(len(footer))))
+	n, err := tokenIssueLen(cf, len(payload), len(footer))
+	if err != nil {
+		return "", err
+	}
 	if n == 0 {
-		out := make([]byte, 1)
-		var outLen C.size_t
-		rc := C.cipherbird_token_issue(cf, u8(out), 1, &outLen, u8(key), C.size_t(len(key)),
-			u8(payload), C.size_t(len(payload)), u8(footer), C.size_t(len(footer)), u8(implicit), C.size_t(len(implicit)))
-		if rc == C.CIPHERBIRD_TOKEN_OK {
-			return "", ErrPasetoInternal
-		}
-		return "", pasetoErr(rc)
+		return "", goError(StatusInternal, ErrPasetoInternal)
 	}
 	out := make([]byte, n)
 	var outLen C.size_t
-	rc := C.cipherbird_token_issue(cf,
-		u8(out), C.size_t(n), &outLen,
-		u8(key), C.size_t(len(key)),
-		u8(payload), C.size_t(len(payload)),
-		u8(footer), C.size_t(len(footer)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_TOKEN_OK || int(outLen) != n {
-		return "", pasetoErr(rc)
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_issue(cf,
+			u8(out), C.size_t(n), &outLen,
+			u8(key), C.size_t(len(key)),
+			u8(payload), C.size_t(len(payload)),
+			u8(footer), C.size_t(len(footer)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
+	if err != nil {
+		return "", err
+	}
+	if got != n {
+		return "", goError(StatusInternal, ErrPasetoInternal)
 	}
 	return unsafe.String(&out[0], n), nil
 }
@@ -169,19 +198,14 @@ func TokenIssue(format string, key, payload, footer, implicit []byte) (string, e
 // is [ErrPasetoInvalid]. The payload is returned in a fresh slice; wipe it
 // with [Secret.Wipe] when it holds secrets.
 func TokenAccept(format, token string, key, expectedFooter, implicit []byte) ([]byte, error) {
-	capN := TokenAcceptCap(format, len(token))
-	if capN == 0 {
-		cf := cFormat(format)
-		defer C.free(unsafe.Pointer(cf))
-		var outLen C.size_t
-		rc := C.cipherbird_token_accept(cf, nil, 0, &outLen,
-			(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
-			u8(key), C.size_t(len(key)), u8(expectedFooter), C.size_t(len(expectedFooter)),
-			u8(implicit), C.size_t(len(implicit)))
-		if rc == C.CIPHERBIRD_TOKEN_OK {
-			return nil, ErrPasetoInvalid
-		}
-		return nil, pasetoErr(rc)
+	cf := cFormat(format)
+	capN, err := tokenAcceptCap(cf, len(token))
+	if err == nil && capN == 0 {
+		err = tokenRefusal(cf, token, key, expectedFooter, implicit)
+	}
+	C.free(unsafe.Pointer(cf))
+	if err != nil {
+		return nil, err
 	}
 	out := make([]byte, capN)
 	n, err := TokenAcceptTo(out, format, token, key, expectedFooter, implicit)
@@ -198,36 +222,45 @@ func TokenAccept(format, token string, key, expectedFooter, implicit []byte) ([]
 // zero.
 func TokenAcceptTo(out []byte, format, token string, key, expectedFooter, implicit []byte) (int, error) {
 	if len(expectedFooter) > Cb1MaxInputBytes || len(implicit) > Cb1MaxInputBytes {
-		return 0, ErrPasetoArgument
+		return 0, goError(StatusArgument, ErrPasetoArgument)
 	}
 	cf := cFormat(format)
 	defer C.free(unsafe.Pointer(cf))
-	capN := int(C.cipherbird_token_accept_cap(cf, C.size_t(len(token))))
-	if capN == 0 || len(out) < capN {
-		if capN != 0 {
-			return 0, ErrPasetoArgument
-		}
-		var outLen C.size_t
-		rc := C.cipherbird_token_accept(cf, nil, 0, &outLen,
+	capN, err := tokenAcceptCap(cf, len(token))
+	if err != nil {
+		return 0, err
+	}
+	if capN == 0 {
+		return 0, tokenRefusal(cf, token, key, expectedFooter, implicit)
+	}
+	if len(out) < capN {
+		return 0, goError(StatusArgument, ErrPasetoArgument)
+	}
+	var outLen C.size_t
+	return tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_accept(cf,
+			u8(out), C.size_t(capN), &outLen,
+			(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
+			u8(key), C.size_t(len(key)),
+			u8(expectedFooter), C.size_t(len(expectedFooter)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
+}
+
+// tokenRefusal asks the engine why a token whose length no valid token has
+// is refused, so the error carries the engine's status. It never returns nil.
+func tokenRefusal(cf *C.char, token string, key, expectedFooter, implicit []byte) error {
+	var outLen C.size_t
+	_, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_accept(cf, nil, 0, &outLen,
 			(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
 			u8(key), C.size_t(len(key)), u8(expectedFooter), C.size_t(len(expectedFooter)),
 			u8(implicit), C.size_t(len(implicit)))
-		if rc == C.CIPHERBIRD_TOKEN_OK {
-			return 0, ErrPasetoInvalid
-		}
-		return 0, pasetoErr(rc)
+	}))
+	if err == nil {
+		return goError(StatusVerify, ErrPasetoInvalid)
 	}
-	var outLen C.size_t
-	rc := C.cipherbird_token_accept(cf,
-		u8(out), C.size_t(capN), &outLen,
-		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
-		u8(key), C.size_t(len(key)),
-		u8(expectedFooter), C.size_t(len(expectedFooter)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_TOKEN_OK {
-		return 0, pasetoErr(rc)
-	}
-	return int(outLen), nil
+	return err
 }
 
 // TokenPeekFormat returns the header of token as a format name, UNVERIFIED:
@@ -240,12 +273,17 @@ func TokenPeekFormat(token string) string {
 		return ""
 	}
 	t := (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token)))
-	n := C.cipherbird_token_peek_format(t, C.size_t(len(token)), nil, 0)
-	if n == 0 {
+	var n C.size_t
+	err := call(func() C.CryptoStatus { return C.cipherbird_token_peek_format(t, C.size_t(len(token)), nil, 0, &n) })
+	if (err != nil && err.(*Error).Status != StatusBuffer) || n == 0 {
 		return ""
 	}
 	out := make([]byte, int(n))
-	if C.cipherbird_token_peek_format(t, C.size_t(len(token)), (*C.char)(unsafe.Pointer(&out[0])), n) != n {
+	var outLen C.size_t
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_peek_format(t, C.size_t(len(token)), (*C.char)(unsafe.Pointer(&out[0])), n, &outLen)
+	}))
+	if err != nil || got != int(n) {
 		return ""
 	}
 	return string(out)
@@ -258,17 +296,19 @@ func TokenPeekFormat(token string) string {
 // caller's expectedFooter, never the one read here.
 func TokenPeekFooter(token string) ([]byte, error) {
 	if len(token) == 0 {
-		return nil, ErrPasetoInvalid
+		return nil, goError(StatusVerify, ErrPasetoInvalid)
 	}
 	t := (*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token)))
 	out := make([]byte, len(token))
 	var outLen C.size_t
-	rc := C.cipherbird_token_peek_footer(t, C.size_t(len(token)), u8(out), C.size_t(len(out)), &outLen)
-	if rc != C.CIPHERBIRD_TOKEN_OK {
-		return nil, pasetoErr(rc)
+	n, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_token_peek_footer(t, C.size_t(len(token)), u8(out), C.size_t(len(out)), &outLen)
+	}))
+	if err != nil {
+		return nil, err
 	}
-	if outLen == 0 {
+	if n == 0 {
 		return nil, nil
 	}
-	return out[:int(outLen):int(outLen)], nil
+	return out[:n:n], nil
 }

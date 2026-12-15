@@ -22,9 +22,9 @@ import (
 	"unsafe"
 )
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Secret handling
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // Secret is key material the caller owns. Wipe overwrites it with zeros once
 // it is no longer needed; a plain []byte lingers until the collector reuses it.
@@ -67,16 +67,13 @@ func wipeFree(p unsafe.Pointer, n int) {
 	C.cl_wipe_free(p, C.size_t(n))
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Init
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // Init initialises libsodium. Call once at program start.
 func Init() error {
-	if C.cipherbird_init() != 0 {
-		return errors.New("cipherbird: init failed")
-	}
-	return nil
+	return call(func() C.CryptoStatus { return C.cipherbird_init() })
 }
 
 // Version returns the library version string.
@@ -84,9 +81,9 @@ func Version() string {
 	return C.GoString(C.cipherbird_version())
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Buffer helpers
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // goBytes copies a CryptoBuffer into a Go []byte and frees the C buffer.
 // The C buffer is freed on every path (including the defensive guards), so no
@@ -100,7 +97,7 @@ func goBytes(buf C.CryptoBuffer) []byte {
 	}
 	defer C.cipherbird_buffer_free(&buf)
 	n := int(buf.len)
-	if n < 0 { // size_t exceeded the Go int range — refuse rather than misread.
+	if n < 0 { // size_t exceeded the Go int range - refuse rather than misread.
 		return nil
 	}
 	// Copy out of C memory into a fresh, GC-managed slice.
@@ -116,46 +113,24 @@ func u8(b []byte) *C.uint8_t {
 	return (*C.uint8_t)(unsafe.Pointer(&b[0]))
 }
 
-// checkBufResult converts a CryptoBufferResult to ([]byte, error).
-func checkBufResult(r C.CryptoBufferResult) ([]byte, error) {
-	if r.error != nil {
-		msg := C.GoString(r.error)
-		C.cipherbird_str_free(r.error)
-		// Defensive: if the C side set both an error and a (partial) buffer,
-		// free the buffer too so nothing leaks on the error path.
-		C.cipherbird_buffer_free(&r.buf)
-		return nil, errors.New(msg)
-	}
-	return goBytes(r.buf), nil
-}
-
-// checkResult turns a CryptoResult (ok/error) into a Go error, freeing the
-// heap-allocated error string.
-func checkResult(r C.CryptoResult) error {
-	if r.ok == 0 {
-		msg := C.GoString(r.error)
-		C.cipherbird_str_free(r.error)
-		return errors.New(msg)
-	}
-	return nil
-}
-
 // Hex returns the hex encoding of a byte slice.
 func Hex(b []byte) string {
 	return hex.EncodeToString(b)
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Random bytes
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // RandomBytes generates n cryptographically secure random bytes.
 func RandomBytes(n int) ([]byte, error) {
 	if n < 0 {
 		// A negative int would wrap to a huge size_t in C; reject early.
-		return nil, errors.New("cipherbird: RandomBytes requires n >= 0")
+		return nil, goError(StatusArgument, errors.New("cipherbird: RandomBytes requires n >= 0"))
 	}
-	return checkBufResult(C.cipherbird_random_bytes(C.size_t(n)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_random_bytes(C.size_t(n), out)
+	})
 }
 
 // SecureEqual performs constant-time comparison of two byte slices.
@@ -167,12 +142,14 @@ func SecureEqual(a, b []byte) bool {
 	if len(b) > 0 {
 		bp = u8(b)
 	}
-	return C.cipherbird_secure_equal(ap, C.size_t(len(a)), bp, C.size_t(len(b))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_secure_equal(ap, C.size_t(len(a)), bp, C.size_t(len(b)))
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Hashing
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // Blake2b computes a BLAKE2b-512 hash. key may be nil for unkeyed hashing.
 func Blake2b(msg, key []byte) ([]byte, error) {
@@ -182,36 +159,46 @@ func Blake2b(msg, key []byte) ([]byte, error) {
 		kp = u8(key)
 		kl = C.size_t(len(key))
 	}
-	return checkBufResult(C.cipherbird_blake2b(
-		u8(msg), C.size_t(len(msg)),
-		kp, kl))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_blake2b(
+			u8(msg), C.size_t(len(msg)),
+			kp, kl, out)
+	})
 }
 
 // SHA256 computes a SHA-256 hash.
 func SHA256(msg []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_sha256(
-		u8(msg), C.size_t(len(msg))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_sha256(
+			u8(msg), C.size_t(len(msg)), out)
+	})
 }
 
 // SHA512 computes a SHA-512 hash.
 func SHA512(msg []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_sha512(
-		u8(msg), C.size_t(len(msg))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_sha512(
+			u8(msg), C.size_t(len(msg)), out)
+	})
 }
 
 // HmacSHA512 computes an HMAC-SHA512.
 func HmacSHA512(msg, key []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hmac_sha512(
-		u8(msg), C.size_t(len(msg)),
-		u8(key), C.size_t(len(key))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hmac_sha512(
+			u8(msg), C.size_t(len(msg)),
+			u8(key), C.size_t(len(key)), out)
+	})
 }
 
 // HmacSHA512Verify verifies an HMAC-SHA512.
 func HmacSHA512Verify(msg, mac, key []byte) bool {
-	return C.cipherbird_hmac_sha512_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(mac), C.size_t(len(mac)),
-		u8(key), C.size_t(len(key))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_hmac_sha512_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(mac), C.size_t(len(mac)),
+			u8(key), C.size_t(len(key)))
+	})
 }
 
 // Argon2idHashStr hashes a password to PHC string format. The C copy of the
@@ -231,8 +218,9 @@ func Argon2idHashStrBytes(password []byte, ops uint64, mem uint64) (string, erro
 }
 
 func argon2idHashStrC(cp *C.char, ops uint64, mem uint64) (string, error) {
-	r := C.cipherbird_argon2id_hash_str(cp, C.uint64_t(ops), C.size_t(mem))
-	b, err := checkBufResult(r)
+	b, err := callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_argon2id_hash_str(cp, C.uint64_t(ops), C.size_t(mem), out)
+	})
 	if err != nil {
 		return "", err
 	}
@@ -256,16 +244,20 @@ func Argon2idVerifyStrBytes(password []byte, phcStr string) bool {
 func argon2idVerifyC(cp *C.char, phcStr string) bool {
 	cs := C.CString(phcStr)
 	defer C.free(unsafe.Pointer(cs))
-	return C.cipherbird_argon2id_verify_str(cp, cs) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_argon2id_verify_str(cp, cs)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Symmetric encryption
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // SymKeygen generates a 32-byte random symmetric key.
 func SymKeygen() ([]byte, error) {
-	return checkBufResult(C.cipherbird_sym_keygen())
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_sym_keygen(out)
+	})
 }
 
 // XChaCha20Encrypt encrypts with XChaCha20-Poly1305. aad may be nil.
@@ -276,10 +268,12 @@ func XChaCha20Encrypt(plaintext, key, aad []byte) ([]byte, error) {
 		aadp = u8(aad)
 		aadl = C.size_t(len(aad))
 	}
-	return checkBufResult(C.cipherbird_xchacha20_encrypt(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(key), C.size_t(len(key)),
-		aadp, aadl))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_xchacha20_encrypt(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(key), C.size_t(len(key)),
+			aadp, aadl, out)
+	})
 }
 
 // XChaCha20Decrypt decrypts XChaCha20-Poly1305 ciphertext.
@@ -290,15 +284,17 @@ func XChaCha20Decrypt(ciphertext, key, aad []byte) ([]byte, error) {
 		aadp = u8(aad)
 		aadl = C.size_t(len(aad))
 	}
-	return checkBufResult(C.cipherbird_xchacha20_decrypt(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(key), C.size_t(len(key)),
-		aadp, aadl))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_xchacha20_decrypt(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(key), C.size_t(len(key)),
+			aadp, aadl, out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Symmetric encryption — AES-256-GCM
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Symmetric encryption - AES-256-GCM
+// ===============================================================================
 
 // AES256GCMAvailable returns true if AES-256-GCM is supported on this CPU.
 func AES256GCMAvailable() bool {
@@ -313,10 +309,12 @@ func AES256GCMEncrypt(plaintext, key, aad []byte) ([]byte, error) {
 		aadp = u8(aad)
 		aadl = C.size_t(len(aad))
 	}
-	return checkBufResult(C.cipherbird_aes256gcm_encrypt(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(key), C.size_t(len(key)),
-		aadp, aadl))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_aes256gcm_encrypt(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(key), C.size_t(len(key)),
+			aadp, aadl, out)
+	})
 }
 
 // AES256GCMDecrypt decrypts AES-256-GCM ciphertext.
@@ -327,15 +325,17 @@ func AES256GCMDecrypt(ciphertext, key, aad []byte) ([]byte, error) {
 		aadp = u8(aad)
 		aadl = C.size_t(len(aad))
 	}
-	return checkBufResult(C.cipherbird_aes256gcm_decrypt(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(key), C.size_t(len(key)),
-		aadp, aadl))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_aes256gcm_decrypt(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(key), C.size_t(len(key)),
+			aadp, aadl, out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// SecretStream — chunked streaming AEAD
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// SecretStream - chunked streaming AEAD
+// ===============================================================================
 
 // Stream tag constants.
 const (
@@ -350,28 +350,40 @@ type StreamEncryptor struct {
 
 // NewStreamEncryptor creates a streaming encryptor from a 32-byte key.
 func NewStreamEncryptor(key []byte) *StreamEncryptor {
-	h := C.cipherbird_stream_enc_create(u8(key))
-	if h == nil {
-		return nil
+	s, _ := newStreamEncryptor(key)
+	return s
+}
+
+func newStreamEncryptor(key []byte) (*StreamEncryptor, error) {
+	if len(key) != 32 {
+		return nil, goError(StatusArgument, errors.New("cipherbird: stream encryptor creation failed (key must be 32 bytes)"))
+	}
+	var h C.CryptoStreamEncHandle
+	if err := call(func() C.CryptoStatus { return C.cipherbird_stream_enc_create(u8(key), &h) }); err != nil {
+		return nil, err
 	}
 	s := &StreamEncryptor{handle: h}
 	runtime.SetFinalizer(s, func(s *StreamEncryptor) { s.Close() })
-	return s
+	return s, nil
 }
 
 // Header returns the 24-byte stream header that must be sent to the decryptor.
 func (s *StreamEncryptor) Header() ([]byte, error) {
 	defer runtime.KeepAlive(s)
-	return checkBufResult(C.cipherbird_stream_enc_header(s.handle))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_stream_enc_header(s.handle, out)
+	})
 }
 
 // Push encrypts a chunk. Use TagMessage for intermediate chunks, TagFinal for the last.
 func (s *StreamEncryptor) Push(plaintext []byte, tag uint8) ([]byte, error) {
 	defer runtime.KeepAlive(s)
-	return checkBufResult(C.cipherbird_stream_enc_push(
-		s.handle,
-		u8(plaintext), C.size_t(len(plaintext)),
-		C.uint8_t(tag)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_stream_enc_push(
+			s.handle,
+			u8(plaintext), C.size_t(len(plaintext)),
+			C.uint8_t(tag), out)
+	})
 }
 
 // Close destroys the encryptor handle. Idempotent and safe to call after the
@@ -391,26 +403,33 @@ type StreamDecryptor struct {
 
 // NewStreamDecryptor creates a streaming decryptor from a 32-byte key and 24-byte header.
 func NewStreamDecryptor(key, header []byte) *StreamDecryptor {
-	h := C.cipherbird_stream_dec_create(
-		u8(key),
-		u8(header))
-	if h == nil {
-		return nil
+	s, _ := newStreamDecryptor(key, header)
+	return s
+}
+
+func newStreamDecryptor(key, header []byte) (*StreamDecryptor, error) {
+	if len(key) != 32 || len(header) != 24 {
+		return nil, goError(StatusArgument, errors.New("cipherbird: stream decryptor creation failed (bad key or header)"))
+	}
+	var h C.CryptoStreamDecHandle
+	if err := call(func() C.CryptoStatus { return C.cipherbird_stream_dec_create(u8(key), u8(header), &h) }); err != nil {
+		return nil, err
 	}
 	s := &StreamDecryptor{handle: h}
 	runtime.SetFinalizer(s, func(s *StreamDecryptor) { s.Close() })
-	return s
+	return s, nil
 }
 
 // Pull decrypts a chunk. Returns plaintext and the tag byte.
 func (s *StreamDecryptor) Pull(ciphertext []byte) (plaintext []byte, tag uint8, err error) {
 	defer runtime.KeepAlive(s)
 	var ctag C.uint8_t
-	r := C.cipherbird_stream_dec_pull(
-		s.handle,
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		&ctag)
-	pt, e := checkBufResult(r)
+	pt, e := callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_stream_dec_pull(
+			s.handle,
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			&ctag, out)
+	})
 	return pt, uint8(ctag), e
 }
 
@@ -429,9 +448,9 @@ func (s *StreamDecryptor) Close() {
 // created and freed internally. For incremental/streaming use, use
 // NewStreamEncryptor directly.
 func StreamEncrypt(key []byte, plaintextChunks [][]byte) (header []byte, chunks [][]byte, err error) {
-	enc := NewStreamEncryptor(key)
-	if enc == nil {
-		return nil, nil, errors.New("cipherbird: stream encryptor creation failed (key must be 32 bytes)")
+	enc, err := newStreamEncryptor(key)
+	if err != nil {
+		return nil, nil, err
 	}
 	defer enc.Close()
 	header, err = enc.Header()
@@ -458,9 +477,9 @@ func StreamEncrypt(key []byte, plaintextChunks [][]byte) (header []byte, chunks 
 // per input. The handle is created and freed internally. For incremental use,
 // use NewStreamDecryptor directly.
 func StreamDecrypt(key, header []byte, ciphertextChunks [][]byte) ([][]byte, error) {
-	dec := NewStreamDecryptor(key, header)
-	if dec == nil {
-		return nil, errors.New("cipherbird: stream decryptor creation failed (bad key or header)")
+	dec, err := newStreamDecryptor(key, header)
+	if err != nil {
+		return nil, err
 	}
 	defer dec.Close()
 	out := make([][]byte, len(ciphertextChunks))
@@ -474,9 +493,9 @@ func StreamDecrypt(key, header []byte, ciphertextChunks [][]byte) ([][]byte, err
 	return out, nil
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Asymmetric — Ed25519
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Asymmetric - Ed25519
+// ===============================================================================
 
 // KeyPair holds a public/secret key pair.
 type KeyPair struct {
@@ -486,109 +505,115 @@ type KeyPair struct {
 
 // Ed25519Keygen generates an Ed25519 signing keypair.
 func Ed25519Keygen() KeyPair {
-	kp := C.cipherbird_ed25519_keygen()
-	return KeyPair{
-		Public: goBytes(kp.public_key),
-		Secret: goBytes(kp.secret_key),
-	}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_ed25519_keygen(out)
+	})
 }
 
 // Ed25519KeygenFromSeed generates an Ed25519 keypair from a 32-byte seed (deterministic).
 func Ed25519KeygenFromSeed(seed []byte) KeyPair {
-	kp := C.cipherbird_ed25519_keygen_from_seed(
-		u8(seed), C.size_t(len(seed)))
-	return KeyPair{
-		Public: goBytes(kp.public_key),
-		Secret: goBytes(kp.secret_key),
-	}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_ed25519_keygen_from_seed(
+			u8(seed), C.size_t(len(seed)), out)
+	})
 }
 
 // Ed25519Sign signs a message with an Ed25519 secret key.
 func Ed25519Sign(msg, secretKey []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_ed25519_sign(
-		u8(msg), C.size_t(len(msg)),
-		u8(secretKey), C.size_t(len(secretKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_ed25519_sign(
+			u8(msg), C.size_t(len(msg)),
+			u8(secretKey), C.size_t(len(secretKey)), out)
+	})
 }
 
 // Ed25519Verify verifies an Ed25519 signature.
 func Ed25519Verify(msg, sig, publicKey []byte) bool {
-	return C.cipherbird_ed25519_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(sig), C.size_t(len(sig)),
-		u8(publicKey), C.size_t(len(publicKey))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_ed25519_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(sig), C.size_t(len(sig)),
+			u8(publicKey), C.size_t(len(publicKey)))
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Asymmetric — Box (authenticated encryption)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Asymmetric - Box (authenticated encryption)
+// ===============================================================================
 
 // BoxKeygen generates a Box (X25519) keypair.
 func BoxKeygen() KeyPair {
-	kp := C.cipherbird_box_keygen()
-	return KeyPair{
-		Public: goBytes(kp.public_key),
-		Secret: goBytes(kp.secret_key),
-	}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_box_keygen(out)
+	})
 }
 
-// BoxEncrypt performs sender→recipient authenticated encryption.
+// BoxEncrypt performs sender to recipient authenticated encryption.
 func BoxEncrypt(plaintext, recipientPub, senderSec []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_box_encrypt(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(recipientPub), C.size_t(len(recipientPub)),
-		u8(senderSec), C.size_t(len(senderSec))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_box_encrypt(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(recipientPub), C.size_t(len(recipientPub)),
+			u8(senderSec), C.size_t(len(senderSec)), out)
+	})
 }
 
 // BoxDecrypt decrypts a Box ciphertext.
 func BoxDecrypt(ciphertext, senderPub, recipientSec []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_box_decrypt(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(senderPub), C.size_t(len(senderPub)),
-		u8(recipientSec), C.size_t(len(recipientSec))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_box_decrypt(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(senderPub), C.size_t(len(senderPub)),
+			u8(recipientSec), C.size_t(len(recipientSec)), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Asymmetric — SealedBox (anonymous sender)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Asymmetric - SealedBox (anonymous sender)
+// ===============================================================================
 
 // SealedBoxEncrypt encrypts with an anonymous sender (only recipient can decrypt).
 func SealedBoxEncrypt(plaintext, recipientPub []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_sealedbox_encrypt(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(recipientPub), C.size_t(len(recipientPub))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_sealedbox_encrypt(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(recipientPub), C.size_t(len(recipientPub)), out)
+	})
 }
 
 // SealedBoxDecrypt decrypts a SealedBox ciphertext.
 func SealedBoxDecrypt(ciphertext, recipientPub, recipientSec []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_sealedbox_decrypt(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(recipientPub), C.size_t(len(recipientPub)),
-		u8(recipientSec), C.size_t(len(recipientSec))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_sealedbox_decrypt(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(recipientPub), C.size_t(len(recipientPub)),
+			u8(recipientSec), C.size_t(len(recipientSec)), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Asymmetric — X25519 key agreement
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Asymmetric - X25519 key agreement
+// ===============================================================================
 
 // X25519Keygen generates an X25519 key agreement keypair.
 func X25519Keygen() KeyPair {
-	kp := C.cipherbird_x25519_keygen()
-	return KeyPair{
-		Public: goBytes(kp.public_key),
-		Secret: goBytes(kp.secret_key),
-	}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_x25519_keygen(out)
+	})
 }
 
 // X25519SharedSecret computes a 32-byte shared secret from our secret key and their public key.
 func X25519SharedSecret(ourSecret, theirPublic []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_x25519_shared_secret(
-		u8(ourSecret), C.size_t(len(ourSecret)),
-		u8(theirPublic), C.size_t(len(theirPublic))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_x25519_shared_secret(
+			u8(ourSecret), C.size_t(len(ourSecret)),
+			u8(theirPublic), C.size_t(len(theirPublic)), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Vault — 4-layer pipeline
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Vault - 4-layer pipeline
+// ===============================================================================
 
 // Vault wraps a SecureVault handle.
 type Vault struct {
@@ -617,11 +642,13 @@ const (
 // NewVault creates a vault from a master key of at least 32 bytes and a kdf
 // preset (KdfInteractive, KdfSensitive or KdfWithoutArgon2).
 func NewVault(masterKey []byte, kdf int) (*Vault, error) {
-	h := C.cipherbird_vault_create(
-		u8(masterKey), C.size_t(len(masterKey)),
-		C.int(kdf))
-	if h == nil {
-		return nil, errors.New("cipherbird: vault creation failed")
+	var h C.CryptoVaultHandle
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_vault_create(
+			u8(masterKey), C.size_t(len(masterKey)),
+			C.int(kdf), &h)
+	}); err != nil {
+		return nil, err
 	}
 	v := &Vault{handle: h}
 	runtime.SetFinalizer(v, func(v *Vault) { v.Close() })
@@ -671,14 +698,13 @@ func (v *Vault) Seal(plaintext []byte, aad string) (*Packet, error) {
 	defer runtime.KeepAlive(v)
 	caad := C.CString(aad)
 	defer C.free(unsafe.Pointer(caad))
-	var cerr *C.char
-	cp := C.cipherbird_vault_seal(v.handle,
-		u8(plaintext), C.size_t(len(plaintext)),
-		caad, &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var cp C.CryptoPacket
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_vault_seal(v.handle,
+			u8(plaintext), C.size_t(len(plaintext)),
+			caad, &cp)
+	}); err != nil {
+		return nil, err
 	}
 	pkt := packetFromC(cp)
 	return &pkt, nil
@@ -691,13 +717,17 @@ func (v *Vault) Open(pkt *Packet, aad string) ([]byte, error) {
 	defer C.free(unsafe.Pointer(caad))
 	cp := pkt.toC()
 	defer pkt.freeC(&cp)
-	return checkBufResult(C.cipherbird_vault_open(v.handle, &cp, caad))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_vault_open(v.handle, &cp, caad, out)
+	})
 }
 
 // PublicKey returns the vault's Ed25519 public key.
 func (v *Vault) PublicKey() ([]byte, error) {
 	defer runtime.KeepAlive(v)
-	return checkBufResult(C.cipherbird_vault_public_key(v.handle))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_vault_public_key(v.handle, out)
+	})
 }
 
 // Close destroys the vault handle. Idempotent; cancels the finalizer.
@@ -709,9 +739,9 @@ func (v *Vault) Close() {
 	}
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Keyring — envelope encryption with key-slots (device / passphrase)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Keyring - envelope encryption with key-slots (device / passphrase)
+// ===============================================================================
 
 // Keyring wraps a random master key in unlock slots. Default is one device slot;
 // add a passphrase slot to enable cross-device unlock.
@@ -721,7 +751,9 @@ type Keyring struct {
 
 // NewKeyring creates a keyring with a fresh random master key.
 func NewKeyring() *Keyring {
-	k := &Keyring{handle: C.cipherbird_keyring_create()}
+	var h C.CryptoKeyringHandle
+	succeeds(func() C.CryptoStatus { return C.cipherbird_keyring_create(&h) })
+	k := &Keyring{handle: h}
 	runtime.SetFinalizer(k, func(k *Keyring) { k.Close() })
 	return k
 }
@@ -732,8 +764,10 @@ func (k *Keyring) AddDeviceSlot(factor []byte) bool {
 	if len(factor) == 0 {
 		return false
 	}
-	return C.cipherbird_keyring_add_device_slot(k.handle,
-		u8(factor), C.size_t(len(factor))) == 1
+	return succeeds(func() C.CryptoStatus {
+		return C.cipherbird_keyring_add_device_slot(k.handle,
+			u8(factor), C.size_t(len(factor)))
+	})
 }
 
 // AddPassphraseSlot wraps the master key under Argon2id. kdf: KdfInteractive or KdfSensitive.
@@ -741,7 +775,9 @@ func (k *Keyring) AddPassphraseSlot(passphrase string, kdf int) bool {
 	defer runtime.KeepAlive(k)
 	cpw := cstrSecret(passphrase)
 	defer wipeFreeStr(cpw)
-	return C.cipherbird_keyring_add_passphrase_slot(k.handle, cpw, C.int(kdf)) == 1
+	return succeeds(func() C.CryptoStatus {
+		return C.cipherbird_keyring_add_passphrase_slot(k.handle, cpw, C.int(kdf))
+	})
 }
 
 // AddPassphraseSlotBytes is AddPassphraseSlot for a passphrase held as bytes.
@@ -749,7 +785,9 @@ func (k *Keyring) AddPassphraseSlotBytes(passphrase []byte, kdf int) bool {
 	defer runtime.KeepAlive(k)
 	cpw := cbytesZ(passphrase)
 	defer wipeFreeStr(cpw)
-	return C.cipherbird_keyring_add_passphrase_slot(k.handle, cpw, C.int(kdf)) == 1
+	return succeeds(func() C.CryptoStatus {
+		return C.cipherbird_keyring_add_passphrase_slot(k.handle, cpw, C.int(kdf))
+	})
 }
 
 // SlotCount returns the number of slots.
@@ -764,30 +802,29 @@ func (k *Keyring) RemoveSlot(index int) bool {
 	if index < 0 {
 		return false // a negative index would wrap to a huge size_t in C
 	}
-	return C.cipherbird_keyring_remove_slot(k.handle, C.size_t(index)) == 1
+	return succeeds(func() C.CryptoStatus {
+		return C.cipherbird_keyring_remove_slot(k.handle, C.size_t(index))
+	})
 }
 
 // Serialise returns the envelope blob (contains no plaintext key).
 func (k *Keyring) Serialise() ([]byte, error) {
 	defer runtime.KeepAlive(k)
-	return checkBufResult(C.cipherbird_keyring_serialise(k.handle))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_keyring_serialise(k.handle, out)
+	})
 }
 
 // DeserialiseKeyring parses an envelope blob into a (locked) keyring.
 func DeserialiseKeyring(blob []byte) (*Keyring, error) {
 	if len(blob) == 0 {
-		return nil, errors.New("cipherbird: empty keyring blob")
+		return nil, goError(StatusArgument, errors.New("cipherbird: empty keyring blob"))
 	}
-	var cerr *C.char
-	h := C.cipherbird_keyring_deserialise(
-		u8(blob), C.size_t(len(blob)), &cerr)
-	if h == nil {
-		msg := "cipherbird: keyring deserialise failed"
-		if cerr != nil {
-			msg = C.GoString(cerr)
-			C.cipherbird_str_free(cerr)
-		}
-		return nil, errors.New(msg)
+	var h C.CryptoKeyringHandle
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_keyring_deserialise(u8(blob), C.size_t(len(blob)), &h)
+	}); err != nil {
+		return nil, err
 	}
 	k := &Keyring{handle: h}
 	runtime.SetFinalizer(k, func(k *Keyring) { k.Close() })
@@ -798,10 +835,12 @@ func DeserialiseKeyring(blob []byte) (*Keyring, error) {
 func (k *Keyring) UnlockWithDevice(factor []byte) ([]byte, error) {
 	defer runtime.KeepAlive(k)
 	if len(factor) == 0 {
-		return nil, errors.New("cipherbird: empty factor key")
+		return nil, goError(StatusArgument, errors.New("cipherbird: empty factor key"))
 	}
-	return checkBufResult(C.cipherbird_keyring_unlock_with_device(k.handle,
-		u8(factor), C.size_t(len(factor))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_keyring_unlock_with_device(k.handle,
+			u8(factor), C.size_t(len(factor)), out)
+	})
 }
 
 // UnlockWithPassphrase recovers the master key using a passphrase. Wipe the
@@ -810,7 +849,9 @@ func (k *Keyring) UnlockWithPassphrase(passphrase string) ([]byte, error) {
 	defer runtime.KeepAlive(k)
 	cpw := cstrSecret(passphrase)
 	defer wipeFreeStr(cpw)
-	return checkBufResult(C.cipherbird_keyring_unlock_with_passphrase(k.handle, cpw))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_keyring_unlock_with_passphrase(k.handle, cpw, out)
+	})
 }
 
 // UnlockWithPassphraseBytes is UnlockWithPassphrase for a passphrase held as bytes.
@@ -818,7 +859,9 @@ func (k *Keyring) UnlockWithPassphraseBytes(passphrase []byte) ([]byte, error) {
 	defer runtime.KeepAlive(k)
 	cpw := cbytesZ(passphrase)
 	defer wipeFreeStr(cpw)
-	return checkBufResult(C.cipherbird_keyring_unlock_with_passphrase(k.handle, cpw))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_keyring_unlock_with_passphrase(k.handle, cpw, out)
+	})
 }
 
 // Close destroys the keyring handle. Idempotent; cancels the finalizer.
@@ -830,9 +873,9 @@ func (k *Keyring) Close() {
 	}
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Asymmetric Vault — Alice→Bob authenticated encryption
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Asymmetric Vault - Alice to Bob authenticated encryption
+// ===============================================================================
 
 // AsymBundle holds Box (X25519) + Sign (Ed25519) key material.
 type AsymBundle struct {
@@ -844,7 +887,10 @@ type AsymBundle struct {
 
 // AsymBundleGenerate creates a full asymmetric key bundle (X25519 + Ed25519).
 func AsymBundleGenerate() AsymBundle {
-	cb := C.cipherbird_asym_bundle_generate()
+	var cb C.CryptoAsymBundle
+	if call(func() C.CryptoStatus { return C.cipherbird_asym_bundle_generate(&cb) }) != nil {
+		return AsymBundle{}
+	}
 	return AsymBundle{
 		BoxPublic:  goBytes(cb.box_public),
 		BoxSecret:  goBytes(cb.box_secret),
@@ -887,15 +933,14 @@ func AsymVaultSeal(sender *AsymBundle, recipientBoxPub, plaintext []byte, aad st
 	defer C.free(unsafe.Pointer(caad))
 	cs := sender.toC()
 	defer sender.freeC(&cs)
-	var cerr *C.char
-	cp := C.cipherbird_asym_vault_seal(&cs,
-		u8(recipientBoxPub), C.size_t(len(recipientBoxPub)),
-		u8(plaintext), C.size_t(len(plaintext)),
-		caad, &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var cp C.CryptoPacket
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_asym_vault_seal(&cs,
+			u8(recipientBoxPub), C.size_t(len(recipientBoxPub)),
+			u8(plaintext), C.size_t(len(plaintext)),
+			caad, &cp)
+	}); err != nil {
+		return nil, err
 	}
 	pkt := packetFromC(cp)
 	return &pkt, nil
@@ -909,22 +954,26 @@ func AsymVaultOpen(pkt *Packet, recipient *AsymBundle, senderSignPub []byte, aad
 	defer pkt.freeC(&cp)
 	cr := recipient.toC()
 	defer recipient.freeC(&cr)
-	return checkBufResult(C.cipherbird_asym_vault_open(&cp, &cr,
-		u8(senderSignPub), C.size_t(len(senderSignPub)),
-		caad))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_asym_vault_open(&cp, &cr,
+			u8(senderSignPub), C.size_t(len(senderSignPub)),
+			caad, out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Argon2id — key derivation
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Argon2id - key derivation
+// ===============================================================================
 
 // Argon2idDerive derives a key from a password and salt using Argon2id.
 func Argon2idDerive(password string, salt []byte, keyLen int, ops uint64, mem uint64) ([]byte, error) {
 	cp := cstrSecret(password)
 	defer wipeFreeStr(cp)
-	return checkBufResult(C.cipherbird_argon2id_derive(cp,
-		u8(salt), C.size_t(len(salt)),
-		C.size_t(keyLen), C.uint64_t(ops), C.size_t(mem)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_argon2id_derive(cp,
+			u8(salt), C.size_t(len(salt)),
+			C.size_t(keyLen), C.uint64_t(ops), C.size_t(mem), out)
+	})
 }
 
 // Argon2idDeriveBytes is Argon2idDerive for a password held as bytes the
@@ -932,14 +981,16 @@ func Argon2idDerive(password string, salt []byte, keyLen int, ops uint64, mem ui
 func Argon2idDeriveBytes(password []byte, salt []byte, keyLen int, ops uint64, mem uint64) ([]byte, error) {
 	cp := cbytesZ(password)
 	defer wipeFreeStr(cp)
-	return checkBufResult(C.cipherbird_argon2id_derive(cp,
-		u8(salt), C.size_t(len(salt)),
-		C.size_t(keyLen), C.uint64_t(ops), C.size_t(mem)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_argon2id_derive(cp,
+			u8(salt), C.size_t(len(salt)),
+			C.size_t(keyLen), C.uint64_t(ops), C.size_t(mem), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Media Entropy — LavaRand-inspired key derivation from files
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Media Entropy - LavaRand-inspired key derivation from files
+// ===============================================================================
 
 // Entropy wraps a MediaEntropy handle. Create from any media file
 // (photo, audio, video) to derive cryptographic keys from physical noise.
@@ -957,12 +1008,12 @@ type EntropyInfo struct {
 
 // DerivedKeys holds all 6 domain-separated keys from one media file.
 type DerivedKeys struct {
-	SymmetricKey   []byte // 32 B — XChaCha20/AES-256
-	VaultMasterKey []byte // 32 B — SecureVault master
-	SigningSeed    []byte // 32 B — Ed25519 seed
-	BoxSeed        []byte // 32 B — X25519 seed
-	StreamKey      []byte // 32 B — SecretStream
-	RawEntropy     []byte // 64 B — raw mixed entropy
+	SymmetricKey   []byte // 32 B - XChaCha20/AES-256
+	VaultMasterKey []byte // 32 B - SecureVault master
+	SigningSeed    []byte // 32 B - Ed25519 seed
+	BoxSeed        []byte // 32 B - X25519 seed
+	StreamKey      []byte // 32 B - SecretStream
+	RawEntropy     []byte // 64 B - raw mixed entropy
 }
 
 // FecScheme selects a forward-error-correction code for the stego robustness knob.
@@ -988,7 +1039,7 @@ type FileInspection struct {
 
 // HiddenDataReport is a HEURISTIC hidden-data probe. CipherbirdPayload is
 // definitive (an unkeyed cipherbird payload was recovered); LsbEmbeddingLikelihood
-// is a 0..1 heuristic with the caveats in Note — never a proof.
+// is a 0..1 heuristic with the caveats in Note - never a proof.
 type HiddenDataReport struct {
 	CipherbirdPayload      bool
 	LsbChiSquare           float64
@@ -1031,122 +1082,141 @@ type KemResult struct {
 
 // MlKemKeygen generates an ML-KEM keypair. level: 0=512, 1=768, 2=1024.
 func MlKemKeygen(level int) KeyPair {
-	kp := C.cipherbird_ml_kem_keygen(C.int(level))
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_ml_kem_keygen(C.int(level), out)
+	})
 }
 
 // MlKemEncapsulate produces a ciphertext + shared secret for a public key.
 func MlKemEncapsulate(publicKey []byte, level int) (*KemResult, error) {
-	var cerr *C.char
-	r := C.cipherbird_ml_kem_encapsulate(
-		u8(publicKey), C.size_t(len(publicKey)), C.int(level), &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var r C.CryptoKemEncapsResult
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_ml_kem_encapsulate(
+			u8(publicKey), C.size_t(len(publicKey)), C.int(level), &r)
+	}); err != nil {
+		return nil, err
 	}
 	return &KemResult{Ciphertext: goBytes(r.ciphertext), SharedSecret: goBytes(r.shared_secret)}, nil
 }
 
 // MlKemDecapsulate recovers the shared secret from a ciphertext + secret key.
 func MlKemDecapsulate(ciphertext, secretKey []byte, level int) ([]byte, error) {
-	return checkBufResult(C.cipherbird_ml_kem_decapsulate(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(secretKey), C.size_t(len(secretKey)), C.int(level)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_ml_kem_decapsulate(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(secretKey), C.size_t(len(secretKey)), C.int(level), out)
+	})
 }
 
 // HybridKemKeygen generates an X25519 + ML-KEM-768 hybrid keypair (concatenated
 // layout). Secure while either the classical or post-quantum half is unbroken.
 func HybridKemKeygen() KeyPair {
-	kp := C.cipherbird_hybrid_kem_keygen()
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_hybrid_kem_keygen(out)
+	})
 }
 
 // HybridKemEncapsulate produces a ciphertext + 32-byte hybrid shared secret.
 func HybridKemEncapsulate(publicKey []byte) (*KemResult, error) {
-	var cerr *C.char
-	r := C.cipherbird_hybrid_kem_encapsulate(
-		u8(publicKey), C.size_t(len(publicKey)), &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var r C.CryptoKemEncapsResult
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_hybrid_kem_encapsulate(
+			u8(publicKey), C.size_t(len(publicKey)), &r)
+	}); err != nil {
+		return nil, err
 	}
 	return &KemResult{Ciphertext: goBytes(r.ciphertext), SharedSecret: goBytes(r.shared_secret)}, nil
 }
 
 // HybridKemDecapsulate recovers the shared secret from a ciphertext + secret key.
 func HybridKemDecapsulate(ciphertext, secretKey []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hybrid_kem_decapsulate(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(secretKey), C.size_t(len(secretKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hybrid_kem_decapsulate(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(secretKey), C.size_t(len(secretKey)), out)
+	})
 }
 
 // MlDsaKeygen generates an ML-DSA signing keypair. level: 0=44, 1=65, 2=87.
 func MlDsaKeygen(level int) KeyPair {
-	kp := C.cipherbird_ml_dsa_keygen(C.int(level))
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_ml_dsa_keygen(C.int(level), out)
+	})
 }
 
 // MlDsaSign signs a message with an ML-DSA secret key.
 func MlDsaSign(msg, secretKey []byte, level int) ([]byte, error) {
-	return checkBufResult(C.cipherbird_ml_dsa_sign(
-		u8(msg), C.size_t(len(msg)),
-		u8(secretKey), C.size_t(len(secretKey)), C.int(level)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_ml_dsa_sign(
+			u8(msg), C.size_t(len(msg)),
+			u8(secretKey), C.size_t(len(secretKey)), C.int(level), out)
+	})
 }
 
 // MlDsaVerify verifies an ML-DSA signature.
 func MlDsaVerify(msg, sig, publicKey []byte, level int) bool {
-	return C.cipherbird_ml_dsa_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(sig), C.size_t(len(sig)),
-		u8(publicKey), C.size_t(len(publicKey)), C.int(level)) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_ml_dsa_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(sig), C.size_t(len(sig)),
+			u8(publicKey), C.size_t(len(publicKey)), C.int(level))
+	})
 }
 
 // SlhDsaKeygen generates an SLH-DSA keypair. level: 0..5, hash: 0=SHA2,1=SHAKE.
 func SlhDsaKeygen(level, hash int) KeyPair {
-	kp := C.cipherbird_slh_dsa_keygen(C.int(level), C.int(hash))
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_slh_dsa_keygen(C.int(level), C.int(hash), out)
+	})
 }
 
 // SlhDsaSign signs a message with an SLH-DSA secret key.
 func SlhDsaSign(msg, secretKey []byte, level, hash int) ([]byte, error) {
-	return checkBufResult(C.cipherbird_slh_dsa_sign(
-		u8(msg), C.size_t(len(msg)),
-		u8(secretKey), C.size_t(len(secretKey)), C.int(level), C.int(hash)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_slh_dsa_sign(
+			u8(msg), C.size_t(len(msg)),
+			u8(secretKey), C.size_t(len(secretKey)), C.int(level), C.int(hash), out)
+	})
 }
 
 // SlhDsaVerify verifies an SLH-DSA signature.
 func SlhDsaVerify(msg, sig, publicKey []byte, level, hash int) bool {
-	return C.cipherbird_slh_dsa_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(sig), C.size_t(len(sig)),
-		u8(publicKey), C.size_t(len(publicKey)), C.int(level), C.int(hash)) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_slh_dsa_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(sig), C.size_t(len(sig)),
+			u8(publicKey), C.size_t(len(publicKey)), C.int(level), C.int(hash))
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // BLS12-381 signatures
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // BlsKeygen generates a BLS12-381 keypair (sk=32B, pk=48B).
 func BlsKeygen() KeyPair {
-	kp := C.cipherbird_bls_keygen()
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_bls_keygen(out)
+	})
 }
 
 // BlsSign signs a message (96-byte G2 signature).
 func BlsSign(msg, secretKey []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_bls_sign(
-		u8(msg), C.size_t(len(msg)),
-		u8(secretKey), C.size_t(len(secretKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_bls_sign(
+			u8(msg), C.size_t(len(msg)),
+			u8(secretKey), C.size_t(len(secretKey)), out)
+	})
 }
 
 // BlsVerify verifies a BLS signature.
 func BlsVerify(msg, sig, publicKey []byte) bool {
-	return C.cipherbird_bls_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(sig), C.size_t(len(sig)),
-		u8(publicKey), C.size_t(len(publicKey))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_bls_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(sig), C.size_t(len(sig)),
+			u8(publicKey), C.size_t(len(publicKey)))
+	})
 }
 
 // BlsKeygenFromIkm deterministically derives a BLS keypair from input key
@@ -1154,109 +1224,125 @@ func BlsVerify(msg, sig, publicKey []byte) bool {
 // for shorter IKM or when the engine was built without BLS.
 func BlsKeygenFromIkm(ikm []byte) (KeyPair, error) {
 	if len(ikm) < 32 {
-		return KeyPair{}, fmt.Errorf("cipherbird: BLS keygen IKM must be at least 32 bytes, got %d", len(ikm))
+		return KeyPair{}, goError(StatusArgument, fmt.Errorf("cipherbird: BLS keygen IKM must be at least 32 bytes, got %d", len(ikm)))
 	}
-	kp := C.cipherbird_bls_keygen_from_ikm(u8(ikm), C.size_t(len(ikm)))
-	pair := KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
-	if len(pair.Public) == 0 || len(pair.Secret) == 0 {
-		return KeyPair{}, errors.New("cipherbird: BLS key derivation is not available in this engine")
-	}
-	return pair, nil
+	return callKeyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_bls_keygen_from_ikm(u8(ikm), C.size_t(len(ikm)), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Committing AEAD (UtC: key-committing XChaCha20-Poly1305)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // CommittingEncrypt encrypts so the ciphertext binds the exact key (resists
 // partitioning-oracle / invisible-salamander attacks). key is 32 bytes; aad
 // may be nil.
 func CommittingEncrypt(plaintext, key, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_committing_encrypt(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(key), C.size_t(len(key)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_committing_encrypt(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(key), C.size_t(len(key)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // CommittingDecrypt decrypts a committing-AEAD ciphertext. Returns an error if
 // the key/aad don't match or the commitment check fails.
 func CommittingDecrypt(ciphertext, key, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_committing_decrypt(
-		u8(ciphertext), C.size_t(len(ciphertext)),
-		u8(key), C.size_t(len(key)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_committing_decrypt(
+			u8(ciphertext), C.size_t(len(ciphertext)),
+			u8(key), C.size_t(len(key)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // HMAC-SHA256 & HKDF-SHA256
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // HmacSHA256 computes an HMAC-SHA256 tag (32 bytes). key should be >= 32 bytes.
 func HmacSHA256(msg, key []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hmac_sha256(
-		u8(msg), C.size_t(len(msg)), u8(key), C.size_t(len(key))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hmac_sha256(
+			u8(msg), C.size_t(len(msg)), u8(key), C.size_t(len(key)), out)
+	})
 }
 
 // HmacSHA256Verify verifies an HMAC-SHA256 tag in constant time.
 func HmacSHA256Verify(msg, mac, key []byte) bool {
-	return C.cipherbird_hmac_sha256_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(mac), C.size_t(len(mac)),
-		u8(key), C.size_t(len(key))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_hmac_sha256_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(mac), C.size_t(len(mac)),
+			u8(key), C.size_t(len(key)))
+	})
 }
 
 // HkdfExtract performs HKDF-SHA256 extract (PRK = HMAC(salt, IKM)). salt may be
 // nil for the all-zero default.
 func HkdfExtract(ikm, salt []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hkdf_extract(
-		u8(salt), C.size_t(len(salt)), u8(ikm), C.size_t(len(ikm))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hkdf_extract(
+			u8(salt), C.size_t(len(salt)), u8(ikm), C.size_t(len(ikm)), out)
+	})
 }
 
 // HkdfExpand performs HKDF-SHA256 expand, deriving outLen bytes from prk and
 // optional info context.
 func HkdfExpand(prk, info []byte, outLen int) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hkdf_expand(
-		u8(prk), C.size_t(len(prk)), u8(info), C.size_t(len(info)), C.size_t(outLen)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hkdf_expand(
+			u8(prk), C.size_t(len(prk)), u8(info), C.size_t(len(info)), C.size_t(outLen), out)
+	})
 }
 
 // HkdfDerive is the HKDF-SHA256 one-shot (extract + expand). salt and info may
 // be nil.
 func HkdfDerive(ikm, salt, info []byte, outLen int) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hkdf_derive(
-		u8(ikm), C.size_t(len(ikm)),
-		u8(salt), C.size_t(len(salt)),
-		u8(info), C.size_t(len(info)), C.size_t(outLen)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hkdf_derive(
+			u8(ikm), C.size_t(len(ikm)),
+			u8(salt), C.size_t(len(salt)),
+			u8(info), C.size_t(len(info)), C.size_t(outLen), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Hybrid signature (Ed25519 + ML-DSA-65)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // HybridSigKeygen generates an Ed25519+ML-DSA-65 hybrid signing keypair
 // (concatenated layout: ed25519_part || ml_dsa_part).
 func HybridSigKeygen() KeyPair {
-	kp := C.cipherbird_hybrid_sig_keygen()
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_hybrid_sig_keygen(out)
+	})
 }
 
 // HybridSigSign produces a hybrid signature; both component signatures are
 // required to verify.
 func HybridSigSign(msg, secretKey []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_hybrid_sig_sign(
-		u8(msg), C.size_t(len(msg)), u8(secretKey), C.size_t(len(secretKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hybrid_sig_sign(
+			u8(msg), C.size_t(len(msg)), u8(secretKey), C.size_t(len(secretKey)), out)
+	})
 }
 
 // HybridSigVerify verifies a hybrid signature (both classical and PQ parts).
 func HybridSigVerify(msg, sig, publicKey []byte) bool {
-	return C.cipherbird_hybrid_sig_verify(
-		u8(msg), C.size_t(len(msg)),
-		u8(sig), C.size_t(len(sig)),
-		u8(publicKey), C.size_t(len(publicKey))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_hybrid_sig_verify(
+			u8(msg), C.size_t(len(msg)),
+			u8(sig), C.size_t(len(sig)),
+			u8(publicKey), C.size_t(len(publicKey)))
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // BLAKE3 (hash / keyed MAC / key-derivation, all with extendable output length)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // Blake3 hashes msg, producing outLen bytes (defaults to 32 when outLen <= 0).
 // Pass a larger outLen to use BLAKE3 as an XOF.
@@ -1264,21 +1350,25 @@ func Blake3(msg []byte, outLen int) ([]byte, error) {
 	if outLen <= 0 {
 		outLen = 32
 	}
-	return checkBufResult(C.cipherbird_blake3(u8(msg), C.size_t(len(msg)), C.size_t(outLen)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_blake3(u8(msg), C.size_t(len(msg)), C.size_t(outLen), out)
+	})
 }
 
 // Blake3Keyed computes a BLAKE3 keyed MAC. key must be exactly 32 bytes.
 // outLen defaults to 32 when <= 0.
 func Blake3Keyed(msg, key []byte, outLen int) ([]byte, error) {
 	if len(key) != 32 {
-		return nil, fmt.Errorf("cipherbird: BLAKE3 keyed MAC requires a 32-byte key, got %d", len(key))
+		return nil, goError(StatusArgument, fmt.Errorf("cipherbird: BLAKE3 keyed MAC requires a 32-byte key, got %d", len(key)))
 	}
 	if outLen <= 0 {
 		outLen = 32
 	}
-	return checkBufResult(C.cipherbird_blake3_keyed(
-		u8(msg), C.size_t(len(msg)),
-		u8(key), C.size_t(len(key)), C.size_t(outLen)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_blake3_keyed(
+			u8(msg), C.size_t(len(msg)),
+			u8(key), C.size_t(len(key)), C.size_t(outLen), out)
+	})
 }
 
 // Blake3DeriveKey derives key material from a hard-coded, application-unique
@@ -1289,13 +1379,15 @@ func Blake3DeriveKey(context string, ikm []byte, outLen int) ([]byte, error) {
 	}
 	cc := C.CString(context)
 	defer C.free(unsafe.Pointer(cc))
-	return checkBufResult(C.cipherbird_blake3_derive_key(
-		cc, u8(ikm), C.size_t(len(ikm)), C.size_t(outLen)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_blake3_derive_key(
+			cc, u8(ikm), C.size_t(len(ikm)), C.size_t(outLen), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // BLS12-381 aggregation
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // cByteSlices marshals a [][]byte into the C array-of-pointers + array-of-lengths
 // pair expected by the variadic-count C ABI functions. The returned free closure
@@ -1328,11 +1420,13 @@ func cByteSlices(items [][]byte) (ptrs **C.uint8_t, lens *C.size_t, free func())
 // BlsAggregate combines several BLS signatures into a single 96-byte aggregate.
 func BlsAggregate(sigs [][]byte) ([]byte, error) {
 	if len(sigs) == 0 {
-		return nil, errors.New("cipherbird: BlsAggregate requires at least one signature")
+		return nil, goError(StatusArgument, errors.New("cipherbird: BlsAggregate requires at least one signature"))
 	}
 	ptrs, lens, free := cByteSlices(sigs)
 	defer free()
-	return checkBufResult(C.cipherbird_bls_aggregate(ptrs, lens, C.size_t(len(sigs))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_bls_aggregate(ptrs, lens, C.size_t(len(sigs)), out)
+	})
 }
 
 // BlsAggregateVerify verifies an aggregate signature over distinct
@@ -1345,106 +1439,122 @@ func BlsAggregateVerify(messages, publicKeys [][]byte, aggSig []byte) bool {
 	defer freeM()
 	pp, pl, freeP := cByteSlices(publicKeys)
 	defer freeP()
-	return C.cipherbird_bls_aggregate_verify(
-		mp, ml, pp, pl, C.size_t(len(messages)),
-		u8(aggSig), C.size_t(len(aggSig))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_bls_aggregate_verify(
+			mp, ml, pp, pl, C.size_t(len(messages)),
+			u8(aggSig), C.size_t(len(aggSig)))
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // EVM / Bitcoin interop: Keccak-256, RIPEMD-160, secp256k1 ECDSA
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // Keccak256 computes the original-padding Keccak-256 digest (32 bytes) used by
 // Ethereum (NOT NIST SHA3-256).
 func Keccak256(msg []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_keccak256(u8(msg), C.size_t(len(msg))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_keccak256(u8(msg), C.size_t(len(msg)), out)
+	})
 }
 
 // Ripemd160 computes RIPEMD-160 (20 bytes). Bitcoin HASH160 = ripemd160(sha256(x)).
 func Ripemd160(msg []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_ripemd160(u8(msg), C.size_t(len(msg))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_ripemd160(u8(msg), C.size_t(len(msg)), out)
+	})
 }
 
 // Secp256k1Keygen generates a secp256k1 keypair (sk = 32 bytes,
-// pk = 65 bytes uncompressed: 0x04 ‖ X ‖ Y).
+// pk = 65 bytes uncompressed: 0x04 || X || Y).
 func Secp256k1Keygen() KeyPair {
-	kp := C.cipherbird_secp256k1_keygen()
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_secp256k1_keygen(out)
+	})
 }
 
 // Secp256k1Pubkey derives the public key from a 32-byte secret key. When
-// compressed is true a 33-byte (0x02/0x03 ‖ X) key is returned, otherwise the
+// compressed is true a 33-byte (0x02/0x03 || X) key is returned, otherwise the
 // 65-byte uncompressed form.
 func Secp256k1Pubkey(secretKey []byte, compressed bool) ([]byte, error) {
 	c := C.int(0)
 	if compressed {
 		c = 1
 	}
-	return checkBufResult(C.cipherbird_secp256k1_pubkey(
-		u8(secretKey), C.size_t(len(secretKey)), c))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_secp256k1_pubkey(
+			u8(secretKey), C.size_t(len(secretKey)), c, out)
+	})
 }
 
 // Secp256k1Sign produces a 65-byte recoverable, low-S ECDSA signature
-// (r ‖ s ‖ recid) over a 32-byte message digest using RFC6979 deterministic
+// (r || s || recid) over a 32-byte message digest using RFC6979 deterministic
 // nonces. digest32 must be exactly 32 bytes.
 func Secp256k1Sign(digest32, secretKey []byte) ([]byte, error) {
 	if len(digest32) != 32 {
-		return nil, fmt.Errorf("cipherbird: secp256k1 sign requires a 32-byte digest, got %d", len(digest32))
+		return nil, goError(StatusArgument, fmt.Errorf("cipherbird: secp256k1 sign requires a 32-byte digest, got %d", len(digest32)))
 	}
-	return checkBufResult(C.cipherbird_secp256k1_sign(
-		u8(digest32), u8(secretKey), C.size_t(len(secretKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_secp256k1_sign(
+			u8(digest32), u8(secretKey), C.size_t(len(secretKey)), out)
+	})
 }
 
-// Secp256k1Verify verifies an ECDSA signature (64-byte r‖s or 65-byte
+// Secp256k1Verify verifies an ECDSA signature (64-byte r||s or 65-byte
 // recoverable) over a 32-byte digest. High-S signatures are rejected.
 func Secp256k1Verify(digest32, sig, publicKey []byte) bool {
 	if len(digest32) != 32 {
 		return false
 	}
-	return C.cipherbird_secp256k1_verify(
-		u8(digest32), u8(sig), C.size_t(len(sig)),
-		u8(publicKey), C.size_t(len(publicKey))) == 1
+	return check(func() C.CryptoStatus {
+		return C.cipherbird_secp256k1_verify(
+			u8(digest32), u8(sig), C.size_t(len(sig)),
+			u8(publicKey), C.size_t(len(publicKey)))
+	})
 }
 
 // Secp256k1Recover recovers the 65-byte uncompressed public key from a 32-byte
 // digest and a 65-byte recoverable signature (Ethereum ecrecover).
 func Secp256k1Recover(digest32, sig65 []byte) ([]byte, error) {
 	if len(digest32) != 32 {
-		return nil, fmt.Errorf("cipherbird: secp256k1 recover requires a 32-byte digest, got %d", len(digest32))
+		return nil, goError(StatusArgument, fmt.Errorf("cipherbird: secp256k1 recover requires a 32-byte digest, got %d", len(digest32)))
 	}
 	if len(sig65) != 65 {
-		return nil, fmt.Errorf("cipherbird: secp256k1 recover requires a 65-byte signature, got %d", len(sig65))
+		return nil, goError(StatusArgument, fmt.Errorf("cipherbird: secp256k1 recover requires a 65-byte signature, got %d", len(sig65)))
 	}
-	return checkBufResult(C.cipherbird_secp256k1_recover(u8(digest32), u8(sig65)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_secp256k1_recover(u8(digest32), u8(sig65), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Packet serialisation (flat-bytes wire form for vault packets)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // Serialise flattens a packet to its portable wire representation.
 func (p *Packet) Serialise() ([]byte, error) {
 	cp := p.toC()
 	defer p.freeC(&cp)
-	return checkBufResult(C.cipherbird_packet_serialise(&cp))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_packet_serialise(&cp, out)
+	})
 }
 
 // PacketDeserialise parses a packet from its wire representation.
 func PacketDeserialise(data []byte) (*Packet, error) {
-	var cerr *C.char
-	cp := C.cipherbird_packet_deserialise(u8(data), C.size_t(len(data)), &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var cp C.CryptoPacket
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_packet_deserialise(u8(data), C.size_t(len(data)), &cp)
+	}); err != nil {
+		return nil, err
 	}
 	p := packetFromC(cp)
 	return &p, nil
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 // Media entropy: deterministic multi-file harvest + asymmetric bundle derivation
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // MolecularSeal encrypts plaintext under a passphrase. ops/mem are the Argon2id
 // work factors; pass 0 for either to use the library's SENSITIVE preset. For
@@ -1452,7 +1562,7 @@ func PacketDeserialise(data []byte) (*Packet, error) {
 // costlier. The returned envelope is self-describing (carries salt + params).
 func MolecularSeal(plaintext []byte, passphrase string, aad []byte, ops uint64, mem int) ([]byte, error) {
 	if passphrase == "" {
-		return nil, errors.New("cipherbird: MolecularSeal requires a passphrase")
+		return nil, goError(StatusArgument, errors.New("cipherbird: MolecularSeal requires a passphrase"))
 	}
 	cpw := cstrSecret(passphrase)
 	defer wipeFreeStr(cpw)
@@ -1460,10 +1570,12 @@ func MolecularSeal(plaintext []byte, passphrase string, aad []byte, ops uint64, 
 	if m < 0 {
 		m = 0
 	}
-	return checkBufResult(C.cipherbird_molecular_seal(
-		u8(plaintext), C.size_t(len(plaintext)), cpw,
-		u8(aad), C.size_t(len(aad)),
-		C.uint64_t(ops), C.size_t(m)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_molecular_seal(
+			u8(plaintext), C.size_t(len(plaintext)), cpw,
+			u8(aad), C.size_t(len(aad)),
+			C.uint64_t(ops), C.size_t(m), out)
+	})
 }
 
 // MolecularOpen decrypts a passphrase-sealed envelope. AAD must match exactly;
@@ -1471,98 +1583,116 @@ func MolecularSeal(plaintext []byte, passphrase string, aad []byte, ops uint64, 
 func MolecularOpen(envelope []byte, passphrase string, aad []byte) ([]byte, error) {
 	cpw := cstrSecret(passphrase)
 	defer wipeFreeStr(cpw)
-	return checkBufResult(C.cipherbird_molecular_open(
-		u8(envelope), C.size_t(len(envelope)), cpw,
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_molecular_open(
+			u8(envelope), C.size_t(len(envelope)), cpw,
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // MolecularSealWithKey encrypts under a 32-byte full-entropy master key (for
-// example one agreed via HybridKemEncapsulate). No Argon2id is applied — the key
+// example one agreed via HybridKemEncapsulate). No Argon2id is applied - the key
 // is expected to already be full-entropy.
 func MolecularSealWithKey(plaintext, masterKey, aad []byte) ([]byte, error) {
 	if len(masterKey) != 32 {
-		return nil, fmt.Errorf("cipherbird: MolecularVault master key must be 32 bytes, got %d", len(masterKey))
+		return nil, goError(StatusArgument, fmt.Errorf("cipherbird: MolecularVault master key must be 32 bytes, got %d", len(masterKey)))
 	}
-	return checkBufResult(C.cipherbird_molecular_seal_with_key(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(masterKey), C.size_t(len(masterKey)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_molecular_seal_with_key(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(masterKey), C.size_t(len(masterKey)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // MolecularOpenWithKey decrypts a raw-key-sealed envelope.
 func MolecularOpenWithKey(envelope, masterKey, aad []byte) ([]byte, error) {
 	if len(masterKey) != 32 {
-		return nil, fmt.Errorf("cipherbird: MolecularVault master key must be 32 bytes, got %d", len(masterKey))
+		return nil, goError(StatusArgument, fmt.Errorf("cipherbird: MolecularVault master key must be 32 bytes, got %d", len(masterKey)))
 	}
-	return checkBufResult(C.cipherbird_molecular_open_with_key(
-		u8(envelope), C.size_t(len(envelope)),
-		u8(masterKey), C.size_t(len(masterKey)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_molecular_open_with_key(
+			u8(envelope), C.size_t(len(envelope)),
+			u8(masterKey), C.size_t(len(masterKey)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Suite — one-call advanced combinations (needs OpenSSL + PQ in the native lib)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
+// Suite - one-call advanced combinations (needs OpenSSL + PQ in the native lib)
+// ===============================================================================
 
 // SuiteSealPq encapsulates to the recipient's hybrid-KEM public key and seals the
 // plaintext under the shared secret. The envelope carries the KEM ciphertext, so
 // SuiteOpenPq needs only the recipient's secret key. Secure while EITHER X25519
 // or ML-KEM-768 remains unbroken (harvest-now-decrypt-later resistant).
 func SuiteSealPq(plaintext, recipientKemPublic, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_seal_pq(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_pq(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealPqSntrup is like SuiteSealPq but uses the X25519+sntrup761 hybrid KEM
 // (a different lattice family, for diversity). SuiteOpenPq auto-detects the KEM
 // from the envelope, so the same open works for both.
 func SuiteSealPqSntrup(plaintext, recipientKemPublic, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_seal_pq_sntrup(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_pq_sntrup(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteOpenPq opens a SuiteSealPq / SuiteSealPqSntrup envelope with the
 // recipient's hybrid-KEM secret (KEM chosen from the envelope's suite id).
 func SuiteOpenPq(envelope, recipientKemSecret, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_open_pq(
-		u8(envelope), C.size_t(len(envelope)),
-		u8(recipientKemSecret), C.size_t(len(recipientKemSecret)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_pq(
+			u8(envelope), C.size_t(len(envelope)),
+			u8(recipientKemSecret), C.size_t(len(recipientKemSecret)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealSignedPq is the flagship: post-quantum confidentiality (hybrid KEM)
 // PLUS post-quantum authenticity (Ed25519+ML-DSA-65 signature). SuiteOpenSignedPq
 // returns the plaintext only if the signature verifies.
 func SuiteSealSignedPq(plaintext, recipientKemPublic, signerSigSecret, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_seal_signed_pq(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
-		u8(signerSigSecret), C.size_t(len(signerSigSecret)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_signed_pq(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
+			u8(signerSigSecret), C.size_t(len(signerSigSecret)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealSignedPqSntrup is the flagship with the X25519+sntrup761 hybrid KEM.
 // SuiteOpenSignedPq auto-detects the KEM from the envelope.
 func SuiteSealSignedPqSntrup(plaintext, recipientKemPublic, signerSigSecret, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_seal_signed_pq_sntrup(
-		u8(plaintext), C.size_t(len(plaintext)),
-		u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
-		u8(signerSigSecret), C.size_t(len(signerSigSecret)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_signed_pq_sntrup(
+			u8(plaintext), C.size_t(len(plaintext)),
+			u8(recipientKemPublic), C.size_t(len(recipientKemPublic)),
+			u8(signerSigSecret), C.size_t(len(signerSigSecret)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteOpenSignedPq decrypts and then verifies; a signature mismatch returns an
 // error and no plaintext.
 func SuiteOpenSignedPq(envelope, recipientKemSecret, signerSigPublic, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_open_signed_pq(
-		u8(envelope), C.size_t(len(envelope)),
-		u8(recipientKemSecret), C.size_t(len(recipientKemSecret)),
-		u8(signerSigPublic), C.size_t(len(signerSigPublic)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_signed_pq(
+			u8(envelope), C.size_t(len(envelope)),
+			u8(recipientKemSecret), C.size_t(len(recipientKemSecret)),
+			u8(signerSigPublic), C.size_t(len(signerSigPublic)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealWithFile derives the key deterministically from a file's media entropy
@@ -1570,47 +1700,59 @@ func SuiteOpenSignedPq(envelope, recipientKemSecret, signerSigPublic, aad []byte
 func SuiteSealWithFile(plaintext []byte, path string, aad []byte) ([]byte, error) {
 	cp := C.CString(path)
 	defer C.free(unsafe.Pointer(cp))
-	return checkBufResult(C.cipherbird_suite_seal_with_file(
-		u8(plaintext), C.size_t(len(plaintext)), cp, u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_with_file(
+			u8(plaintext), C.size_t(len(plaintext)), cp, u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteOpenWithFile re-derives the key from the same file and opens the envelope.
 func SuiteOpenWithFile(envelope []byte, path string, aad []byte) ([]byte, error) {
 	cp := C.CString(path)
 	defer C.free(unsafe.Pointer(cp))
-	return checkBufResult(C.cipherbird_suite_open_with_file(
-		u8(envelope), C.size_t(len(envelope)), cp, u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_with_file(
+			u8(envelope), C.size_t(len(envelope)), cp, u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealWithMedia is SuiteSealWithFile with the key media held in memory:
 // the same bytes as a file derive the same master, so either opens the
 // other's envelope.
 func SuiteSealWithMedia(plaintext, keyMedia, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_seal_with_media(
-		u8(plaintext), C.size_t(len(plaintext)), u8(keyMedia), C.size_t(len(keyMedia)), u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_with_media(
+			u8(plaintext), C.size_t(len(plaintext)), u8(keyMedia), C.size_t(len(keyMedia)), u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteOpenWithMedia is SuiteOpenWithFile with the key media held in memory.
 func SuiteOpenWithMedia(envelope, keyMedia, aad []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_open_with_media(
-		u8(envelope), C.size_t(len(envelope)), u8(keyMedia), C.size_t(len(keyMedia)), u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_with_media(
+			u8(envelope), C.size_t(len(envelope)), u8(keyMedia), C.size_t(len(keyMedia)), u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealWithKeyringDevice unlocks the keyring's master via a device factor and
 // seals under it (the master never lives in plaintext at rest).
 func SuiteSealWithKeyringDevice(plaintext []byte, kr *Keyring, factorKey, aad []byte) ([]byte, error) {
 	defer runtime.KeepAlive(kr)
-	return checkBufResult(C.cipherbird_suite_seal_with_keyring_device(
-		u8(plaintext), C.size_t(len(plaintext)), kr.handle,
-		u8(factorKey), C.size_t(len(factorKey)), u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_with_keyring_device(
+			u8(plaintext), C.size_t(len(plaintext)), kr.handle,
+			u8(factorKey), C.size_t(len(factorKey)), u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteOpenWithKeyringDevice unlocks via a device factor and opens the envelope.
 func SuiteOpenWithKeyringDevice(envelope []byte, kr *Keyring, factorKey, aad []byte) ([]byte, error) {
 	defer runtime.KeepAlive(kr)
-	return checkBufResult(C.cipherbird_suite_open_with_keyring_device(
-		u8(envelope), C.size_t(len(envelope)), kr.handle,
-		u8(factorKey), C.size_t(len(factorKey)), u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_with_keyring_device(
+			u8(envelope), C.size_t(len(envelope)), kr.handle,
+			u8(factorKey), C.size_t(len(factorKey)), u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealWithKeyringPassphrase unlocks the keyring's master via a passphrase slot.
@@ -1618,8 +1760,10 @@ func SuiteSealWithKeyringPassphrase(plaintext []byte, kr *Keyring, passphrase st
 	defer runtime.KeepAlive(kr)
 	cpw := cstrSecret(passphrase)
 	defer wipeFreeStr(cpw)
-	return checkBufResult(C.cipherbird_suite_seal_with_keyring_passphrase(
-		u8(plaintext), C.size_t(len(plaintext)), kr.handle, cpw, u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_with_keyring_passphrase(
+			u8(plaintext), C.size_t(len(plaintext)), kr.handle, cpw, u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteOpenWithKeyringPassphrase unlocks via a passphrase slot and opens the envelope.
@@ -1627,8 +1771,10 @@ func SuiteOpenWithKeyringPassphrase(envelope []byte, kr *Keyring, passphrase str
 	defer runtime.KeepAlive(kr)
 	cpw := cstrSecret(passphrase)
 	defer wipeFreeStr(cpw)
-	return checkBufResult(C.cipherbird_suite_open_with_keyring_passphrase(
-		u8(envelope), C.size_t(len(envelope)), kr.handle, cpw, u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_with_keyring_passphrase(
+			u8(envelope), C.size_t(len(envelope)), kr.handle, cpw, u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteSealThreshold seals under a fresh random master, then splits that master
@@ -1637,12 +1783,12 @@ func SuiteOpenWithKeyringPassphrase(envelope []byte, kr *Keyring, passphrase str
 // anywhere. Reconstruct with SuiteOpenThreshold using any k of the shares.
 func SuiteSealThreshold(plaintext []byte, n, k int, aad []byte) (envelope []byte, shares [][]byte, err error) {
 	var sharesBuf C.CryptoBuffer
-	r := C.cipherbird_suite_seal_threshold(
-		u8(plaintext), C.size_t(len(plaintext)), C.uint8_t(n), C.uint8_t(k),
-		u8(aad), C.size_t(len(aad)), &sharesBuf)
-	envelope, err = checkBufResult(r)
+	envelope, err = callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_seal_threshold(
+			u8(plaintext), C.size_t(len(plaintext)), C.uint8_t(n), C.uint8_t(k),
+			u8(aad), C.size_t(len(aad)), &sharesBuf, out)
+	})
 	if err != nil {
-		C.cipherbird_buffer_free(&sharesBuf)
 		return nil, nil, err
 	}
 	shares = splitShareRecords(goBytes(sharesBuf)) // goBytes frees sharesBuf
@@ -1656,16 +1802,20 @@ func SuiteOpenThreshold(envelope []byte, shares [][]byte, aad []byte) ([]byte, e
 	for _, s := range shares {
 		blob = append(blob, s...)
 	}
-	return checkBufResult(C.cipherbird_suite_open_threshold(
-		u8(envelope), C.size_t(len(envelope)), u8(blob), C.size_t(len(blob)),
-		u8(aad), C.size_t(len(aad))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_open_threshold(
+			u8(envelope), C.size_t(len(envelope)), u8(blob), C.size_t(len(blob)),
+			u8(aad), C.size_t(len(aad)), out)
+	})
 }
 
 // SuiteEvmAddress derives the 20-byte EVM address from a 65-byte uncompressed
 // secp256k1 public key (last 20 bytes of Keccak-256(pubkey[1:])).
 func SuiteEvmAddress(secp256k1PublicKey []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_suite_evm_address(
-		u8(secp256k1PublicKey), C.size_t(len(secp256k1PublicKey))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_suite_evm_address(
+			u8(secp256k1PublicKey), C.size_t(len(secp256k1PublicKey)), out)
+	})
 }
 
 // splitShareRecords parses a concatenation of [index(1)|ylen(4 LE)|y] records

@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"errors"
+	"strings"
 	"unsafe"
 )
 
@@ -28,7 +29,9 @@ const (
 
 // Errors of the PASETO v4.local functions. [PasetoV4LocalDecrypt] returns
 // ErrPasetoInvalid for every failure that depends on the token, with no
-// further detail, so a caller cannot be used as an oracle.
+// further detail, so a caller cannot be used as an oracle. A failure the
+// engine reports is an [*Error] carrying its Status that also matches one
+// of these with errors.Is.
 var (
 	ErrPasetoInvalid  = errors.New("cipherbird: invalid PASETO token")
 	ErrPasetoKey      = errors.New("cipherbird: PASETO v4.local key must be 32 bytes")
@@ -36,18 +39,39 @@ var (
 	ErrPasetoInternal = errors.New("cipherbird: PASETO backend failure")
 )
 
-func pasetoErr(rc C.int) error {
-	switch rc {
-	case C.CIPHERBIRD_PASETO_ERR_INVALID:
-		return ErrPasetoInvalid
-	case C.CIPHERBIRD_PASETO_ERR_ARGUMENT:
-		return ErrPasetoArgument
-	case C.CIPHERBIRD_PASETO_ERR_UNAVAILABLE:
-		return ErrPasetoUnavailable
-	case C.CIPHERBIRD_TOKEN_ERR_FORMAT:
-		return ErrTokenFormat
+// pasetoErr attaches the token family's pre-v4 sentinel to an engine error:
+// a token-dependent failure is ErrPasetoInvalid, an unknown format name
+// ErrTokenFormat, another argument or size error ErrPasetoArgument, a format
+// outside the profile ErrPasetoUnavailable, anything else ErrPasetoInternal.
+func pasetoErr(err error) error {
+	e, ok := err.(*Error)
+	if !ok {
+		return err
 	}
-	return ErrPasetoInternal
+	switch e.Status {
+	case StatusVerify, StatusFormat:
+		return withLegacy(err, ErrPasetoInvalid)
+	case StatusArgument:
+		if strings.Contains(e.Message, "unknown format") {
+			return withLegacy(err, ErrTokenFormat)
+		}
+		return withLegacy(err, ErrPasetoArgument)
+	case StatusBuffer, StatusLimit:
+		return withLegacy(err, ErrPasetoArgument)
+	case StatusUnavailable:
+		return withLegacy(err, ErrPasetoUnavailable)
+	}
+	return withLegacy(err, ErrPasetoInternal)
+}
+
+// tokenResult finishes a token call that wrote a length to *n: the length, or
+// 0 and the error mapped through pasetoErr. The length lives in the
+// caller's frame so the zero-allocation paths stay allocation-free.
+func tokenResult(n *C.size_t, err error) (int, error) {
+	if err != nil {
+		return 0, pasetoErr(err)
+	}
+	return int(*n), nil
 }
 
 func b64Len(n int) int {
@@ -95,25 +119,30 @@ func PasetoV4LocalDecryptCap(tokenLen int) int {
 // [PasetoV4MaxInputBytes].
 func PasetoV4LocalEncrypt(key, message, footer, implicit []byte) (string, error) {
 	if len(key) != PasetoV4LocalKeyBytes {
-		return "", ErrPasetoKey
+		return "", goError(StatusArgument, ErrPasetoKey)
 	}
 	if len(implicit) > PasetoV4MaxInputBytes {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	n := PasetoV4LocalEncryptLen(len(message), len(footer))
 	if n == 0 {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	out := make([]byte, n)
 	var outLen C.size_t
-	rc := C.cipherbird_paseto_v4_local_encrypt(
-		u8(out), C.size_t(n), &outLen,
-		u8(key), C.size_t(len(key)),
-		u8(message), C.size_t(len(message)),
-		u8(footer), C.size_t(len(footer)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_PASETO_OK || int(outLen) != n {
-		return "", pasetoErr(rc)
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_paseto_v4_local_encrypt(
+			u8(out), C.size_t(n), &outLen,
+			u8(key), C.size_t(len(key)),
+			u8(message), C.size_t(len(message)),
+			u8(footer), C.size_t(len(footer)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
+	if err != nil {
+		return "", err
+	}
+	if got != n {
+		return "", goError(StatusInternal, ErrPasetoInternal)
 	}
 	return unsafe.String(&out[0], n), nil
 }
@@ -153,31 +182,29 @@ func PasetoV4LocalDecryptTo(out []byte, token string, key, expectedFooter, impli
 		return 0, err
 	}
 	if len(out) < capN {
-		return 0, ErrPasetoArgument
+		return 0, goError(StatusArgument, ErrPasetoArgument)
 	}
 	var outLen C.size_t
-	rc := C.cipherbird_paseto_v4_local_decrypt(
-		u8(out), C.size_t(capN), &outLen,
-		(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
-		u8(key), C.size_t(len(key)),
-		u8(expectedFooter), C.size_t(len(expectedFooter)),
-		u8(implicit), C.size_t(len(implicit)))
-	if rc != C.CIPHERBIRD_PASETO_OK {
-		return 0, pasetoErr(rc)
-	}
-	return int(outLen), nil
+	return tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_paseto_v4_local_decrypt(
+			u8(out), C.size_t(capN), &outLen,
+			(*C.uint8_t)(unsafe.Pointer(unsafe.StringData(token))), C.size_t(len(token)),
+			u8(key), C.size_t(len(key)),
+			u8(expectedFooter), C.size_t(len(expectedFooter)),
+			u8(implicit), C.size_t(len(implicit)))
+	}))
 }
 
 func pasetoDecryptCap(tokenLen int, key, expectedFooter, implicit []byte) (int, error) {
 	if len(key) != PasetoV4LocalKeyBytes {
-		return 0, ErrPasetoKey
+		return 0, goError(StatusArgument, ErrPasetoKey)
 	}
 	if len(expectedFooter) > PasetoV4MaxInputBytes || len(implicit) > PasetoV4MaxInputBytes {
-		return 0, ErrPasetoArgument
+		return 0, goError(StatusArgument, ErrPasetoArgument)
 	}
 	capN := PasetoV4LocalDecryptCap(tokenLen)
 	if capN == 0 {
-		return 0, ErrPasetoInvalid
+		return 0, goError(StatusVerify, ErrPasetoInvalid)
 	}
 	return capN, nil
 }

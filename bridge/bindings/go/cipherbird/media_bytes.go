@@ -9,7 +9,6 @@ package cipherbird
 import "C"
 
 import (
-	"errors"
 	"runtime"
 	"unsafe"
 )
@@ -23,12 +22,11 @@ func EntropyFromBytes(media []byte, deterministic bool) (*Entropy, error) {
 	if deterministic {
 		det = 1
 	}
-	var cerr *C.char
-	h := C.cipherbird_entropy_from_bytes(u8(media), C.size_t(len(media)), det, 1.0, 1, &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var h C.CryptoEntropyHandle
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_entropy_from_bytes(u8(media), C.size_t(len(media)), det, 1.0, 1, &h)
+	}); err != nil {
+		return nil, err
 	}
 	e := &Entropy{handle: h}
 	runtime.SetFinalizer(e, func(e *Entropy) { e.Close() })
@@ -37,15 +35,13 @@ func EntropyFromBytes(media []byte, deterministic bool) (*Entropy, error) {
 
 // AssessBytesHealth is AssessFileHealth over media held in memory.
 func AssessBytesHealth(media []byte, maxBytes int) (HealthReport, error) {
-	r := C.cipherbird_entropy_assess_health_bytes(u8(media), C.size_t(len(media)), C.size_t(maxBytes), 1.0)
-	if r.summary != nil {
-		C.cipherbird_str_free(r.summary)
+	var r C.CryptoHealthReport2
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_entropy_assess_health_bytes(u8(media), C.size_t(len(media)), C.size_t(maxBytes), 1.0, &r)
+	}); err != nil {
+		return HealthReport{}, err
 	}
-	if r.error != nil {
-		msg := C.GoString(r.error)
-		C.cipherbird_str_free(r.error)
-		return HealthReport{}, errors.New(msg)
-	}
+	defer C.cipherbird_health_report2_free(&r)
 	return HealthReport{
 		MinEntropyPerByte: float64(r.min_entropy_per_byte),
 		LongestRun:        uint64(r.longest_run),
@@ -57,7 +53,9 @@ func AssessBytesHealth(media []byte, maxBytes int) (HealthReport, error) {
 
 // KeyFromBytes derives a 32-byte key from media held in memory.
 func KeyFromBytes(media []byte) ([]byte, error) {
-	return checkBufResult(C.cipherbird_key_from_bytes(u8(media), C.size_t(len(media))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_key_from_bytes(u8(media), C.size_t(len(media)), out)
+	})
 }
 
 // SealWithBytes is SealFromFile with the key media held in memory.
@@ -66,12 +64,11 @@ func SealWithBytes(media []byte, plaintext, aad string) (*Packet, error) {
 	caad := C.CString(aad)
 	defer wipeFreeStr(cpt)
 	defer C.free(unsafe.Pointer(caad))
-	var cerr *C.char
-	cp := C.cipherbird_seal_with_bytes(u8(media), C.size_t(len(media)), cpt, caad, &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
+	var cp C.CryptoPacket
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_seal_with_bytes(u8(media), C.size_t(len(media)), cpt, caad, &cp)
+	}); err != nil {
+		return nil, err
 	}
 	pkt := packetFromC(cp)
 	return &pkt, nil
@@ -83,5 +80,7 @@ func OpenWithBytes(media []byte, pkt *Packet, aad string) ([]byte, error) {
 	defer C.free(unsafe.Pointer(caad))
 	cp := pkt.toC()
 	defer pkt.freeC(&cp)
-	return checkBufResult(C.cipherbird_open_with_bytes(u8(media), C.size_t(len(media)), &cp, caad))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_open_with_bytes(u8(media), C.size_t(len(media)), &cp, caad, out)
+	})
 }

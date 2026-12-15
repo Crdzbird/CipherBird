@@ -7,7 +7,7 @@ import "C"
 
 import (
 	"errors"
-	"fmt"
+	"strings"
 )
 
 // ZstdFlags selects the policy of [ZstdDecompress].
@@ -22,8 +22,10 @@ const (
 	ZstdRequireContentSize ZstdFlags = C.CIPHERBIRD_ZSTD_REQUIRE_CONTENT_SIZE
 )
 
-// The refusals of [ZstdDecompress], one per engine return code; test them
-// with errors.Is.
+// The refusals of [ZstdDecompress]; test them with errors.Is. The error
+// returned is an [*Error] whose Status is the engine's (StatusArgument,
+// StatusFormat, StatusLimit, StatusUnavailable or StatusNoMem) and which
+// also matches one of these.
 var (
 	ErrZstdArgument      = errors.New("cipherbird: zstd argument out of range")
 	ErrZstdMalformed     = errors.New("cipherbird: zstd input is malformed")
@@ -44,40 +46,47 @@ var (
 // [ZstdOneFrame] and maxOutput set to the file's chunk_size.
 func ZstdDecompress(src []byte, maxOutput int, flags ZstdFlags) ([]byte, error) {
 	if maxOutput < 0 {
-		return nil, ErrZstdArgument
+		return nil, goError(StatusArgument, ErrZstdArgument)
 	}
-	var out C.CryptoBuffer
-	rc := C.cipherbird_zstd_decompress(u8(src), C.size_t(len(src)), C.size_t(maxOutput), C.uint32_t(flags), &out)
-	if rc != C.CIPHERBIRD_ZSTD_OK {
-		C.cipherbird_buffer_free(&out)
-		return nil, zstdErr(rc)
+	b, err := callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_zstd_decompress(u8(src), C.size_t(len(src)), C.size_t(maxOutput), C.uint32_t(flags), out)
+	})
+	if err != nil {
+		return nil, zstdErr(err)
 	}
-	b := goBytes(out)
 	if b == nil {
 		b = []byte{}
 	}
 	return b, nil
 }
 
-func zstdErr(rc C.int) error {
-	switch rc {
-	case C.CIPHERBIRD_ZSTD_ERR_ARGUMENT:
-		return ErrZstdArgument
-	case C.CIPHERBIRD_ZSTD_ERR_MALFORMED:
-		return ErrZstdMalformed
-	case C.CIPHERBIRD_ZSTD_ERR_TOO_LARGE:
-		return ErrZstdTooLarge
-	case C.CIPHERBIRD_ZSTD_ERR_NO_CONTENT_SIZE:
-		return ErrZstdNoContentSize
-	case C.CIPHERBIRD_ZSTD_ERR_TRAILING_DATA:
-		return ErrZstdTrailingData
-	case C.CIPHERBIRD_ZSTD_ERR_FRAME_COUNT:
-		return ErrZstdFrameCount
-	case C.CIPHERBIRD_ZSTD_ERR_DICTIONARY:
-		return ErrZstdDictionary
-	case C.CIPHERBIRD_ZSTD_ERR_INTERNAL:
-		return ErrZstdInternal
-	default:
-		return fmt.Errorf("cipherbird: zstd decompression failed with code %d", int(rc))
+// zstdErr attaches the matching ErrZstd* value to an engine error. The
+// format refusals share StatusFormat, so the engine's message tells them
+// apart.
+func zstdErr(err error) error {
+	e, ok := err.(*Error)
+	if !ok {
+		return err
 	}
+	switch e.Status {
+	case StatusArgument:
+		return withLegacy(err, ErrZstdArgument)
+	case StatusLimit:
+		return withLegacy(err, ErrZstdTooLarge)
+	case StatusUnavailable:
+		return withLegacy(err, ErrZstdDictionary)
+	case StatusNoMem:
+		return withLegacy(err, ErrZstdInternal)
+	case StatusFormat:
+		switch {
+		case strings.Contains(e.Message, "follows the last frame"):
+			return withLegacy(err, ErrZstdTrailingData)
+		case strings.Contains(e.Message, "not exactly one"):
+			return withLegacy(err, ErrZstdFrameCount)
+		case strings.Contains(e.Message, "no content size"):
+			return withLegacy(err, ErrZstdNoContentSize)
+		}
+		return withLegacy(err, ErrZstdMalformed)
+	}
+	return err
 }

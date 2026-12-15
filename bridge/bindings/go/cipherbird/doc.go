@@ -2,11 +2,11 @@
 // header-only C++20 cryptography library exposed through a stable C ABI
 // (libcipherbird_c).
 //
-// It wraps modern, vetted primitives — authenticated encryption, public-key
+// It wraps modern, vetted primitives - authenticated encryption, public-key
 // signatures and key exchange, post-quantum KEMs and signatures, BLS
 // aggregation, password hashing, a layered "vault" pipeline, a revocable
 // key-slot keyring, media-derived entropy, and Ethereum/Bitcoin interop
-// primitives (Keccak-256, RIPEMD-160, secp256k1 ECDSA) — behind a small,
+// primitives (Keccak-256, RIPEMD-160, secp256k1 ECDSA) - behind a small,
 // allocation-safe Go surface.
 //
 // # Requirements
@@ -46,8 +46,8 @@
 //
 // # Fully static linking (no runtime library)
 //
-// For the most convenient deployment, link everything — the C ABI and all its
-// dependencies — into the binary so there is NO shared library to ship or locate
+// For the most convenient deployment, link everything - the C ABI and all its
+// dependencies - into the binary so there is NO shared library to ship or locate
 // at run time:
 //
 //	scripts/build_static_archive.sh        # builds build/static/libcipherbird_c.a
@@ -87,11 +87,15 @@
 // # Error handling
 //
 // Fallible operations return ([]byte, error) (or a typed result and error). A
-// nil error means success. Errors carry the message produced by the C layer;
-// the binding never panics on malformed or empty input — bad input yields an
+// nil error means success. Every error is an [*Error] carrying the engine's
+// [Status] (StatusArgument, StatusVerify, StatusFormat and the rest), its
+// constant name and the engine's message; test it with errors.Is against
+// [ErrVerify], [ErrArgument] and the other status values, or with errors.As.
+// The binding never panics on malformed or empty input: bad input yields an
 // error, not a crash. Verification helpers (for example [Ed25519Verify],
 // [Secp256k1Verify], [HmacSHA256Verify]) return a bool and perform the
-// comparison in constant time inside the native library.
+// comparison in constant time inside the native library; false covers both
+// an invalid signature and a call that could not be made.
 //
 // # Memory and ownership
 //
@@ -103,8 +107,8 @@
 //
 // # Handles and lifecycle
 //
-// Stateful objects — [StreamEncryptor], [StreamDecryptor], [Vault], [Keyring]
-// and [Entropy] — wrap an opaque native handle. Each has a Close method that
+// Stateful objects - [StreamEncryptor], [StreamDecryptor], [Vault], [Keyring]
+// and [Entropy] - wrap an opaque native handle. Each has a Close method that
 // releases the handle. Close is idempotent and cancels the object's finalizer,
 // so an explicit Close followed by garbage collection cannot double-free. A
 // finalizer is also registered as a safety net, but relying on it is
@@ -122,7 +126,7 @@
 // # Concurrency
 //
 // The stateless top-level functions (hashes, signatures, KEMs, AEAD one-shots,
-// secp256k1, BLS, …) are safe to call concurrently from many goroutines. The
+// secp256k1, BLS, ...) are safe to call concurrently from many goroutines. The
 // handle types hold mutable native state and are NOT safe for concurrent use of
 // the SAME handle without external synchronisation; use one handle per goroutine
 // or guard it with a mutex. Concurrent Close from multiple goroutines on one
@@ -145,7 +149,7 @@
 //     (X25519+ML-KEM-768) and [HybridSigKeygen] (Ed25519+ML-DSA-65) constructions.
 //   - BLS12-381: [BlsKeygen], [BlsSign], [BlsVerify], [BlsAggregate],
 //     [BlsAggregateVerify], [BlsKeygenFromIkm].
-//   - Vault & Keyring: [Vault] (4-layer KDF→integrity→AEAD→signature) and
+//   - Vault & Keyring: [Vault] (4-layer KDF to integrity to AEAD to signature) and
 //     [Keyring] (revocable device/passphrase unlock slots).
 //   - Media entropy: [EntropyFromFiles], [EntropyFromFilesDeterministic] and the
 //     [Entropy] handle's key-derivation methods; [EntropyFromBytes] and the

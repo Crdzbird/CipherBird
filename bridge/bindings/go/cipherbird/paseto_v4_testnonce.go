@@ -18,23 +18,25 @@ import "unsafe"
 // nonce under one key reuses the keystream.
 func PasetoV4LocalEncryptWithNonceForTesting(key, message, footer, implicit, nonce []byte) (string, error) {
 	if len(key) != PasetoV4LocalKeyBytes {
-		return "", ErrPasetoKey
+		return "", goError(StatusArgument, ErrPasetoKey)
 	}
 	n := C.cipherbird_paseto_v4_local_encrypt_len(C.size_t(len(message)), C.size_t(len(footer)))
 	if n == 0 {
-		return "", ErrPasetoArgument
+		return "", goError(StatusArgument, ErrPasetoArgument)
 	}
 	out := make([]byte, int(n))
 	var outLen C.size_t
-	rc := C.cipherbird_paseto_v4_local_encrypt_with_nonce_for_testing(
-		u8(out), n, &outLen,
-		u8(key), C.size_t(len(key)),
-		u8(message), C.size_t(len(message)),
-		u8(footer), C.size_t(len(footer)),
-		u8(implicit), C.size_t(len(implicit)),
-		u8(nonce), C.size_t(len(nonce)))
-	if rc != C.CIPHERBIRD_PASETO_OK {
-		return "", pasetoErr(rc)
+	got, err := tokenResult(&outLen, call(func() C.CryptoStatus {
+		return C.cipherbird_paseto_v4_local_encrypt_with_nonce_for_testing(
+			u8(out), n, &outLen,
+			u8(key), C.size_t(len(key)),
+			u8(message), C.size_t(len(message)),
+			u8(footer), C.size_t(len(footer)),
+			u8(implicit), C.size_t(len(implicit)),
+			u8(nonce), C.size_t(len(nonce)))
+	}))
+	if err != nil {
+		return "", err
 	}
-	return unsafe.String(&out[0], int(outLen)), nil
+	return unsafe.String(&out[0], got), nil
 }

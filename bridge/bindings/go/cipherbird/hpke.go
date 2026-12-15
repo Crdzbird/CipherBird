@@ -6,13 +6,10 @@ package cipherbird
 */
 import "C"
 
-import (
-	"errors"
-	"runtime"
-)
+import "runtime"
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// HPKE — Hybrid Public Key Encryption (RFC 9180)
+// ===============================================================================
+// HPKE - Hybrid Public Key Encryption (RFC 9180)
 //
 // The standardized public-key encryption used by TLS ECH, MLS, and Oblivious
 // HTTP. KEM is DHKEM(X25519, HKDF-SHA256); an envelope sealed here opens in any
@@ -24,7 +21,7 @@ import (
 //	    cipherbird.HpkeAeadChaCha20Poly1305, bob.Public, info, aad, plaintext)
 //	pt, _ := cipherbird.HpkeOpenBase(cipherbird.HpkeKdfSha256,
 //	    cipherbird.HpkeAeadChaCha20Poly1305, enc, bob.Secret, info, aad, ct)
-// ═══════════════════════════════════════════════════════════════════════════════
+// ===============================================================================
 
 // KDF selectors.
 const (
@@ -67,33 +64,31 @@ type HpkeSender struct {
 
 // HpkeKeygen generates a fresh X25519 key pair for HPKE.
 func HpkeKeygen() KeyPair {
-	kp := C.cipherbird_hpke_keygen()
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_hpke_keygen(out)
+	})
 }
 
 // HpkeDeriveKeyPair deterministically derives a key pair from input keying
 // material (DHKEM(X25519).DeriveKeyPair).
 func HpkeDeriveKeyPair(ikm []byte) KeyPair {
-	kp := C.cipherbird_hpke_derive_keypair(u8(ikm), C.size_t(len(ikm)))
-	return KeyPair{Public: goBytes(kp.public_key), Secret: goBytes(kp.secret_key)}
+	return keyPair(func(out *C.CryptoKeyPair) C.CryptoStatus {
+		return C.cipherbird_hpke_derive_keypair(u8(ikm), C.size_t(len(ikm)), out)
+	})
 }
 
 // HpkeSetupS runs the sender key schedule for any mode. Pass nil for the
 // psk/pskID/skS arguments a mode does not use.
 func HpkeSetupS(kdf, aead, mode int, pkR, info, psk, pskID, skS []byte) (*HpkeSender, error) {
 	var enc C.CryptoBuffer
-	var cerr *C.char
-	h := C.cipherbird_hpke_setup_s(C.int(kdf), C.int(aead), C.int(mode),
-		u8(pkR), C.size_t(len(pkR)), u8(info), C.size_t(len(info)),
-		u8(psk), C.size_t(len(psk)), u8(pskID), C.size_t(len(pskID)),
-		u8(skS), C.size_t(len(skS)), &enc, &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
-	}
-	if h == nil {
-		return nil, errors.New("cipherbird: hpke setup_s failed")
+	var h C.CryptoHpkeContext
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_hpke_setup_s(C.int(kdf), C.int(aead), C.int(mode),
+			u8(pkR), C.size_t(len(pkR)), u8(info), C.size_t(len(info)),
+			u8(psk), C.size_t(len(psk)), u8(pskID), C.size_t(len(pskID)),
+			u8(skS), C.size_t(len(skS)), &enc, &h)
+	}); err != nil {
+		return nil, err
 	}
 	return &HpkeSender{Enc: goBytes(enc), Context: wrapHpke(h)}, nil
 }
@@ -101,18 +96,14 @@ func HpkeSetupS(kdf, aead, mode int, pkR, info, psk, pskID, skS []byte) (*HpkeSe
 // HpkeSetupR runs the receiver key schedule for any mode. Pass nil for the
 // psk/pskID/pkS arguments a mode does not use.
 func HpkeSetupR(kdf, aead, mode int, enc, skR, info, psk, pskID, pkS []byte) (*HpkeContext, error) {
-	var cerr *C.char
-	h := C.cipherbird_hpke_setup_r(C.int(kdf), C.int(aead), C.int(mode),
-		u8(enc), C.size_t(len(enc)), u8(skR), C.size_t(len(skR)), u8(info), C.size_t(len(info)),
-		u8(psk), C.size_t(len(psk)), u8(pskID), C.size_t(len(pskID)),
-		u8(pkS), C.size_t(len(pkS)), &cerr)
-	if cerr != nil {
-		msg := C.GoString(cerr)
-		C.cipherbird_str_free(cerr)
-		return nil, errors.New(msg)
-	}
-	if h == nil {
-		return nil, errors.New("cipherbird: hpke setup_r failed")
+	var h C.CryptoHpkeContext
+	if err := call(func() C.CryptoStatus {
+		return C.cipherbird_hpke_setup_r(C.int(kdf), C.int(aead), C.int(mode),
+			u8(enc), C.size_t(len(enc)), u8(skR), C.size_t(len(skR)), u8(info), C.size_t(len(info)),
+			u8(psk), C.size_t(len(psk)), u8(pskID), C.size_t(len(pskID)),
+			u8(pkS), C.size_t(len(pkS)), &h)
+	}); err != nil {
+		return nil, err
 	}
 	return wrapHpke(h), nil
 }
@@ -120,22 +111,28 @@ func HpkeSetupR(kdf, aead, mode int, enc, skR, info, psk, pskID, pkS []byte) (*H
 // Seal (sender) AEAD-encrypts the next message, advancing the sequence.
 func (c *HpkeContext) Seal(aad, pt []byte) ([]byte, error) {
 	defer runtime.KeepAlive(c)
-	return checkBufResult(C.cipherbird_hpke_seal(c.handle,
-		u8(aad), C.size_t(len(aad)), u8(pt), C.size_t(len(pt))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hpke_seal(c.handle,
+			u8(aad), C.size_t(len(aad)), u8(pt), C.size_t(len(pt)), out)
+	})
 }
 
 // Open (receiver) AEAD-decrypts the next message, advancing the sequence.
 func (c *HpkeContext) Open(aad, ct []byte) ([]byte, error) {
 	defer runtime.KeepAlive(c)
-	return checkBufResult(C.cipherbird_hpke_open(c.handle,
-		u8(aad), C.size_t(len(aad)), u8(ct), C.size_t(len(ct))))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hpke_open(c.handle,
+			u8(aad), C.size_t(len(aad)), u8(ct), C.size_t(len(ct)), out)
+	})
 }
 
-// Export derives a length-byte secret bound to this context (RFC 9180 §5.3).
+// Export derives a length-byte secret bound to this context (RFC 9180 section 5.3).
 func (c *HpkeContext) Export(exporterContext []byte, length int) ([]byte, error) {
 	defer runtime.KeepAlive(c)
-	return checkBufResult(C.cipherbird_hpke_export(c.handle,
-		u8(exporterContext), C.size_t(len(exporterContext)), C.size_t(length)))
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_hpke_export(c.handle,
+			u8(exporterContext), C.size_t(len(exporterContext)), C.size_t(length), out)
+	})
 }
 
 // Close releases the context (zeroises key material).

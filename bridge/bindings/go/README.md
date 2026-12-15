@@ -206,7 +206,32 @@ service over HTTP).
 **Errors, not panics.** Fallible calls return `([]byte, error)`. Empty or
 malformed input yields an error; the binding never panics on bad input.
 Verification helpers (`Ed25519Verify`, `Secp256k1Verify`, `HmacSHA256Verify`
-and the rest) return a `bool` and compare in constant time in the native layer.
+and the rest) return a `bool` and compare in constant time in the native layer:
+`true` when the check holds, `false` when it does not and also for a call that
+could not be made (a wrong-length key, a feature missing from the engine).
+
+**Typed errors (engine 4.x, C ABI v4).** Every error the package returns is a
+`*cipherbird.Error` with three fields: `Status`, the engine's code
+(`cipherbird.StatusArgument`, `StatusVerify`, `StatusFormat`,
+`StatusUnavailable`, `StatusNoMem`, `StatusBuffer`, `StatusState`, `StatusIO`,
+`StatusLimit`, `StatusFailed`, `StatusInternal`); `Name`, its constant name
+such as `"CIPHERBIRD_E_VERIFY"`; and `Message`, the engine's description of the
+failure, which `Error()` returns. Branch on the status, never the text:
+
+```go
+pt, err := cipherbird.XChaCha20Decrypt(ct, key, aad)
+if errors.Is(err, cipherbird.ErrVerify) { /* tampered, or the wrong key */ }
+
+var e *cipherbird.Error
+if errors.As(err, &e) && e.Status == cipherbird.StatusArgument { /* caller bug */ }
+```
+
+`ErrArgument`, `ErrVerify` and the other `Err*` status values match any error
+with that status. The family errors of earlier releases (`ErrPasetoInvalid`,
+`ErrTokenFormat`, `ErrZstdTooLarge`, `ErrP256Unavailable` and the rest) still
+match with `errors.Is`. The engine keeps the message of a failure per OS
+thread, so each call pins its goroutine to its thread until the message is
+read; nothing is needed from the caller.
 
 **Memory.** Output buffers are copied into garbage-collected Go slices; the
 native allocation is freed immediately on every path. You never free anything
@@ -274,6 +299,15 @@ output-verified examples:
 DYLD_LIBRARY_PATH=../../../build/release go test -race ./cipherbird
 # Linux
 LD_LIBRARY_PATH=../../../build/release  go test -race ./cipherbird
+```
+
+To test against an engine built elsewhere (another build directory), put its
+directory first on the linker and loader paths; flags from `CGO_LDFLAGS` come
+before the package's own, so they win:
+
+```sh
+LIB=$PWD/../../../build/v4
+CGO_LDFLAGS="-L$LIB -Wl,-rpath,$LIB" DYLD_LIBRARY_PATH=$LIB go test ./...
 ```
 
 ## License

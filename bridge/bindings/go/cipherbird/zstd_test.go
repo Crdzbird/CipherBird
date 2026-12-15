@@ -28,6 +28,24 @@ var zstdResults = map[error]string{
 	ErrZstdDictionary:    "dictionary",
 }
 
+var zstdStatuses = map[string]Status{
+	"malformed":       StatusFormat,
+	"too_large":       StatusLimit,
+	"no_content_size": StatusFormat,
+	"trailing_data":   StatusFormat,
+	"frame_count":     StatusFormat,
+	"dictionary":      StatusUnavailable,
+}
+
+func zstdResult(err error) string {
+	for sentinel, name := range zstdResults {
+		if errors.Is(err, sentinel) {
+			return name
+		}
+	}
+	return ""
+}
+
 // TestZstdVectors runs every vector of tests/vectors/zstd: frames from the
 // reference zstd tool, crafted refusals with two decompression bombs, and
 // the zstd chunks of ojo's cipherpack golden files.
@@ -53,13 +71,17 @@ func TestZstdVectors(t *testing.T) {
 		out, err := ZstdDecompress(src, v.MaxOutput, ZstdFlags(v.Flags))
 		got := "ok"
 		if err != nil {
-			got = zstdResults[err]
+			got = zstdResult(err)
 		}
 		if got != v.Result {
 			t.Errorf("%s: got %q (%v), want %q", v.Name, got, err, v.Result)
 			continue
 		}
 		if err != nil {
+			var e *Error
+			if !errors.As(err, &e) || e.Status != zstdStatuses[got] {
+				t.Errorf("%s: %v is not a %v", v.Name, err, zstdStatuses[got])
+			}
 			continue
 		}
 		sum := sha256.Sum256(out)
