@@ -32,11 +32,12 @@ public sealed class CipherBirdSuite
             Lib + " XChaCha20-Poly1305 round trip");
         Checks.Require(CB.Aes256GcmDecrypt(CB.Aes256GcmEncrypt(msg, key, NoAad), key, NoAad).SequenceEqual(msg),
             Lib + " AES-256-GCM round trip");
-        var ed = CB.Ed25519Keygen();
-        Checks.Require(CB.Ed25519Verify(msg, CB.Ed25519Sign(msg, ed.sec), ed.pub), Lib + " Ed25519 sign and verify");
-        var kem = CB.HybridKemKeygen();
-        var enc = CB.HybridKemEncapsulate(kem.pub);
-        Checks.Require(CB.HybridKemDecapsulate(enc.ct, kem.sec).SequenceEqual(enc.ss), Lib + " hybrid KEM agreement");
+        using var ed = CB.Ed25519Keygen();
+        Checks.Require(CB.Ed25519Verify(msg, CB.Ed25519Sign(msg, ed.SecretKey), ed.PublicKey), Lib + " Ed25519 sign and verify");
+        using var kem = CB.HybridKemKeygen();
+        using var enc = CB.HybridKemEncapsulate(kem.PublicKey);
+        Checks.Require(CB.HybridKemDecapsulate(enc.Ciphertext, kem.SecretKey).SequenceEqual(enc.SharedSecret),
+            Lib + " hybrid KEM agreement");
     }
 
     /// <summary>The Argon2id key for <paramref name="salt"/>, for the cross-library check.</summary>
@@ -61,14 +62,21 @@ public sealed class CipherBirdSuite
         byte[] sealedBox = CB.Aes256GcmEncrypt(Bench.Random(Sizes.Mib), key, NoAad);
         b.Measure(Lib, version, "aes256gcm-open", Sizes.Mib, "", () => CB.Aes256GcmDecrypt(sealedBox, key, NoAad)[0]);
         byte[] signed = Bench.Random(Sizes.Signed);
-        var ed = CB.Ed25519Keygen();
-        byte[] sig = CB.Ed25519Sign(signed, ed.sec);
-        b.Measure(Lib, version, "ed25519-keygen", 0, "", () => CB.Ed25519Keygen().pub[0]);
-        b.Measure(Lib, version, "ed25519-sign", Sizes.Signed, "", () => CB.Ed25519Sign(signed, ed.sec)[0]);
-        b.Measure(Lib, version, "ed25519-verify", Sizes.Signed, "", () => CB.Ed25519Verify(signed, sig, ed.pub) ? 1 : 0);
-        var kem = CB.HybridKemKeygen();
-        b.Measure(Lib, version, "hybrid-kem-x25519-mlkem768", 0, "CipherBird combiner, not X-Wing",
-            () => CB.HybridKemDecapsulate(CB.HybridKemEncapsulate(kem.pub).ct, kem.sec)[0]);
+        using var ed = CB.Ed25519Keygen();
+        byte[] sig = CB.Ed25519Sign(signed, ed.SecretKey);
+        b.Measure(Lib, version, "ed25519-keygen", 0, "", () =>
+        {
+            using var pair = CB.Ed25519Keygen();
+            return pair.PublicKey[0];
+        });
+        b.Measure(Lib, version, "ed25519-sign", Sizes.Signed, "", () => CB.Ed25519Sign(signed, ed.SecretKey)[0]);
+        b.Measure(Lib, version, "ed25519-verify", Sizes.Signed, "", () => CB.Ed25519Verify(signed, sig, ed.PublicKey) ? 1 : 0);
+        using var kem = CB.HybridKemKeygen();
+        b.Measure(Lib, version, "hybrid-kem-x25519-mlkem768", 0, "CipherBird combiner, not X-Wing", () =>
+        {
+            using var sent = CB.HybridKemEncapsulate(kem.PublicKey);
+            return CB.HybridKemDecapsulate(sent.Ciphertext, kem.SecretKey)[0];
+        });
         byte[] salt = Bench.Random(16);
         b.Measure(Lib, version, "argon2id", Sizes.Key, "libsodium", () => Argon2id(salt)[0]);
     }
