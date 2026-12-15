@@ -2,6 +2,8 @@
 # Build the CipherBird Android AAR (bridge/bindings/cipherbird-android).
 #   ./build_aar.sh                 # engines + AAR + local Maven repository
 #   SKIP_ENGINES=1 ./build_aar.sh  # reuse build/android/<abi>/libcipherbird_c.so
+#   CIPHERBIRD_RELEASE=1 ./build_aar.sh  # refuse to publish without a PGP signature
+#                                        # (see the Maven Central steps in PUBLISHING.md)
 #
 # The engine, libcipherbird_c.so, is built per ABI by build_all.sh exactly as
 # for the Flutter plugin and staged into the module's engines/<abi>/ folder;
@@ -33,7 +35,9 @@ fi
 echo "sdk.dir=$SDK" > "$MODULE/local.properties"
 
 log "Building the AAR and publishing it to the module's local Maven repository"
-(cd "$MODULE" && ./gradlew --no-daemon assembleRelease publishReleasePublicationToLocalRepository)
+RELEASE_ARGS=()
+[[ "${CIPHERBIRD_RELEASE:-0}" == 1 ]] && RELEASE_ARGS=(-Pcipherbird.release)
+(cd "$MODULE" && ./gradlew --no-daemon ${RELEASE_ARGS[@]+"${RELEASE_ARGS[@]}"} assembleRelease publishReleasePublicationToLocalRepository)
 
 AAR="$MODULE/build/outputs/aar/cipherbird-android-release.aar"
 [[ -f "$AAR" ]] || die "expected $AAR not found"

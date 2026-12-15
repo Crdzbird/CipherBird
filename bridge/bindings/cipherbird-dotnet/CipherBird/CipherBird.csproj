@@ -26,4 +26,20 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
+  <!-- Author signing. dotnet pack -c Release -p:CipherBirdSigningCertificate=<file.pfx>
+       signs the package with that code-signing certificate and an RFC 3161
+       timestamp. The certificate's password comes from the
+       CIPHERBIRD_SIGNING_PASSWORD environment variable and the signing command
+       is not echoed, so the password stays out of the build log (dotnet nuget
+       sign takes it only as an argument). Without the property the package is
+       packed unsigned. Check the result with dotnet nuget verify -all <package>. -->
+  <PropertyGroup>
+    <CipherBirdTimestamper Condition="'$(CipherBirdTimestamper)' == ''">http://timestamp.digicert.com</CipherBirdTimestamper>
+  </PropertyGroup>
+  <Target Name="SignCipherBirdPackage" AfterTargets="Pack" Condition="'$(CipherBirdSigningCertificate)' != ''">
+    <Error Condition="'$(CIPHERBIRD_SIGNING_PASSWORD)' == ''" Text="Set CIPHERBIRD_SIGNING_PASSWORD to the password of $(CipherBirdSigningCertificate)." />
+    <Exec EchoOff="true" Command="dotnet nuget sign &quot;$([MSBuild]::EnsureTrailingSlash('$(PackageOutputAbsolutePath)'))$(PackageId).$(PackageVersion).nupkg&quot; --certificate-path &quot;$(CipherBirdSigningCertificate)&quot; --certificate-password &quot;$(CIPHERBIRD_SIGNING_PASSWORD)&quot; --timestamper &quot;$(CipherBirdTimestamper)&quot; --overwrite" />
+    <Message Importance="high" Text="Signed $(PackageId).$(PackageVersion).nupkg" />
+  </Target>
+
 </Project>

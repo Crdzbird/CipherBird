@@ -1,6 +1,7 @@
 plugins {
     `java-library`
     `maven-publish`
+    signing
 }
 
 group = providers.gradleProperty("cipherbird.group").get()
@@ -65,8 +66,17 @@ publishing {
                         url.set("https://opensource.org/licenses/MIT")
                     }
                 }
+                developers {
+                    developer {
+                        id.set("crdzbird")
+                        name.set("crdzbird")
+                        url.set("https://github.com/Crdzbird")
+                    }
+                }
                 scm {
                     url.set("https://github.com/Crdzbird/CipherBird")
+                    connection.set("scm:git:https://github.com/Crdzbird/CipherBird.git")
+                    developerConnection.set("scm:git:ssh://git@github.com/Crdzbird/CipherBird.git")
                 }
             }
         }
@@ -77,4 +87,21 @@ publishing {
             url = uri(layout.buildDirectory.dir("maven"))
         }
     }
+}
+
+/**
+ * Signs the publication for Maven Central with the ASCII-armoured PGP key in
+ * the signingInMemoryKey and signingInMemoryKeyPassword Gradle properties (set
+ * them as ORG_GRADLE_PROJECT_signingInMemoryKey and
+ * ORG_GRADLE_PROJECT_signingInMemoryKeyPassword). A release build,
+ * -Pcipherbird.release, refuses to publish without a signature; any other
+ * build signs only when a key is present.
+ */
+signing {
+    val key = providers.gradleProperty("signingInMemoryKey")
+    isRequired = providers.gradleProperty("cipherbird.release").isPresent
+    if (key.isPresent) {
+        useInMemoryPgpKeys(key.get(), providers.gradleProperty("signingInMemoryKeyPassword").getOrElse(""))
+    }
+    sign(publishing.publications["release"])
 }

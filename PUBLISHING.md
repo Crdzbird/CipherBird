@@ -10,10 +10,10 @@ workstation is committed or published.
 | Package | Registry name | Engines it carries | Checked in CI by |
 |---|---|---|---|
 | Flutter plugin `bridge/bindings/cipherbird` | pub.dev `cipherbird` | iOS, macOS, Android (arm64-v8a, x86_64) and web committed; Linux and Windows downloaded at app build time, pinned by SHA-256 | Engines `desktop-check` and `example` |
-| Dart `bridge/bindings/cipherbird_dart` | pub.dev `cipherbird_dart` | macOS arm64 and web committed; Linux x64 and arm64 and Windows x64 by `dart run cipherbird_dart:install_engine`, pinned by SHA-256 | CI `bindings` |
-| npm `bridge/bindings/cipherbird-node` | npm `cipherbird` | `prebuilds/` for darwin-arm64 (committed), linux-x64, linux-arm64, win32-x64 (staged before publish) | CI `bindings`, Engines `desktop-check` |
-| .NET `bridge/bindings/cipherbird-dotnet/CipherBird` | NuGet `CipherBird` | `runtimes/<rid>/native/` for osx-arm64, linux-x64, linux-arm64, win-x64 (staged before pack) | CI `bindings` (package test), Engines `desktop-check` |
-| JVM `bridge/bindings/cipherbird-jvm` | Maven `io.github.crdzbird:cipherbird-jvm` | `/native/<os>-<arch>/` in the jar for darwin-arm64, linux-x64, linux-arm64, windows-x64 (staged before the build) | CI `bindings` (jar test), Engines `desktop-check` |
+| Dart `bridge/bindings/cipherbird_dart` | pub.dev `cipherbird_dart` | macOS arm64 and web committed; Linux x64 and arm64, Windows x64 and Intel macOS by `dart run cipherbird_dart:install_engine`, pinned by SHA-256 | CI `bindings` |
+| npm `bridge/bindings/cipherbird-node` | npm `cipherbird` | `prebuilds/` for darwin-arm64 (committed), darwin-x64, linux-x64, linux-arm64, win32-x64 (staged before publish) | CI `bindings`, Engines `desktop-check` |
+| .NET `bridge/bindings/cipherbird-dotnet/CipherBird` | NuGet `CipherBird` | `runtimes/<rid>/native/` for osx-arm64, osx-x64, linux-x64, linux-arm64, win-x64 (staged before pack) | CI `bindings` (package test), Engines `desktop-check` |
+| JVM `bridge/bindings/cipherbird-jvm` | Maven `io.github.crdzbird:cipherbird-jvm` | `/native/<os>-<arch>/` in the jar for darwin-arm64, darwin-x64, linux-x64, linux-arm64, windows-x64 (staged before the build) | CI `bindings` (jar test), Engines `desktop-check` |
 | Android `bridge/bindings/cipherbird-android` | Maven `io.github.crdzbird:cipherbird-android` | AAR with arm64-v8a, armeabi-v7a and x86_64 engines and the JNI glue | Engines `aar` (lint, unit tests, emulator suite) |
 | Swift, the repository root `Package.swift` | SwiftPM, this repository | `CipherBird.xcframework.zip` attached to the release, pinned by SHA-256 in the manifest | CI `bindings` (package test, typecheck) |
 | Go `bridge/bindings/go` | Go module | links the engine at the consumer's build; see "Go note" | CI `bindings`, Engines `desktop-check` |
@@ -60,16 +60,17 @@ tag that is not `v` followed by `VERSION`.
 5. **Registries.** The steps below, with the owner's accounts.
 
 `scripts/release/stage_desktop.sh <node|dotnet|jvm> <package-dir>` puts the
-four desktop engines into a package under the names its loader expects:
+five desktop engines into a package under the names its loader expects:
 
 | Platform | npm `prebuilds/` | NuGet `runtimes/` | jar `native/` |
 |---|---|---|---|
 | darwin-arm64 | `darwin-arm64/libcipherbird.dylib` | `osx-arm64/native/libcipherbird.dylib` | `darwin-arm64/libcipherbird.dylib` |
+| darwin-x64 | `darwin-x64/libcipherbird.dylib` | `osx-x64/native/libcipherbird.dylib` | `darwin-x64/libcipherbird.dylib` |
 | linux-x64 | `linux-x64/libcipherbird.so` | `linux-x64/native/libcipherbird.so` | `linux-x64/libcipherbird.so` |
 | linux-arm64 | `linux-arm64/libcipherbird.so` | `linux-arm64/native/libcipherbird.so` | `linux-arm64/libcipherbird.so` |
 | windows-x64 | `win32-x64/libcipherbird.dll` | `win-x64/native/cipherbird.dll` | `windows-x64/libcipherbird.dll` |
 
-The macOS engine is the committed one; the others are the pinned run's,
+The Apple silicon macOS engine is the committed one; the others are the pinned run's,
 checked against their pins and attestations (`gh` with access to the
 repository). `CIPHERBIRD_STAGE_HOST_ONLY=1` stages only macOS, with no
 network.
@@ -93,19 +94,49 @@ hold, so these are run by hand after the release exists.
   --access public`. `prepublishOnly` stages the Linux and Windows engines.
   Requires `npm login` and the one-time password.
 - **NuGet, `CipherBird`:** `bash scripts/release/stage_desktop.sh dotnet
-  bridge/bindings/cipherbird-dotnet/CipherBird`, `dotnet pack
-  bridge/bindings/cipherbird-dotnet/CipherBird -c Release`, then `dotnet nuget
-  push <nupkg> -k <API_KEY> -s https://api.nuget.org/v3/index.json`.
+  bridge/bindings/cipherbird-dotnet/CipherBird`, then pack it signed:
+  `CIPHERBIRD_SIGNING_PASSWORD=<password> dotnet pack
+  bridge/bindings/cipherbird-dotnet/CipherBird -c Release
+  -p:CipherBirdSigningCertificate=<code-signing.pfx>`. The project's
+  `SignCipherBirdPackage` target runs `dotnet nuget sign` after the pack with
+  an RFC 3161 timestamp (`-p:CipherBirdTimestamper=<url>` picks another
+  authority) and keeps the password out of the build log. Check it with
+  `dotnet nuget verify --all <nupkg>`, then `dotnet nuget push <nupkg> -k
+  <API_KEY> -s https://api.nuget.org/v3/index.json`. Without the property the
+  package is packed unsigned, which nuget.org accepts and repository-signs.
 - **Maven Central, JVM:** `bash scripts/release/stage_desktop.sh jvm
-  bridge/bindings/cipherbird-jvm`, then `./gradlew
-  publishAllPublicationsToLocalRepository` in that directory builds the jar,
-  sources, javadoc and POM under `build/maven`. Central needs a Sonatype
-  namespace, a signing key, and a signing block and repository in
-  `build.gradle.kts`.
-- **Maven Central, Android:** take the attested AAR from the release (or the
-  `aar-android` artifact of the pinned run); `scripts/android/build_aar.sh`
-  builds the same AAR locally. Central needs the same signing setup in the
-  module's `publishing` block.
+  bridge/bindings/cipherbird-jvm`, then in that directory, with the
+  ASCII-armoured PGP key of the `io.github.crdzbird` namespace in the
+  environment:
+  ```bash
+  ORG_GRADLE_PROJECT_signingInMemoryKey="$(cat key.asc)" \
+  ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=<passphrase> \
+  ./gradlew -Pcipherbird.release publishAllPublicationsToLocalRepository
+  ```
+  It writes the jar, sources, javadoc, POM and Gradle module with their
+  `.asc` signatures and checksums under `build/maven`. `-Pcipherbird.release`
+  makes the `signing` block required, so a missing key fails the build
+  instead of producing unsigned files. `bash
+  scripts/release/maven_central_bundle.sh bridge/bindings/cipherbird-jvm
+  cipherbird-jvm.zip` checks every signature, checksum and required POM
+  field and zips the upload bundle. Upload it with a Central Portal user
+  token:
+  ```bash
+  curl --fail -X POST \
+    -H "Authorization: Bearer $(printf '%s:%s' "$CENTRAL_USER" "$CENTRAL_TOKEN" | base64)" \
+    -F bundle=@cipherbird-jvm.zip \
+    "https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED"
+  ```
+  then publish the validated deployment from the Portal. Publish the key's
+  public half to a key server Central reads (keys.openpgp.org) once.
+- **Maven Central, Android:** `scripts/android/build_aar.sh` builds the AAR
+  and publishes it to the module's `build/maven` with the same `signing`
+  block; run it with the same two environment variables and
+  `CIPHERBIRD_RELEASE=1` (which passes `-Pcipherbird.release`), then `bash
+  scripts/release/maven_central_bundle.sh bridge/bindings/cipherbird-android
+  cipherbird-android.zip` and the same upload. The release's attested AAR
+  (the `aar-android` artifact of the pinned run) is the reference build to
+  compare it against.
 - **SwiftPM:** nothing to upload. The tag and the attached
   `CipherBird.xcframework.zip` are the package.
 - **Go:** tag the module (`git tag bridge/bindings/go/vX.Y.Z`); see "Go note".
