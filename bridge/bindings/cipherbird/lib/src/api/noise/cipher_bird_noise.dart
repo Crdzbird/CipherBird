@@ -9,17 +9,18 @@ extension CipherBirdNoise on CipherBird {
     }
     final p = (key == null) ? nullptr : _toNative(key);
     try {
-      final h = _lib
-          .lookupFunction<
-            Pointer<Void> Function(Pointer<Uint8>, Size),
-            Pointer<Void> Function(Pointer<Uint8>, int)
-          >('cipherbird_blake3_hasher_create')(p, key?.length ?? 0);
-      if (h == nullptr) {
-        throw Exception(
-          'cipherbird: blake3 hasher create failed (BLAKE3 not enabled?)',
-        );
-      }
-      return Blake3Hasher._(this, h);
+      final fn = _bind(
+        'cipherbird_blake3_hasher_create',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(Pointer<Uint8>, Size, Pointer<Pointer<Void>>),
+              int Function(Pointer<Uint8>, int, Pointer<Pointer<Void>>)
+            >(s),
+      );
+      return Blake3Hasher._(
+        this,
+        _handle((out) => fn(p, key?.length ?? 0, out)),
+      );
     } finally {
       if (p != nullptr) {
         calloc.free(p);
@@ -45,32 +46,19 @@ extension CipherBirdNoise on CipherBird {
         ? nullptr
         : _toNative(prologue);
     try {
-      final h = _lib
-          .lookupFunction<
-            Pointer<Void> Function(
-              Int32,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            Pointer<Void> Function(
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >(
-            'cipherbird_noise_create',
-          )(initiator ? 1 : 0, pp, 32, ps, 32, pr, prologue?.length ?? 0);
-      if (h == nullptr) {
-        throw Exception('cipherbird: noise create failed');
-      }
+      final fn = _bind('cipherbird_noise_create', _noiseCreateFn);
+      final h = _handle(
+        (out) => fn(
+          initiator ? 1 : 0,
+          pp,
+          32,
+          ps,
+          32,
+          pr,
+          prologue?.length ?? 0,
+          out,
+        ),
+      );
       return NoiseXX._(this, h);
     } finally {
       calloc.free(pp);
@@ -81,3 +69,30 @@ extension CipherBirdNoise on CipherBird {
     }
   }
 }
+
+typedef _NoiseCreateCall =
+    int Function(
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Pointer<Void>>,
+    );
+
+_NoiseCreateCall _noiseCreateFn(DynamicLibrary l, String s) =>
+    l.lookupFunction<
+      Int32 Function(
+        Int32,
+        Pointer<Uint8>,
+        Size,
+        Pointer<Uint8>,
+        Size,
+        Pointer<Uint8>,
+        Size,
+        Pointer<Pointer<Void>>,
+      ),
+      _NoiseCreateCall
+    >(s);

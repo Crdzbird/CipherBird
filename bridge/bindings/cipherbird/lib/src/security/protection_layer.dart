@@ -37,8 +37,8 @@ abstract class ProtectionLayer {
   /// A full MolecularVault (cascade + committing) nested as one layer.
   static const ProtectionLayer molecular = MolecularLayer();
 
-  /// Identifier recorded in the envelope header. Built-ins use 1–4; custom
-  /// layers must use 128–255.
+  /// Identifier recorded in the envelope header. Built-ins use 1-4; custom
+  /// layers must use 128-255.
   int get id;
 
   /// Name used in this layer's HKDF info string. Part of the wire format:
@@ -84,7 +84,8 @@ abstract class ProtectionLayer {
 
   static ProtectionLayer _resolve(int id) =>
       _registry[id] ??
-      (throw Exception(
+      (throw _error(
+        CipherBirdStatus.argument,
         'cipherbird: unknown protection layer id $id - register() it before opening',
       ));
 

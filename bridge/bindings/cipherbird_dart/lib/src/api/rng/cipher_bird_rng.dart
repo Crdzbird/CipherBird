@@ -13,74 +13,63 @@ extension CipherBirdRng on CipherBird {
     final p = (personalization == null || personalization.isEmpty)
         ? nullptr
         : _toNative(personalization);
-    final errPtr = calloc<Pointer<Utf8>>();
     try {
-      final h =
-          _bind(
-            'cipherbird_drbg_instantiate',
-            (l, s) =>
-                l.lookupFunction<
-                  Pointer<Void> Function(
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Pointer<Utf8>>,
-                  ),
-                  Pointer<Void> Function(
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Pointer<Utf8>>,
-                  )
-                >(s),
-          )(
-            e,
-            entropy.length,
-            n,
-            nonce?.length ?? 0,
-            p,
-            personalization?.length ?? 0,
-            errPtr,
-          );
-      if (errPtr.value != nullptr) {
-        final msg = errPtr.value.toDartString();
-        _core.strFree(errPtr.value);
-        throw Exception(msg);
-      }
-      if (h == nullptr) {
-        throw Exception('cipherbird: drbg instantiate failed');
-      }
+      final fn = _bind(
+        'cipherbird_drbg_instantiate',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Uint8>,
+                Size,
+                Pointer<Uint8>,
+                Size,
+                Pointer<Uint8>,
+                Size,
+                Pointer<Pointer<Void>>,
+              ),
+              int Function(
+                Pointer<Uint8>,
+                int,
+                Pointer<Uint8>,
+                int,
+                Pointer<Uint8>,
+                int,
+                Pointer<Pointer<Void>>,
+              )
+            >(s),
+      );
+      final h = _handle(
+        (out) => fn(
+          e,
+          entropy.length,
+          n,
+          nonce?.length ?? 0,
+          p,
+          personalization?.length ?? 0,
+          out,
+        ),
+      );
       return Drbg._(this, h);
     } finally {
-      if (e != nullptr) {
-        calloc.free(e);
+      for (final ptr in [e, n, p]) {
+        if (ptr != nullptr) {
+          calloc.free(ptr);
+        }
       }
-      if (n != nullptr) {
-        calloc.free(n);
-      }
-      if (p != nullptr) {
-        calloc.free(p);
-      }
-      calloc.free(errPtr);
     }
   }
 
   /// Create a new, unseeded Fortuna pool. Feed it via [Fortuna.addEntropy]
   /// before generating.
   Fortuna fortuna() {
-    final h = _lib
-        .lookupFunction<Pointer<Void> Function(), Pointer<Void> Function()>(
-          'cipherbird_fortuna_new',
-        )();
-    if (h == nullptr) {
-      throw Exception('cipherbird: fortuna alloc failed');
-    }
-    return Fortuna._(this, h);
+    final fn = _bind(
+      'cipherbird_fortuna_new',
+      (l, s) =>
+          l.lookupFunction<
+            Int32 Function(Pointer<Pointer<Void>>),
+            int Function(Pointer<Pointer<Void>>)
+          >(s),
+    );
+    return Fortuna._(this, _handle(fn));
   }
 }

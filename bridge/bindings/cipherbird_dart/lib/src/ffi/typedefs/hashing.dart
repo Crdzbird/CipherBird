@@ -1,40 +1,52 @@
 part of '../../cipher_bird.dart';
 
 typedef _Blake2bC =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Uint8> msg,
       Size msgLen,
       Pointer<Uint8> key,
       Size keyLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Blake2bDart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Uint8> msg,
       int msgLen,
       Pointer<Uint8> key,
       int keyLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Sha256C =
-    CipherBirdBufferResult Function(Pointer<Uint8> msg, Size msgLen);
+    Int32 Function(
+      Pointer<Uint8> msg,
+      Size msgLen,
+      Pointer<CipherBirdBuffer> out,
+    );
 typedef _Sha256Dart =
-    CipherBirdBufferResult Function(Pointer<Uint8> msg, int msgLen);
+    int Function(Pointer<Uint8> msg, int msgLen, Pointer<CipherBirdBuffer> out);
 typedef _Sha512C =
-    CipherBirdBufferResult Function(Pointer<Uint8> msg, Size msgLen);
+    Int32 Function(
+      Pointer<Uint8> msg,
+      Size msgLen,
+      Pointer<CipherBirdBuffer> out,
+    );
 typedef _Sha512Dart =
-    CipherBirdBufferResult Function(Pointer<Uint8> msg, int msgLen);
+    int Function(Pointer<Uint8> msg, int msgLen, Pointer<CipherBirdBuffer> out);
 typedef _HmacSha512C =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Uint8> msg,
       Size msgLen,
       Pointer<Uint8> key,
       Size keyLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _HmacSha512Dart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Uint8> msg,
       int msgLen,
       Pointer<Uint8> key,
       int keyLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _HmacSha512VerifyC =
     Int32 Function(

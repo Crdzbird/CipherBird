@@ -10,70 +10,67 @@ extension CipherBirdFipsHpkeP256Open on CipherBird {
     Uint8List ciphertext, {
     Uint8List? info,
     Uint8List? aad,
-  }) {
-    final encPtr = _toNative(enc);
-    final recipientSecretPtr = _toNative(recipientSecret);
-    final recipientPublicPtr = _toNative(recipientPublic);
-    final infoPtr = info == null ? nullptr : _toNative(info);
-    final aadPtr = aad == null ? nullptr : _toNative(aad);
-    final ciphertextPtr = _toNative(ciphertext);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_fips_hpke_p256_open',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(
-          encPtr,
-          enc.length,
-          recipientSecretPtr,
-          recipientSecret.length,
-          recipientPublicPtr,
-          recipientPublic.length,
-          infoPtr,
-          info?.length ?? 0,
-          aadPtr,
-          aad?.length ?? 0,
-          ciphertextPtr,
-          ciphertext.length,
-        ),
-      );
-    } finally {
-      if (encPtr != nullptr) calloc.free(encPtr);
-      if (recipientSecretPtr != nullptr) calloc.free(recipientSecretPtr);
-      if (recipientPublicPtr != nullptr) calloc.free(recipientPublicPtr);
-      if (infoPtr != nullptr) calloc.free(infoPtr);
-      if (aadPtr != nullptr) calloc.free(aadPtr);
-      if (ciphertextPtr != nullptr) calloc.free(ciphertextPtr);
-    }
-  }
+  }) => _withNativeAll(
+    [
+      enc,
+      recipientSecret,
+      recipientPublic,
+      info ?? Uint8List(0),
+      aad ?? Uint8List(0),
+      ciphertext,
+    ],
+    (p) => _buf(
+      (out) =>
+          _bind(
+            'cipherbird_fips_hpke_p256_open',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(
+            p[0],
+            enc.length,
+            p[1],
+            recipientSecret.length,
+            p[2],
+            recipientPublic.length,
+            p[3],
+            info?.length ?? 0,
+            p[4],
+            aad?.length ?? 0,
+            p[5],
+            ciphertext.length,
+            out,
+          ),
+    ),
+  );
 }

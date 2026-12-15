@@ -31,8 +31,10 @@ extension CipherBirdRecipeFec on CipherBirdRecipe {
     }
     final scheme = FecScheme.values.firstWhere(
       (s) => s.value == data[4],
-      orElse: () =>
-          throw Exception('cipherbird: unknown FEC scheme ${data[4]}'),
+      orElse: () => throw _error(
+        CipherBirdStatus.format,
+        'cipherbird: unknown FEC scheme ${data[4]}',
+      ),
     );
     final originalLen = ByteData.sublistView(data, 5, 9).getUint32(0);
     return _lib.fecDecode(Uint8List.sublistView(data, 9), scheme, originalLen);

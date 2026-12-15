@@ -52,7 +52,9 @@ abstract class Playground extends ChangeNotifier {
 
   /// The message of a refusal without its exception type.
   static String reason(Object e) => e.toString().replaceFirst(
-    RegExp('^(Exception|StateError|ArgumentError|Bad state): '),
+    RegExp(
+      r'^(Exception|StateError|ArgumentError|Bad state|CipherBirdException\([A-Z_]+\)): ',
+    ),
     '',
   );
 }

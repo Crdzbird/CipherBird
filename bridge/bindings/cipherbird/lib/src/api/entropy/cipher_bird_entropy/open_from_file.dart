@@ -8,7 +8,7 @@ extension CipherBirdEntropyOpenFromFile on CipherBird {
     final caad = aad.toNativeUtf8();
     final cpkt = _packetToNative(pkt);
     try {
-      return _checkBufResult(_entropy.openFromFile(cpath, cpkt, caad));
+      return _buf((out) => _entropy.openFromFile(cpath, cpkt, caad, out));
     } finally {
       calloc.free(cpath);
       calloc.free(caad);

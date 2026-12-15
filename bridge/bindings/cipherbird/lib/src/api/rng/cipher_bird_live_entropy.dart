@@ -10,45 +10,25 @@ extension CipherBirdLiveEntropy on CipherBird {
     bool requireRct = true,
     double minCreditedBits = 256.0,
   }) {
-    final errPtr = calloc<Pointer<Utf8>>();
-    try {
-      final h = _lib
-          .lookupFunction<
-            Pointer<Void> Function(
-              Double,
-              Int32,
-              Double,
-              Pointer<Pointer<Utf8>>,
-            ),
-            Pointer<Void> Function(double, int, double, Pointer<Pointer<Utf8>>)
-          >(
-            'cipherbird_live_entropy_new',
-          )(minBitsPerByte, requireRct ? 1 : 0, minCreditedBits, errPtr);
-      if (errPtr.value != nullptr) {
-        final msg = errPtr.value.toDartString();
-        _core.strFree(errPtr.value);
-        throw Exception(msg);
-      }
-      return LiveEntropy._(this, h);
-    } finally {
-      calloc.free(errPtr);
-    }
+    final fn = _bind(
+      'cipherbird_live_entropy_new',
+      (l, s) =>
+          l.lookupFunction<
+            Int32 Function(Double, Int32, Double, Pointer<Pointer<Void>>),
+            int Function(double, int, double, Pointer<Pointer<Void>>)
+          >(s),
+    );
+    final h = _handle(
+      (out) => fn(minBitsPerByte, requireRct ? 1 : 0, minCreditedBits, out),
+    );
+    return LiveEntropy._(this, h);
   }
 
-  String _takeString(Pointer<Utf8> p) {
-    if (p == nullptr) {
-      return '';
-    }
-    final s = p.toDartString();
-    _core.strFree(p);
-    return s;
-  }
-
-  LiveFeedReport _liveFeedReport(CipherBirdLiveFeedReport r) {
-    if (r.error != nullptr) {
-      throw Exception(_takeString(r.error));
-    }
-    return LiveFeedReport(
+  /// The Dart view of the feed report at [p]; its reason string is
+  /// released with `cipherbird_live_feed_report_free`.
+  LiveFeedReport _liveFeedReport(Pointer<CipherBirdLiveFeedReport> p) {
+    final r = p.ref;
+    final report = LiveFeedReport(
       accepted: r.accepted == 1,
       creditedBits: r.creditedBits,
       creditedBitsTotal: r.creditedBitsTotal,
@@ -58,15 +38,17 @@ extension CipherBirdLiveEntropy on CipherBird {
       rctCutoff: r.rctCutoff,
       rctPassed: r.rctPassed == 1,
       aptPassed: r.aptPassed == 1,
-      reason: _takeString(r.reason),
+      reason: _readString(r.reason),
     );
+    _freeStruct('cipherbird_live_feed_report_free', p);
+    return report;
   }
 
-  LiveStatus _liveStatus(CipherBirdLiveStatus s) {
-    if (s.error != nullptr) {
-      throw Exception(_takeString(s.error));
-    }
-    return LiveStatus(
+  /// The Dart view of the status at [p]; its last reason string is
+  /// released with `cipherbird_live_status_free`.
+  LiveStatus _liveStatus(Pointer<CipherBirdLiveStatus> p) {
+    final s = p.ref;
+    final status = LiveStatus(
       chunksFed: s.chunksFed,
       chunksAccepted: s.chunksAccepted,
       chunksRejected: s.chunksRejected,
@@ -79,7 +61,9 @@ extension CipherBirdLiveEntropy on CipherBird {
       lastMinEntropyPerByte: s.lastMinEntropyPerByte,
       lastLongestRun: s.lastLongestRun,
       lastRctCutoff: s.lastRctCutoff,
-      lastReason: _takeString(s.lastReason),
+      lastReason: _readString(s.lastReason),
     );
+    _freeStruct('cipherbird_live_status_free', p);
+    return status;
   }
 }

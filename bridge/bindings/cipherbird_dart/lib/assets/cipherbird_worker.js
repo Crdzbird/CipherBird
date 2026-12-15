@@ -1,9 +1,14 @@
-// Web worker hosting its own copy of the engine for CipherBird jobs. The
-// Dart side fetches cipherbird.js and this file with their integrity
-// digests, joins them into one blob (so createCipherBird is in scope and
-// nothing is imported by URL) and sends the verified .wasm bytes in the
-// first message {op: 'init', args: {wasm}}. Messages: {id, op, args};
-// replies: {id, result} or {id, error}.
+/*
+ * Web worker hosting its own copy of the engine for CipherBird jobs. The
+ * Dart side fetches cipherbird.js and this file with their integrity
+ * digests, joins them into one blob (so createCipherBird is in scope and
+ * nothing is imported by URL) and sends the verified .wasm bytes in the
+ * first message {op: 'init', args: {wasm}}. Messages: {id, op, args};
+ * replies: {id, result} or {id, error, status, statusName}. Engine calls
+ * follow C ABI v4: a CryptoStatus comes back, results go to trailing
+ * out-pointers, and a failure's message is read from cipherbird_last_error
+ * right after the call.
+ */
 'use strict';
 
 var resolveEngine;
@@ -26,7 +31,7 @@ function initEngine(args) {
   return enginePromise.then(function () { return true; });
 }
 
-// Scratch allocations and their sizes, so release() can wipe them.
+/* Scratch allocations and their sizes, so release() can wipe them. */
 var scratch = new Map();
 
 function cString(module, text) {
@@ -48,7 +53,7 @@ function cBytes(module, bytes) {
   return ptr;
 }
 
-// Overwrites a scratch block with zeros, then frees it.
+/* Overwrites a scratch block with zeros, then frees it. */
 function release(module, ptr) {
   var size = scratch.get(ptr);
   if (size) {
@@ -64,16 +69,32 @@ function readCString(module, ptr) {
   return new TextDecoder().decode(module.HEAPU8.subarray(ptr, end));
 }
 
-// Drains a CryptoBufferResult written at out: {data@0, len@4, error@8}.
+/*
+ * An Error for a nonzero CryptoStatus, carrying the status, its name and
+ * the engine's thread-local message; call it right after the failing call.
+ */
+function engineError(module, status) {
+  var error = new Error(readCString(module, module._cbw_cipherbird_last_error()));
+  error.status = status;
+  error.statusName = readCString(module, module._cbw_cipherbird_status_name(status));
+  return error;
+}
+
+function check(module, status) {
+  if (status !== 0) { throw engineError(module, status); }
+}
+
+/* Zero-filled scratch for an out-parameter of size bytes. */
+function outBlock(module, size) {
+  var ptr = module._malloc(size);
+  module.HEAPU8.fill(0, ptr, ptr + size);
+  return ptr;
+}
+
+/* Drains a CryptoBuffer written at out: {data@0, len@4}. */
 function takeBuffer(module, out) {
   var data = module.HEAPU32[out >> 2];
   var len = module.HEAPU32[(out + 4) >> 2];
-  var error = module.HEAPU32[(out + 8) >> 2];
-  if (error !== 0) {
-    var message = readCString(module, error);
-    module._cbw_cipherbird_str_free(error);
-    throw new Error(message);
-  }
   var copy = new Uint8Array(len);
   copy.set(module.HEAPU8.subarray(data, data + len));
   module._cbw_cipherbird_buffer_free(out);
@@ -84,45 +105,38 @@ function split64(value) {
   return [value % 4294967296, Math.floor(value / 4294967296)];
 }
 
-// Scratch files for the generic call: written to the worker's in-memory
-// file system before the call and removed after it.
+/*
+ * Scratch files for the generic call: written to the worker's in-memory
+ * file system before the call and removed after it.
+ */
 var fileCounter = 0;
 function fsPath(module, ext) {
   if (fileCounter === 0) { try { module.FS.mkdir('/w'); } catch (e) {} }
   return '/w/' + (fileCounter++) + '.' + ext;
 }
 
-// Drains a CryptoKeyPair written at out: {public_key{data,len}@0, secret_key{data,len}@8}.
+/* Drains a CryptoKeyPair written at out: {public_key{data,len}@0, secret_key{data,len}@8}. */
 function takeKeyPair(module, out) {
   var pk = module.HEAPU32[out >> 2], pkLen = module.HEAPU32[(out + 4) >> 2];
   var sk = module.HEAPU32[(out + 8) >> 2], skLen = module.HEAPU32[(out + 12) >> 2];
-  if (pk === 0 || sk === 0) { module._cbw_cipherbird_keypair_free(out); throw new Error('key generation failed'); }
   var pkCopy = new Uint8Array(pkLen); pkCopy.set(module.HEAPU8.subarray(pk, pk + pkLen));
   var skCopy = new Uint8Array(skLen); skCopy.set(module.HEAPU8.subarray(sk, sk + skLen));
   module._cbw_cipherbird_keypair_free(out);
   return { pk: pkCopy, sk: skCopy };
 }
 
-// Drains a CryptoResult written at out: {ok@0, error@4}.
-function takeResult(module, out) {
-  var error = module.HEAPU32[(out + 4) >> 2];
-  if (error !== 0) {
-    var message = readCString(module, error);
-    module._cbw_cipherbird_str_free(error);
-    throw new Error(message);
-  }
-  return module.HEAPU32[out >> 2] !== 0;
-}
-
-// One engine entry point by symbol. args: [{k: 'bytes'|'str'|'i32'|'u64'|'f64'|'file'|'out', v, ext}];
-// ret: 'buffer'|'keypair'|'result'|'int'|'void'. Files written for 'out' come back as bytes.
+/*
+ * One engine entry point by symbol. args: [{k: 'bytes'|'str'|'i32'|'u64'|'f64'|'file'|'out', v, ext}];
+ * ret: 'buffer'|'keypair' (a status, the result in a trailing out-pointer),
+ * 'result' (a status only), 'int'|'void' (a plain value). Files written for
+ * 'out' come back as bytes.
+ */
 function genericCall(module, a) {
   var fn = module['_cbw_' + a.symbol];
   if (!fn) { throw new Error('cipherbird: no engine entry point ' + a.symbol); }
   var scratchPtrs = [], paths = [], outPaths = [], argv = [];
-  var outSize = { buffer: 12, keypair: 16, result: 8 }[a.ret] || 0;
-  var out = outSize ? module._malloc(outSize) : 0;
-  if (out) { argv.push(out); }
+  var outSize = { buffer: 8, keypair: 16 }[a.ret] || 0;
+  var out = outSize ? outBlock(module, outSize) : 0;
   try {
     (a.args || []).forEach(function (arg) {
       if (arg.k === 'bytes') {
@@ -143,11 +157,13 @@ function genericCall(module, a) {
         argv.push(arg.v);
       }
     });
+    if (out) { argv.push(out); }
     var raw = fn.apply(null, argv);
+    if (a.ret === 'buffer' || a.ret === 'keypair' || a.ret === 'result') { check(module, raw); }
     var value;
     if (a.ret === 'buffer') { value = takeBuffer(module, out); }
     else if (a.ret === 'keypair') { value = takeKeyPair(module, out); }
-    else if (a.ret === 'result') { value = takeResult(module, out); }
+    else if (a.ret === 'result') { value = true; }
     else if (a.ret === 'int') { value = raw; }
     else { value = null; }
     var files = outPaths.map(function (p) {
@@ -167,10 +183,10 @@ var ops = {
   argon2id_derive: function (module, a) {
     var password = cString(module, a.password);
     var salt = cBytes(module, a.salt);
-    var out = module._malloc(12);
+    var out = outBlock(module, 8);
     var ops64 = split64(a.ops);
     try {
-      module._cbw_cipherbird_argon2id_derive(out, password, salt, a.salt.length, a.keyLen, ops64[0], ops64[1], a.mem);
+      check(module, module._cbw_cipherbird_argon2id_derive(password, salt, a.salt.length, a.keyLen, ops64[0], ops64[1], a.mem, out));
       return takeBuffer(module, out);
     } finally {
       module._free(out); release(module, salt); release(module, password);
@@ -178,10 +194,10 @@ var ops = {
   },
   argon2id_hash_str: function (module, a) {
     var password = cString(module, a.password);
-    var out = module._malloc(12);
+    var out = outBlock(module, 8);
     var ops64 = split64(a.ops);
     try {
-      module._cbw_cipherbird_argon2id_hash_str(out, password, ops64[0], ops64[1], a.mem);
+      check(module, module._cbw_cipherbird_argon2id_hash_str(password, ops64[0], ops64[1], a.mem, out));
       var bytes = takeBuffer(module, out);
       var end = bytes.indexOf(0);
       return new TextDecoder().decode(end < 0 ? bytes : bytes.subarray(0, end));
@@ -193,7 +209,10 @@ var ops = {
     var password = cString(module, a.password);
     var phc = cString(module, a.phc);
     try {
-      return module._cbw_cipherbird_argon2id_verify_str(password, phc) === 1;
+      var status = module._cbw_cipherbird_argon2id_verify_str(password, phc);
+      if (status === 0) { return true; }
+      if (status === 2 || status === 1 || status === 3) { return false; }
+      throw engineError(module, status);
     } finally {
       release(module, phc); release(module, password);
     }
@@ -212,6 +231,11 @@ self.onmessage = function (event) {
   job.then(function (result) {
     self.postMessage({ id: message.id, result: result });
   }, function (error) {
-    self.postMessage({ id: message.id, error: String(error && error.message ? error.message : error) });
+    var reply = { id: message.id, error: String(error && error.message ? error.message : error) };
+    if (error && typeof error.status === 'number') {
+      reply.status = error.status;
+      reply.statusName = error.statusName;
+    }
+    self.postMessage(reply);
   });
 };

@@ -1,94 +1,87 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry54 = {
-  'cipherbird_drbg_generate':
+  'cipherbird_suite2_seal':
       (
-        Pointer<NativeType> h,
-        int numBytes,
-        Pointer<NativeType> additional,
-        int additionalLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_drbg_generate',
-        [
-          h.address.toJS,
-          numBytes.toJS,
-          additional.address.toJS,
-          additionalLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_drbg_reseed':
-      (
-        Pointer<NativeType> h,
-        Pointer<NativeType> entropy,
-        int entropyLen,
-        Pointer<NativeType> additional,
-        int additionalLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_drbg_reseed',
-        [
-          h.address.toJS,
-          entropy.address.toJS,
-          entropyLen.toJS,
-          additional.address.toJS,
-          additionalLen.toJS,
-        ],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
-      ),
-  'cipherbird_drbg_free': (Pointer<NativeType> h) =>
-      WebEngine.current.callVoid('_cbw_cipherbird_drbg_free', [h.address.toJS]),
-  'cipherbird_fortuna_new': () => Pointer<Void>._(
-    WebEngine.current.callInt('_cbw_cipherbird_fortuna_new', []),
-  ),
-  'cipherbird_fortuna_add_entropy':
-      (
-        Pointer<NativeType> h,
-        int sourceId,
-        Pointer<NativeType> data,
-        int len,
-      ) => WebEngine.current.callVoid('_cbw_cipherbird_fortuna_add_entropy', [
-        h.address.toJS,
-        sourceId.toJS,
-        data.address.toJS,
-        len.toJS,
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> recipientKemPublic,
+        int rpkLen,
+        Pointer<NativeType> signerSigSecret,
+        int sskLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        int suite,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite2_seal', [
+        plaintext.address.toJS,
+        ptLen.toJS,
+        recipientKemPublic.address.toJS,
+        rpkLen.toJS,
+        signerSigSecret.address.toJS,
+        sskLen.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        suite.toJS,
+        out.address.toJS,
       ]),
-  'cipherbird_fortuna_generate': (Pointer<NativeType> h, int numBytes) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_fortuna_generate',
-        [h.address.toJS, numBytes.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
+  'cipherbird_suite2_open':
+      (
+        Pointer<NativeType> envelope,
+        int envLen,
+        Pointer<NativeType> recipientKemSecret,
+        int rskLen,
+        Pointer<NativeType> recipientKemPublic,
+        int rpkLen,
+        Pointer<NativeType> signerSigPublic,
+        int spkLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite2_open', [
+        envelope.address.toJS,
+        envLen.toJS,
+        recipientKemSecret.address.toJS,
+        rskLen.toJS,
+        recipientKemPublic.address.toJS,
+        rpkLen.toJS,
+        signerSigPublic.address.toJS,
+        spkLen.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_suite2_suite_of':
+      (
+        Pointer<NativeType> envelope,
+        int envLen,
+        Pointer<NativeType> outSuite,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite2_suite_of', [
+        envelope.address.toJS,
+        envLen.toJS,
+        outSuite.address.toJS,
+      ]),
+  'cipherbird_session2_generate_prekey':
+      (
+        Pointer<NativeType> responderSigSecret,
+        int sskLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt(
+        '_cbw_cipherbird_session2_generate_prekey',
+        [responderSigSecret.address.toJS, sskLen.toJS, out.address.toJS],
       ),
-  'cipherbird_fortuna_reseed': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_fortuna_reseed', [h.address.toJS]),
-  'cipherbird_fortuna_reseed_count': (Pointer<NativeType> h) => WebEngine
-      .current
-      .callU64('_cbw_cipherbird_fortuna_reseed_count', [h.address.toJS]),
-  'cipherbird_fortuna_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_fortuna_free', [h.address.toJS]),
-  'cipherbird_keyring_create': () => Pointer<Void>._(
-    WebEngine.current.callInt('_cbw_cipherbird_keyring_create', []),
-  ),
-  'cipherbird_keyring_add_device_slot':
-      (Pointer<NativeType> kr, Pointer<NativeType> factorKey, int len) =>
-          WebEngine.current.callInt('_cbw_cipherbird_keyring_add_device_slot', [
-            kr.address.toJS,
-            factorKey.address.toJS,
-            len.toJS,
-          ]),
-  'cipherbird_keyring_add_passphrase_slot':
-      (Pointer<NativeType> kr, Pointer<NativeType> passphrase, int kdfPreset) =>
-          WebEngine.current.callInt(
-            '_cbw_cipherbird_keyring_add_passphrase_slot',
-            [kr.address.toJS, passphrase.address.toJS, kdfPreset.toJS],
-          ),
-  'cipherbird_keyring_slot_count': (Pointer<NativeType> kr) => WebEngine.current
-      .callInt('_cbw_cipherbird_keyring_slot_count', [kr.address.toJS]),
-  'cipherbird_keyring_remove_slot': (Pointer<NativeType> kr, int index) =>
-      WebEngine.current.callInt('_cbw_cipherbird_keyring_remove_slot', [
-        kr.address.toJS,
-        index.toJS,
+  'cipherbird_session2_verify_prekey':
+      (
+        Pointer<NativeType> bundle,
+        int bundleLen,
+        Pointer<NativeType> responderSigPublic,
+        int rpkLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_session2_verify_prekey', [
+        bundle.address.toJS,
+        bundleLen.toJS,
+        responderSigPublic.address.toJS,
+        rpkLen.toJS,
+        out.address.toJS,
       ]),
 };

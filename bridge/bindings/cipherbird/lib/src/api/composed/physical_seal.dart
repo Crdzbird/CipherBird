@@ -21,12 +21,12 @@ extension CipherBirdComposedPhysicalSeal on CipherBird {
     final cv = coverPath.toNativeUtf8();
     final out = outputPath.toNativeUtf8();
     try {
-      _checkResult(
+      _check(
         _bind(
           'cipherbird_physical_seal',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdResult Function(
+                Int32 Function(
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   Size,
@@ -35,7 +35,7 @@ extension CipherBirdComposedPhysicalSeal on CipherBird {
                   Pointer<Utf8>,
                   Pointer<Utf8>,
                 ),
-                CipherBirdResult Function(
+                int Function(
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   int,

@@ -26,6 +26,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cipherbird_dart/src/errors/cipher_bird_exception.dart';
+import 'package:cipherbird_dart/src/errors/cipher_bird_status.dart';
 import 'package:cipherbird_dart/src/platform/native/native_platform.dart'
     if (dart.library.js_interop) 'package:cipherbird_dart/src/platform/web/web_platform.dart';
 import 'package:cipherbird_dart/src/runner/cipher_bird_inline_runner.dart';
@@ -36,12 +38,15 @@ import 'package:cipherbird_dart/src/runner/engine_reply.dart';
 import 'package:cipherbird_dart/src/runner/job_arg.dart';
 import 'package:cipherbird_dart/src/runner/job_return.dart';
 
+export 'package:cipherbird_dart/src/errors/cipher_bird_exception.dart'
+    show CipherBirdException;
+export 'package:cipherbird_dart/src/errors/cipher_bird_status.dart'
+    show CipherBirdStatus;
 export 'package:cipherbird_dart/src/platform/native/native_platform.dart'
     if (dart.library.js_interop) 'package:cipherbird_dart/src/platform/web/web_platform.dart'
     show
         CipherBirdAsymBundle,
         CipherBirdBuffer,
-        CipherBirdBufferResult,
         CipherBirdDerivedKeys,
         CipherBirdEntropyInfo,
         CipherBirdFileInspection,
@@ -59,7 +64,6 @@ export 'package:cipherbird_dart/src/platform/native/native_platform.dart'
         CipherBirdOpaqueRecord,
         CipherBirdOprfBlind,
         CipherBirdPacket,
-        CipherBirdResult,
         CipherBirdSealedInfo,
         MediaScratch,
         engineWorkerOnly;
@@ -281,6 +285,7 @@ part 'api/symmetric/secret_stream_objects.dart';
 part 'api/symmetric/secret_stream_tag.dart';
 part 'api/vault.dart';
 part 'api/vault/management.dart';
+part 'api/vault/vault_marshal.dart';
 part 'api/xwing/cipher_bird_xwing.dart';
 part 'api/xwing/cipher_bird_xwing_encapsulate.dart';
 part 'api/zstd/cipher_bird_zstd.dart';
@@ -288,6 +293,7 @@ part 'api/zstd/zstd_exception.dart';
 part 'api/zstd/zstd_refusal.dart';
 part 'api/tokens/token_status.dart';
 part 'api/tokens/token_exception.dart';
+part 'api/tokens/token_buffers.dart';
 part 'api/tokens/cipher_bird_token_seal.dart';
 part 'api/tokens/cipher_bird_token_open.dart';
 part 'api/tokens/cipher_bird_paseto.dart';
@@ -301,6 +307,8 @@ part 'api/tokens/cipher_bird_token_issue.dart';
 part 'api/tokens/cipher_bird_token_accept.dart';
 part 'api/tokens/cipher_bird_token_peek.dart';
 part 'core/marshal_buffers.dart';
+part 'core/marshal_outputs.dart';
+part 'core/marshal_status.dart';
 part 'core/marshal_native_bytes.dart';
 part 'core/marshal_stego_reports.dart';
 part 'core/marshal_health_report.dart';
@@ -397,11 +405,13 @@ part 'ffi/typedefs/sealed_box.dart';
 part 'ffi/typedefs/secret_stream.dart';
 part 'ffi/typedefs/steganography.dart';
 part 'ffi/typedefs/steganography_bytes.dart';
+part 'ffi/typedefs/steganography_bytes_keyed.dart';
 part 'ffi/typedefs/media_bytes.dart';
 part 'ffi/typedefs/media_bytes_composed.dart';
 part 'ffi/typedefs/media_bytes_wide.dart';
 part 'ffi/typedefs/symmetricencryption.dart';
 part 'ffi/typedefs/vault.dart';
+part 'ffi/typedefs/vault_ops.dart';
 part 'ffi/typedefs/x25519.dart';
 part 'models/asym_bundle_result.dart';
 part 'models/derived_keys_result.dart';

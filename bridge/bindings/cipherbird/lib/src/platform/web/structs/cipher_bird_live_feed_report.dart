@@ -27,6 +27,4 @@ final class CipherBirdLiveFeedReport extends Struct {
   set aptPassed(int value) => _memory.setI32(_base + 60, value);
   Pointer<Utf8> get reason => Pointer<Utf8>._(_memory.getU32(_base + 64));
   set reason(Pointer<Utf8> value) => _memory.setU32(_base + 64, value.address);
-  Pointer<Utf8> get error => Pointer<Utf8>._(_memory.getU32(_base + 68));
-  set error(Pointer<Utf8> value) => _memory.setU32(_base + 68, value.address);
 }

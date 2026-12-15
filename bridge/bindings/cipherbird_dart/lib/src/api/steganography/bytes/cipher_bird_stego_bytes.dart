@@ -14,7 +14,7 @@ extension CipherBirdStegoBytes on CipherBird {
     cover,
     (c, cn) => _withNativeBytes(
       payload,
-      (p, pn) => _checkBufResult(_stegoBytes.embed(c, cn, format.value, p, pn)),
+      (p, pn) => _buf((o) => _stegoBytes.embed(c, cn, format.value, p, pn, o)),
     ),
   );
 
@@ -22,20 +22,25 @@ extension CipherBirdStegoBytes on CipherBird {
   Uint8List stegoExtractBytes(Uint8List stego, MediaFormat format) =>
       _withNativeBytes(
         stego,
-        (s, n) => _checkBufResult(_stegoBytes.extract(s, n, format.value)),
+        (s, n) => _buf((o) => _stegoBytes.extract(s, n, format.value, o)),
       );
 
-  /// The payload capacity of [cover] in bytes.
+  /// The payload capacity of [cover] in bytes. Throws a
+  /// [CipherBirdException] when [cover] is truncated or malformed.
   int stegoCapacityOf(Uint8List cover, MediaFormat format) => _withNativeBytes(
     cover,
-    (c, n) => _stegoBytes.capacity(c, n, format.value),
+    (c, n) => _size((o) => _stegoBytes.capacity(c, n, format.value, o)),
   );
 
   /// Structural validity and true format of [bytes].
   StegoFileInspection stegoInspectBytes(Uint8List bytes, MediaFormat format) =>
       _withNativeBytes(
         bytes,
-        (b, n) => _inspectionOf(_stegoBytes.inspect(b, n, format.value)),
+        (b, n) => _out(
+          calloc<CipherBirdFileInspection>(),
+          (o) => _stegoBytes.inspect(b, n, format.value, o),
+          _inspectionOf,
+        ),
       );
 
   /// Probe [bytes] for hidden data; see [stegoDetectHidden] for the caveats.
@@ -44,13 +49,17 @@ extension CipherBirdStegoBytes on CipherBird {
     MediaFormat format,
   ) => _withNativeBytes(
     bytes,
-    (b, n) => _hiddenReportOf(_stegoBytes.detectHidden(b, n, format.value)),
+    (b, n) => _out(
+      calloc<CipherBirdHiddenDataReport>(),
+      (o) => _stegoBytes.detectHidden(b, n, format.value, o),
+      _hiddenReportOf,
+    ),
   );
 
   /// Digest of the decoded content of [bytes].
   Uint8List stegoContentDigestOf(Uint8List bytes, MediaFormat format) =>
       _withNativeBytes(
         bytes,
-        (b, n) => _checkBufResult(_stegoBytes.contentDigest(b, n)),
+        (b, n) => _buf((o) => _stegoBytes.contentDigest(b, n, o)),
       );
 }

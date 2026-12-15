@@ -14,7 +14,7 @@ final class HpkeContext {
   Uint8List open(Uint8List ciphertext, {Uint8List? aad}) =>
       _cl._hpkeMsg('cipherbird_hpke_open', _h, ciphertext, aad);
 
-  /// Derive a length-byte secret bound to this context (RFC 9180 §5.3).
+  /// Derive a length-byte secret bound to this context (RFC 9180 section 5.3).
   Uint8List export(Uint8List exporterContext, int length) =>
       _cl._hpkeExport(_h, exporterContext, length);
 

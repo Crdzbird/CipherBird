@@ -17,28 +17,6 @@ extension _MarshalBuffers on CipherBird {
     return out;
   }
 
-  Uint8List _checkBufResult(CipherBirdBufferResult r) {
-    if (r.error != nullptr) {
-      final msg = r.error.toDartString();
-      _core.strFree(r.error);
-      throw Exception(msg);
-    }
-    return _copyBuf(r.buf);
-  }
-
-  void _checkResult(CipherBirdResult r) {
-    if (r.ok != 1) {
-      final msg = r.error != nullptr ? r.error.toDartString() : 'Unknown error';
-      if (r.error != nullptr) {
-        _core.strFree(r.error);
-      }
-      throw Exception(msg);
-    }
-    if (r.error != nullptr) {
-      _core.strFree(r.error);
-    }
-  }
-
   /// A NUL-terminated native copy of a password given as bytes, in memory
   /// that is wiped on free. A password containing a zero byte ends there.
   Pointer<Utf8> _toNativeZ(Uint8List password) {

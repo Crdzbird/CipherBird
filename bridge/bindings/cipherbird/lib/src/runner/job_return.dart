@@ -1,15 +1,17 @@
-/// How an engine call job's entry point returns.
+/// How an engine call job's entry point returns, under C ABI v4.
 enum JobReturn {
-  /// A `CryptoBufferResult`; the bytes, or the error thrown.
+  /// A status, with the bytes in a trailing `CryptoBuffer*` out-parameter;
+  /// a failed status is thrown as a `CipherBirdException`.
   buffer,
 
-  /// A `CryptoKeyPair`; both keys.
+  /// A status, with both keys in a trailing `CryptoKeyPair*`
+  /// out-parameter; a failed status is thrown as a `CipherBirdException`.
   keypair,
 
-  /// A `CryptoResult`; true, or the error thrown.
+  /// A status only: true, or the failure thrown as a `CipherBirdException`.
   result,
 
-  /// A plain integer.
+  /// A plain integer from a function that cannot fail.
   int32,
 
   /// Nothing.

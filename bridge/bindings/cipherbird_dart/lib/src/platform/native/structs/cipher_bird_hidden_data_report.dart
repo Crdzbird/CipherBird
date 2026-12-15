@@ -16,5 +16,4 @@ final class CipherBirdHiddenDataReport extends Struct {
   external int samplesAnalysed;
 
   external Pointer<Utf8> note;
-  external Pointer<Utf8> error;
 }

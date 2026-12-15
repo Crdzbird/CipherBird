@@ -1,57 +1,80 @@
 part of '../../cipher_bird.dart';
 
 typedef _MediaEntropyBytesC =
-    Pointer<Void> Function(
-      Pointer<Uint8>,
-      Size,
-      Int32,
-      Double,
-      Int32,
-      Pointer<Pointer<Utf8>>,
+    Int32 Function(
+      Pointer<Uint8> media,
+      Size mediaLen,
+      Int32 deterministic,
+      Double minBitsPerByte,
+      Int32 requireRct,
+      Pointer<Pointer<Void>> out,
     );
 typedef _MediaEntropyBytesDart =
-    Pointer<Void> Function(
-      Pointer<Uint8>,
-      int,
-      int,
-      double,
-      int,
-      Pointer<Pointer<Utf8>>,
+    int Function(
+      Pointer<Uint8> media,
+      int mediaLen,
+      int deterministic,
+      double minBitsPerByte,
+      int requireRct,
+      Pointer<Pointer<Void>> out,
     );
 typedef _MediaHealthBytesC =
-    CipherBirdHealthReport2 Function(Pointer<Uint8>, Size, Size, Double);
+    Int32 Function(
+      Pointer<Uint8> media,
+      Size mediaLen,
+      Size maxBytes,
+      Double floorBitsPerByte,
+      Pointer<CipherBirdHealthReport2> out,
+    );
 typedef _MediaHealthBytesDart =
-    CipherBirdHealthReport2 Function(Pointer<Uint8>, int, int, double);
-typedef _MediaKeyBytesC = CipherBirdBufferResult Function(Pointer<Uint8>, Size);
+    int Function(
+      Pointer<Uint8> media,
+      int mediaLen,
+      int maxBytes,
+      double floorBitsPerByte,
+      Pointer<CipherBirdHealthReport2> out,
+    );
+typedef _MediaKeyBytesC =
+    Int32 Function(
+      Pointer<Uint8> media,
+      Size mediaLen,
+      Pointer<CipherBirdBuffer> out,
+    );
 typedef _MediaKeyBytesDart =
-    CipherBirdBufferResult Function(Pointer<Uint8>, int);
+    int Function(
+      Pointer<Uint8> media,
+      int mediaLen,
+      Pointer<CipherBirdBuffer> out,
+    );
 typedef _MediaSealBytesC =
-    CipherBirdPacket Function(
-      Pointer<Uint8>,
-      Size,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Pointer<Utf8>>,
+    Int32 Function(
+      Pointer<Uint8> media,
+      Size mediaLen,
+      Pointer<Utf8> plaintext,
+      Pointer<Utf8> aad,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _MediaSealBytesDart =
-    CipherBirdPacket Function(
-      Pointer<Uint8>,
-      int,
-      Pointer<Utf8>,
-      Pointer<Utf8>,
-      Pointer<Pointer<Utf8>>,
+    int Function(
+      Pointer<Uint8> media,
+      int mediaLen,
+      Pointer<Utf8> plaintext,
+      Pointer<Utf8> aad,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _MediaOpenBytesC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      Size,
-      Pointer<CipherBirdPacket>,
-      Pointer<Utf8>,
+    Int32 Function(
+      Pointer<Uint8> media,
+      Size mediaLen,
+      Pointer<CipherBirdPacket> packet,
+      Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _MediaOpenBytesDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      int,
-      Pointer<CipherBirdPacket>,
-      Pointer<Utf8>,
+    int Function(
+      Pointer<Uint8> media,
+      int mediaLen,
+      Pointer<CipherBirdPacket> packet,
+      Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );

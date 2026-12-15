@@ -8,8 +8,7 @@ extension CipherBirdStego on CipherBird {
     final pp = _toNative(payload);
     final co = outputPath.toNativeUtf8();
     try {
-      final r = _stego.stegoEmbed(cc, pp, payload.length, co);
-      _checkResult(r);
+      _check(_stego.stegoEmbed(cc, pp, payload.length, co));
     } finally {
       calloc.free(cc);
       if (pp != nullptr) {
@@ -23,17 +22,18 @@ extension CipherBirdStego on CipherBird {
   Uint8List stegoExtract(String stegoPath) {
     final cp = stegoPath.toNativeUtf8();
     try {
-      return _checkBufResult(_stego.stegoExtract(cp));
+      return _buf((o) => _stego.stegoExtract(cp, o));
     } finally {
       calloc.free(cp);
     }
   }
 
-  /// Get the steganographic capacity of a cover file (in bytes).
+  /// Get the steganographic capacity of a cover file (in bytes). Throws a
+  /// [CipherBirdException] when the file cannot be read or is malformed.
   int stegoCapacity(String coverPath) {
     final cp = coverPath.toNativeUtf8();
     try {
-      return _stego.stegoCapacity(cp);
+      return _size((o) => _stego.stegoCapacity(cp, o));
     } finally {
       calloc.free(cp);
     }

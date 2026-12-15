@@ -36,19 +36,20 @@ final class SecretStreamDecryptor implements Finalizable {
   /// that does not belong here, and after [close] or after the final chunk.
   SecretStreamChunk pull(Uint8List ciphertext) {
     _lib._streamUsable(_handle, _finished);
-    final p = _lib._toNative(ciphertext);
     final tag = calloc<Uint8>();
     try {
-      final plaintext = _lib._streamBuf(
-        _lib._symmetric.streamDecPull(_handle, p, ciphertext.length, tag),
-        SecretStreamError.invalid,
+      final plaintext = _lib._withNativeBytes(
+        ciphertext,
+        (p, n) => _lib._streamBuf(
+          (out) => _lib._symmetric.streamDecPull(_handle, p, n, tag, out),
+          SecretStreamError.invalid,
+        ),
       );
       final read = SecretStreamTag.fromValue(tag.value);
       _finished = read == SecretStreamTag.finalChunk;
       return SecretStreamChunk(plaintext, read);
     } finally {
       calloc.free(tag);
-      if (p != nullptr) calloc.free(p);
     }
   }
 

@@ -1,7 +1,6 @@
 part of '../../cipher_bird.dart';
 
-/// Why [CipherBirdZstd.zstdDecompress] refused its input: one value per
-/// engine return code.
+/// Why [CipherBirdZstd.zstdDecompress] refused its input.
 enum ZstdRefusal {
   /// Empty, not zstd, or a frame that is truncated, corrupt, or fails its
   /// checksum or declared size.
@@ -25,10 +24,12 @@ enum ZstdRefusal {
 
   const ZstdRefusal(this.code);
 
-  /// The C ABI return code.
+  /// The return code of engine ABI v3, kept for compatibility (and used by
+  /// the pinned vectors). ABI v4 reports a `CipherBirdStatus` code instead;
+  /// see [fromStatus].
   final int code;
 
-  /// The refusal for an engine return code, or null for any other code.
+  /// The refusal for an ABI v3 return code, or null for any other code.
   static ZstdRefusal? fromCode(int code) {
     for (final refusal in ZstdRefusal.values) {
       if (refusal.code == code) {
@@ -37,4 +38,22 @@ enum ZstdRefusal {
     }
     return null;
   }
+
+  /// The refusal for an engine ABI v4 `CipherBirdStatus` code and the
+  /// engine [message], which tells the malformed-input cases apart; null for
+  /// a status that is not a refusal of the input (an argument error, out of
+  /// memory).
+  static ZstdRefusal? fromStatus(int status, String message) =>
+      switch (status) {
+        CipherBirdStatus.limit => tooLarge,
+        CipherBirdStatus.unavailable => dictionary,
+        CipherBirdStatus.format when message.contains('follows the last') =>
+          trailingData,
+        CipherBirdStatus.format when message.contains('exactly one') =>
+          frameCount,
+        CipherBirdStatus.format when message.contains('no content size') =>
+          noContentSize,
+        CipherBirdStatus.format => malformed,
+        _ => null,
+      };
 }

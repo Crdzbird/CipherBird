@@ -1,78 +1,86 @@
 part of '../../cipher_bird.dart';
 
-typedef _SymKeygenC = CipherBirdBufferResult Function();
-typedef _SymKeygenDart = CipherBirdBufferResult Function();
+typedef _SymKeygenC = Int32 Function(Pointer<CipherBirdBuffer> out);
+typedef _SymKeygenDart = int Function(Pointer<CipherBirdBuffer> out);
 typedef _XChaCha20EncC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    Int32 Function(
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Uint8> key,
       Size keyLen,
       Pointer<Uint8> aad,
       Size aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _XChaCha20EncDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    int Function(
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Uint8> key,
       int keyLen,
       Pointer<Uint8> aad,
       int aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _XChaCha20DecC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    Int32 Function(
+      Pointer<Uint8> ciphertext,
       Size ctLen,
       Pointer<Uint8> key,
       Size keyLen,
       Pointer<Uint8> aad,
       Size aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _XChaCha20DecDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    int Function(
+      Pointer<Uint8> ciphertext,
       int ctLen,
       Pointer<Uint8> key,
       int keyLen,
       Pointer<Uint8> aad,
       int aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Aes256GcmEncC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    Int32 Function(
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Uint8> key,
       Size keyLen,
       Pointer<Uint8> aad,
       Size aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Aes256GcmEncDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    int Function(
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Uint8> key,
       int keyLen,
       Pointer<Uint8> aad,
       int aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Aes256GcmDecC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    Int32 Function(
+      Pointer<Uint8> ciphertext,
       Size ctLen,
       Pointer<Uint8> key,
       Size keyLen,
       Pointer<Uint8> aad,
       Size aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Aes256GcmDecDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    int Function(
+      Pointer<Uint8> ciphertext,
       int ctLen,
       Pointer<Uint8> key,
       int keyLen,
       Pointer<Uint8> aad,
       int aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Aes256GcmAvailableC = Int32 Function();
 typedef _Aes256GcmAvailableDart = int Function();

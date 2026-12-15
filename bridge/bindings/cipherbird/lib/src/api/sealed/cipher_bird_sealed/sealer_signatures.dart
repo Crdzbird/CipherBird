@@ -1,7 +1,7 @@
 part of '../../../cipher_bird.dart';
 
 typedef _SealedSealerBeginNative =
-    Pointer<Void> Function(
+    Int32 Function(
       Int32,
       Pointer<Uint8>,
       Size,
@@ -9,11 +9,11 @@ typedef _SealedSealerBeginNative =
       Size,
       Pointer<Uint8>,
       Size,
-      Pointer<Pointer<Utf8>>,
+      Pointer<Pointer<Void>>,
     );
 
 typedef _SealedSealerBeginCall =
-    Pointer<Void> Function(
+    int Function(
       int,
       Pointer<Uint8>,
       int,
@@ -21,17 +21,22 @@ typedef _SealedSealerBeginCall =
       int,
       Pointer<Uint8>,
       int,
-      Pointer<Pointer<Utf8>>,
+      Pointer<Pointer<Void>>,
     );
 
 typedef _SealedSealerPreambleNative =
-    CipherBirdBufferResult Function(Pointer<Void>);
+    Int32 Function(Pointer<Void>, Pointer<CipherBirdBuffer>);
 
 typedef _SealedSealerPreambleCall =
-    CipherBirdBufferResult Function(Pointer<Void>);
+    int Function(Pointer<Void>, Pointer<CipherBirdBuffer>);
 
 typedef _SealedSealerPushNative =
-    CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, Size);
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<CipherBirdBuffer>,
+    );
 
 typedef _SealedSealerPushCall =
-    CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, int);
+    int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<CipherBirdBuffer>);

@@ -17,6 +17,4 @@ final class CipherBirdHealthReport extends Struct {
 
   @Int32()
   external int aptPassed;
-
-  external Pointer<Utf8> error;
 }

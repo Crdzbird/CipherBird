@@ -5,33 +5,29 @@ extension CipherBirdHpkeExport on CipherBird {
     Pointer<Void> h,
     Uint8List exporterContext,
     int length,
-  ) {
-    final pc = exporterContext.isNotEmpty
-        ? _toNative(exporterContext)
-        : nullptr;
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_hpke_export',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  Size,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  int,
-                  int,
-                )
-              >(s),
-        )(h, pc, exporterContext.length, length),
-      );
-    } finally {
-      if (pc != nullptr) calloc.free(pc);
-    }
-  }
+  ) => _withNativeBytes(
+    exporterContext,
+    (pc, n) => _buf(
+      (out) => _bind(
+        'cipherbird_hpke_export',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                Size,
+                Size,
+                Pointer<CipherBirdBuffer>,
+              ),
+              int Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                int,
+                int,
+                Pointer<CipherBirdBuffer>,
+              )
+            >(s),
+      )(h, pc, n, length, out),
+    ),
+  );
 }

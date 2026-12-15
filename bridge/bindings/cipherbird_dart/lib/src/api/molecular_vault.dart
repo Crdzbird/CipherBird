@@ -34,44 +34,41 @@ extension CipherBirdMolecular on CipherBird {
     int ops = 0,
     int mem = 0,
   }) {
-    final pp = _toNative(plaintext);
     final cpw = _toNativeZ(passphrase);
-    final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_molecular_seal',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Utf8>,
-                  Pointer<Uint8>,
-                  Size,
-                  Uint64,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Utf8>,
-                  Pointer<Uint8>,
-                  int,
-                  int,
-                  int,
-                )
-              >(s),
-        )(pp, plaintext.length, cpw, pa, aad?.length ?? 0, ops, mem),
+      return _withNativeAll(
+        [plaintext, aad ?? Uint8List(0)],
+        (p) => _buf(
+          (out) => _bind(
+            'cipherbird_molecular_seal',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Utf8>,
+                    Pointer<Uint8>,
+                    Size,
+                    Uint64,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Utf8>,
+                    Pointer<Uint8>,
+                    int,
+                    int,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(p[0], plaintext.length, cpw, p[1], aad?.length ?? 0, ops, mem, out),
+        ),
       );
     } finally {
-      if (pp != nullptr) {
-        calloc.free(pp);
-      }
       calloc.free(cpw);
-      if (pa != nullptr) {
-        calloc.free(pa);
-      }
     }
   }
 }

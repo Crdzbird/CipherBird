@@ -8,8 +8,7 @@ extension CipherBirdEntropyHealth on CipherBird {
   /// Run this before using a media file as a key source; a low
   /// [HealthReport.minEntropyPerByte] or a failed test means the file is a poor
   /// source regardless of how large it is. [HealthReport.summary] explains the
-  /// verdict. Against an engine that predates the calibrated report the
-  /// older figures are returned and the cutoffs read 0.
+  /// verdict.
   HealthReport assessFileHealth(
     String path, {
     int maxBytes = 1 << 20,
@@ -17,46 +16,31 @@ extension CipherBirdEntropyHealth on CipherBird {
   }) {
     final p = path.toNativeUtf8();
     try {
-      return _healthV2(p, maxBytes, floorBitsPerByte) ?? _healthV1(p, maxBytes);
+      final fn = _bind(
+        'cipherbird_entropy_assess_file_health_v2',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Utf8>,
+                Size,
+                Double,
+                Pointer<CipherBirdHealthReport2>,
+              ),
+              int Function(
+                Pointer<Utf8>,
+                int,
+                double,
+                Pointer<CipherBirdHealthReport2>,
+              )
+            >(s),
+      );
+      return _out(
+        calloc<CipherBirdHealthReport2>(),
+        (out) => fn(p, maxBytes, floorBitsPerByte, out),
+        _healthReportOf,
+      );
     } finally {
       calloc.free(p);
     }
-  }
-
-  HealthReport? _healthV2(Pointer<Utf8> p, int maxBytes, double floor) {
-    final CipherBirdHealthReport2 Function(Pointer<Utf8>, int, double) fn;
-    try {
-      fn = _lib
-          .lookupFunction<
-            CipherBirdHealthReport2 Function(Pointer<Utf8>, Size, Double),
-            CipherBirdHealthReport2 Function(Pointer<Utf8>, int, double)
-          >('cipherbird_entropy_assess_file_health_v2');
-    } catch (e) {
-      if (e is! ArgumentError) {
-        rethrow;
-      }
-      return null;
-    }
-    return _healthReportOf(fn(p, maxBytes, floor));
-  }
-
-  HealthReport _healthV1(Pointer<Utf8> p, int maxBytes) {
-    final r = _lib
-        .lookupFunction<
-          CipherBirdHealthReport Function(Pointer<Utf8>, Size),
-          CipherBirdHealthReport Function(Pointer<Utf8>, int)
-        >('cipherbird_entropy_assess_file_health')(p, maxBytes);
-    if (r.error != nullptr) {
-      final msg = r.error.toDartString();
-      _core.strFree(r.error);
-      throw Exception(msg);
-    }
-    return HealthReport(
-      minEntropyPerByte: r.minEntropyPerByte,
-      longestRun: r.longestRun,
-      maxWindowCount: r.maxWindowCount,
-      rctPassed: r.rctPassed == 1,
-      aptPassed: r.aptPassed == 1,
-    );
   }
 }

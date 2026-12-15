@@ -12,69 +12,69 @@ extension CipherBirdBbsProofGen on CipherBird {
     List<Uint8List> messages,
     List<int> disclosedIndexes,
   ) {
-    final pk = _toNative(publicKey),
-        s = _toNative(signature),
-        h = _toNative(header),
-        p = _toNative(ph);
     final (mp, ml) = _toNativeList(messages);
     final idx = _bbsU64(disclosedIndexes);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_bbs_proof_gen',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  Size,
-                  Pointer<Uint64>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  int,
-                  Pointer<Uint64>,
-                  int,
-                )
-              >(s),
-        )(
-          pk,
-          publicKey.length,
-          s,
-          signature.length,
-          h,
-          header.length,
-          p,
-          ph.length,
-          mp,
-          ml,
-          messages.length,
-          idx,
-          disclosedIndexes.length,
+      return _withNativeAll(
+        [publicKey, signature, header, ph],
+        (p) => _buf(
+          (out) =>
+              _bind(
+                'cipherbird_bbs_proof_gen',
+                (l, s) =>
+                    l.lookupFunction<
+                      Int32 Function(
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Pointer<Uint8>>,
+                        Pointer<Size>,
+                        Size,
+                        Pointer<Uint64>,
+                        Size,
+                        Pointer<CipherBirdBuffer>,
+                      ),
+                      int Function(
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Pointer<Uint8>>,
+                        Pointer<Size>,
+                        int,
+                        Pointer<Uint64>,
+                        int,
+                        Pointer<CipherBirdBuffer>,
+                      )
+                    >(s),
+              )(
+                p[0],
+                publicKey.length,
+                p[1],
+                signature.length,
+                p[2],
+                header.length,
+                p[3],
+                ph.length,
+                mp,
+                ml,
+                messages.length,
+                idx,
+                disclosedIndexes.length,
+                out,
+              ),
         ),
       );
     } finally {
-      for (final x in [pk, s, h, p]) {
-        if (x != nullptr) calloc.free(x);
-      }
       _freeNativeList(mp, ml, messages.length);
       calloc.free(idx);
     }

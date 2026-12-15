@@ -12,77 +12,80 @@ extension CipherBirdFrostSign on CipherBird {
     Uint8List msg,
     List<FrostCommitment> commitments,
   ) {
-    final ps = _toNative(shareSecret), pg = _toNative(groupPublicKey);
-    final ph = _toNative(nonces.hiding),
-        pbn = _toNative(nonces.binding),
-        pm = _toNative(msg);
+    final d = [shareSecret, groupPublicKey, nonces.hiding, nonces.binding, msg];
     final (ids, hid, bnd) = _frostBufs(commitments);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_frost_sign',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Uint16,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint16>,
-                  Pointer<Uint8>,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint16>,
-                  Pointer<Uint8>,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(
-          identifier,
-          ps,
-          shareSecret.length,
-          pg,
-          groupPublicKey.length,
-          ph,
-          nonces.hiding.length,
-          pbn,
-          nonces.binding.length,
-          pm,
-          msg.length,
-          ids,
-          hid,
-          bnd,
-          commitments.length,
+      return _withNativeAll(
+        d,
+        (p) => _buf(
+          (out) =>
+              _bind(
+                'cipherbird_frost_sign',
+                (l, s) => l.lookupFunction<_FrostSignNative, _FrostSignCall>(s),
+              )(
+                identifier,
+                p[0],
+                d[0].length,
+                p[1],
+                d[1].length,
+                p[2],
+                d[2].length,
+                p[3],
+                d[3].length,
+                p[4],
+                d[4].length,
+                ids,
+                hid,
+                bnd,
+                commitments.length,
+                out,
+              ),
         ),
       );
     } finally {
-      for (final p in [ps, pg, ph, pbn, pm]) {
-        if (p != nullptr) calloc.free(p);
-      }
       calloc.free(ids);
       calloc.free(hid);
       calloc.free(bnd);
     }
   }
 }
+
+typedef _FrostSignNative =
+    Int32 Function(
+      Uint16,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint16>,
+      Pointer<Uint8>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<CipherBirdBuffer>,
+    );
+
+typedef _FrostSignCall =
+    int Function(
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint16>,
+      Pointer<Uint8>,
+      Pointer<Uint8>,
+      int,
+      Pointer<CipherBirdBuffer>,
+    );

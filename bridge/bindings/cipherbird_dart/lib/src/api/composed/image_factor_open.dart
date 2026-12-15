@@ -15,29 +15,31 @@ extension CipherBirdComposedImageFactorOpen on CipherBird {
     final a = (aad == null || aad.isEmpty) ? nullptr : _toNative(aad);
     final sp = stegoPath.toNativeUtf8();
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (o) => _bind(
           'cipherbird_image_factor_open',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Uint8>,
                   Size,
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   Size,
                   Pointer<Utf8>,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Uint8>,
                   int,
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   int,
                   Pointer<Utf8>,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(seed, oprfSecretSeed.length, ref, a, aad?.length ?? 0, sp),
+        )(seed, oprfSecretSeed.length, ref, a, aad?.length ?? 0, sp, o),
       );
     } finally {
       if (seed != nullptr) {

@@ -7,76 +7,56 @@ extension CipherBirdSessionAccept on CipherBird {
     Uint8List handshake,
     Uint8List prekeyPublic,
     Uint8List prekeySecret,
-  ) {
-    final ph = _toNative(handshake),
-        pub = _toNative(prekeyPublic),
-        sec = _toNative(prekeySecret);
-    final errPtr = calloc<Pointer<Utf8>>();
-    try {
-      final h =
-          _bind(
-            'cipherbird_session_accept',
-            (l, s) =>
-                l.lookupFunction<
-                  Pointer<Void> Function(
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Pointer<Utf8>>,
-                  ),
-                  Pointer<Void> Function(
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Pointer<Utf8>>,
-                  )
-                >(s),
-          )(
-            ph,
-            handshake.length,
-            pub,
-            prekeyPublic.length,
-            sec,
-            prekeySecret.length,
-            errPtr,
-          );
-      if (errPtr.value != nullptr) {
-        final m = errPtr.value.toDartString();
-        _core.strFree(errPtr.value);
-        throw Exception(m);
-      }
-      if (h == nullptr) {
-        throw Exception('cipherbird: session accept failed');
-      }
-      return Session(this, h);
-    } finally {
-      if (ph != nullptr) {
-        calloc.free(ph);
-      }
-      if (pub != nullptr) {
-        calloc.free(pub);
-      }
-      if (sec != nullptr) {
-        calloc.free(sec);
-      }
-      calloc.free(errPtr);
-    }
-  }
+  ) => _withNativeAll(
+    [handshake, prekeyPublic, prekeySecret],
+    (p) => Session(
+      this,
+      _handle(
+        (out) =>
+            _bind(
+              'cipherbird_session_accept',
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Pointer<Void>>,
+                    ),
+                    int Function(
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Pointer<Void>>,
+                    )
+                  >(s),
+            )(
+              p[0],
+              handshake.length,
+              p[1],
+              prekeyPublic.length,
+              p[2],
+              prekeySecret.length,
+              out,
+            ),
+      ),
+    ),
+  );
 
-  Uint8List _sessionHandshake(Pointer<Void> h) => _checkBufResult(
-    _bind(
+  Uint8List _sessionHandshake(Pointer<Void> h) => _buf(
+    (out) => _bind(
       'cipherbird_session_handshake',
       (l, s) =>
           l.lookupFunction<
-            CipherBirdBufferResult Function(Pointer<Void>),
-            CipherBirdBufferResult Function(Pointer<Void>)
+            Int32 Function(Pointer<Void>, Pointer<CipherBirdBuffer>),
+            int Function(Pointer<Void>, Pointer<CipherBirdBuffer>)
           >(s),
-    )(h),
+    )(h, out),
   );
 }

@@ -1,7 +1,8 @@
 part of '../../cipher_bird.dart';
 
-typedef _TokenAcceptCapNative = Size Function(Pointer<Utf8>, Size);
-typedef _TokenAcceptCap = int Function(Pointer<Utf8>, int);
+typedef _TokenAcceptCapNative =
+    Int32 Function(Pointer<Utf8>, Size, Pointer<Size>);
+typedef _TokenAcceptCap = int Function(Pointer<Utf8>, int, Pointer<Size>);
 
 /// Accepting a token of any format (`docs/TOKEN_API.md`).
 extension CipherBirdTokenAccept on CipherBird {
@@ -21,51 +22,44 @@ extension CipherBirdTokenAccept on CipherBird {
     Uint8List? implicit,
   }) {
     final text = Uint8List.fromList(utf8.encode(token));
+    final f = expectedFooter ?? Uint8List(0), i = implicit ?? Uint8List(0);
     final name = format.toNativeUtf8();
-    final cap = _bind(
-      'cipherbird_token_accept_cap',
-      (l, s) => l.lookupFunction<_TokenAcceptCapNative, _TokenAcceptCap>(s),
-    )(name, text.length);
-    final out = calloc<Uint8>(cap == 0 ? 1 : cap);
-    final outLen = calloc<Size>();
-    final pt = _toNative(text);
-    final pk = _toNative(key);
-    final pf = expectedFooter == null ? nullptr : _toNative(expectedFooter);
-    final pi = implicit == null ? nullptr : _toNative(implicit);
     try {
-      final rc =
-          _bind(
-            'cipherbird_token_accept',
-            (l, s) =>
-                l.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(s),
-          )(
-            name,
-            out,
-            cap,
-            outLen,
-            pt,
-            text.length,
-            pk,
-            key.length,
-            pf,
-            expectedFooter?.length ?? 0,
-            pi,
-            implicit?.length ?? 0,
-          );
-      if (rc != 0) {
-        throw TokenException(TokenStatus.fromCode(rc), format);
-      }
+      final cap = _tokenSize(
+        format,
+        (o) => _bind(
+          'cipherbird_token_accept_cap',
+          (l, s) => l.lookupFunction<_TokenAcceptCapNative, _TokenAcceptCap>(s),
+        )(name, text.length, o),
+      );
+      final accept = _bind(
+        'cipherbird_token_accept',
+        (l, s) => l.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(s),
+      );
+      final payload = _tokenCall(
+        cap,
+        format,
+        [text, key, f, i],
+        (out, outLen, p) => accept(
+          name,
+          out,
+          cap,
+          outLen,
+          p[0],
+          text.length,
+          p[1],
+          key.length,
+          p[2],
+          f.length,
+          p[3],
+          i.length,
+        ),
+      );
       if (cap == 0) {
         throw TokenException(TokenStatus.invalid, format);
       }
-      return Uint8List.fromList(out.asTypedList(outLen.value));
+      return payload;
     } finally {
-      if (cap != 0) out.asTypedList(cap).fillRange(0, cap, 0);
-      for (final p in [pt, pk, pf, pi]) {
-        if (p != nullptr) calloc.free(p);
-      }
-      calloc.free(outLen);
-      calloc.free(out);
       calloc.free(name);
     }
   }

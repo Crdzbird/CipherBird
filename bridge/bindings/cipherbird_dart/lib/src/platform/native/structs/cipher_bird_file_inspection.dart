@@ -21,5 +21,4 @@ final class CipherBirdFileInspection extends Struct {
   external int fileSize;
 
   external Pointer<Utf8> detail;
-  external Pointer<Utf8> error;
 }

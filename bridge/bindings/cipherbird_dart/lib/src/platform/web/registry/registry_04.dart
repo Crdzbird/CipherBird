@@ -1,33 +1,6 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry04 = {
-  'cipherbird_paseto_v4_local_decrypt':
-      (
-        Pointer<NativeType> out,
-        int outCap,
-        Pointer<NativeType> outLen,
-        Pointer<NativeType> token,
-        int tokenLen,
-        Pointer<NativeType> key,
-        int keyLen,
-        Pointer<NativeType> expectedFooter,
-        int expectedFooterLen,
-        Pointer<NativeType> implicit,
-        int implicitLen,
-      ) =>
-          WebEngine.current.callInt('_cbw_cipherbird_paseto_v4_local_decrypt', [
-            out.address.toJS,
-            outCap.toJS,
-            outLen.address.toJS,
-            token.address.toJS,
-            tokenLen.toJS,
-            key.address.toJS,
-            keyLen.toJS,
-            expectedFooter.address.toJS,
-            expectedFooterLen.toJS,
-            implicit.address.toJS,
-            implicitLen.toJS,
-          ]),
   'cipherbird_blake2b_keyed_into':
       (
         Pointer<NativeType> out,
@@ -77,4 +50,37 @@ final Map<String, Function> _registry04 = {
         implicit.address.toJS,
         implicitLen.toJS,
       ]),
+  'cipherbird_cb1_local_decrypt':
+      (
+        Pointer<NativeType> out,
+        int outCap,
+        Pointer<NativeType> outLen,
+        Pointer<NativeType> token,
+        int tokenLen,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> expectedFooter,
+        int expectedFooterLen,
+        Pointer<NativeType> implicit,
+        int implicitLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_cb1_local_decrypt', [
+        out.address.toJS,
+        outCap.toJS,
+        outLen.address.toJS,
+        token.address.toJS,
+        tokenLen.toJS,
+        key.address.toJS,
+        keyLen.toJS,
+        expectedFooter.address.toJS,
+        expectedFooterLen.toJS,
+        implicit.address.toJS,
+        implicitLen.toJS,
+      ]),
+  'cipherbird_cb1_public_sign_len': (int msgLen, int footerLen) =>
+      WebEngine.current.callInt('_cbw_cipherbird_cb1_public_sign_len', [
+        msgLen.toJS,
+        footerLen.toJS,
+      ]),
+  'cipherbird_cb1_public_verify_cap': (int tokenLen) => WebEngine.current
+      .callInt('_cbw_cipherbird_cb1_public_verify_cap', [tokenLen.toJS]),
 };

@@ -23,30 +23,34 @@ extension CipherBirdSuiteSealThreshold on CipherBird {
     final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     final outShares = calloc<CipherBirdBuffer>();
     try {
-      final r = _lib
-          .lookupFunction<
-            CipherBirdBufferResult Function(
-              Pointer<Uint8>,
-              Size,
-              Uint8,
-              Uint8,
-              Pointer<Uint8>,
-              Size,
-              Pointer<CipherBirdBuffer>,
-            ),
-            CipherBirdBufferResult Function(
-              Pointer<Uint8>,
-              int,
-              int,
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<CipherBirdBuffer>,
-            )
-          >(
-            'cipherbird_suite_seal_threshold',
-          )(pp, plaintext.length, n, k, pa, aad?.length ?? 0, outShares);
-      final env = _checkBufResult(r);
+      final env = _buf(
+        (o) => _bind(
+          'cipherbird_suite_seal_threshold',
+          (l, s) =>
+              l.lookupFunction<
+                Int32 Function(
+                  Pointer<Uint8>,
+                  Size,
+                  Uint8,
+                  Uint8,
+                  Pointer<Uint8>,
+                  Size,
+                  Pointer<CipherBirdBuffer>,
+                  Pointer<CipherBirdBuffer>,
+                ),
+                int Function(
+                  Pointer<Uint8>,
+                  int,
+                  int,
+                  int,
+                  Pointer<Uint8>,
+                  int,
+                  Pointer<CipherBirdBuffer>,
+                  Pointer<CipherBirdBuffer>,
+                )
+              >(s),
+        )(pp, plaintext.length, n, k, pa, aad?.length ?? 0, outShares, o),
+      );
       final blob = _copyBuf(outShares.ref);
       return (env, _splitShareRecords(blob));
     } finally {

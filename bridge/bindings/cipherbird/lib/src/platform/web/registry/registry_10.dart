@@ -1,56 +1,6 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry10 = {
-  'cipherbird_suite_seal_signed_pq_sntrup':
-      (
-        Pointer<NativeType> pt,
-        int ptLen,
-        Pointer<NativeType> recipientKemPublic,
-        int kemPubLen,
-        Pointer<NativeType> signerSigSecret,
-        int sigSecLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_seal_signed_pq_sntrup',
-        [
-          pt.address.toJS,
-          ptLen.toJS,
-          recipientKemPublic.address.toJS,
-          kemPubLen.toJS,
-          signerSigSecret.address.toJS,
-          sigSecLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_suite_open_signed_pq':
-      (
-        Pointer<NativeType> envelope,
-        int envLen,
-        Pointer<NativeType> recipientKemSecret,
-        int kemSecLen,
-        Pointer<NativeType> signerSigPublic,
-        int sigPubLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_open_signed_pq',
-        [
-          envelope.address.toJS,
-          envLen.toJS,
-          recipientKemSecret.address.toJS,
-          kemSecLen.toJS,
-          signerSigPublic.address.toJS,
-          sigPubLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
   'cipherbird_suite_seal_with_file':
       (
         Pointer<NativeType> pt,
@@ -58,18 +8,15 @@ final Map<String, Function> _registry10 = {
         Pointer<NativeType> path,
         Pointer<NativeType> aad,
         int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_seal_with_file',
-        [
-          pt.address.toJS,
-          ptLen.toJS,
-          path.address.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite_seal_with_file', [
+        pt.address.toJS,
+        ptLen.toJS,
+        path.address.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        out.address.toJS,
+      ]),
   'cipherbird_suite_open_with_file':
       (
         Pointer<NativeType> envelope,
@@ -77,16 +24,49 @@ final Map<String, Function> _registry10 = {
         Pointer<NativeType> path,
         Pointer<NativeType> aad,
         int aadLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_suite_open_with_file',
-        [
-          envelope.address.toJS,
-          envLen.toJS,
-          path.address.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite_open_with_file', [
+        envelope.address.toJS,
+        envLen.toJS,
+        path.address.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_suite_seal_with_media':
+      (
+        Pointer<NativeType> pt,
+        int ptLen,
+        Pointer<NativeType> keyMedia,
+        int mediaLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite_seal_with_media', [
+        pt.address.toJS,
+        ptLen.toJS,
+        keyMedia.address.toJS,
+        mediaLen.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_suite_open_with_media':
+      (
+        Pointer<NativeType> envelope,
+        int envLen,
+        Pointer<NativeType> keyMedia,
+        int mediaLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_suite_open_with_media', [
+        envelope.address.toJS,
+        envLen.toJS,
+        keyMedia.address.toJS,
+        mediaLen.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        out.address.toJS,
+      ]),
 };

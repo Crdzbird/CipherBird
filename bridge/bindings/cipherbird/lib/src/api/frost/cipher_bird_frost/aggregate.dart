@@ -9,64 +9,60 @@ extension CipherBirdFrostAggregate on CipherBird {
     List<FrostCommitment> commitments,
     List<Uint8List> sigShares,
   ) {
-    final pg = _toNative(groupPublicKey), pm = _toNative(msg);
-    final (ids, hid, bnd) = _frostBufs(commitments);
     final flat = Uint8List(sigShares.length * 32);
     for (var i = 0; i < sigShares.length; i++) {
       flat.setAll(i * 32, sigShares[i]);
     }
-    final pf = _toNative(flat);
+    final (ids, hid, bnd) = _frostBufs(commitments);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_frost_aggregate',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint16>,
-                  Pointer<Uint8>,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint16>,
-                  Pointer<Uint8>,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                )
-              >(s),
-        )(
-          pg,
-          groupPublicKey.length,
-          pm,
-          msg.length,
-          ids,
-          hid,
-          bnd,
-          commitments.length,
-          pf,
+      return _withNativeAll(
+        [groupPublicKey, msg, flat],
+        (p) => _buf(
+          (out) =>
+              _bind(
+                'cipherbird_frost_aggregate',
+                (l, s) =>
+                    l.lookupFunction<
+                      Int32 Function(
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint16>,
+                        Pointer<Uint8>,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Pointer<CipherBirdBuffer>,
+                      ),
+                      int Function(
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint16>,
+                        Pointer<Uint8>,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        Pointer<CipherBirdBuffer>,
+                      )
+                    >(s),
+              )(
+                p[0],
+                groupPublicKey.length,
+                p[1],
+                msg.length,
+                ids,
+                hid,
+                bnd,
+                commitments.length,
+                p[2],
+                out,
+              ),
         ),
       );
     } finally {
-      if (pg != nullptr) {
-        calloc.free(pg);
-      }
-      if (pm != nullptr) {
-        calloc.free(pm);
-      }
-      if (pf != nullptr) {
-        calloc.free(pf);
-      }
       calloc.free(ids);
       calloc.free(hid);
       calloc.free(bnd);

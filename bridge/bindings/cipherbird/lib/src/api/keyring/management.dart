@@ -19,15 +19,23 @@ extension CipherBirdKeyringManagement on CipherBird {
   ) {
     final cpw = _toNativeZ(passphrase);
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (out) => _bind(
           'cipherbird_keyring_unlock_with_passphrase',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(Pointer<Void>, Pointer<Utf8>),
-                CipherBirdBufferResult Function(Pointer<Void>, Pointer<Utf8>)
+                Int32 Function(
+                  Pointer<Void>,
+                  Pointer<Utf8>,
+                  Pointer<CipherBirdBuffer>,
+                ),
+                int Function(
+                  Pointer<Void>,
+                  Pointer<Utf8>,
+                  Pointer<CipherBirdBuffer>,
+                )
               >(s),
-        )(kr, cpw),
+        )(kr, cpw, out),
       );
     } finally {
       malloc.free(cpw);
@@ -46,14 +54,14 @@ extension CipherBirdKeyringManagement on CipherBird {
 
   /// Remove (revoke) the slot at [index]. Returns true on success, false if the
   /// index is out of range.
-  bool keyringRemoveSlot(Pointer<Void> kr, int index) =>
-      _bind(
-        'cipherbird_keyring_remove_slot',
-        (l, s) =>
-            l.lookupFunction<
-              Int32 Function(Pointer<Void>, Size),
-              int Function(Pointer<Void>, int)
-            >(s),
-      )(kr, index) ==
-      1;
+  bool keyringRemoveSlot(Pointer<Void> kr, int index) => _keyringDone(
+    _bind(
+      'cipherbird_keyring_remove_slot',
+      (l, s) =>
+          l.lookupFunction<
+            Int32 Function(Pointer<Void>, Size),
+            int Function(Pointer<Void>, int)
+          >(s),
+    )(kr, index),
+  );
 }

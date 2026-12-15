@@ -1,7 +1,8 @@
 part of '../../cipher_bird.dart';
 
-typedef _P256BufNative = CipherBirdBufferResult Function(Pointer<Uint8>, Size);
-typedef _P256Buf = CipherBirdBufferResult Function(Pointer<Uint8>, int);
+typedef _P256BufNative =
+    Int32 Function(Pointer<Uint8>, Size, Pointer<CipherBirdBuffer>);
+typedef _P256Buf = int Function(Pointer<Uint8>, int, Pointer<CipherBirdBuffer>);
 
 /// P-256 (secp256r1) ECDSA with SHA-256, the ES256 of JSON Web Signatures.
 ///
@@ -26,39 +27,31 @@ extension CipherBirdP256 on CipherBird {
   bool p256DeterministicNonces() => _p256Mode() == 2;
 
   /// A fresh key pair: a 32-byte secret key and its 65-byte public key.
-  KeyPairResult p256GenerateKey() {
-    final pair = _extractKeyPair(
-      _bind(
-        'cipherbird_p256_keygen',
-        (l, s) =>
-            l.lookupFunction<
-              CipherBirdKeyPair Function(),
-              CipherBirdKeyPair Function()
-            >(s),
-      )(),
-    );
-    if (pair.secretKey.length != 32) {
-      throw Exception('p256 not enabled in this build');
-    }
-    return pair;
-  }
+  /// Throws a [CipherBirdException] with [CipherBirdStatus.unavailable] when
+  /// the engine carries no P-256.
+  KeyPairResult p256GenerateKey() => _keyPair(
+    (out) => _bind(
+      'cipherbird_p256_keygen',
+      (l, s) =>
+          l.lookupFunction<
+            Int32 Function(Pointer<CipherBirdKeyPair>),
+            int Function(Pointer<CipherBirdKeyPair>)
+          >(s),
+    )(out),
+  );
 
   /// The 65-byte public key of a 32-byte [secretKey]. Throws for another
   /// length or a scalar outside 1..n-1.
   Uint8List p256PublicKey(Uint8List secretKey) =>
       _p256Bytes('cipherbird_p256_public_key', secretKey);
 
-  Uint8List _p256Bytes(String symbol, Uint8List input) {
-    final p = _toNative(input);
-    try {
-      return _checkBufResult(
-        _bind(symbol, (l, s) => l.lookupFunction<_P256BufNative, _P256Buf>(s))(
-          p,
-          input.length,
-        ),
-      );
-    } finally {
-      if (p != nullptr) calloc.free(p);
-    }
-  }
+  Uint8List _p256Bytes(String symbol, Uint8List input) => _withNativeBytes(
+    input,
+    (p, n) => _buf(
+      (out) => _bind(
+        symbol,
+        (l, s) => l.lookupFunction<_P256BufNative, _P256Buf>(s),
+      )(p, n, out),
+    ),
+  );
 }

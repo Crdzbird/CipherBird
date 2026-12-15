@@ -1,40 +1,44 @@
 part of '../../cipher_bird.dart';
 
-typedef _AsymBundleGenerateC = CipherBirdAsymBundle Function();
-typedef _AsymBundleGenerateDart = CipherBirdAsymBundle Function();
+typedef _AsymBundleGenerateC =
+    Int32 Function(Pointer<CipherBirdAsymBundle> out);
+typedef _AsymBundleGenerateDart =
+    int Function(Pointer<CipherBirdAsymBundle> out);
 typedef _AsymVaultSealC =
-    CipherBirdPacket Function(
+    Int32 Function(
       Pointer<CipherBirdAsymBundle> sender,
       Pointer<Uint8> recipientBoxPub,
       Size rpubLen,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Utf8> aad,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _AsymVaultSealDart =
-    CipherBirdPacket Function(
+    int Function(
       Pointer<CipherBirdAsymBundle> sender,
       Pointer<Uint8> recipientBoxPub,
       int rpubLen,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Utf8> aad,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _AsymVaultOpenC =
-    CipherBirdBufferResult Function(
-      Pointer<CipherBirdPacket> pkt,
+    Int32 Function(
+      Pointer<CipherBirdPacket> packet,
       Pointer<CipherBirdAsymBundle> recipient,
       Pointer<Uint8> senderSignPub,
       Size spubLen,
       Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _AsymVaultOpenDart =
-    CipherBirdBufferResult Function(
-      Pointer<CipherBirdPacket> pkt,
+    int Function(
+      Pointer<CipherBirdPacket> packet,
       Pointer<CipherBirdAsymBundle> recipient,
       Pointer<Uint8> senderSignPub,
       int spubLen,
       Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );

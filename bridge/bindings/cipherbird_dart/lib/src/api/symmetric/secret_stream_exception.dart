@@ -2,14 +2,19 @@ part of '../../cipher_bird.dart';
 
 /// A SecretStream call that did not succeed.
 final class SecretStreamException implements Exception {
-  /// Builds the exception for [error], with the engine's [detail] if any.
-  const SecretStreamException(this.error, [this.detail]);
+  /// Builds the exception for [error], with the engine's [detail] if any
+  /// and the engine failure [cause] behind it.
+  const SecretStreamException(this.error, [this.detail, this.cause]);
 
   /// Why the call failed.
   final SecretStreamError error;
 
   /// What the engine or the binding said about it.
   final String? detail;
+
+  /// The engine failure, with its status code, when the engine refused the
+  /// call; null for a check the binding made itself.
+  final CipherBirdException? cause;
 
   @override
   String toString() => switch (error) {

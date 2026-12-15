@@ -20,13 +20,13 @@ extension CipherBirdFips on CipherBird {
     final pm = moduleDir == null ? nullptr : moduleDir.toNativeUtf8();
     final pc = configFile == null ? nullptr : configFile.toNativeUtf8();
     try {
-      _checkResult(
+      _check(
         _bind(
           'cipherbird_fips_init',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdResult Function(Pointer<Utf8>, Pointer<Utf8>),
-                CipherBirdResult Function(Pointer<Utf8>, Pointer<Utf8>)
+                Int32 Function(Pointer<Utf8>, Pointer<Utf8>),
+                int Function(Pointer<Utf8>, Pointer<Utf8>)
               >(s),
         )(pm, pc),
       );
@@ -36,32 +36,40 @@ extension CipherBirdFips on CipherBird {
     }
   }
 
-  /// The provider state in this process.
+  /// The provider state in this process. Outside the fips profile nothing
+  /// is loaded, so every flag is false and every string empty.
   FipsStatus fipsStatus() {
-    final s = _lib
-        .lookupFunction<
-          CipherBirdFipsStatus Function(),
-          CipherBirdFipsStatus Function()
-        >('cipherbird_fips_status')();
-    final out = FipsStatus(
-      loaded: s.loaded == 1,
-      selfTestsPassed: s.selfTestsPassed == 1,
-      approvedMode: s.approvedMode == 1,
-      providerName: _utf8OrEmpty(s.providerName),
-      providerVersion: _utf8OrEmpty(s.providerVersion),
-      moduleDirectory: _utf8OrEmpty(s.moduleDirectory),
-      configFile: _utf8OrEmpty(s.configFile),
-    );
-    for (final p in [
-      s.providerName,
-      s.providerVersion,
-      s.moduleDirectory,
-      s.configFile,
-    ]) {
-      if (p != nullptr) _core.strFree(p);
+    final out = calloc<CipherBirdFipsStatus>();
+    try {
+      final status = _bind(
+        'cipherbird_fips_status',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(Pointer<CipherBirdFipsStatus>),
+              int Function(Pointer<CipherBirdFipsStatus>)
+            >(s),
+      )(out);
+      if (status == CipherBirdStatus.unavailable) {
+        return _fipsStatusOf(out.ref);
+      }
+      _check(status);
+      try {
+        return _fipsStatusOf(out.ref);
+      } finally {
+        _freeStruct('cipherbird_fips_status_free', out);
+      }
+    } finally {
+      calloc.free(out);
     }
-    return out;
   }
 
-  String _utf8OrEmpty(Pointer<Utf8> p) => p == nullptr ? '' : p.toDartString();
+  FipsStatus _fipsStatusOf(CipherBirdFipsStatus s) => FipsStatus(
+    loaded: s.loaded == 1,
+    selfTestsPassed: s.selfTestsPassed == 1,
+    approvedMode: s.approvedMode == 1,
+    providerName: _readString(s.providerName),
+    providerVersion: _readString(s.providerVersion),
+    moduleDirectory: _readString(s.moduleDirectory),
+    configFile: _readString(s.configFile),
+  );
 }

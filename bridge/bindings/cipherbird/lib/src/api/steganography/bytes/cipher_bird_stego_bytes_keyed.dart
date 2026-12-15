@@ -50,7 +50,7 @@ extension CipherBirdStegoBytesKeyed on CipherBird {
       payload,
       (p, pn) => _withNativeBytes(
         key,
-        (k, kn) => _checkBufResult(fn(c, cn, format.value, p, pn, k, kn)),
+        (k, kn) => _buf((o) => fn(c, cn, format.value, p, pn, k, kn, o)),
       ),
     ),
   );
@@ -64,7 +64,7 @@ extension CipherBirdStegoBytesKeyed on CipherBird {
     stego,
     (s, sn) => _withNativeBytes(
       key,
-      (k, kn) => _checkBufResult(fn(s, sn, format.value, k, kn)),
+      (k, kn) => _buf((o) => fn(s, sn, format.value, k, kn, o)),
     ),
   );
 }

@@ -1,7 +1,8 @@
 part of '../../cipher_bird.dart';
 
-typedef _TokenIssueLenNative = Size Function(Pointer<Utf8>, Size, Size);
-typedef _TokenIssueLen = int Function(Pointer<Utf8>, int, int);
+typedef _TokenIssueLenNative =
+    Int32 Function(Pointer<Utf8>, Size, Size, Pointer<Size>);
+typedef _TokenIssueLen = int Function(Pointer<Utf8>, int, int, Pointer<Size>);
 typedef _TokenNamedCallNative =
     Int32 Function(
       Pointer<Utf8>,
@@ -50,47 +51,42 @@ extension CipherBirdTokenIssue on CipherBird {
     Uint8List? footer,
     Uint8List? implicit,
   }) {
+    final f = footer ?? Uint8List(0), i = implicit ?? Uint8List(0);
     final name = format.toNativeUtf8();
-    final len = _bind(
-      'cipherbird_token_issue_len',
-      (l, s) => l.lookupFunction<_TokenIssueLenNative, _TokenIssueLen>(s),
-    )(name, payload.length, footer?.length ?? 0);
-    final out = calloc<Uint8>(len == 0 ? 1 : len);
-    final outLen = calloc<Size>();
-    final pk = _toNative(key);
-    final pm = _toNative(payload);
-    final pf = footer == null ? nullptr : _toNative(footer);
-    final pi = implicit == null ? nullptr : _toNative(implicit);
     try {
-      final rc =
-          _bind(
-            'cipherbird_token_issue',
-            (l, s) =>
-                l.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(s),
-          )(
+      final len = _tokenSize(
+        format,
+        (o) => _bind(
+          'cipherbird_token_issue_len',
+          (l, s) => l.lookupFunction<_TokenIssueLenNative, _TokenIssueLen>(s),
+        )(name, payload.length, f.length, o),
+      );
+      final issue = _bind(
+        'cipherbird_token_issue',
+        (l, s) => l.lookupFunction<_TokenNamedCallNative, _TokenNamedCall>(s),
+      );
+      return String.fromCharCodes(
+        _tokenCall(
+          len,
+          format,
+          [key, payload, f, i],
+          (out, outLen, p) => issue(
             name,
             out,
             len,
             outLen,
-            pk,
+            p[0],
             key.length,
-            pm,
+            p[1],
             payload.length,
-            pf,
-            footer?.length ?? 0,
-            pi,
-            implicit?.length ?? 0,
-          );
-      if (rc != 0) {
-        throw TokenException(TokenStatus.fromCode(rc), format);
-      }
-      return String.fromCharCodes(out.asTypedList(outLen.value));
+            p[2],
+            f.length,
+            p[3],
+            i.length,
+          ),
+        ),
+      );
     } finally {
-      for (final p in [pk, pm, pf, pi]) {
-        if (p != nullptr) calloc.free(p);
-      }
-      calloc.free(outLen);
-      calloc.free(out);
       calloc.free(name);
     }
   }

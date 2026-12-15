@@ -10,76 +10,59 @@ extension CipherBirdSealedSeal on CipherBird {
     Uint8List? aad,
     Uint8List? purpose,
   }) {
-    final pp = _toNative(pt),
-        pr = _toNative(recipientPublic),
-        ps = _toNative(senderSecret);
-    final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
-    final pu = (purpose != null && purpose.isNotEmpty)
-        ? _toNative(purpose)
-        : nullptr;
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_sealed_seal',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Int32,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(
-          tier.value,
-          pp,
-          pt.length,
-          pr,
-          recipientPublic.length,
-          ps,
-          senderSecret.length,
-          pa,
-          aad?.length ?? 0,
-          pu,
-          purpose?.length ?? 0,
-        ),
-      );
-    } finally {
-      if (pp != nullptr) {
-        calloc.free(pp);
-      }
-      if (pr != nullptr) {
-        calloc.free(pr);
-      }
-      if (ps != nullptr) {
-        calloc.free(ps);
-      }
-      if (pa != nullptr) {
-        calloc.free(pa);
-      }
-      if (pu != nullptr) {
-        calloc.free(pu);
-      }
-    }
+    final a = aad ?? Uint8List(0), u = purpose ?? Uint8List(0);
+    return _withNativeAll(
+      [pt, recipientPublic, senderSecret, a, u],
+      (p) => _buf(
+        (out) =>
+            _bind(
+              'cipherbird_sealed_seal',
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Int32,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<CipherBirdBuffer>,
+                    ),
+                    int Function(
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<CipherBirdBuffer>,
+                    )
+                  >(s),
+            )(
+              tier.value,
+              p[0],
+              pt.length,
+              p[1],
+              recipientPublic.length,
+              p[2],
+              senderSecret.length,
+              p[3],
+              a.length,
+              p[4],
+              u.length,
+              out,
+            ),
+      ),
+    );
   }
 }

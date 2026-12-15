@@ -14,52 +14,40 @@ extension CipherBirdHpkeKemSenderSetup on CipherBird {
     Uint8List? pskId,
     Uint8List? senderSecret,
   }) {
-    final ppk = _toNative(recipientPublic), pinfo = _toNative(info);
-    final ppsk = psk != null ? _toNative(psk) : nullptr;
-    final ppid = pskId != null ? _toNative(pskId) : nullptr;
-    final psks = senderSecret != null ? _toNative(senderSecret) : nullptr;
-    final encOut = calloc<CipherBirdBuffer>();
-    final errPtr = calloc<Pointer<Utf8>>();
-    try {
-      final h =
-          _bind(
-            'cipherbird_hpke_setup_s_kem',
-            (l, s) =>
-                l.lookupFunction<_HpkeSetupSKemNative, _HpkeSetupSKemCall>(s),
-          )(
-            kem.value,
-            kdf.value,
-            aead.value,
-            mode.value,
-            ppk,
-            recipientPublic.length,
-            pinfo,
-            info.length,
-            ppsk,
-            psk?.length ?? 0,
-            ppid,
-            pskId?.length ?? 0,
-            psks,
-            senderSecret?.length ?? 0,
-            encOut,
-            errPtr,
-          );
-      if (errPtr.value != nullptr) {
-        final m = errPtr.value.toDartString();
-        _core.strFree(errPtr.value);
-        throw Exception(m);
-      }
-      if (h == nullptr) {
-        throw Exception('cipherbird: hpke setup_s failed');
-      }
-      final enc = _copyBuf(encOut.ref);
-      return HpkeSender(enc, HpkeContext(this, h));
-    } finally {
-      for (final p in [ppk, pinfo, ppsk, ppid, psks]) {
-        if (p != nullptr) calloc.free(p);
-      }
-      calloc.free(encOut);
-      calloc.free(errPtr);
-    }
+    final d = [
+      recipientPublic,
+      info,
+      psk ?? Uint8List(0),
+      pskId ?? Uint8List(0),
+      senderSecret ?? Uint8List(0),
+    ];
+    return _withNativeAll(
+      d,
+      (p) => _hpkeSender(
+        (enc, out) =>
+            _bind(
+              'cipherbird_hpke_setup_s_kem',
+              (l, s) =>
+                  l.lookupFunction<_HpkeSetupSKemNative, _HpkeSetupSKemCall>(s),
+            )(
+              kem.value,
+              kdf.value,
+              aead.value,
+              mode.value,
+              p[0],
+              d[0].length,
+              p[1],
+              d[1].length,
+              p[2],
+              d[2].length,
+              p[3],
+              d[3].length,
+              p[4],
+              d[4].length,
+              enc,
+              out,
+            ),
+      ),
+    );
   }
 }

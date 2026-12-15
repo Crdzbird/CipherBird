@@ -3,8 +3,6 @@ part of '../web_platform.dart';
 /// wasm32 byte sizes of the struct views, for `sizeOf` and `calloc`.
 final Map<Type, int> structSizes = {
   CipherBirdBuffer: CipherBirdBuffer.size,
-  CipherBirdResult: CipherBirdResult.size,
-  CipherBirdBufferResult: CipherBirdBufferResult.size,
   CipherBirdKeyPair: CipherBirdKeyPair.size,
   CipherBirdAsymBundle: CipherBirdAsymBundle.size,
   CipherBirdPacket: CipherBirdPacket.size,
@@ -30,8 +28,6 @@ final Map<Type, int> structSizes = {
 
 final Map<Type, Struct Function(Memory memory, int base)> _factories = {
   CipherBirdBuffer: CipherBirdBuffer._new,
-  CipherBirdResult: CipherBirdResult._new,
-  CipherBirdBufferResult: CipherBirdBufferResult._new,
   CipherBirdKeyPair: CipherBirdKeyPair._new,
   CipherBirdAsymBundle: CipherBirdAsymBundle._new,
   CipherBirdPacket: CipherBirdPacket._new,

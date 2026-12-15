@@ -17,8 +17,8 @@ extension CipherBirdHpkeStegoBytes on CipherBird {
     try {
       final carrier = _withNativeAll(
         [recipientPublic, plaintext, a, i, cover],
-        (p) => _checkBufResult(
-          _composedBytes.hpkeStegoSeal(
+        (p) => _buf(
+          (o) => _composedBytes.hpkeStegoSeal(
             p[0],
             recipientPublic.length,
             p[1],
@@ -31,6 +31,7 @@ extension CipherBirdHpkeStegoBytes on CipherBird {
             cover.length,
             coverFormat.value,
             encOut,
+            o,
           ),
         ),
       );
@@ -53,8 +54,8 @@ extension CipherBirdHpkeStegoBytes on CipherBird {
     final i = info ?? Uint8List(0);
     return _withNativeAll(
       [recipientSecret, enc, a, i, stego],
-      (p) => _checkBufResult(
-        _composedBytes.hpkeStegoOpen(
+      (p) => _buf(
+        (o) => _composedBytes.hpkeStegoOpen(
           p[0],
           recipientSecret.length,
           p[1],
@@ -66,6 +67,7 @@ extension CipherBirdHpkeStegoBytes on CipherBird {
           p[4],
           stego.length,
           stegoFormat.value,
+          o,
         ),
       ),
     );

@@ -16,48 +16,52 @@ extension CipherBirdSuite2Open on CipherBird {
     final signerSigPublicPtr = _toNative(signerSigPublic);
     final aadPtr = aad == null ? nullptr : _toNative(aad);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_suite2_open',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(
-          envelopePtr,
-          envelope.length,
-          recipientKemSecretPtr,
-          recipientKemSecret.length,
-          recipientKemPublicPtr,
-          recipientKemPublic.length,
-          signerSigPublicPtr,
-          signerSigPublic.length,
-          aadPtr,
-          aad?.length ?? 0,
-        ),
+      return _buf(
+        (o) =>
+            _bind(
+              'cipherbird_suite2_open',
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<CipherBirdBuffer>,
+                    ),
+                    int Function(
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<CipherBirdBuffer>,
+                    )
+                  >(s),
+            )(
+              envelopePtr,
+              envelope.length,
+              recipientKemSecretPtr,
+              recipientKemSecret.length,
+              recipientKemPublicPtr,
+              recipientKemPublic.length,
+              signerSigPublicPtr,
+              signerSigPublic.length,
+              aadPtr,
+              aad?.length ?? 0,
+              o,
+            ),
       );
     } finally {
       if (envelopePtr != nullptr) calloc.free(envelopePtr);

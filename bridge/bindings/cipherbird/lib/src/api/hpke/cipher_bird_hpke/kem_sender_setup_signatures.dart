@@ -1,7 +1,7 @@
 part of '../../../cipher_bird.dart';
 
 typedef _HpkeSetupSKemNative =
-    Pointer<Void> Function(
+    Int32 Function(
       Int32,
       Int32,
       Int32,
@@ -17,11 +17,11 @@ typedef _HpkeSetupSKemNative =
       Pointer<Uint8>,
       Size,
       Pointer<CipherBirdBuffer>,
-      Pointer<Pointer<Utf8>>,
+      Pointer<Pointer<Void>>,
     );
 
 typedef _HpkeSetupSKemCall =
-    Pointer<Void> Function(
+    int Function(
       int,
       int,
       int,
@@ -37,5 +37,5 @@ typedef _HpkeSetupSKemCall =
       Pointer<Uint8>,
       int,
       Pointer<CipherBirdBuffer>,
-      Pointer<Pointer<Utf8>>,
+      Pointer<Pointer<Void>>,
     );

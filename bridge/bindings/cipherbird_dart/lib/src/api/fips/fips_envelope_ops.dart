@@ -5,78 +5,65 @@ extension CipherBirdFipsEnvelopeOps on CipherBird {
     Pointer<Void> h,
     Uint8List passphrase,
     int iterations,
-  ) {
-    final passphrasePtr = _toNative(passphrase);
-    try {
-      _checkResult(
-        _bind(
-          'cipherbird_fips_envelope_add_passphrase_slot',
-          (l, s) =>
-              l.lookupFunction<
-                _FipsEnvelopeAddPassphraseSlotNative,
-                _FipsEnvelopeAddPassphraseSlotCall
-              >(s),
-        )(h, passphrasePtr, passphrase.length, iterations),
-      );
-    } finally {
-      if (passphrasePtr != nullptr) calloc.free(passphrasePtr);
-    }
-  }
+  ) => _withNativeBytes(
+    passphrase,
+    (p, n) => _check(
+      _bind(
+        'cipherbird_fips_envelope_add_passphrase_slot',
+        (l, s) =>
+            l.lookupFunction<
+              _FipsEnvelopeAddPassphraseSlotNative,
+              _FipsEnvelopeAddPassphraseSlotCall
+            >(s),
+      )(h, p, n, iterations),
+    ),
+  );
 
-  void _fipsEnvelopeAddKey(Pointer<Void> h, Uint8List factor) {
-    final factorPtr = _toNative(factor);
-    try {
-      _checkResult(
-        _bind(
-          'cipherbird_fips_envelope_add_key_slot',
-          (l, s) =>
-              l.lookupFunction<
-                _FipsEnvelopeAddKeySlotNative,
-                _FipsEnvelopeAddKeySlotCall
-              >(s),
-        )(h, factorPtr, factor.length),
+  void _fipsEnvelopeAddKey(Pointer<Void> h, Uint8List factor) =>
+      _withNativeBytes(
+        factor,
+        (p, n) => _check(
+          _bind(
+            'cipherbird_fips_envelope_add_key_slot',
+            (l, s) =>
+                l.lookupFunction<
+                  _FipsEnvelopeAddKeySlotNative,
+                  _FipsEnvelopeAddKeySlotCall
+                >(s),
+          )(h, p, n),
+        ),
       );
-    } finally {
-      if (factorPtr != nullptr) calloc.free(factorPtr);
-    }
-  }
 
   Uint8List _fipsEnvelopeUnlockPassphrase(
     Pointer<Void> h,
     Uint8List passphrase,
-  ) {
-    final passphrasePtr = _toNative(passphrase);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_fips_envelope_unlock_with_passphrase',
-          (l, s) =>
-              l.lookupFunction<
-                _FipsEnvelopeUnlockWithPassphraseNative,
-                _FipsEnvelopeUnlockWithPassphraseCall
-              >(s),
-        )(h, passphrasePtr, passphrase.length),
-      );
-    } finally {
-      if (passphrasePtr != nullptr) calloc.free(passphrasePtr);
-    }
-  }
+  ) => _fipsEnvelopeUnlock(
+    'cipherbird_fips_envelope_unlock_with_passphrase',
+    h,
+    passphrase,
+  );
 
-  Uint8List _fipsEnvelopeUnlockKey(Pointer<Void> h, Uint8List factor) {
-    final factorPtr = _toNative(factor);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_fips_envelope_unlock_with_key',
-          (l, s) =>
-              l.lookupFunction<
-                _FipsEnvelopeUnlockWithKeyNative,
-                _FipsEnvelopeUnlockWithKeyCall
-              >(s),
-        )(h, factorPtr, factor.length),
+  Uint8List _fipsEnvelopeUnlockKey(Pointer<Void> h, Uint8List factor) =>
+      _fipsEnvelopeUnlock(
+        'cipherbird_fips_envelope_unlock_with_key',
+        h,
+        factor,
       );
-    } finally {
-      if (factorPtr != nullptr) calloc.free(factorPtr);
-    }
-  }
+
+  Uint8List _fipsEnvelopeUnlock(
+    String symbol,
+    Pointer<Void> h,
+    Uint8List secret,
+  ) => _withNativeBytes(
+    secret,
+    (p, n) => _buf(
+      (out) => _bind(
+        symbol,
+        (l, s) => l
+            .lookupFunction<_FipsEnvelopeUnlockNative, _FipsEnvelopeUnlockCall>(
+              s,
+            ),
+      )(h, p, n, out),
+    ),
+  );
 }

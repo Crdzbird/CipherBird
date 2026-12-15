@@ -16,8 +16,8 @@ extension CipherBirdComposedBytes on CipherBird {
     final a = aad ?? Uint8List(0);
     return _withNativeAll(
       [keyMedia, plaintext, a, cover],
-      (p) => _checkBufResult(
-        _composedBytes.physicalSeal(
+      (p) => _buf(
+        (o) => _composedBytes.physicalSeal(
           p[0],
           keyMedia.length,
           p[1],
@@ -27,6 +27,7 @@ extension CipherBirdComposedBytes on CipherBird {
           p[3],
           cover.length,
           coverFormat.value,
+          o,
         ),
       ),
     );
@@ -44,8 +45,8 @@ extension CipherBirdComposedBytes on CipherBird {
     final a = aad ?? Uint8List(0);
     return _withNativeAll(
       [keyMedia, a, stego],
-      (p) => _checkBufResult(
-        _composedBytes.physicalOpen(
+      (p) => _buf(
+        (o) => _composedBytes.physicalOpen(
           p[0],
           keyMedia.length,
           p[1],
@@ -53,6 +54,7 @@ extension CipherBirdComposedBytes on CipherBird {
           p[2],
           stego.length,
           stegoFormat.value,
+          o,
         ),
       ),
     );

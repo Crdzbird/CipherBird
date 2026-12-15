@@ -16,7 +16,7 @@ final class EngineIntegrity {
 
   /// Digest of `cipherbird_worker.js`.
   static const String worker =
-      'sha384-CJEKi4NfxFpspy228ZdHw86BYPftLh8XkKW6y0roLnDNE6D/Wtrp9p7x7iUWitCj';
+      'sha384-SFl40zCbGMeU3L/qlnTQ71rt/+IA/Tke8jPnijDNM7X5tX3NIGq3PpQ/4lOBovDl';
 
   /// Digest of `cipherbird_boot.js`.
   static const String boot =

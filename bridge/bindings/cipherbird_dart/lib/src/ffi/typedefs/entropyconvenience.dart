@@ -1,30 +1,34 @@
 part of '../../cipher_bird.dart';
 
-typedef _KeyFromFileC = CipherBirdBufferResult Function(Pointer<Utf8> path);
-typedef _KeyFromFileDart = CipherBirdBufferResult Function(Pointer<Utf8> path);
+typedef _KeyFromFileC =
+    Int32 Function(Pointer<Utf8> path, Pointer<CipherBirdBuffer> out);
+typedef _KeyFromFileDart =
+    int Function(Pointer<Utf8> path, Pointer<CipherBirdBuffer> out);
 typedef _SealFromFileC =
-    CipherBirdPacket Function(
+    Int32 Function(
       Pointer<Utf8> path,
-      Pointer<Utf8> pt,
+      Pointer<Utf8> plaintext,
       Pointer<Utf8> aad,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _SealFromFileDart =
-    CipherBirdPacket Function(
+    int Function(
       Pointer<Utf8> path,
-      Pointer<Utf8> pt,
+      Pointer<Utf8> plaintext,
       Pointer<Utf8> aad,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _OpenFromFileC =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Utf8> path,
-      Pointer<CipherBirdPacket> pkt,
+      Pointer<CipherBirdPacket> packet,
       Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _OpenFromFileDart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Utf8> path,
-      Pointer<CipherBirdPacket> pkt,
+      Pointer<CipherBirdPacket> packet,
       Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );

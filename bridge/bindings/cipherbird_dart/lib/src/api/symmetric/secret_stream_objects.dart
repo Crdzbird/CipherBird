@@ -18,24 +18,22 @@ extension CipherBirdSecretStreamObjects on CipherBird {
   /// as soon as the stream state is derived from it.
   SecretStreamEncryptor secretStreamEncryptor(Uint8List key) {
     _streamLength(key, keyBytes, 'the key must be 32 bytes');
-    final pk = _toNative(key);
+    final handle = _withNativeBytes(
+      key,
+      (pk, _) => _streamHandle(
+        (out) => _symmetric.streamEncCreate(pk, out),
+        SecretStreamError.internal,
+      ),
+    );
     try {
-      final handle = _symmetric.streamEncCreate(pk);
-      if (handle == nullptr) {
-        throw const SecretStreamException(SecretStreamError.internal);
-      }
-      try {
-        final header = _streamBuf(
-          _symmetric.streamEncHeader(handle),
-          SecretStreamError.internal,
-        );
-        return SecretStreamEncryptor._(this, handle, header);
-      } on SecretStreamException {
-        _symmetric.streamEncFree(handle);
-        rethrow;
-      }
-    } finally {
-      calloc.free(pk);
+      final header = _streamBuf(
+        (out) => _symmetric.streamEncHeader(handle, out),
+        SecretStreamError.internal,
+      );
+      return SecretStreamEncryptor._(this, handle, header);
+    } on SecretStreamException {
+      _symmetric.streamEncFree(handle);
+      rethrow;
     }
   }
 
@@ -44,17 +42,29 @@ extension CipherBirdSecretStreamObjects on CipherBird {
   SecretStreamDecryptor secretStreamDecryptor(Uint8List key, Uint8List header) {
     _streamLength(key, keyBytes, 'the key must be 32 bytes');
     _streamLength(header, headerBytes, 'the header must be 24 bytes');
-    final pk = _toNative(key);
-    final ph = _toNative(header);
+    final handle = _withNativeAll(
+      [key, header],
+      (p) => _streamHandle(
+        (out) => _symmetric.streamDecCreate(p[0], p[1], out),
+        SecretStreamError.internal,
+      ),
+    );
+    return SecretStreamDecryptor._(this, handle);
+  }
+}
+
+extension _SymmetricStreamHandle on CipherBird {
+  /// The handle a SecretStream constructor writes to its `H* out`; a failed
+  /// status throws a [SecretStreamException] of kind [error] that carries
+  /// the engine failure as its cause.
+  Pointer<Void> _streamHandle(
+    int Function(Pointer<Pointer<Void>> out) call,
+    SecretStreamError error,
+  ) {
     try {
-      final handle = _symmetric.streamDecCreate(pk, ph);
-      if (handle == nullptr) {
-        throw const SecretStreamException(SecretStreamError.internal);
-      }
-      return SecretStreamDecryptor._(this, handle);
-    } finally {
-      calloc.free(pk);
-      calloc.free(ph);
+      return _handle(call);
+    } on CipherBirdException catch (e) {
+      throw SecretStreamException(error, e.message, e);
     }
   }
 }

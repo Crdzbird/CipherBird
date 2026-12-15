@@ -9,35 +9,36 @@ extension CipherBirdBbsPseudonymSecrets on CipherBird {
     Uint8List signerNymEntropy,
   ) {
     final (pm, pl) = _toNativeList(proverNyms);
-    final e = _toNative(signerNymEntropy);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_bbs_finalize_nym_secrets',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(pm, pl, proverNyms.length, e, signerNymEntropy.length),
+      return _withNativeBytes(
+        signerNymEntropy,
+        (e, n) => _buf(
+          (out) => _bind(
+            'cipherbird_bbs_finalize_nym_secrets',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(pm, pl, proverNyms.length, e, n, out),
+        ),
       );
     } finally {
       _freeNativeList(pm, pl, proverNyms.length);
-      if (e != nullptr) {
-        calloc.free(e);
-      }
     }
   }
 
@@ -47,35 +48,36 @@ extension CipherBirdBbsPseudonymSecrets on CipherBird {
     Uint8List contextId,
     List<Uint8List> nymSecrets,
   ) {
-    final c = _toNative(contextId);
     final (nm, nl) = _toNativeList(nymSecrets);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_bbs_calculate_pseudonym',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  int,
-                )
-              >(s),
-        )(c, contextId.length, nm, nl, nymSecrets.length),
+      return _withNativeBytes(
+        contextId,
+        (c, n) => _buf(
+          (out) => _bind(
+            'cipherbird_bbs_calculate_pseudonym',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Pointer<Uint8>>,
+                    Pointer<Size>,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(c, n, nm, nl, nymSecrets.length, out),
+        ),
       );
     } finally {
-      if (c != nullptr) {
-        calloc.free(c);
-      }
       _freeNativeList(nm, nl, nymSecrets.length);
     }
   }

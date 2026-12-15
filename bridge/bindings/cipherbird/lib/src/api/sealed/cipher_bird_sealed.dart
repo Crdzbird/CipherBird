@@ -4,25 +4,25 @@ part of '../../cipher_bird.dart';
 extension CipherBirdSealed on CipherBird {
   /// Generate a party's recipient (KEM) + sender (signature) keypairs.
   Identity newIdentity(SealedTier tier) {
-    final r = _extractKeyPair(
-      _bind(
+    final r = _keyPair(
+      (out) => _bind(
         'cipherbird_sealed_generate_recipient',
         (l, s) =>
             l.lookupFunction<
-              CipherBirdKeyPair Function(Int32),
-              CipherBirdKeyPair Function(int)
+              Int32 Function(Int32, Pointer<CipherBirdKeyPair>),
+              int Function(int, Pointer<CipherBirdKeyPair>)
             >(s),
-      )(tier.value),
+      )(tier.value, out),
     );
-    final s = _extractKeyPair(
-      _bind(
+    final s = _keyPair(
+      (out) => _bind(
         'cipherbird_sealed_generate_sender',
         (l, s) =>
             l.lookupFunction<
-              CipherBirdKeyPair Function(Int32),
-              CipherBirdKeyPair Function(int)
+              Int32 Function(Int32, Pointer<CipherBirdKeyPair>),
+              int Function(int, Pointer<CipherBirdKeyPair>)
             >(s),
-      )(tier.value),
+      )(tier.value, out),
     );
     return Identity(
       this,
@@ -35,17 +35,28 @@ extension CipherBirdSealed on CipherBird {
   }
 
   /// Read an envelope's public header without any key. Null if unrecognizable.
-  SealedInfo? sealedInspect(Uint8List envelope) {
-    final pe = _toNative(envelope);
+  SealedInfo? sealedInspect(Uint8List envelope) => _withNativeBytes(envelope, (
+    pe,
+    n,
+  ) {
+    final out = calloc<CipherBirdSealedInfo>();
     try {
-      final info = _lib
-          .lookupFunction<
-            CipherBirdSealedInfo Function(Pointer<Uint8>, Size),
-            CipherBirdSealedInfo Function(Pointer<Uint8>, int)
-          >('cipherbird_sealed_inspect')(pe, envelope.length);
-      if (info.ok == 0) {
+      final status = _bind(
+        'cipherbird_sealed_inspect',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Uint8>,
+                Size,
+                Pointer<CipherBirdSealedInfo>,
+              ),
+              int Function(Pointer<Uint8>, int, Pointer<CipherBirdSealedInfo>)
+            >(s),
+      )(pe, n, out);
+      if (!_verified(status)) {
         return null;
       }
+      final info = out.ref;
       final fp = Uint8List(16);
       for (var i = 0; i < 16; i++) {
         fp[i] = info.fingerprint[i];
@@ -58,32 +69,23 @@ extension CipherBirdSealed on CipherBird {
         kemCiphertextLen: info.kemCiphertextLen,
       );
     } finally {
-      if (pe != nullptr) {
-        calloc.free(pe);
-      }
+      calloc.free(out);
     }
-  }
+  });
 
   /// Whether the envelope is addressed to recipientPublic (fingerprint match).
-  bool sealedAddressedTo(Uint8List envelope, Uint8List recipientPublic) {
-    final pe = _toNative(envelope), pr = _toNative(recipientPublic);
-    try {
-      return _bind(
+  bool sealedAddressedTo(Uint8List envelope, Uint8List recipientPublic) =>
+      _withNativeAll(
+        [envelope, recipientPublic],
+        (p) => _verified(
+          _bind(
             'cipherbird_sealed_addressed_to',
             (l, s) =>
                 l.lookupFunction<
                   Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size),
                   int Function(Pointer<Uint8>, int, Pointer<Uint8>, int)
                 >(s),
-          )(pe, envelope.length, pr, recipientPublic.length) ==
-          1;
-    } finally {
-      if (pe != nullptr) {
-        calloc.free(pe);
-      }
-      if (pr != nullptr) {
-        calloc.free(pr);
-      }
-    }
-  }
+          )(p[0], envelope.length, p[1], recipientPublic.length),
+        ),
+      );
 }

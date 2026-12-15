@@ -54,7 +54,8 @@ extension CipherBirdRecipeOpening on CipherBirdRecipe {
     final verifier = _verifier ?? _builtinVerifier(parsed.signatureId);
     if (verifier == null) {
       if (_verifierKey != null) {
-        throw Exception(
+        throw _error(
+          CipherBirdStatus.argument,
           'cipherbird: envelope was signed with scheme id ${parsed.signatureId}, which is '
           'not a built-in - supply that SignatureScheme with verifiedWith()',
         );
@@ -65,13 +66,17 @@ extension CipherBirdRecipeOpening on CipherBirdRecipe {
       );
     }
     if (verifier.id != parsed.signatureId) {
-      throw Exception(
+      throw _error(
+        CipherBirdStatus.argument,
         'cipherbird: envelope was signed with scheme id ${parsed.signatureId}, '
         'but the verifier is "${verifier.label}" (id ${verifier.id})',
       );
     }
     if (!verifier.verify(_lib, plaintext, sig)) {
-      throw Exception('cipherbird: signature verification failed');
+      throw _error(
+        CipherBirdStatus.verify,
+        'cipherbird: signature verification failed',
+      );
     }
     return plaintext;
   }

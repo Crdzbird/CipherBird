@@ -1,7 +1,8 @@
 part of '../../cipher_bird.dart';
 
-typedef _TokenFormatsNative = Size Function(Pointer<Uint8>, Size);
-typedef _TokenFormats = int Function(Pointer<Uint8>, int);
+typedef _TokenFormatsNative =
+    Int32 Function(Pointer<Utf8>, Size, Pointer<Size>);
+typedef _TokenFormats = int Function(Pointer<Utf8>, int, Pointer<Size>);
 typedef _TokenKeygenNative =
     Int32 Function(
       Pointer<Utf8>,
@@ -38,19 +39,28 @@ extension CipherBirdTokens on CipherBird {
       'cipherbird_token_formats',
       (l, s) => l.lookupFunction<_TokenFormatsNative, _TokenFormats>(s),
     );
-    final n = f(nullptr, 0);
-    final out = calloc<Uint8>(n == 0 ? 1 : n);
+    final need = calloc<Size>();
+    final int n;
     try {
-      if (n == 0 || f(out, n) != n) {
+      final rc = f(nullptr, 0, need);
+      n = need.value;
+      if (rc != CipherBirdStatus.buffer || n == 0) {
+        _tokenCheck(rc, 'token table');
         throw const TokenException(TokenStatus.internal, 'token table');
       }
-      final list = jsonDecode(utf8.decode(out.asTypedList(n))) as List;
-      return [
-        for (final e in list) TokenFormat.fromJson(e as Map<String, Object?>),
-      ];
     } finally {
-      calloc.free(out);
+      calloc.free(need);
     }
+    final text = _tokenCall(
+      n,
+      'token table',
+      const [],
+      (out, outLen, _) => f(out.cast<Utf8>(), n, outLen),
+    );
+    final list = jsonDecode(utf8.decode(text)) as List;
+    return [
+      for (final e in list) TokenFormat.fromJson(e as Map<String, Object?>),
+    ];
   }
 
   /// A fresh key for [format]: the shared key of a local format from the
@@ -60,36 +70,24 @@ extension CipherBirdTokens on CipherBird {
       'cipherbird_token_keygen',
       (l, s) => l.lookupFunction<_TokenKeygenNative, _TokenKeygen>(s),
     );
-    const secretCap = 4096;
     const publicCap = 1984;
     final name = format.toNativeUtf8();
-    final secret = calloc<Uint8>(secretCap);
     final public = calloc<Uint8>(publicCap);
-    final secretLen = calloc<Size>();
     final publicLen = calloc<Size>();
     try {
-      final rc = f(
-        name,
-        secret,
-        secretCap,
-        secretLen,
-        public,
-        publicCap,
-        publicLen,
+      final sk = _tokenCall(
+        4096,
+        format,
+        const [],
+        (secret, secretLen, _) =>
+            f(name, secret, 4096, secretLen, public, publicCap, publicLen),
       );
-      if (rc != 0) {
-        throw TokenException(TokenStatus.fromCode(rc), format);
-      }
-      final sk = Uint8List.fromList(secret.asTypedList(secretLen.value));
       final pk = publicLen.value == 0
           ? null
           : Uint8List.fromList(public.asTypedList(publicLen.value));
       return TokenKeys(sk, pk);
     } finally {
-      secret.asTypedList(secretCap).fillRange(0, secretCap, 0);
-      calloc.free(secret);
       calloc.free(public);
-      calloc.free(secretLen);
       calloc.free(publicLen);
       calloc.free(name);
     }

@@ -1,42 +1,46 @@
 part of '../../cipher_bird.dart';
 
 typedef _EntropyFromFileC =
-    Pointer<Void> Function(Pointer<Utf8> path, Pointer<Pointer<Utf8>> outError);
+    Int32 Function(Pointer<Utf8> path, Pointer<Pointer<Void>> out);
 typedef _EntropyFromFileDart =
-    Pointer<Void> Function(Pointer<Utf8> path, Pointer<Pointer<Utf8>> outError);
+    int Function(Pointer<Utf8> path, Pointer<Pointer<Void>> out);
 typedef _EntropyFromFilesC =
-    Pointer<Void> Function(
+    Int32 Function(
       Pointer<Pointer<Utf8>> paths,
       Size count,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<Pointer<Void>> out,
     );
 typedef _EntropyFromFilesDart =
-    Pointer<Void> Function(
+    int Function(
       Pointer<Pointer<Utf8>> paths,
       int count,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<Pointer<Void>> out,
     );
-typedef _EntropyDeriveAllC = CipherBirdDerivedKeys Function(Pointer<Void> h);
-typedef _EntropyDeriveAllDart = CipherBirdDerivedKeys Function(Pointer<Void> h);
-typedef _EntropySymKeyC = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _EntropySymKeyDart = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _EntropyRawC = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _EntropyRawDart = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _EntropyBoostC = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _EntropyBoostDart = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _EntropyInfoC = CipherBirdEntropyInfo Function(Pointer<Void> h);
-typedef _EntropyInfoDart = CipherBirdEntropyInfo Function(Pointer<Void> h);
+typedef _EntropyDeriveAllC =
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdDerivedKeys> out);
+typedef _EntropyDeriveAllDart =
+    int Function(Pointer<Void> h, Pointer<CipherBirdDerivedKeys> out);
+typedef _EntropySymKeyC =
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _EntropySymKeyDart =
+    int Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _EntropyRawC =
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _EntropyRawDart =
+    int Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _EntropyBoostC =
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _EntropyBoostDart =
+    int Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _EntropyInfoC =
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdEntropyInfo> out);
+typedef _EntropyInfoDart =
+    int Function(Pointer<Void> h, Pointer<CipherBirdEntropyInfo> out);
 typedef _EntropyAsymBundleC =
-    CipherBirdAsymBundle Function(
-      Pointer<Void> h,
-      Pointer<Pointer<Utf8>> outError,
-    );
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdAsymBundle> out);
 typedef _EntropyAsymBundleDart =
-    CipherBirdAsymBundle Function(
-      Pointer<Void> h,
-      Pointer<Pointer<Utf8>> outError,
-    );
-typedef _EntropyRefreshC = Void Function(Pointer<Void> h);
-typedef _EntropyRefreshDart = void Function(Pointer<Void> h);
+    int Function(Pointer<Void> h, Pointer<CipherBirdAsymBundle> out);
+typedef _EntropyRefreshC = Int32 Function(Pointer<Void> h);
+typedef _EntropyRefreshDart = int Function(Pointer<Void> h);
 typedef _EntropyFreeC = Void Function(Pointer<Void> h);
 typedef _EntropyFreeDart = void Function(Pointer<Void> h);

@@ -3,11 +3,7 @@ part of '../cipher_bird.dart';
 /// Core operations.
 extension CipherBirdCore on CipherBird {
   /// Initialise libsodium. Call once at app start.
-  void init() {
-    if (_core.init() != 0) {
-      throw Exception('cipherbird: init failed');
-    }
-  }
+  void init() => _check(_core.init());
 
   /// Get the library version string.
   String version() => _core.version().toDartString();
@@ -32,14 +28,14 @@ extension CipherBirdCore on CipherBird {
   }
 
   /// Generate n cryptographically secure random bytes.
-  Uint8List randomBytes(int n) => _checkBufResult(_core.randomBytes(n));
+  Uint8List randomBytes(int n) => _buf((out) => _core.randomBytes(n, out));
 
   /// Constant-time comparison. Returns true if equal.
   bool secureEqual(Uint8List a, Uint8List b) {
     final pa = _toNative(a);
     final pb = _toNative(b);
     try {
-      return _core.secureEqual(pa, a.length, pb, b.length) == 1;
+      return _verified(_core.secureEqual(pa, a.length, pb, b.length));
     } finally {
       if (pa != nullptr) {
         calloc.free(pa);

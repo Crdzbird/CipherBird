@@ -43,47 +43,37 @@ extension CipherBirdTokenSeal on CipherBird {
     Uint8List? footer,
     Uint8List? implicit,
   ) {
+    final f = footer ?? Uint8List(0), i = implicit ?? Uint8List(0);
     final len = _bind(
       lenSymbol,
       (l, s) => l.lookupFunction<_TokenLenNative, _TokenLen>(s),
-    )(message.length, footer?.length ?? 0);
+    )(message.length, f.length);
     if (len == 0) {
       throw TokenException(TokenStatus.argument, format);
     }
-    final out = calloc<Uint8>(len);
-    final outLen = calloc<Size>();
-    final pk = _toNative(key);
-    final pm = _toNative(message);
-    final pf = footer == null ? nullptr : _toNative(footer);
-    final pi = implicit == null ? nullptr : _toNative(implicit);
-    try {
-      final rc =
-          _bind(
-            sealSymbol,
-            (l, s) => l.lookupFunction<_TokenCallNative, _TokenCall>(s),
-          )(
-            out,
-            len,
-            outLen,
-            pk,
-            key.length,
-            pm,
-            message.length,
-            pf,
-            footer?.length ?? 0,
-            pi,
-            implicit?.length ?? 0,
-          );
-      if (rc != 0) {
-        throw TokenException(TokenStatus.fromCode(rc), format);
-      }
-      return String.fromCharCodes(out.asTypedList(outLen.value));
-    } finally {
-      for (final p in [pk, pm, pf, pi]) {
-        if (p != nullptr) calloc.free(p);
-      }
-      calloc.free(outLen);
-      calloc.free(out);
-    }
+    final seal = _bind(
+      sealSymbol,
+      (l, s) => l.lookupFunction<_TokenCallNative, _TokenCall>(s),
+    );
+    return String.fromCharCodes(
+      _tokenCall(
+        len,
+        format,
+        [key, message, f, i],
+        (out, outLen, p) => seal(
+          out,
+          len,
+          outLen,
+          p[0],
+          key.length,
+          p[1],
+          message.length,
+          p[2],
+          f.length,
+          p[3],
+          i.length,
+        ),
+      ),
+    );
   }
 }

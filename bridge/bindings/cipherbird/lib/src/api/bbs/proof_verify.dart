@@ -11,14 +11,13 @@ extension CipherBirdBbsProofVerify on CipherBird {
     List<Uint8List> disclosedMessages,
     List<int> disclosedIndexes,
   ) {
-    final pk = _toNative(publicKey),
-        pr = _toNative(proof),
-        h = _toNative(header),
-        p = _toNative(ph);
     final (mp, ml) = _toNativeList(disclosedMessages);
     final idx = _bbsU64(disclosedIndexes);
     try {
-      return _bind(
+      return _withNativeAll(
+        [publicKey, proof, header, ph],
+        (p) => _verified(
+          _bind(
             'cipherbird_bbs_proof_verify',
             (l, s) =>
                 l.lookupFunction<
@@ -54,25 +53,23 @@ extension CipherBirdBbsProofVerify on CipherBird {
                   )
                 >(s),
           )(
-            pk,
+            p[0],
             publicKey.length,
-            pr,
+            p[1],
             proof.length,
-            h,
+            p[2],
             header.length,
-            p,
+            p[3],
             ph.length,
             mp,
             ml,
             disclosedMessages.length,
             idx,
             disclosedIndexes.length,
-          ) ==
-          1;
+          ),
+        ),
+      );
     } finally {
-      for (final x in [pk, pr, h, p]) {
-        if (x != nullptr) calloc.free(x);
-      }
       _freeNativeList(mp, ml, disclosedMessages.length);
       calloc.free(idx);
     }

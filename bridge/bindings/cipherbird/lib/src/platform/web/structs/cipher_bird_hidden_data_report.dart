@@ -18,6 +18,4 @@ final class CipherBirdHiddenDataReport extends Struct {
   set samplesAnalysed(int value) => _memory.setU64(_base + 24, value);
   Pointer<Utf8> get note => Pointer<Utf8>._(_memory.getU32(_base + 32));
   set note(Pointer<Utf8> value) => _memory.setU32(_base + 32, value.address);
-  Pointer<Utf8> get error => Pointer<Utf8>._(_memory.getU32(_base + 36));
-  set error(Pointer<Utf8> value) => _memory.setU32(_base + 36, value.address);
 }

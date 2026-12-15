@@ -1,92 +1,82 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry44 = {
-  'cipherbird_keccak256': (Pointer<NativeType> msg, int msgLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_keccak256',
-        [msg.address.toJS, msgLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_ripemd160': (Pointer<NativeType> msg, int msgLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_ripemd160',
-        [msg.address.toJS, msgLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_secp256k1_keygen': () => WebEngine.current.callStruct(
-    '_cbw_cipherbird_secp256k1_keygen',
-    [],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_secp256k1_pubkey':
-      (Pointer<NativeType> secretKey, int skLen, int compressed) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_secp256k1_pubkey',
-            [secretKey.address.toJS, skLen.toJS, compressed.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_secp256k1_sign':
+  'cipherbird_fec_decode':
       (
-        Pointer<NativeType> digest32,
-        Pointer<NativeType> secretKey,
-        int skLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_secp256k1_sign',
-        [digest32.address.toJS, secretKey.address.toJS, skLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_secp256k1_verify':
-      (
-        Pointer<NativeType> digest32,
-        Pointer<NativeType> sig,
-        int sigLen,
-        Pointer<NativeType> publicKey,
-        int pkLen,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_secp256k1_verify', [
-        digest32.address.toJS,
-        sig.address.toJS,
-        sigLen.toJS,
-        publicKey.address.toJS,
-        pkLen.toJS,
+        Pointer<NativeType> data,
+        int len,
+        int scheme,
+        int originalLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_fec_decode', [
+        data.address.toJS,
+        len.toJS,
+        scheme.toJS,
+        originalLen.toJS,
+        out.address.toJS,
       ]),
-  'cipherbird_secp256k1_recover':
-      (Pointer<NativeType> digest32, Pointer<NativeType> sig65) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_secp256k1_recover',
-            [digest32.address.toJS, sig65.address.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_p256_available': () =>
-      WebEngine.current.callInt('_cbw_cipherbird_p256_available', []),
-  'cipherbird_p256_keygen': () => WebEngine.current.callStruct(
-    '_cbw_cipherbird_p256_keygen',
-    [],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_p256_public_key': (Pointer<NativeType> secretKey, int skLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_p256_public_key',
-        [secretKey.address.toJS, skLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_p256_sign':
+  'cipherbird_file_inspection_free': (Pointer<NativeType> r) => WebEngine
+      .current
+      .callVoid('_cbw_cipherbird_file_inspection_free', [r.address.toJS]),
+  'cipherbird_hidden_data_report_free': (Pointer<NativeType> r) => WebEngine
+      .current
+      .callVoid('_cbw_cipherbird_hidden_data_report_free', [r.address.toJS]),
+  'cipherbird_stego_inspect':
+      (Pointer<NativeType> path, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_stego_inspect', [
+            path.address.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_stego_content_digest':
+      (Pointer<NativeType> path, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_stego_content_digest', [
+            path.address.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_stego_detect_hidden':
+      (Pointer<NativeType> path, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_stego_detect_hidden', [
+            path.address.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_stego_embed_bytes':
       (
-        Pointer<NativeType> secretKey,
-        int skLen,
-        Pointer<NativeType> message,
-        int msgLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_p256_sign',
-        [secretKey.address.toJS, skLen.toJS, message.address.toJS, msgLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
+        Pointer<NativeType> cover,
+        int coverLen,
+        int format,
+        Pointer<NativeType> payload,
+        int payloadLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_stego_embed_bytes', [
+        cover.address.toJS,
+        coverLen.toJS,
+        format.toJS,
+        payload.address.toJS,
+        payloadLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_stego_extract_bytes':
+      (
+        Pointer<NativeType> stego,
+        int stegoLen,
+        int format,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_stego_extract_bytes', [
+        stego.address.toJS,
+        stegoLen.toJS,
+        format.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_stego_capacity_bytes':
+      (
+        Pointer<NativeType> cover,
+        int coverLen,
+        int format,
+        Pointer<NativeType> outCapacity,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_stego_capacity_bytes', [
+        cover.address.toJS,
+        coverLen.toJS,
+        format.toJS,
+        outCapacity.address.toJS,
+      ]),
 };

@@ -18,14 +18,16 @@ final class Fortuna {
   void addEntropy(int sourceId, Uint8List data) {
     final d = _lib._toNative(data);
     try {
-      _lib._bind(
-        'cipherbird_fortuna_add_entropy',
-        (l, s) =>
-            l.lookupFunction<
-              Void Function(Pointer<Void>, Uint8, Pointer<Uint8>, Size),
-              void Function(Pointer<Void>, int, Pointer<Uint8>, int)
-            >(s),
-      )(_h, sourceId, d, data.length);
+      _lib._check(
+        _lib._bind(
+          'cipherbird_fortuna_add_entropy',
+          (l, s) =>
+              l.lookupFunction<
+                Int32 Function(Pointer<Void>, Uint8, Pointer<Uint8>, Size),
+                int Function(Pointer<Void>, int, Pointer<Uint8>, int)
+              >(s),
+        )(_h, sourceId, d, data.length),
+      );
     } finally {
       if (d != nullptr) {
         calloc.free(d);
@@ -34,26 +36,29 @@ final class Fortuna {
   }
 
   /// Generate [numBytes]. Throws if the pool has never reseeded.
-  Uint8List generate(int numBytes) => _lib._checkBufResult(
-    _lib._bind(
+  Uint8List generate(int numBytes) {
+    final fn = _lib._bind(
       'cipherbird_fortuna_generate',
       (l, s) =>
           l.lookupFunction<
-            CipherBirdBufferResult Function(Pointer<Void>, Size),
-            CipherBirdBufferResult Function(Pointer<Void>, int)
+            Int32 Function(Pointer<Void>, Size, Pointer<CipherBirdBuffer>),
+            int Function(Pointer<Void>, int, Pointer<CipherBirdBuffer>)
           >(s),
-    )(_h, numBytes),
-  );
+    );
+    return _lib._buf((out) => fn(_h, numBytes, out));
+  }
 
   /// Force a reseed now, without waiting for the accumulation threshold.
-  void reseed() => _lib._bind(
-    'cipherbird_fortuna_reseed',
-    (l, s) =>
-        l.lookupFunction<
-          Void Function(Pointer<Void>),
-          void Function(Pointer<Void>)
-        >(s),
-  )(_h);
+  void reseed() => _lib._check(
+    _lib._bind(
+      'cipherbird_fortuna_reseed',
+      (l, s) =>
+          l.lookupFunction<
+            Int32 Function(Pointer<Void>),
+            int Function(Pointer<Void>)
+          >(s),
+    )(_h),
+  );
 
   /// How many times the pool has reseeded. `0` means never seeded, so
   /// [generate] would throw.

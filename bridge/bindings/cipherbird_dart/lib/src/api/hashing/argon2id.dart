@@ -11,7 +11,7 @@ extension CipherBirdArgon2id on CipherBird {
   }) {
     final cp = _toNativeZ(password);
     try {
-      return _checkBufResult(_hashing.argon2idHashStr(cp, ops, mem));
+      return _buf((out) => _hashing.argon2idHashStr(cp, ops, mem, out));
     } finally {
       calloc.free(cp);
     }
@@ -22,7 +22,7 @@ extension CipherBirdArgon2id on CipherBird {
     final cp = _toNativeZ(password);
     final cphc = phcStr.toNativeUtf8();
     try {
-      return _hashing.argon2idVerifyStr(cp, cphc) == 1;
+      return _verified(_hashing.argon2idVerifyStr(cp, cphc));
     } finally {
       calloc.free(cp);
       calloc.free(cphc);
@@ -40,8 +40,9 @@ extension CipherBirdArgon2id on CipherBird {
     final cp = _toNativeZ(password);
     final ps = _toNative(salt);
     try {
-      return _checkBufResult(
-        _hashing.argon2idDerive(cp, ps, salt.length, keyLen, ops, mem),
+      return _buf(
+        (out) =>
+            _hashing.argon2idDerive(cp, ps, salt.length, keyLen, ops, mem, out),
       );
     } finally {
       calloc.free(cp);

@@ -59,23 +59,6 @@ final class WebEngine {
     module.callMethodVarArgs<JSAny?>(export.toJS, args);
   }
 
-  /// Calls a wrapper that writes a struct of [size] bytes to its first
-  /// argument and returns a detached copy of that struct.
-  T callStruct<T extends Struct>(
-    String export,
-    List<JSAny?> args,
-    int size,
-    T Function(Memory memory, int base) make,
-  ) {
-    final out = malloc(size);
-    try {
-      callVoid(export, [out.toJS, ...args]);
-      return make(LocalMemory.copyFrom(memory, out, size), 0);
-    } finally {
-      free(out);
-    }
-  }
-
   /// Calls a wrapper that writes a 64-bit integer as two halves.
   int callU64(String export, List<JSAny?> args) {
     final out = malloc(8);

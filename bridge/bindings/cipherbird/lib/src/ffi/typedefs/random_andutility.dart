@@ -1,7 +1,7 @@
 part of '../../cipher_bird.dart';
 
-typedef _RandomBytesC = CipherBirdBufferResult Function(Size n);
-typedef _RandomBytesDart = CipherBirdBufferResult Function(int n);
+typedef _RandomBytesC = Int32 Function(Size n, Pointer<CipherBirdBuffer> out);
+typedef _RandomBytesDart = int Function(int n, Pointer<CipherBirdBuffer> out);
 typedef _SecureEqualC =
     Int32 Function(Pointer<Uint8> a, Size aLen, Pointer<Uint8> b, Size bLen);
 typedef _SecureEqualDart =

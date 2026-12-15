@@ -1,93 +1,91 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry29 = {
-  'cipherbird_hybrid_sig_verify':
+  'cipherbird_frost_aggregate':
+      (
+        Pointer<NativeType> groupPublicKey,
+        int gpkLen,
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> ids,
+        Pointer<NativeType> hidingCommits,
+        Pointer<NativeType> bindingCommits,
+        int count,
+        Pointer<NativeType> sigShares,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_frost_aggregate', [
+        groupPublicKey.address.toJS,
+        gpkLen.toJS,
+        msg.address.toJS,
+        msgLen.toJS,
+        ids.address.toJS,
+        hidingCommits.address.toJS,
+        bindingCommits.address.toJS,
+        count.toJS,
+        sigShares.address.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_frost_verify':
       (
         Pointer<NativeType> msg,
         int msgLen,
         Pointer<NativeType> sig,
         int sigLen,
-        Pointer<NativeType> publicKey,
-        int pkLen,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_hybrid_sig_verify', [
+        Pointer<NativeType> groupPublicKey,
+        int gpkLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_frost_verify', [
         msg.address.toJS,
         msgLen.toJS,
         sig.address.toJS,
         sigLen.toJS,
-        publicKey.address.toJS,
-        pkLen.toJS,
+        groupPublicKey.address.toJS,
+        gpkLen.toJS,
       ]),
-  'cipherbird_slh_dsa_keygen': (int level, int hashFamily) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_slh_dsa_keygen',
-        [level.toJS, hashFamily.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
-  'cipherbird_slh_dsa_sign':
+  'cipherbird_frost_verify_share':
       (
+        int identifier,
+        Pointer<NativeType> publicShare,
+        int psLen,
+        Pointer<NativeType> sigShare,
+        int ssLen,
+        Pointer<NativeType> commitHiding,
+        int chLen,
+        Pointer<NativeType> commitBinding,
+        int cbLen,
+        Pointer<NativeType> groupPublicKey,
+        int gpkLen,
         Pointer<NativeType> msg,
         int msgLen,
-        Pointer<NativeType> secretKey,
-        int skLen,
-        int level,
-        int hashFamily,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_slh_dsa_sign',
-        [
-          msg.address.toJS,
-          msgLen.toJS,
-          secretKey.address.toJS,
-          skLen.toJS,
-          level.toJS,
-          hashFamily.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_slh_dsa_verify':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> sig,
-        int sigLen,
-        Pointer<NativeType> publicKey,
-        int pkLen,
-        int level,
-        int hashFamily,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_slh_dsa_verify', [
+        Pointer<NativeType> ids,
+        Pointer<NativeType> hidingCommits,
+        Pointer<NativeType> bindingCommits,
+        int count,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_frost_verify_share', [
+        identifier.toJS,
+        publicShare.address.toJS,
+        psLen.toJS,
+        sigShare.address.toJS,
+        ssLen.toJS,
+        commitHiding.address.toJS,
+        chLen.toJS,
+        commitBinding.address.toJS,
+        cbLen.toJS,
+        groupPublicKey.address.toJS,
+        gpkLen.toJS,
         msg.address.toJS,
         msgLen.toJS,
-        sig.address.toJS,
-        sigLen.toJS,
-        publicKey.address.toJS,
-        pkLen.toJS,
-        level.toJS,
-        hashFamily.toJS,
+        ids.address.toJS,
+        hidingCommits.address.toJS,
+        bindingCommits.address.toJS,
+        count.toJS,
       ]),
-  'cipherbird_bls_keygen': () => WebEngine.current.callStruct(
-    '_cbw_cipherbird_bls_keygen',
-    [],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_bls_keygen_from_ikm': (Pointer<NativeType> ikm, int ikmLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_bls_keygen_from_ikm',
-        [ikm.address.toJS, ikmLen.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
-  'cipherbird_bls_sign':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> secretKey,
-        int skLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_bls_sign',
-        [msg.address.toJS, msgLen.toJS, secretKey.address.toJS, skLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
+  'cipherbird_hpke_keygen': (Pointer<NativeType> out) => WebEngine.current
+      .callInt('_cbw_cipherbird_hpke_keygen', [out.address.toJS]),
+  'cipherbird_hpke_derive_keypair':
+      (Pointer<NativeType> ikm, int ikmLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_hpke_derive_keypair', [
+            ikm.address.toJS,
+            ikmLen.toJS,
+            out.address.toJS,
+          ]),
 };

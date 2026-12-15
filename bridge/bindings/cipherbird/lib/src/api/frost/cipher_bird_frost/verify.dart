@@ -3,12 +3,11 @@ part of '../../../cipher_bird.dart';
 /// FROST threshold-signature methods on CipherBird.
 extension CipherBirdFrostVerify on CipherBird {
   /// Verify an aggregate signature with standard Ed25519.
-  bool frostVerify(Uint8List msg, Uint8List sig, Uint8List groupPublicKey) {
-    final pm = _toNative(msg),
-        psig = _toNative(sig),
-        pg = _toNative(groupPublicKey);
-    try {
-      return _bind(
+  bool frostVerify(Uint8List msg, Uint8List sig, Uint8List groupPublicKey) =>
+      _withNativeAll(
+        [msg, sig, groupPublicKey],
+        (p) => _verified(
+          _bind(
             'cipherbird_frost_verify',
             (l, s) =>
                 l.lookupFunction<
@@ -29,18 +28,7 @@ extension CipherBirdFrostVerify on CipherBird {
                     int,
                   )
                 >(s),
-          )(pm, msg.length, psig, sig.length, pg, groupPublicKey.length) ==
-          1;
-    } finally {
-      if (pm != nullptr) {
-        calloc.free(pm);
-      }
-      if (psig != nullptr) {
-        calloc.free(psig);
-      }
-      if (pg != nullptr) {
-        calloc.free(pg);
-      }
-    }
-  }
+          )(p[0], msg.length, p[1], sig.length, p[2], groupPublicKey.length),
+        ),
+      );
 }

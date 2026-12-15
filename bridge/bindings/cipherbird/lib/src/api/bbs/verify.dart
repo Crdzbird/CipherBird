@@ -9,12 +9,12 @@ extension CipherBirdBbsVerify on CipherBird {
     Uint8List header,
     List<Uint8List> messages,
   ) {
-    final pk = _toNative(publicKey),
-        s = _toNative(signature),
-        h = _toNative(header);
     final (mp, ml) = _toNativeList(messages);
     try {
-      return _bind(
+      return _withNativeAll(
+        [publicKey, signature, header],
+        (p) => _verified(
+          _bind(
             'cipherbird_bbs_verify',
             (l, s) =>
                 l.lookupFunction<
@@ -42,23 +42,19 @@ extension CipherBirdBbsVerify on CipherBird {
                   )
                 >(s),
           )(
-            pk,
+            p[0],
             publicKey.length,
-            s,
+            p[1],
             signature.length,
-            h,
+            p[2],
             header.length,
             mp,
             ml,
             messages.length,
-          ) ==
-          1;
+          ),
+        ),
+      );
     } finally {
-      if (pk != nullptr) calloc.free(pk);
-      if (s != nullptr) calloc.free(s);
-      if (h != nullptr) {
-        calloc.free(h);
-      }
       _freeNativeList(mp, ml, messages.length);
     }
   }

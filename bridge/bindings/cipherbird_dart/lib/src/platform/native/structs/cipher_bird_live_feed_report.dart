@@ -30,5 +30,4 @@ final class CipherBirdLiveFeedReport extends Struct {
   external int aptPassed;
 
   external Pointer<Utf8> reason;
-  external Pointer<Utf8> error;
 }

@@ -1,90 +1,83 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry41 = {
-  'cipherbird_oprf_derive_keypair':
+  'cipherbird_secp256k1_verify':
       (
-        Pointer<NativeType> seed,
-        int seedLen,
-        Pointer<NativeType> info,
-        int infoLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_oprf_derive_keypair',
-        [seed.address.toJS, seedLen.toJS, info.address.toJS, infoLen.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
-  'cipherbird_oprf_blind_free': (Pointer<NativeType> b) => WebEngine.current
-      .callVoid('_cbw_cipherbird_oprf_blind_free', [b.address.toJS]),
-  'cipherbird_oprf_blind': (Pointer<NativeType> input, int inputLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_oprf_blind',
-        [input.address.toJS, inputLen.toJS],
-        CipherBirdOprfBlind.size,
-        CipherBirdOprfBlind._new,
-      ),
-  'cipherbird_oprf_blind_with_scalar':
+        Pointer<NativeType> digest32,
+        Pointer<NativeType> sig,
+        int sigLen,
+        Pointer<NativeType> publicKey,
+        int pkLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_secp256k1_verify', [
+        digest32.address.toJS,
+        sig.address.toJS,
+        sigLen.toJS,
+        publicKey.address.toJS,
+        pkLen.toJS,
+      ]),
+  'cipherbird_secp256k1_recover':
       (
-        Pointer<NativeType> input,
-        int inputLen,
-        Pointer<NativeType> blind,
-        int blindLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_oprf_blind_with_scalar',
-        [input.address.toJS, inputLen.toJS, blind.address.toJS, blindLen.toJS],
-        CipherBirdOprfBlind.size,
-        CipherBirdOprfBlind._new,
-      ),
-  'cipherbird_oprf_blind_evaluate':
+        Pointer<NativeType> digest32,
+        Pointer<NativeType> sig65,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_secp256k1_recover', [
+        digest32.address.toJS,
+        sig65.address.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_p256_available': () =>
+      WebEngine.current.callInt('_cbw_cipherbird_p256_available', []),
+  'cipherbird_p256_keygen': (Pointer<NativeType> out) => WebEngine.current
+      .callInt('_cbw_cipherbird_p256_keygen', [out.address.toJS]),
+  'cipherbird_p256_public_key':
+      (Pointer<NativeType> secretKey, int skLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_p256_public_key', [
+            secretKey.address.toJS,
+            skLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_p256_sign':
       (
-        Pointer<NativeType> sk,
+        Pointer<NativeType> secretKey,
         int skLen,
-        Pointer<NativeType> blindedElement,
-        int beLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_oprf_blind_evaluate',
-        [sk.address.toJS, skLen.toJS, blindedElement.address.toJS, beLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_oprf_finalize':
+        Pointer<NativeType> message,
+        int msgLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_p256_sign', [
+        secretKey.address.toJS,
+        skLen.toJS,
+        message.address.toJS,
+        msgLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_p256_verify':
       (
-        Pointer<NativeType> input,
-        int inputLen,
-        Pointer<NativeType> blind,
-        int blindLen,
-        Pointer<NativeType> evaluatedElement,
-        int eeLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_oprf_finalize',
-        [
-          input.address.toJS,
-          inputLen.toJS,
-          blind.address.toJS,
-          blindLen.toJS,
-          evaluatedElement.address.toJS,
-          eeLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_oprf_evaluate':
-      (
-        Pointer<NativeType> sk,
-        int skLen,
-        Pointer<NativeType> input,
-        int inputLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_oprf_evaluate',
-        [sk.address.toJS, skLen.toJS, input.address.toJS, inputLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_opaque_record_free': (Pointer<NativeType> r) => WebEngine.current
-      .callVoid('_cbw_cipherbird_opaque_record_free', [r.address.toJS]),
-  'cipherbird_opaque_ke1_free': (Pointer<NativeType> k) => WebEngine.current
-      .callVoid('_cbw_cipherbird_opaque_ke1_free', [k.address.toJS]),
-  'cipherbird_opaque_ke2_free': (Pointer<NativeType> k) => WebEngine.current
-      .callVoid('_cbw_cipherbird_opaque_ke2_free', [k.address.toJS]),
-  'cipherbird_opaque_ke3_free': (Pointer<NativeType> k) => WebEngine.current
-      .callVoid('_cbw_cipherbird_opaque_ke3_free', [k.address.toJS]),
+        Pointer<NativeType> publicKey,
+        int pkLen,
+        Pointer<NativeType> message,
+        int msgLen,
+        Pointer<NativeType> signature,
+        int sigLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_p256_verify', [
+        publicKey.address.toJS,
+        pkLen.toJS,
+        message.address.toJS,
+        msgLen.toJS,
+        signature.address.toJS,
+        sigLen.toJS,
+      ]),
+  'cipherbird_p256_import_pkcs8_der':
+      (Pointer<NativeType> der, int derLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_p256_import_pkcs8_der', [
+            der.address.toJS,
+            derLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_p256_import_pkcs8_pem':
+      (Pointer<NativeType> pem, int pemLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_p256_import_pkcs8_pem', [
+            pem.address.toJS,
+            pemLen.toJS,
+            out.address.toJS,
+          ]),
 };

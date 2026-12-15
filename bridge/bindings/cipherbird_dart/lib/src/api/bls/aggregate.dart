@@ -10,23 +10,25 @@ extension CipherBirdBlsAggregate on CipherBird {
     }
     final (ptrs, lens) = _toNativeList(sigs);
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (out) => _bind(
           'cipherbird_bls_aggregate',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Pointer<Uint8>>,
                   Pointer<Size>,
                   Size,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Pointer<Uint8>>,
                   Pointer<Size>,
                   int,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(ptrs, lens, sigs.length),
+        )(ptrs, lens, sigs.length, out),
       );
     } finally {
       _freeNativeList(ptrs, lens, sigs.length);
@@ -53,9 +55,11 @@ extension CipherBirdBlsAggregate on CipherBird {
     final count = messages.length;
     final (mPtrs, mLens) = _toNativeList(messages);
     final (pPtrs, pLens) = _toNativeList(publicKeys);
-    final ap = _toNative(aggSig);
     try {
-      return _bind(
+      return _withNativeBytes(
+        aggSig,
+        (ap, n) => _verified(
+          _bind(
             'cipherbird_bls_aggregate_verify',
             (l, s) =>
                 l.lookupFunction<
@@ -78,14 +82,12 @@ extension CipherBirdBlsAggregate on CipherBird {
                     int,
                   )
                 >(s),
-          )(mPtrs, mLens, pPtrs, pLens, count, ap, aggSig.length) ==
-          1;
+          )(mPtrs, mLens, pPtrs, pLens, count, ap, n),
+        ),
+      );
     } finally {
       _freeNativeList(mPtrs, mLens, count);
       _freeNativeList(pPtrs, pLens, count);
-      if (ap != nullptr) {
-        calloc.free(ap);
-      }
     }
   }
 }

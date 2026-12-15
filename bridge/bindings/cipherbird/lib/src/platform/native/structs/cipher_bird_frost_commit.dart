@@ -5,5 +5,4 @@ final class CipherBirdFrostCommit extends Struct {
   external CipherBirdBuffer bindingNonce;
   external CipherBirdBuffer hidingCommit;
   external CipherBirdBuffer bindingCommit;
-  external Pointer<Utf8> error;
 }

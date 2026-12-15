@@ -15,37 +15,38 @@ extension CipherBirdEntropyPolicy on CipherBird {
     bool requireRct = true,
   }) {
     final cp = path.toNativeUtf8();
-    final errPtr = calloc<Pointer<Utf8>>();
     try {
-      final h = _bind(
+      final fn = _bind(
         'cipherbird_entropy_from_file_with_policy',
         (l, s) =>
             l.lookupFunction<
-              Pointer<Void> Function(
+              Int32 Function(
                 Pointer<Utf8>,
                 Int32,
                 Double,
                 Int32,
-                Pointer<Pointer<Utf8>>,
+                Pointer<Pointer<Void>>,
               ),
-              Pointer<Void> Function(
+              int Function(
                 Pointer<Utf8>,
                 int,
                 double,
                 int,
-                Pointer<Pointer<Utf8>>,
+                Pointer<Pointer<Void>>,
               )
             >(s),
-      )(cp, deterministic ? 1 : 0, minBitsPerByte, requireRct ? 1 : 0, errPtr);
-      if (errPtr.value != nullptr) {
-        final msg = errPtr.value.toDartString();
-        _core.strFree(errPtr.value);
-        throw Exception(msg);
-      }
-      return h;
+      );
+      return _handle(
+        (out) => fn(
+          cp,
+          deterministic ? 1 : 0,
+          minBitsPerByte,
+          requireRct ? 1 : 0,
+          out,
+        ),
+      );
     } finally {
       calloc.free(cp);
-      calloc.free(errPtr);
     }
   }
 }

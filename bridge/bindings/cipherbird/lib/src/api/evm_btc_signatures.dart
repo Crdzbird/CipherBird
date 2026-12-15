@@ -1,27 +1,39 @@
 part of '../cipher_bird.dart';
 
 typedef _Keccak256Native =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Size);
+    Int32 Function(Pointer<Uint8>, Size, Pointer<CipherBirdBuffer>);
 
-typedef _Keccak256Call = CipherBirdBufferResult Function(Pointer<Uint8>, int);
+typedef _Keccak256Call =
+    int Function(Pointer<Uint8>, int, Pointer<CipherBirdBuffer>);
 
 typedef _Ripemd160Native =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Size);
+    Int32 Function(Pointer<Uint8>, Size, Pointer<CipherBirdBuffer>);
 
-typedef _Ripemd160Call = CipherBirdBufferResult Function(Pointer<Uint8>, int);
+typedef _Ripemd160Call =
+    int Function(Pointer<Uint8>, int, Pointer<CipherBirdBuffer>);
 
-typedef _Secp256k1KeygenNative = CipherBirdKeyPair Function();
+typedef _Secp256k1KeygenNative = Int32 Function(Pointer<CipherBirdKeyPair>);
 
-typedef _Secp256k1KeygenCall = CipherBirdKeyPair Function();
+typedef _Secp256k1KeygenCall = int Function(Pointer<CipherBirdKeyPair>);
 
 typedef _Secp256k1PubkeyNative =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Size, Int32);
+    Int32 Function(Pointer<Uint8>, Size, Int32, Pointer<CipherBirdBuffer>);
 
 typedef _Secp256k1PubkeyCall =
-    CipherBirdBufferResult Function(Pointer<Uint8>, int, int);
+    int Function(Pointer<Uint8>, int, int, Pointer<CipherBirdBuffer>);
 
 typedef _Secp256k1SignNative =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>, Size);
+    Int32 Function(
+      Pointer<Uint8>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<CipherBirdBuffer>,
+    );
 
 typedef _Secp256k1SignCall =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Pointer<Uint8>, int);
+    int Function(
+      Pointer<Uint8>,
+      Pointer<Uint8>,
+      int,
+      Pointer<CipherBirdBuffer>,
+    );

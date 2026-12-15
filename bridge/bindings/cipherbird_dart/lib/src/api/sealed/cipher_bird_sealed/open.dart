@@ -11,86 +11,65 @@ extension CipherBirdSealedOpen on CipherBird {
     Uint8List? aad,
     Uint8List? purpose,
   }) {
-    final pe = _toNative(envelope),
-        prs = _toNative(recipientSecret),
-        prp = _toNative(recipientPublic),
-        psp = _toNative(senderPublic);
-    final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
-    final pu = (purpose != null && purpose.isNotEmpty)
-        ? _toNative(purpose)
-        : nullptr;
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_sealed_open',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Int32,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(
-          tier.value,
-          pe,
-          envelope.length,
-          prs,
-          recipientSecret.length,
-          prp,
-          recipientPublic.length,
-          psp,
-          senderPublic.length,
-          pa,
-          aad?.length ?? 0,
-          pu,
-          purpose?.length ?? 0,
-        ),
-      );
-    } finally {
-      if (pe != nullptr) {
-        calloc.free(pe);
-      }
-      if (prs != nullptr) {
-        calloc.free(prs);
-      }
-      if (prp != nullptr) {
-        calloc.free(prp);
-      }
-      if (psp != nullptr) {
-        calloc.free(psp);
-      }
-      if (pa != nullptr) {
-        calloc.free(pa);
-      }
-      if (pu != nullptr) {
-        calloc.free(pu);
-      }
-    }
+    final a = aad ?? Uint8List(0), u = purpose ?? Uint8List(0);
+    return _withNativeAll(
+      [envelope, recipientSecret, recipientPublic, senderPublic, a, u],
+      (p) => _buf(
+        (out) =>
+            _bind(
+              'cipherbird_sealed_open',
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Int32,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<CipherBirdBuffer>,
+                    ),
+                    int Function(
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<CipherBirdBuffer>,
+                    )
+                  >(s),
+            )(
+              tier.value,
+              p[0],
+              envelope.length,
+              p[1],
+              recipientSecret.length,
+              p[2],
+              recipientPublic.length,
+              p[3],
+              senderPublic.length,
+              p[4],
+              a.length,
+              p[5],
+              u.length,
+              out,
+            ),
+      ),
+    );
   }
 }

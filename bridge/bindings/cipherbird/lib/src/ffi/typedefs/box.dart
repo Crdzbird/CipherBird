@@ -1,40 +1,44 @@
 part of '../../cipher_bird.dart';
 
-typedef _BoxKeygenC = CipherBirdKeyPair Function();
-typedef _BoxKeygenDart = CipherBirdKeyPair Function();
+typedef _BoxKeygenC = Int32 Function(Pointer<CipherBirdKeyPair> out);
+typedef _BoxKeygenDart = int Function(Pointer<CipherBirdKeyPair> out);
 typedef _BoxEncryptC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    Int32 Function(
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Uint8> recipientPub,
       Size rpubLen,
       Pointer<Uint8> senderSec,
       Size ssecLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _BoxEncryptDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    int Function(
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Uint8> recipientPub,
       int rpubLen,
       Pointer<Uint8> senderSec,
       int ssecLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _BoxDecryptC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    Int32 Function(
+      Pointer<Uint8> ciphertext,
       Size ctLen,
       Pointer<Uint8> senderPub,
       Size spubLen,
       Pointer<Uint8> recipientSec,
       Size rsecLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _BoxDecryptDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    int Function(
+      Pointer<Uint8> ciphertext,
       int ctLen,
       Pointer<Uint8> senderPub,
       int spubLen,
       Pointer<Uint8> recipientSec,
       int rsecLen,
+      Pointer<CipherBirdBuffer> out,
     );

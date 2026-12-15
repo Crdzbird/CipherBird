@@ -1,56 +1,70 @@
 part of '../../cipher_bird.dart';
 
 typedef _StegoBytesExtractC =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Size, Uint8);
+    Int32 Function(
+      Pointer<Uint8> stego,
+      Size stegoLen,
+      Uint8 format,
+      Pointer<CipherBirdBuffer> out,
+    );
 typedef _StegoBytesExtractDart =
-    CipherBirdBufferResult Function(Pointer<Uint8>, int, int);
+    int Function(
+      Pointer<Uint8> stego,
+      int stegoLen,
+      int format,
+      Pointer<CipherBirdBuffer> out,
+    );
 typedef _StegoBytesEmbedC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      Size,
-      Uint8,
-      Pointer<Uint8>,
-      Size,
+    Int32 Function(
+      Pointer<Uint8> cover,
+      Size coverLen,
+      Uint8 format,
+      Pointer<Uint8> payload,
+      Size payloadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StegoBytesEmbedDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      int,
-      int,
-      Pointer<Uint8>,
-      int,
+    int Function(
+      Pointer<Uint8> cover,
+      int coverLen,
+      int format,
+      Pointer<Uint8> payload,
+      int payloadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StegoBytesSealC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      Size,
-      Uint8,
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
+    Int32 Function(
+      Pointer<Uint8> cover,
+      Size coverLen,
+      Uint8 format,
+      Pointer<Uint8> payload,
+      Size payloadLen,
+      Pointer<Uint8> key,
+      Size keyLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StegoBytesSealDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      int,
-      int,
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
+    int Function(
+      Pointer<Uint8> cover,
+      int coverLen,
+      int format,
+      Pointer<Uint8> payload,
+      int payloadLen,
+      Pointer<Uint8> key,
+      int keyLen,
+      Pointer<CipherBirdBuffer> out,
     );
-typedef _StegoBytesCapacityC = Size Function(Pointer<Uint8>, Size, Uint8);
-typedef _StegoBytesCapacityDart = int Function(Pointer<Uint8>, int, int);
-typedef _StegoBytesDigestC =
-    CipherBirdBufferResult Function(Pointer<Uint8>, Size);
-typedef _StegoBytesDigestDart =
-    CipherBirdBufferResult Function(Pointer<Uint8>, int);
-typedef _StegoBytesInspectC =
-    CipherBirdFileInspection Function(Pointer<Uint8>, Size, Uint8);
-typedef _StegoBytesInspectDart =
-    CipherBirdFileInspection Function(Pointer<Uint8>, int, int);
-typedef _StegoBytesHiddenC =
-    CipherBirdHiddenDataReport Function(Pointer<Uint8>, Size, Uint8);
-typedef _StegoBytesHiddenDart =
-    CipherBirdHiddenDataReport Function(Pointer<Uint8>, int, int);
+typedef _StegoBytesCapacityC =
+    Int32 Function(
+      Pointer<Uint8> cover,
+      Size coverLen,
+      Uint8 format,
+      Pointer<Size> outCapacity,
+    );
+typedef _StegoBytesCapacityDart =
+    int Function(
+      Pointer<Uint8> cover,
+      int coverLen,
+      int format,
+      Pointer<Size> outCapacity,
+    );

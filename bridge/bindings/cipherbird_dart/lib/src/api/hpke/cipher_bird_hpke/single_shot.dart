@@ -42,35 +42,31 @@ extension CipherBirdHpkeSingleShot on CipherBird {
     Pointer<Void> h,
     Uint8List data,
     Uint8List? aad,
-  ) {
-    final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
-    final pd = _toNative(data);
-    try {
-      return _checkBufResult(
-        _bind(
-          symbol,
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(h, pa, aad?.length ?? 0, pd, data.length),
-      );
-    } finally {
-      if (pa != nullptr) calloc.free(pa);
-      if (pd != nullptr) calloc.free(pd);
-    }
-  }
+  ) => _withNativeAll(
+    [aad ?? Uint8List(0), data],
+    (p) => _buf(
+      (out) => _bind(
+        symbol,
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                Size,
+                Pointer<Uint8>,
+                Size,
+                Pointer<CipherBirdBuffer>,
+              ),
+              int Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                int,
+                Pointer<Uint8>,
+                int,
+                Pointer<CipherBirdBuffer>,
+              )
+            >(s),
+      )(h, p[0], aad?.length ?? 0, p[1], data.length, out),
+    ),
+  );
 }

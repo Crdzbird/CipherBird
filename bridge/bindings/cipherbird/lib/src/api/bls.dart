@@ -2,42 +2,33 @@ part of '../cipher_bird.dart';
 
 /// Bls operations.
 extension CipherBirdBls on CipherBird {
-  KeyPairResult blsKeygen() => _extractKeyPair(
-    _bind(
+  KeyPairResult blsKeygen() => _keyPair(
+    (out) => _bind(
       'cipherbird_bls_keygen',
       (l, s) => l.lookupFunction<_BlsKeygenNative, _BlsKeygenCall>(s),
-    )(),
+    )(out),
   );
 
-  Uint8List blsSign(Uint8List msg, Uint8List secretKey) {
-    final mp = _toNative(msg), sp = _toNative(secretKey);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_bls_sign',
-          (l, s) => l.lookupFunction<_BlsSignNative, _BlsSignCall>(s),
-        )(mp, msg.length, sp, secretKey.length),
-      );
-    } finally {
-      if (mp != nullptr) calloc.free(mp);
-      if (sp != nullptr) calloc.free(sp);
-    }
-  }
+  Uint8List blsSign(Uint8List msg, Uint8List secretKey) => _withNativeAll(
+    [msg, secretKey],
+    (p) => _buf(
+      (out) => _bind(
+        'cipherbird_bls_sign',
+        (l, s) => l.lookupFunction<_BlsSignNative, _BlsSignCall>(s),
+      )(p[0], msg.length, p[1], secretKey.length, out),
+    ),
+  );
 
-  bool blsVerify(Uint8List msg, Uint8List sig, Uint8List publicKey) {
-    final mp = _toNative(msg), sgp = _toNative(sig), pp = _toNative(publicKey);
-    try {
-      return _bind(
+  bool blsVerify(Uint8List msg, Uint8List sig, Uint8List publicKey) =>
+      _withNativeAll(
+        [msg, sig, publicKey],
+        (p) => _verified(
+          _bind(
             'cipherbird_bls_verify',
             (l, s) => l.lookupFunction<_BlsVerifyNative, _BlsVerifyCall>(s),
-          )(mp, msg.length, sgp, sig.length, pp, publicKey.length) ==
-          1;
-    } finally {
-      if (mp != nullptr) calloc.free(mp);
-      if (sgp != nullptr) calloc.free(sgp);
-      if (pp != nullptr) calloc.free(pp);
-    }
-  }
+          )(p[0], msg.length, p[1], sig.length, p[2], publicKey.length),
+        ),
+      );
 
   /// Deterministic BLS keygen from input key material. [ikm] must be >= 32
   /// bytes (per IRTF draft-irtf-cfrg-bls-signature KeyGen). Same IKM -> same key.
@@ -47,22 +38,17 @@ extension CipherBirdBls on CipherBird {
         'BLS keygen IKM must be >= 32 bytes, got ${ikm.length}',
       );
     }
-    final ip = _toNative(ikm);
-    try {
-      return _requireKeyPair(
-        _extractKeyPair(
-          _bind(
-            'cipherbird_bls_keygen_from_ikm',
-            (l, s) => l
-                .lookupFunction<_BlsKeygenFromIkmNative, _BlsKeygenFromIkmCall>(
-                  s,
-                ),
-          )(ip, ikm.length),
-        ),
-        'BLS',
-      );
-    } finally {
-      if (ip != nullptr) calloc.free(ip);
-    }
+    return _withNativeBytes(
+      ikm,
+      (p, n) => _keyPair(
+        (out) => _bind(
+          'cipherbird_bls_keygen_from_ikm',
+          (l, s) =>
+              l.lookupFunction<_BlsKeygenFromIkmNative, _BlsKeygenFromIkmCall>(
+                s,
+              ),
+        )(p, n, out),
+      ),
+    );
   }
 }

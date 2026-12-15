@@ -10,16 +10,16 @@ extension NoiseXXTransport on NoiseXX {
   /// Derive the transport states (Noise Split). Throws if the handshake is
   /// unfinished or split already ran.
   void split() {
-    final ok = _lib._lib
-        .lookupFunction<
-          Int32 Function(Pointer<Void>),
-          int Function(Pointer<Void>)
-        >('cipherbird_noise_split')(_h);
-    if (ok != 1) {
-      throw Exception(
-        'cipherbird: noise split failed (handshake unfinished or already split)',
-      );
-    }
+    _lib._check(
+      _lib._bind(
+        'cipherbird_noise_split',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(Pointer<Void>),
+              int Function(Pointer<Void>)
+            >(s),
+      )(_h),
+    );
   }
 
   /// Seal one transport record (after [split]).
@@ -41,29 +41,21 @@ extension NoiseXXTransport on NoiseXX {
     final pc = _lib._toNative(ciphertext);
     final pa = (ad == null || ad.isEmpty) ? nullptr : _lib._toNative(ad);
     try {
-      return _lib._checkBufResult(
-        _lib._bind(
-          'cipherbird_noise_decrypt_at',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Uint64,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(_h, nonceCounter, pc, ciphertext.length, pa, ad?.length ?? 0),
+      final fn = _lib._bind(
+        'cipherbird_noise_decrypt_at',
+        (l, s) =>
+            l.lookupFunction<_NoiseDecryptAtNative, _NoiseDecryptAtCall>(s),
+      );
+      return _lib._buf(
+        (out) => fn(
+          _h,
+          nonceCounter,
+          pc,
+          ciphertext.length,
+          pa,
+          ad?.length ?? 0,
+          out,
+        ),
       );
     } finally {
       if (pc != nullptr) {

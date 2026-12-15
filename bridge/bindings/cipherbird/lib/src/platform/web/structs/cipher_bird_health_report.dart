@@ -8,7 +8,7 @@ final class CipherBirdHealthReport extends Struct {
       CipherBirdHealthReport._(memory, base);
 
   /// Byte size under wasm32.
-  static const int size = 40;
+  static const int size = 32;
 
   double get minEntropyPerByte => _memory.getF64(_base + 0);
   int get longestRun => _memory.getU64(_base + 8);
@@ -19,6 +19,4 @@ final class CipherBirdHealthReport extends Struct {
   set rctPassed(int value) => _memory.setI32(_base + 24, value);
   int get aptPassed => _memory.getI32(_base + 28);
   set aptPassed(int value) => _memory.setI32(_base + 28, value);
-  Pointer<Utf8> get error => Pointer<Utf8>._(_memory.getU32(_base + 32));
-  set error(Pointer<Utf8> value) => _memory.setU32(_base + 32, value.address);
 }

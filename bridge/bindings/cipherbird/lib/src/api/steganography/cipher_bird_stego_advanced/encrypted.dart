@@ -18,12 +18,12 @@ extension CipherBirdStegoEncrypted on CipherBird {
     final co = outputPath.toNativeUtf8();
     final kk = _toNative(masterKey);
     try {
-      _checkResult(
+      _check(
         _bind(
           'cipherbird_stego_embed_encrypted',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdResult Function(
+                Int32 Function(
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   Size,
@@ -31,7 +31,7 @@ extension CipherBirdStegoEncrypted on CipherBird {
                   Pointer<Uint8>,
                   Size,
                 ),
-                CipherBirdResult Function(
+                int Function(
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   int,
@@ -60,23 +60,25 @@ extension CipherBirdStegoEncrypted on CipherBird {
     final sp = stegoPath.toNativeUtf8();
     final kk = _toNative(masterKey);
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (o) => _bind(
           'cipherbird_stego_extract_decrypt',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   Size,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   int,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(sp, kk, masterKey.length),
+        )(sp, kk, masterKey.length, o),
       );
     } finally {
       calloc.free(sp);

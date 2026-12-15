@@ -9,52 +9,48 @@ extension CipherBirdFipsKdf on CipherBird {
     int outLen, {
     Uint8List? salt,
     Uint8List? info,
-  }) {
-    final ikmPtr = _toNative(ikm);
-    final saltPtr = salt == null ? nullptr : _toNative(salt);
-    final infoPtr = info == null ? nullptr : _toNative(info);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_fips_hkdf',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Int32,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  int,
-                )
-              >(s),
-        )(
-          hash.value,
-          ikmPtr,
-          ikm.length,
-          saltPtr,
-          salt?.length ?? 0,
-          infoPtr,
-          info?.length ?? 0,
-          outLen,
-        ),
-      );
-    } finally {
-      if (ikmPtr != nullptr) calloc.free(ikmPtr);
-      if (saltPtr != nullptr) calloc.free(saltPtr);
-      if (infoPtr != nullptr) calloc.free(infoPtr);
-    }
-  }
+  }) => _withNativeAll(
+    [ikm, salt ?? Uint8List(0), info ?? Uint8List(0)],
+    (p) => _buf(
+      (out) =>
+          _bind(
+            'cipherbird_fips_hkdf',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Int32,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(
+            hash.value,
+            p[0],
+            ikm.length,
+            p[1],
+            salt?.length ?? 0,
+            p[2],
+            info?.length ?? 0,
+            outLen,
+            out,
+          ),
+    ),
+  );
 }

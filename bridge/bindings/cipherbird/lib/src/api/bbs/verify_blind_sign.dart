@@ -12,14 +12,13 @@ extension CipherBirdBbsVerifyBlindSign on CipherBird {
     List<Uint8List> committedMessages,
     Uint8List secretProverBlind,
   ) {
-    final pk = _toNative(publicKey),
-        s = _toNative(signature),
-        h = _toNative(header),
-        spb = _toNative(secretProverBlind);
     final (mp, ml) = _toNativeList(messages);
     final (cm, cl) = _toNativeList(committedMessages);
     try {
-      return _bind(
+      return _withNativeAll(
+        [publicKey, signature, header, secretProverBlind],
+        (p) => _verified(
+          _bind(
             'cipherbird_bbs_verify_blind_sign',
             (l, s) =>
                 l.lookupFunction<
@@ -57,11 +56,11 @@ extension CipherBirdBbsVerifyBlindSign on CipherBird {
                   )
                 >(s),
           )(
-            pk,
+            p[0],
             publicKey.length,
-            s,
+            p[1],
             signature.length,
-            h,
+            p[2],
             header.length,
             mp,
             ml,
@@ -69,14 +68,12 @@ extension CipherBirdBbsVerifyBlindSign on CipherBird {
             cm,
             cl,
             committedMessages.length,
-            spb,
+            p[3],
             secretProverBlind.length,
-          ) ==
-          1;
+          ),
+        ),
+      );
     } finally {
-      for (final x in [pk, s, h, spb]) {
-        if (x != nullptr) calloc.free(x);
-      }
       _freeNativeList(mp, ml, messages.length);
       _freeNativeList(cm, cl, committedMessages.length);
     }

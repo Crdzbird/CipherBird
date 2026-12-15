@@ -7,5 +7,4 @@ final class CipherBirdFrostKeyGen extends Struct {
 
   @Size()
   external int count;
-  external Pointer<Utf8> error;
 }

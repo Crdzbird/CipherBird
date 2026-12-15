@@ -11,70 +11,45 @@ extension CipherBirdOpaqueClientFinish on CipherBird {
     Uint8List? serverIdentity,
     Uint8List? clientIdentity,
   }) {
-    final a = _toNative(clientState),
-        b = _toNative(ke2),
-        c = _toNative(context);
-    final si = serverIdentity != null ? _toNative(serverIdentity) : nullptr;
-    final ci = clientIdentity != null ? _toNative(clientIdentity) : nullptr;
-    try {
-      final r =
-          _bind(
-            'cipherbird_opaque_client_finish',
-            (l, s) =>
-                l.lookupFunction<
-                  CipherBirdOpaqueKe3 Function(
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                  ),
-                  CipherBirdOpaqueKe3 Function(
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                  )
-                >(s),
-          )(
-            a,
-            clientState.length,
-            b,
-            ke2.length,
-            c,
-            context.length,
-            si,
-            serverIdentity?.length ?? 0,
-            ci,
-            clientIdentity?.length ?? 0,
-          );
-      if (r.error != nullptr) {
-        final m = r.error.toDartString();
-        _opaqueKe3Free(r);
-        throw Exception(m);
-      }
-      final out = OpaqueKe3(
-        _frostCopy(r.ke3),
-        _frostCopy(r.sessionKey),
-        _frostCopy(r.exportKey),
-      );
-      _opaqueKe3Free(r);
-      return out;
-    } finally {
-      for (final x in [a, b, c, si, ci]) {
-        if (x != nullptr) calloc.free(x);
-      }
-    }
+    final d = [
+      clientState,
+      ke2,
+      context,
+      serverIdentity ?? Uint8List(0),
+      clientIdentity ?? Uint8List(0),
+    ];
+    return _withNativeAll(
+      d,
+      (p) => _frostOwnedOut(
+        'cipherbird_opaque_ke3_free',
+        calloc<CipherBirdOpaqueKe3>(),
+        (out) =>
+            _bind(
+              'cipherbird_opaque_client_finish',
+              (l, s) =>
+                  l.lookupFunction<
+                    _OpaqueFiveInNative<CipherBirdOpaqueKe3>,
+                    _OpaqueFiveInCall<CipherBirdOpaqueKe3>
+                  >(s),
+            )(
+              p[0],
+              d[0].length,
+              p[1],
+              d[1].length,
+              p[2],
+              d[2].length,
+              p[3],
+              d[3].length,
+              p[4],
+              d[4].length,
+              out,
+            ),
+        (o) => OpaqueKe3(
+          _frostCopy(o.ref.ke3),
+          _frostCopy(o.ref.sessionKey),
+          _frostCopy(o.ref.exportKey),
+        ),
+      ),
+    );
   }
 }

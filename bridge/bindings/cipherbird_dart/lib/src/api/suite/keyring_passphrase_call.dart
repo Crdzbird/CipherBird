@@ -20,29 +20,31 @@ extension CipherBirdSuiteKeyringPassphraseCall on CipherBird {
     final cpw = passphrase.toNativeUtf8();
     final pad = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (o) => _bind(
           symbol,
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Uint8>,
                   Size,
                   Pointer<Void>,
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   Size,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Uint8>,
                   int,
                   Pointer<Void>,
                   Pointer<Utf8>,
                   Pointer<Uint8>,
                   int,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(pd, data.length, keyring, cpw, pad, aad?.length ?? 0),
+        )(pd, data.length, keyring, cpw, pad, aad?.length ?? 0, o),
       );
     } finally {
       if (pd != nullptr) {

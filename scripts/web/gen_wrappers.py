@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Generate the flat WebAssembly boundary over bridge/cipherbird_c.h.
 
-Every C ABI function gets a cbw_ twin that JavaScript can call without
-knowing the wasm32 struct-return convention: struct results are written to
-a caller-supplied pointer, 64-bit integers travel as two 32-bit halves.
+Every C ABI function gets a cbw_ twin that JavaScript can call directly.
+Under ABI v4 a function that can fail returns an int32 CryptoStatus and
+writes its results through trailing out-pointers, so the twin passes every
+argument through unchanged, except 64-bit integers, which travel as two
+32-bit halves (and a 64-bit result is written to a caller-supplied pair).
+A function that returns a struct by value is a v3 leftover and is refused.
 Also emits exports.json (the Emscripten export list), signatures.json (the
 boundary description the Dart generator consumes) and layouts.c (a program
 that prints the wasm32 struct layouts as JSON).
@@ -96,11 +99,9 @@ def c_wrapper(fn):
             c_params.append('%s %s' % (p['ctype'], p['name']))
             call_args.append(p['name'])
     args = ', '.join(call_args)
-    if fn['ret_kind'] == 'struct':
-        c_params.insert(0, '%s* out' % fn['ret'])
-        body = '    *out = %s(%s);' % (name, args)
-        signature = 'void %s(%s)' % (wrapper, ', '.join(c_params))
-    elif fn['ret_kind'] == 'u64':
+    if fn['ret_kind'] == 'struct' or any(p['kind'] == 'struct' for p in fn['params']):
+        sys.exit('%s passes a struct by value; ABI v4 uses out-pointers' % name)
+    if fn['ret_kind'] == 'u64':
         c_params.insert(0, 'uint32_t* out')
         body = '    uint64_t v = %s(%s);\n    out[0] = (uint32_t)(v & 0xffffffffu);\n    out[1] = (uint32_t)(v >> 32);' % (name, args)
         signature = 'void %s(%s)' % (wrapper, ', '.join(c_params))

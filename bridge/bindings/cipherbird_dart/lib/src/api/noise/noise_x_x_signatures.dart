@@ -1,40 +1,70 @@
 part of '../../cipher_bird.dart';
 
 typedef _NoiseXX1Native =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Void>,
       Pointer<Uint8>,
       Size,
       Pointer<Uint8>,
       Size,
+      Pointer<CipherBirdBuffer>,
     );
 
 typedef _NoiseXX1Call =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Void>,
       Pointer<Uint8>,
       int,
       Pointer<Uint8>,
       int,
+      Pointer<CipherBirdBuffer>,
     );
 
 typedef _NoiseXX2Native =
-    CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, Size);
+    Int32 Function(
+      Pointer<Void>,
+      Pointer<Uint8>,
+      Size,
+      Pointer<CipherBirdBuffer>,
+    );
 
 typedef _NoiseXX2Call =
-    CipherBirdBufferResult Function(Pointer<Void>, Pointer<Uint8>, int);
+    int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<CipherBirdBuffer>);
 
 typedef _NoiseHandshakeFinishedNative = Int32 Function(Pointer<Void>);
 
 typedef _NoiseHandshakeFinishedCall = int Function(Pointer<Void>);
 
 typedef _NoiseHandshakeHashNative =
-    CipherBirdBufferResult Function(Pointer<Void>);
+    Int32 Function(Pointer<Void>, Pointer<CipherBirdBuffer>);
 
 typedef _NoiseHandshakeHashCall =
-    CipherBirdBufferResult Function(Pointer<Void>);
+    int Function(Pointer<Void>, Pointer<CipherBirdBuffer>);
 
 typedef _NoiseRemoteStaticNative =
-    CipherBirdBufferResult Function(Pointer<Void>);
+    Int32 Function(Pointer<Void>, Pointer<CipherBirdBuffer>);
 
-typedef _NoiseRemoteStaticCall = CipherBirdBufferResult Function(Pointer<Void>);
+typedef _NoiseRemoteStaticCall =
+    int Function(Pointer<Void>, Pointer<CipherBirdBuffer>);
+
+typedef _NoiseDecryptAtNative =
+    Int32 Function(
+      Pointer<Void>,
+      Uint64,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<CipherBirdBuffer>,
+    );
+
+typedef _NoiseDecryptAtCall =
+    int Function(
+      Pointer<Void>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<CipherBirdBuffer>,
+    );

@@ -22,8 +22,10 @@ extension CipherBirdZstd on CipherBird {
   /// decoded into a buffer of at most [maxOutput] bytes, and no more than
   /// its blocks can hold (128 KiB each). A cipherpack chunk body is
   /// read with `oneFrame: true` and [maxOutput] set to the file's
-  /// `chunk_size`. Throws [ZstdException] naming the refusal, and
-  /// [ArgumentError] for a negative [maxOutput].
+  /// `chunk_size`. Throws [ZstdException] naming the refusal,
+  /// [CipherBirdException] for an engine failure that is not a refusal of
+  /// the input (out of memory), and [ArgumentError] for a negative
+  /// [maxOutput].
   Uint8List zstdDecompress(
     Uint8List src, {
     required int maxOutput,
@@ -32,20 +34,22 @@ extension CipherBirdZstd on CipherBird {
   }) {
     RangeError.checkNotNegative(maxOutput, 'maxOutput');
     final flags = (oneFrame ? 1 : 0) | (requireContentSize ? 2 : 0);
-    final ps = _toNative(src);
-    final out = calloc<CipherBirdBuffer>();
     try {
-      final rc = _bind(
-        'cipherbird_zstd_decompress',
-        (l, s) => l.lookupFunction<_ZstdNative, _Zstd>(s),
-      )(ps, src.length, _sizeBound(maxOutput), flags, out);
-      if (rc != 0) {
-        throw _zstdFailure(rc);
+      return _withNativeBytes(
+        src,
+        (ps, n) => _buf(
+          (out) => _bind(
+            'cipherbird_zstd_decompress',
+            (l, s) => l.lookupFunction<_ZstdNative, _Zstd>(s),
+          )(ps, n, _sizeBound(maxOutput), flags, out),
+        ),
+      );
+    } on CipherBirdException catch (e) {
+      final refusal = ZstdRefusal.fromStatus(e.status, e.message);
+      if (refusal == null) {
+        rethrow;
       }
-      return _copyBuf(out.ref);
-    } finally {
-      if (ps != nullptr) calloc.free(ps);
-      calloc.free(out);
+      throw ZstdException(refusal, e);
     }
   }
 }
@@ -56,12 +60,4 @@ int _sizeBound(int maxOutput) {
     return max32;
   }
   return maxOutput;
-}
-
-Exception _zstdFailure(int code) {
-  final refusal = ZstdRefusal.fromCode(code);
-  if (refusal == null) {
-    return Exception('cipherbird: zstd decompression failed with code $code');
-  }
-  return ZstdException(refusal);
 }

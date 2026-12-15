@@ -11,16 +11,16 @@ final class Blake3Hasher {
   void update(Uint8List data) {
     final p = _lib._toNative(data);
     try {
-      final ok = _lib._lib
-          .lookupFunction<
-            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size),
-            int Function(Pointer<Void>, Pointer<Uint8>, int)
-          >('cipherbird_blake3_hasher_update')(_h, p, data.length);
-      if (ok != 1) {
-        throw Exception(
-          'cipherbird: blake3 update failed (closed or finalized?)',
-        );
-      }
+      _lib._check(
+        _lib._bind(
+          'cipherbird_blake3_hasher_update',
+          (l, s) =>
+              l.lookupFunction<
+                Int32 Function(Pointer<Void>, Pointer<Uint8>, Size),
+                int Function(Pointer<Void>, Pointer<Uint8>, int)
+              >(s),
+        )(_h, p, data.length),
+      );
     } finally {
       if (p != nullptr) {
         calloc.free(p);
@@ -30,16 +30,17 @@ final class Blake3Hasher {
 
   /// Produce the digest; [outLen] 0 means 32 bytes, larger uses extendable
   /// output. The hasher accepts no further updates afterwards.
-  Uint8List finalize({int outLen = 0}) => _lib._checkBufResult(
-    _lib._bind(
+  Uint8List finalize({int outLen = 0}) {
+    final fn = _lib._bind(
       'cipherbird_blake3_hasher_finalize',
       (l, s) =>
           l.lookupFunction<
-            CipherBirdBufferResult Function(Pointer<Void>, Size),
-            CipherBirdBufferResult Function(Pointer<Void>, int)
+            Int32 Function(Pointer<Void>, Size, Pointer<CipherBirdBuffer>),
+            int Function(Pointer<Void>, int, Pointer<CipherBirdBuffer>)
           >(s),
-    )(_h, outLen),
-  );
+    );
+    return _lib._buf((out) => fn(_h, outLen, out));
+  }
 
   /// Release the native handle. Idempotent.
   void close() {

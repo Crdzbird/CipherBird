@@ -27,12 +27,17 @@ extension _StreamSupport on CipherBird {
     }
   }
 
-  Uint8List _streamBuf(CipherBirdBufferResult r, SecretStreamError error) {
-    if (r.error != nullptr) {
-      final detail = r.error.toDartString();
-      _core.strFree(r.error);
-      throw SecretStreamException(error, detail);
+  /// The bytes a SecretStream call writes to its `CryptoBuffer* out`; a
+  /// failed status throws a [SecretStreamException] of kind [error] that
+  /// carries the engine failure as its cause.
+  Uint8List _streamBuf(
+    int Function(Pointer<CipherBirdBuffer> out) call,
+    SecretStreamError error,
+  ) {
+    try {
+      return _buf(call);
+    } on CipherBirdException catch (e) {
+      throw SecretStreamException(error, e.message, e);
     }
-    return _copyBuf(r.buf);
   }
 }

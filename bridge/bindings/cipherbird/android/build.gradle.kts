@@ -1,4 +1,4 @@
-// CipherBird Flutter plugin — Android module (Kotlin DSL).
+// CipherBird Flutter plugin - Android module (Kotlin DSL).
 //
 // FFI plugin: the prebuilt libcipherbird.so ships per-ABI under
 // src/main/jniLibs/<abi>/ and the Android Gradle Plugin packages it into the
@@ -7,12 +7,12 @@
 // at launch.
 //
 // Built-in Kotlin (Flutter 3.44+ / AGP 9+): the Kotlin Gradle Plugin is NOT
-// applied here — Flutter's Android tooling provides Kotlin compilation. We only
+// applied here - Flutter's Android tooling provides Kotlin compilation. We only
 // configure the Kotlin compiler options.
 // See https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin
 
 group = "dev.cipherbird.cipherbird"
-version = "1.7.1"
+version = "2.0.0"
 
 plugins {
     id("com.android.library")

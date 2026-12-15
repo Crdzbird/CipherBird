@@ -245,6 +245,27 @@ failure and never returns partial data.
 | `lib.tokens` | any token format by name: PASETO v4.local, cb1.local and cb1.public today; keyed BLAKE2b at a chosen length |
 | `p256*` | P-256 ECDSA with SHA-256 (ES256): keys, raw 64-byte signatures, strict PKCS#8 import; flat methods |
 
+### Errors
+
+An engine failure throws `CipherBirdException` (an `Exception`) with the
+engine's C ABI v4 status: `status` is the code, `statusName` its name such as
+`CIPHERBIRD_E_VERIFY`, and `message` the engine's text. The codes are
+constants on `CipherBirdStatus` (`argument`, `verify`, `format`,
+`unavailable`, ...); branch on `status`, not on the message. Checks keep
+returning a bool: a signature, MAC or proof that does not hold is `false`.
+`TokenException`, `ZstdException` and `SecretStreamException` stay as they
+were and carry the engine failure in `cause`.
+
+```dart
+try {
+  lib.xchacha20Decrypt(ciphertext, key);
+} on CipherBirdException catch (e) {
+  if (e.status == CipherBirdStatus.verify) {
+    print('tampered: ${e.message}');
+  }
+}
+```
+
 ## Post-quantum envelopes
 
 The standards-track surface a regulated deployment uses, all over X-Wing

@@ -7,54 +7,33 @@ extension CipherBirdSealedBox on CipherBird {
     Uint8List ciphertext,
     Uint8List recipientPub,
     Uint8List recipientSec,
-  ) {
-    final pc = _toNative(ciphertext);
-    final prp = _toNative(recipientPub);
-    final prs = _toNative(recipientSec);
-    try {
-      return _checkBufResult(
-        _asymmetric.sealedboxDecrypt(
-          pc,
-          ciphertext.length,
-          prp,
-          recipientPub.length,
-          prs,
-          recipientSec.length,
-        ),
-      );
-    } finally {
-      if (pc != nullptr) {
-        calloc.free(pc);
-      }
-      if (prp != nullptr) {
-        calloc.free(prp);
-      }
-      if (prs != nullptr) {
-        calloc.free(prs);
-      }
-    }
-  }
+  ) => _withNativeAll(
+    [ciphertext, recipientPub, recipientSec],
+    (p) => _buf(
+      (out) => _asymmetric.sealedboxDecrypt(
+        p[0],
+        ciphertext.length,
+        p[1],
+        recipientPub.length,
+        p[2],
+        recipientSec.length,
+        out,
+      ),
+    ),
+  );
 
   /// SealedBox encrypt (anonymous sender).
-  Uint8List sealedboxEncrypt(Uint8List plaintext, Uint8List recipientPub) {
-    final pp = _toNative(plaintext);
-    final prp = _toNative(recipientPub);
-    try {
-      return _checkBufResult(
-        _asymmetric.sealedboxEncrypt(
-          pp,
-          plaintext.length,
-          prp,
-          recipientPub.length,
+  Uint8List sealedboxEncrypt(Uint8List plaintext, Uint8List recipientPub) =>
+      _withNativeAll(
+        [plaintext, recipientPub],
+        (p) => _buf(
+          (out) => _asymmetric.sealedboxEncrypt(
+            p[0],
+            plaintext.length,
+            p[1],
+            recipientPub.length,
+            out,
+          ),
         ),
       );
-    } finally {
-      if (pp != nullptr) {
-        calloc.free(pp);
-      }
-      if (prp != nullptr) {
-        calloc.free(prp);
-      }
-    }
-  }
 }

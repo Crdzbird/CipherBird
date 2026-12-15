@@ -24,6 +24,4 @@ final class CipherBirdFileInspection extends Struct {
   set fileSize(int value) => _memory.setU64(_base + 32, value);
   Pointer<Utf8> get detail => Pointer<Utf8>._(_memory.getU32(_base + 40));
   set detail(Pointer<Utf8> value) => _memory.setU32(_base + 40, value.address);
-  Pointer<Utf8> get error => Pointer<Utf8>._(_memory.getU32(_base + 44));
-  set error(Pointer<Utf8> value) => _memory.setU32(_base + 44, value.address);
 }

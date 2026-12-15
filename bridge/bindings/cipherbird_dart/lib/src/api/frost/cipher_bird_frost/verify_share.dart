@@ -12,13 +12,20 @@ extension CipherBirdFrostVerifyShare on CipherBird {
     Uint8List msg,
     List<FrostCommitment> commitments,
   ) {
-    final pp = _toNative(publicShare), pss = _toNative(sigShare);
-    final pch = _toNative(commitment.hiding),
-        pcb = _toNative(commitment.binding);
-    final pg = _toNative(groupPublicKey), pm = _toNative(msg);
+    final d = [
+      publicShare,
+      sigShare,
+      commitment.hiding,
+      commitment.binding,
+      groupPublicKey,
+      msg,
+    ];
     final (ids, hid, bnd) = _frostBufs(commitments);
     try {
-      return _bind(
+      return _withNativeAll(
+        d,
+        (p) => _verified(
+          _bind(
             'cipherbird_frost_verify_share',
             (l, s) =>
                 l.lookupFunction<
@@ -63,28 +70,26 @@ extension CipherBirdFrostVerifyShare on CipherBird {
                 >(s),
           )(
             identifier,
-            pp,
-            publicShare.length,
-            pss,
-            sigShare.length,
-            pch,
-            commitment.hiding.length,
-            pcb,
-            commitment.binding.length,
-            pg,
-            groupPublicKey.length,
-            pm,
-            msg.length,
+            p[0],
+            d[0].length,
+            p[1],
+            d[1].length,
+            p[2],
+            d[2].length,
+            p[3],
+            d[3].length,
+            p[4],
+            d[4].length,
+            p[5],
+            d[5].length,
             ids,
             hid,
             bnd,
             commitments.length,
-          ) ==
-          1;
+          ),
+        ),
+      );
     } finally {
-      for (final p in [pp, pss, pch, pcb, pg, pm]) {
-        if (p != nullptr) calloc.free(p);
-      }
       calloc.free(ids);
       calloc.free(hid);
       calloc.free(bnd);

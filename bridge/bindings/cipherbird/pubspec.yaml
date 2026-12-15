@@ -1,6 +1,6 @@
 name: cipherbird
 description: "Native cryptography for Flutter over dart:ffi: hashing, AEAD, post-quantum, hybrid KEM, sealed messaging, Noise, tokens, recipes and easy-mode keys, engine bundled."
-version: 1.7.1
+version: 2.0.0
 homepage: https://github.com/Crdzbird/CipherBird
 repository: https://github.com/Crdzbird/CipherBird
 documentation: https://github.com/Crdzbird/CipherBird/blob/main/bridge/bindings/cipherbird/README.md
@@ -60,7 +60,7 @@ flutter:
         # Package.swift), which links + embeds the CipherBird dynamic-framework
         # binary target; the CocoaPods podspec is kept as a fallback. Native
         # warm-up is driven from Dart (CipherBird.preload() on a background
-        # isolate) — no native plugin class, so nothing link-references the
+        # isolate) - no native plugin class, so nothing link-references the
         # binary target (which Flutter's SPM integration does not propagate).
         ffiPlugin: true
       macos:

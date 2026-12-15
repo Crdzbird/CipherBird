@@ -4,6 +4,9 @@
 Inputs: build/web/gen/signatures.json and layouts.json (from gen_wrappers.py
 and the Emscripten build) plus the native struct declarations, which supply
 the Dart field names. Output goes under lib/src/platform/web/ of the plugin.
+Under ABI v4 every registry entry is a plain call: the status (or value)
+comes back as an int and results go through the out-pointers the caller
+allocates in the engine heap; 64-bit integers are split in two halves.
 """
 import json
 import re
@@ -14,7 +17,7 @@ from pathlib import Path
 RESERVED = {'in', 'is', 'as', 'if', 'do', 'for', 'new', 'var', 'this', 'with', 'class'}
 HANDWRITTEN = [
     'allocator', 'array', 'cipher_bird_isolate_runner', 'double_type', 'dynamic_library',
-    'asset_fetch', 'engine_instantiation', 'engine_loader', 'engine_module', 'engine_worker', 'engine_worker_boot', 'finalizable', 'handle_finalizer', 'heap_memory', 'int32', 'local_memory', 'media_scratch', 'memory',
+    'asset_fetch', 'engine_instantiation', 'engine_loader', 'engine_module', 'engine_worker', 'engine_worker_boot', 'finalizable', 'handle_finalizer', 'heap_memory', 'int32', 'media_scratch', 'memory',
     'native_type', 'page_engine', 'platform_flags', 'pointer', 'pointer_extensions', 'script_injection', 'size', 'size_of', 'struct', 'uint16', 'uint32',
     'uint64', 'uint8', 'utf8', 'utf8_extensions', 'void_type', 'web_engine',
 ]
@@ -117,9 +120,8 @@ def entry(fn):
     arglist = '[%s]' % ', '.join(args)
     kind = fn['ret_kind']
     if kind == 'struct':
-        dart = dart_struct(fn['ret'])
-        body = 'WebEngine.current.callStruct(%s, %s, %s.size, %s._new)' % (export, arglist, dart, dart)
-    elif kind == 'void':
+        sys.exit('%s returns a struct by value; ABI v4 uses out-pointers' % fn['name'])
+    if kind == 'void':
         body = 'WebEngine.current.callVoid(%s, %s)' % (export, arglist)
     elif kind == 'u64':
         body = 'WebEngine.current.callU64(%s, %s)' % (export, arglist)
@@ -185,6 +187,8 @@ import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:cipherbird/src/engine_integrity.dart';
+import 'package:cipherbird/src/errors/cipher_bird_exception.dart';
+import 'package:cipherbird/src/errors/cipher_bird_status.dart';
 import 'package:cipherbird/src/runner/cipher_bird_job.dart';
 import 'package:cipherbird/src/runner/cipher_bird_runner.dart';
 import 'package:meta/meta.dart';

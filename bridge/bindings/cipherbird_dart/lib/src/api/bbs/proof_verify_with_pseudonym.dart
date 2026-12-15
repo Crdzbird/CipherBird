@@ -16,15 +16,13 @@ extension CipherBirdBbsProofVerifyWithPseudonym on CipherBird {
     List<Uint8List> disclosedMessages,
     List<int> disclosedIndexes,
   ) {
-    final pk = _toNative(publicKey),
-        pr = _toNative(proof),
-        h = _toNative(header),
-        p = _toNative(ph);
-    final c = _toNative(contextId), n = _toNative(pseudonym);
     final (mp, ml) = _toNativeList(disclosedMessages);
     final idx = _bbsU64(disclosedIndexes);
     try {
-      return _bind(
+      return _withNativeAll(
+        [publicKey, proof, header, ph, contextId, pseudonym],
+        (p) => _verified(
+          _bind(
             'cipherbird_bbs_proof_verify_with_pseudonym',
             (l, s) =>
                 l.lookupFunction<
@@ -32,17 +30,17 @@ extension CipherBirdBbsProofVerifyWithPseudonym on CipherBird {
                   _BbsProofVerifyWithPseudonymCall
                 >(s),
           )(
-            pk,
+            p[0],
             publicKey.length,
-            pr,
+            p[1],
             proof.length,
-            h,
+            p[2],
             header.length,
-            p,
+            p[3],
             ph.length,
-            c,
+            p[4],
             contextId.length,
-            n,
+            p[5],
             pseudonym.length,
             L,
             lengthNymVector,
@@ -51,12 +49,10 @@ extension CipherBirdBbsProofVerifyWithPseudonym on CipherBird {
             disclosedMessages.length,
             idx,
             disclosedIndexes.length,
-          ) ==
-          1;
+          ),
+        ),
+      );
     } finally {
-      for (final x in [pk, pr, h, p, c, n]) {
-        if (x != nullptr) calloc.free(x);
-      }
       _freeNativeList(mp, ml, disclosedMessages.length);
       calloc.free(idx);
     }

@@ -19,22 +19,31 @@ final class LiveEntropy {
   LiveFeedReport feed(Uint8List chunk, {int sourceId = 0}) {
     final d = _lib._toNative(chunk);
     try {
-      final r = _lib._lib
-          .lookupFunction<
-            CipherBirdLiveFeedReport Function(
-              Pointer<Void>,
-              Pointer<Uint8>,
-              Size,
-              Uint8,
-            ),
-            CipherBirdLiveFeedReport Function(
-              Pointer<Void>,
-              Pointer<Uint8>,
-              int,
-              int,
-            )
-          >('cipherbird_live_entropy_feed')(_h, d, chunk.length, sourceId);
-      return _lib._liveFeedReport(r);
+      final fn = _lib._bind(
+        'cipherbird_live_entropy_feed',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                Size,
+                Uint8,
+                Pointer<CipherBirdLiveFeedReport>,
+              ),
+              int Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                int,
+                int,
+                Pointer<CipherBirdLiveFeedReport>,
+              )
+            >(s),
+      );
+      return _lib._out(
+        calloc<CipherBirdLiveFeedReport>(),
+        (out) => fn(_h, d, chunk.length, sourceId, out),
+        _lib._liveFeedReport,
+      );
     } finally {
       if (d != nullptr) {
         calloc.free(d);
@@ -43,28 +52,34 @@ final class LiveEntropy {
   }
 
   /// Draw [numBytes] (at most 65536). Throws until the first seed is earned.
-  Uint8List generate(int numBytes) => _lib._checkBufResult(
-    _lib._bind(
+  Uint8List generate(int numBytes) {
+    final fn = _lib._bind(
       'cipherbird_live_entropy_generate',
       (l, s) =>
           l.lookupFunction<
-            CipherBirdBufferResult Function(Pointer<Void>, Size),
-            CipherBirdBufferResult Function(Pointer<Void>, int)
+            Int32 Function(Pointer<Void>, Size, Pointer<CipherBirdBuffer>),
+            int Function(Pointer<Void>, int, Pointer<CipherBirdBuffer>)
           >(s),
-    )(_h, numBytes),
-  );
+    );
+    return _lib._buf((out) => fn(_h, numBytes, out));
+  }
 
   /// Counters, credit and the last verdict.
-  LiveStatus status() => _lib._liveStatus(
-    _lib._bind(
+  LiveStatus status() {
+    final fn = _lib._bind(
       'cipherbird_live_entropy_status',
       (l, s) =>
           l.lookupFunction<
-            CipherBirdLiveStatus Function(Pointer<Void>),
-            CipherBirdLiveStatus Function(Pointer<Void>)
+            Int32 Function(Pointer<Void>, Pointer<CipherBirdLiveStatus>),
+            int Function(Pointer<Void>, Pointer<CipherBirdLiveStatus>)
           >(s),
-    )(_h),
-  );
+    );
+    return _lib._out(
+      calloc<CipherBirdLiveStatus>(),
+      (out) => fn(_h, out),
+      _lib._liveStatus,
+    );
+  }
 
   /// Release the native handle. Idempotent.
   void close() {

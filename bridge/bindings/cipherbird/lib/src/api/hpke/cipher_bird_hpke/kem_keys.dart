@@ -13,35 +13,40 @@ extension CipherBirdHpkeKemKeys on CipherBird {
   }
 
   /// Random key pair for [kem].
-  KeyPairResult hpkeKeygenKem(HpkeKem kem) {
-    return _extractKeyPair(
-      _bind(
-        'cipherbird_hpke_keygen_kem',
-        (l, s) =>
-            l.lookupFunction<
-              CipherBirdKeyPair Function(Int32),
-              CipherBirdKeyPair Function(int)
-            >(s),
-      )(kem.value),
-    );
-  }
+  KeyPairResult hpkeKeygenKem(HpkeKem kem) => _keyPair(
+    (out) => _bind(
+      'cipherbird_hpke_keygen_kem',
+      (l, s) =>
+          l.lookupFunction<
+            Int32 Function(Int32, Pointer<CipherBirdKeyPair>),
+            int Function(int, Pointer<CipherBirdKeyPair>)
+          >(s),
+    )(kem.value, out),
+  );
 
   /// Deterministic DeriveKeyPair for [kem] from input keying material.
-  KeyPairResult hpkeDeriveKeypairKem(HpkeKem kem, Uint8List ikm) {
-    final ikmPtr = _toNative(ikm);
-    try {
-      return _extractKeyPair(
-        _bind(
-          'cipherbird_hpke_derive_keypair_kem',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdKeyPair Function(Int32, Pointer<Uint8>, Size),
-                CipherBirdKeyPair Function(int, Pointer<Uint8>, int)
-              >(s),
-        )(kem.value, ikmPtr, ikm.length),
+  KeyPairResult hpkeDeriveKeypairKem(HpkeKem kem, Uint8List ikm) =>
+      _withNativeBytes(
+        ikm,
+        (p, n) => _keyPair(
+          (out) => _bind(
+            'cipherbird_hpke_derive_keypair_kem',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Int32,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<CipherBirdKeyPair>,
+                  ),
+                  int Function(
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<CipherBirdKeyPair>,
+                  )
+                >(s),
+          )(kem.value, p, n, out),
+        ),
       );
-    } finally {
-      if (ikmPtr != nullptr) calloc.free(ikmPtr);
-    }
-  }
 }

@@ -41,17 +41,15 @@ final class SecretStreamEncryptor implements Finalizable {
     SecretStreamTag tag = SecretStreamTag.message,
   }) {
     _lib._streamUsable(_handle, _finished);
-    final p = _lib._toNative(chunk);
-    try {
-      final out = _lib._streamBuf(
-        _lib._symmetric.streamEncPush(_handle, p, chunk.length, tag.value),
+    final out = _lib._withNativeBytes(
+      chunk,
+      (p, n) => _lib._streamBuf(
+        (o) => _lib._symmetric.streamEncPush(_handle, p, n, tag.value, o),
         SecretStreamError.internal,
-      );
-      _finished = tag == SecretStreamTag.finalChunk;
-      return out;
-    } finally {
-      if (p != nullptr) calloc.free(p);
-    }
+      ),
+    );
+    _finished = tag == SecretStreamTag.finalChunk;
+    return out;
   }
 
   /// Writes the final chunk, empty unless [lastChunk] is given. Nothing can

@@ -1,57 +1,76 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry56 = {
-  'cipherbird_xwing_keypair_from_seed':
-      (Pointer<NativeType> seed, int seedLen) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xwing_keypair_from_seed',
-        [seed.address.toJS, seedLen.toJS],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
-  'cipherbird_xwing_encapsulate':
+  'cipherbird_session2_decrypt':
       (
-        Pointer<NativeType> publicKey,
-        int pkLen,
-        Pointer<NativeType> outError,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xwing_encapsulate',
-        [publicKey.address.toJS, pkLen.toJS, outError.address.toJS],
-        CipherBirdKemEncapsResult.size,
-        CipherBirdKemEncapsResult._new,
-      ),
-  'cipherbird_xwing_decapsulate':
+        Pointer<NativeType> h,
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> aad,
+        int aadLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_session2_decrypt', [
+        h.address.toJS,
+        msg.address.toJS,
+        msgLen.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_session2_free': (Pointer<NativeType> h) => WebEngine.current
+      .callVoid('_cbw_cipherbird_session2_free', [h.address.toJS]),
+  'cipherbird_fips_available': () =>
+      WebEngine.current.callInt('_cbw_cipherbird_fips_available', []),
+  'cipherbird_fips_init':
+      (Pointer<NativeType> moduleDir, Pointer<NativeType> configFile) =>
+          WebEngine.current.callInt('_cbw_cipherbird_fips_init', [
+            moduleDir.address.toJS,
+            configFile.address.toJS,
+          ]),
+  'cipherbird_fips_status': (Pointer<NativeType> out) => WebEngine.current
+      .callInt('_cbw_cipherbird_fips_status', [out.address.toJS]),
+  'cipherbird_fips_status_free': (Pointer<NativeType> s) => WebEngine.current
+      .callVoid('_cbw_cipherbird_fips_status_free', [s.address.toJS]),
+  'cipherbird_fips_digest':
+      (int hash, Pointer<NativeType> data, int len, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_fips_digest', [
+            hash.toJS,
+            data.address.toJS,
+            len.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_fips_hmac':
       (
-        Pointer<NativeType> ciphertext,
-        int ctLen,
-        Pointer<NativeType> secretKey,
-        int skLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_xwing_decapsulate',
-        [
-          ciphertext.address.toJS,
-          ctLen.toJS,
-          secretKey.address.toJS,
-          skLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_hpke_kem_available': (int kem) => WebEngine.current.callInt(
-    '_cbw_cipherbird_hpke_kem_available',
-    [kem.toJS],
-  ),
-  'cipherbird_hpke_keygen_kem': (int kem) => WebEngine.current.callStruct(
-    '_cbw_cipherbird_hpke_keygen_kem',
-    [kem.toJS],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_hpke_derive_keypair_kem':
-      (int kem, Pointer<NativeType> ikm, int ikmLen) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_hpke_derive_keypair_kem',
-            [kem.toJS, ikm.address.toJS, ikmLen.toJS],
-            CipherBirdKeyPair.size,
-            CipherBirdKeyPair._new,
-          ),
+        int hash,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> data,
+        int len,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_fips_hmac', [
+        hash.toJS,
+        key.address.toJS,
+        keyLen.toJS,
+        data.address.toJS,
+        len.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_fips_hmac_verify':
+      (
+        int hash,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> data,
+        int len,
+        Pointer<NativeType> tag,
+        int tagLen,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_fips_hmac_verify', [
+        hash.toJS,
+        key.address.toJS,
+        keyLen.toJS,
+        data.address.toJS,
+        len.toJS,
+        tag.address.toJS,
+        tagLen.toJS,
+      ]),
 };

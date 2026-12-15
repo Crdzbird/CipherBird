@@ -1,64 +1,70 @@
 part of '../../cipher_bird.dart';
 
 typedef _Bytes3C =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
+    Int32 Function(
+      Pointer<Uint8> pt,
+      Size ptLen,
+      Pointer<Uint8> keyMedia,
+      Size mediaLen,
+      Pointer<Uint8> aad,
+      Size aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Bytes3Dart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
+    int Function(
+      Pointer<Uint8> pt,
+      int ptLen,
+      Pointer<Uint8> keyMedia,
+      int mediaLen,
+      Pointer<Uint8> aad,
+      int aadLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Bytes3FormatC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
-      Uint8,
+    Int32 Function(
+      Pointer<Uint8> keyMedia,
+      Size mediaLen,
+      Pointer<Uint8> aad,
+      Size aadLen,
+      Pointer<Uint8> stego,
+      Size stegoLen,
+      Uint8 stegoFormat,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Bytes3FormatDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
-      int,
+    int Function(
+      Pointer<Uint8> keyMedia,
+      int mediaLen,
+      Pointer<Uint8> aad,
+      int aadLen,
+      Pointer<Uint8> stego,
+      int stegoLen,
+      int stegoFormat,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Bytes4FormatC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
-      Pointer<Uint8>,
-      Size,
-      Uint8,
+    Int32 Function(
+      Pointer<Uint8> keyMedia,
+      Size mediaLen,
+      Pointer<Uint8> plaintext,
+      Size ptLen,
+      Pointer<Uint8> aad,
+      Size aadLen,
+      Pointer<Uint8> cover,
+      Size coverLen,
+      Uint8 coverFormat,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Bytes4FormatDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
-      Pointer<Uint8>,
-      int,
-      int,
+    int Function(
+      Pointer<Uint8> keyMedia,
+      int mediaLen,
+      Pointer<Uint8> plaintext,
+      int ptLen,
+      Pointer<Uint8> aad,
+      int aadLen,
+      Pointer<Uint8> cover,
+      int coverLen,
+      int coverFormat,
+      Pointer<CipherBirdBuffer> out,
     );

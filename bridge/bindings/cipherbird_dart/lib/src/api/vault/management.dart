@@ -8,46 +8,30 @@ extension CipherBirdVaultManagement on CipherBird {
     Packet pkt,
     String aad,
     Pointer<Void> boost,
-  ) {
-    final caad = aad.toNativeUtf8();
-    final cpkt = _packetToNative(pkt);
-    try {
-      return _checkBufResult(_vault.vaultOpenBoosted(vault, cpkt, caad, boost));
-    } finally {
-      calloc.free(caad);
-      _freePacketNative(cpkt);
-    }
-  }
+  ) => _vaultWithAad(
+    aad,
+    (caad) => _vaultWithPacket(
+      pkt,
+      (cpkt) =>
+          _buf((out) => _vault.vaultOpenBoosted(vault, cpkt, caad, boost, out)),
+    ),
+  );
 
   /// Get the vault's Ed25519 public key.
-  Uint8List vaultPublicKey(Pointer<Void> vault) {
-    return _checkBufResult(_vault.vaultPublicKey(vault));
-  }
+  Uint8List vaultPublicKey(Pointer<Void> vault) =>
+      _buf((out) => _vault.vaultPublicKey(vault, out));
 
   /// Serialise a packet to flat bytes.
-  Uint8List packetSerialise(Packet pkt) {
-    final cpkt = _packetToNative(pkt);
-    try {
-      return _checkBufResult(_vault.packetSerialise(cpkt));
-    } finally {
-      _freePacketNative(cpkt);
-    }
-  }
+  Uint8List packetSerialise(Packet pkt) => _vaultWithPacket(
+    pkt,
+    (cpkt) => _buf((out) => _vault.packetSerialise(cpkt, out)),
+  );
 
   /// Deserialise flat bytes to a packet.
-  Packet packetDeserialise(Uint8List data) {
-    final pd = _toNative(data);
-    final errPtr = calloc<Pointer<Utf8>>();
-    try {
-      final cp = _vault.packetDeserialise(pd, data.length, errPtr);
-      return _extractPacket(cp, errPtr);
-    } finally {
-      if (pd != nullptr) {
-        calloc.free(pd);
-      }
-      calloc.free(errPtr);
-    }
-  }
+  Packet packetDeserialise(Uint8List data) => _withNativeBytes(
+    data,
+    (pd, n) => _packet((out) => _vault.packetDeserialise(pd, n, out)),
+  );
 
   /// Free a vault handle.
   void vaultFree(Pointer<Void> vault) => _vault.vaultFree(vault);

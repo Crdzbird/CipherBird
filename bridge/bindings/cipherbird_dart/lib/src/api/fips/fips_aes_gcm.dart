@@ -1,5 +1,27 @@
 part of '../../cipher_bird.dart';
 
+typedef _FipsAesGcmNative =
+    Int32 Function(
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<Uint8>,
+      Size,
+      Pointer<CipherBirdBuffer>,
+    );
+
+typedef _FipsAesGcmCall =
+    int Function(
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<Uint8>,
+      int,
+      Pointer<CipherBirdBuffer>,
+    );
+
 /// FIPS profile AES-256-GCM on CipherBird; the IV is built inside the module.
 extension CipherBirdFipsAesGcm on CipherBird {
   /// Encrypt: wire = iv(12) | ciphertext | tag(16).
@@ -7,83 +29,27 @@ extension CipherBirdFipsAesGcm on CipherBird {
     Uint8List key,
     Uint8List plaintext, {
     Uint8List? aad,
-  }) {
-    final keyPtr = _toNative(key);
-    final plaintextPtr = _toNative(plaintext);
-    final aadPtr = aad == null ? nullptr : _toNative(aad);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_fips_aes_gcm_encrypt',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(
-          keyPtr,
-          key.length,
-          plaintextPtr,
-          plaintext.length,
-          aadPtr,
-          aad?.length ?? 0,
-        ),
-      );
-    } finally {
-      if (keyPtr != nullptr) calloc.free(keyPtr);
-      if (plaintextPtr != nullptr) calloc.free(plaintextPtr);
-      if (aadPtr != nullptr) calloc.free(aadPtr);
-    }
-  }
+  }) => _fipsAesGcm('cipherbird_fips_aes_gcm_encrypt', key, plaintext, aad);
 
   /// Decrypt a wire blob; any failure is "authentication failed".
-  Uint8List fipsAesGcmDecrypt(Uint8List key, Uint8List wire, {Uint8List? aad}) {
-    final keyPtr = _toNative(key);
-    final wirePtr = _toNative(wire);
-    final aadPtr = aad == null ? nullptr : _toNative(aad);
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_fips_aes_gcm_decrypt',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(keyPtr, key.length, wirePtr, wire.length, aadPtr, aad?.length ?? 0),
-      );
-    } finally {
-      if (keyPtr != nullptr) calloc.free(keyPtr);
-      if (wirePtr != nullptr) calloc.free(wirePtr);
-      if (aadPtr != nullptr) calloc.free(aadPtr);
-    }
-  }
+  Uint8List fipsAesGcmDecrypt(
+    Uint8List key,
+    Uint8List wire, {
+    Uint8List? aad,
+  }) => _fipsAesGcm('cipherbird_fips_aes_gcm_decrypt', key, wire, aad);
+
+  Uint8List _fipsAesGcm(
+    String symbol,
+    Uint8List key,
+    Uint8List input,
+    Uint8List? aad,
+  ) => _withNativeAll(
+    [key, input, aad ?? Uint8List(0)],
+    (p) => _buf(
+      (out) => _bind(
+        symbol,
+        (l, s) => l.lookupFunction<_FipsAesGcmNative, _FipsAesGcmCall>(s),
+      )(p[0], key.length, p[1], input.length, p[2], aad?.length ?? 0, out),
+    ),
+  );
 }

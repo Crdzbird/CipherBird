@@ -1,76 +1,89 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry46 = {
-  'cipherbird_stego_embed_encrypted':
+  'cipherbird_stego_inspect_bytes':
       (
-        Pointer<NativeType> coverPath,
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> outputPath,
-        Pointer<NativeType> masterKey,
-        int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_embed_encrypted',
+        Pointer<NativeType> media,
+        int mediaLen,
+        int format,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_stego_inspect_bytes', [
+        media.address.toJS,
+        mediaLen.toJS,
+        format.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_stego_content_digest_bytes':
+      (Pointer<NativeType> media, int mediaLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt(
+            '_cbw_cipherbird_stego_content_digest_bytes',
+            [media.address.toJS, mediaLen.toJS, out.address.toJS],
+          ),
+  'cipherbird_stego_detect_hidden_bytes':
+      (
+        Pointer<NativeType> media,
+        int mediaLen,
+        int format,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt(
+        '_cbw_cipherbird_stego_detect_hidden_bytes',
+        [media.address.toJS, mediaLen.toJS, format.toJS, out.address.toJS],
+      ),
+  'cipherbird_health_report_free': (Pointer<NativeType> r) => WebEngine.current
+      .callVoid('_cbw_cipherbird_health_report_free', [r.address.toJS]),
+  'cipherbird_entropy_assess_file_health':
+      (Pointer<NativeType> path, int maxBytes, Pointer<NativeType> out) =>
+          WebEngine.current.callInt(
+            '_cbw_cipherbird_entropy_assess_file_health',
+            [path.address.toJS, maxBytes.toJS, out.address.toJS],
+          ),
+  'cipherbird_health_report2_free': (Pointer<NativeType> r) => WebEngine.current
+      .callVoid('_cbw_cipherbird_health_report2_free', [r.address.toJS]),
+  'cipherbird_entropy_assess_file_health_v2':
+      (
+        Pointer<NativeType> path,
+        int maxBytes,
+        double floorBitsPerByte,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt(
+        '_cbw_cipherbird_entropy_assess_file_health_v2',
         [
-          coverPath.address.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          outputPath.address.toJS,
-          masterKey.address.toJS,
-          keyLen.toJS,
+          path.address.toJS,
+          maxBytes.toJS,
+          floorBitsPerByte.toJS,
+          out.address.toJS,
         ],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
       ),
-  'cipherbird_stego_extract_decrypt':
+  'cipherbird_entropy_assess_health_bytes':
       (
-        Pointer<NativeType> stegoPath,
-        Pointer<NativeType> masterKey,
-        int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_extract_decrypt',
-        [stegoPath.address.toJS, masterKey.address.toJS, keyLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_physical_seal':
+        Pointer<NativeType> media,
+        int mediaLen,
+        int maxBytes,
+        double floorBitsPerByte,
+        Pointer<NativeType> out,
+      ) => WebEngine.current
+          .callInt('_cbw_cipherbird_entropy_assess_health_bytes', [
+            media.address.toJS,
+            mediaLen.toJS,
+            maxBytes.toJS,
+            floorBitsPerByte.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_live_feed_report_free': (Pointer<NativeType> r) => WebEngine
+      .current
+      .callVoid('_cbw_cipherbird_live_feed_report_free', [r.address.toJS]),
+  'cipherbird_live_status_free': (Pointer<NativeType> r) => WebEngine.current
+      .callVoid('_cbw_cipherbird_live_status_free', [r.address.toJS]),
+  'cipherbird_live_entropy_new':
       (
-        Pointer<NativeType> keyMediaPath,
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> aad,
-        int aadLen,
-        Pointer<NativeType> coverPath,
-        Pointer<NativeType> outputPath,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_physical_seal',
-        [
-          keyMediaPath.address.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          coverPath.address.toJS,
-          outputPath.address.toJS,
-        ],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
-      ),
-  'cipherbird_physical_open':
-      (
-        Pointer<NativeType> keyMediaPath,
-        Pointer<NativeType> aad,
-        int aadLen,
-        Pointer<NativeType> stegoPath,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_physical_open',
-        [
-          keyMediaPath.address.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          stegoPath.address.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
+        double minBitsPerByte,
+        int requireRct,
+        double minCreditedBits,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_live_entropy_new', [
+        minBitsPerByte.toJS,
+        requireRct.toJS,
+        minCreditedBits.toJS,
+        out.address.toJS,
+      ]),
 };

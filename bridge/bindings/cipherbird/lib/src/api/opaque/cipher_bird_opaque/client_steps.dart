@@ -10,88 +10,64 @@ extension CipherBirdOpaqueClientSteps on CipherBird {
     Uint8List? serverIdentity,
     Uint8List? clientIdentity,
   }) {
-    final a = _toNative(password),
-        b = _toNative(blind),
-        c = _toNative(response);
-    final si = serverIdentity != null ? _toNative(serverIdentity) : nullptr;
-    final ci = clientIdentity != null ? _toNative(clientIdentity) : nullptr;
-    try {
-      final r =
-          _bind(
-            'cipherbird_opaque_finalize_request',
-            (l, s) =>
-                l.lookupFunction<
-                  CipherBirdOpaqueRecord Function(
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                    Pointer<Uint8>,
-                    Size,
-                  ),
-                  CipherBirdOpaqueRecord Function(
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                    Pointer<Uint8>,
-                    int,
-                  )
-                >(s),
-          )(
-            a,
-            password.length,
-            b,
-            blind.length,
-            c,
-            response.length,
-            si,
-            serverIdentity?.length ?? 0,
-            ci,
-            clientIdentity?.length ?? 0,
-          );
-      if (r.error != nullptr) {
-        final m = r.error.toDartString();
-        _opaqueRecordFree(r);
-        throw Exception(m);
-      }
-      final out = OpaqueRecord(_frostCopy(r.record), _frostCopy(r.exportKey));
-      _opaqueRecordFree(r);
-      return out;
-    } finally {
-      for (final x in [a, b, c, si, ci]) {
-        if (x != nullptr) calloc.free(x);
-      }
-    }
+    final d = [
+      password,
+      blind,
+      response,
+      serverIdentity ?? Uint8List(0),
+      clientIdentity ?? Uint8List(0),
+    ];
+    return _withNativeAll(
+      d,
+      (p) => _frostOwnedOut(
+        'cipherbird_opaque_record_free',
+        calloc<CipherBirdOpaqueRecord>(),
+        (out) =>
+            _bind(
+              'cipherbird_opaque_finalize_request',
+              (l, s) =>
+                  l.lookupFunction<
+                    _OpaqueFiveInNative<CipherBirdOpaqueRecord>,
+                    _OpaqueFiveInCall<CipherBirdOpaqueRecord>
+                  >(s),
+            )(
+              p[0],
+              d[0].length,
+              p[1],
+              d[1].length,
+              p[2],
+              d[2].length,
+              p[3],
+              d[3].length,
+              p[4],
+              d[4].length,
+              out,
+            ),
+        (o) =>
+            OpaqueRecord(_frostCopy(o.ref.record), _frostCopy(o.ref.exportKey)),
+      ),
+    );
   }
 
   /// Client login step 1: -> {ke1, clientState}.
-  OpaqueKe1 opaqueClientInit(Uint8List password) {
-    final p = _toNative(password);
-    try {
-      final r = _lib
-          .lookupFunction<
-            CipherBirdOpaqueKe1 Function(Pointer<Uint8>, Size),
-            CipherBirdOpaqueKe1 Function(Pointer<Uint8>, int)
-          >('cipherbird_opaque_client_init')(p, password.length);
-      if (r.error != nullptr) {
-        final m = r.error.toDartString();
-        _opaqueKe1Free(r);
-        throw Exception(m);
-      }
-      final out = OpaqueKe1(_frostCopy(r.ke1), _frostCopy(r.clientState));
-      _opaqueKe1Free(r);
-      return out;
-    } finally {
-      if (p != nullptr) calloc.free(p);
-    }
-  }
+  OpaqueKe1 opaqueClientInit(Uint8List password) => _withNativeBytes(
+    password,
+    (p, n) => _frostOwnedOut(
+      'cipherbird_opaque_ke1_free',
+      calloc<CipherBirdOpaqueKe1>(),
+      (out) => _bind(
+        'cipherbird_opaque_client_init',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Uint8>,
+                Size,
+                Pointer<CipherBirdOpaqueKe1>,
+              ),
+              int Function(Pointer<Uint8>, int, Pointer<CipherBirdOpaqueKe1>)
+            >(s),
+      )(p, n, out),
+      (o) => OpaqueKe1(_frostCopy(o.ref.ke1), _frostCopy(o.ref.clientState)),
+    ),
+  );
 }

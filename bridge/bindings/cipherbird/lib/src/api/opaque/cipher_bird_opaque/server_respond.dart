@@ -14,7 +14,7 @@ extension CipherBirdOpaqueServerRespond on CipherBird {
     Uint8List? serverIdentity,
     Uint8List? clientIdentity,
   }) {
-    final ptrs = [
+    final d = [
       context,
       serverPrivateKey,
       serverPublicKey,
@@ -22,50 +22,45 @@ extension CipherBirdOpaqueServerRespond on CipherBird {
       credentialIdentifier,
       oprfSeed,
       ke1,
-    ].map(_toNative).toList();
-    final si = serverIdentity != null ? _toNative(serverIdentity) : nullptr;
-    final ci = clientIdentity != null ? _toNative(clientIdentity) : nullptr;
-    try {
-      final r =
-          _bind(
-            'cipherbird_opaque_server_respond',
-            (l, s) =>
-                l.lookupFunction<
-                  _OpaqueServerRespondC,
-                  _OpaqueServerRespondDart
-                >(s),
-          )(
-            ptrs[0],
-            context.length,
-            ptrs[1],
-            serverPrivateKey.length,
-            ptrs[2],
-            serverPublicKey.length,
-            ptrs[3],
-            record.length,
-            ptrs[4],
-            credentialIdentifier.length,
-            ptrs[5],
-            oprfSeed.length,
-            ptrs[6],
-            ke1.length,
-            si,
-            serverIdentity?.length ?? 0,
-            ci,
-            clientIdentity?.length ?? 0,
-          );
-      if (r.error != nullptr) {
-        final m = r.error.toDartString();
-        _opaqueKe2Free(r);
-        throw Exception(m);
-      }
-      final out = OpaqueKe2(_frostCopy(r.ke2), _frostCopy(r.serverState));
-      _opaqueKe2Free(r);
-      return out;
-    } finally {
-      for (final x in [...ptrs, si, ci]) {
-        if (x != nullptr) calloc.free(x);
-      }
-    }
+      serverIdentity ?? Uint8List(0),
+      clientIdentity ?? Uint8List(0),
+    ];
+    return _withNativeAll(
+      d,
+      (p) => _frostOwnedOut(
+        'cipherbird_opaque_ke2_free',
+        calloc<CipherBirdOpaqueKe2>(),
+        (out) =>
+            _bind(
+              'cipherbird_opaque_server_respond',
+              (l, s) =>
+                  l.lookupFunction<
+                    _OpaqueServerRespondC,
+                    _OpaqueServerRespondDart
+                  >(s),
+            )(
+              p[0],
+              d[0].length,
+              p[1],
+              d[1].length,
+              p[2],
+              d[2].length,
+              p[3],
+              d[3].length,
+              p[4],
+              d[4].length,
+              p[5],
+              d[5].length,
+              p[6],
+              d[6].length,
+              p[7],
+              d[7].length,
+              p[8],
+              d[8].length,
+              out,
+            ),
+        (o) => OpaqueKe2(_frostCopy(o.ref.ke2), _frostCopy(o.ref.serverState)),
+      ),
+    );
   }
 }

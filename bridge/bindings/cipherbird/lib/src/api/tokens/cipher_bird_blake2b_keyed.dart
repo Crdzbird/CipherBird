@@ -19,58 +19,55 @@ extension CipherBirdBlake2bKeyed on CipherBird {
   /// [blake2b]. [key] is absent (unkeyed) or 16 to 64 bytes; with a key the
   /// result is a MAC or key material.
   Uint8List blake2bKeyed(Uint8List msg, {Uint8List? key, int outLen = 32}) {
-    final pm = _toNative(msg);
-    final pk = key == null ? nullptr : _toNative(key);
-    try {
-      return _checkBufResult(
-        _bind(
+    final k = key ?? Uint8List(0);
+    return _withNativeAll(
+      [msg, k],
+      (p) => _buf(
+        (out) => _bind(
           'cipherbird_blake2b_keyed',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Uint8>,
                   Size,
                   Pointer<Uint8>,
                   Size,
                   Size,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Uint8>,
                   int,
                   Pointer<Uint8>,
                   int,
                   int,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(pm, msg.length, pk, key?.length ?? 0, outLen),
-      );
-    } finally {
-      if (pm != nullptr) calloc.free(pm);
-      if (pk != nullptr) calloc.free(pk);
-    }
+        )(p[0], msg.length, p[1], k.length, outLen, out),
+      ),
+    );
   }
 
   /// [blake2bKeyed] written into [out], whose length (1 to 64) selects the
   /// digest length; returns [out]. The engine fills the digest in one call
   /// and allocates nothing.
   Uint8List blake2bKeyedInto(Uint8List out, Uint8List msg, {Uint8List? key}) {
-    final po = calloc<Uint8>(out.length);
-    final pm = _toNative(msg);
-    final pk = key == null ? nullptr : _toNative(key);
+    final k = key ?? Uint8List(0);
+    final po = calloc<Uint8>(out.isEmpty ? 1 : out.length);
     try {
-      final rc = _bind(
-        'cipherbird_blake2b_keyed_into',
-        (l, s) => l.lookupFunction<_Blake2bIntoNative, _Blake2bInto>(s),
-      )(po, out.length, pm, msg.length, pk, key?.length ?? 0);
-      if (rc != 0) {
-        throw TokenException(TokenStatus.fromCode(rc), 'BLAKE2b');
-      }
+      final rc = _withNativeAll(
+        [msg, k],
+        (p) => _bind(
+          'cipherbird_blake2b_keyed_into',
+          (l, s) => l.lookupFunction<_Blake2bIntoNative, _Blake2bInto>(s),
+        )(po, out.length, p[0], msg.length, p[1], k.length),
+      );
+      _tokenCheck(rc, 'BLAKE2b');
       out.setAll(0, po.asTypedList(out.length));
       return out;
     } finally {
       calloc.free(po);
-      if (pm != nullptr) calloc.free(pm);
-      if (pk != nullptr) calloc.free(pk);
     }
   }
 }

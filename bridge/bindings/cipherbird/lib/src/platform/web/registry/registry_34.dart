@@ -1,93 +1,74 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry34 = {
-  'cipherbird_hpke_export':
-      (
-        Pointer<NativeType> h,
-        Pointer<NativeType> exporterContext,
-        int ctxLen,
-        int length,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_hpke_export',
-        [
-          h.address.toJS,
-          exporterContext.address.toJS,
-          ctxLen.toJS,
-          length.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_hpke_context_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_hpke_context_free', [h.address.toJS]),
-  'cipherbird_ecvrf_keygen': () => WebEngine.current.callStruct(
-    '_cbw_cipherbird_ecvrf_keygen',
-    [],
-    CipherBirdKeyPair.size,
-    CipherBirdKeyPair._new,
-  ),
-  'cipherbird_ecvrf_public_key': (Pointer<NativeType> sk, int skLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_ecvrf_public_key',
-        [sk.address.toJS, skLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_ecvrf_prove':
+  'cipherbird_bbs_blind_sign_with_nym':
       (
         Pointer<NativeType> sk,
         int skLen,
-        Pointer<NativeType> alpha,
-        int alphaLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_ecvrf_prove',
-        [sk.address.toJS, skLen.toJS, alpha.address.toJS, alphaLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_ecvrf_proof_to_hash': (Pointer<NativeType> pi, int piLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_ecvrf_proof_to_hash',
-        [pi.address.toJS, piLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_ecvrf_verify':
-      (
         Pointer<NativeType> pk,
         int pkLen,
-        Pointer<NativeType> alpha,
-        int alphaLen,
-        Pointer<NativeType> pi,
-        int piLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_ecvrf_verify',
-        [
-          pk.address.toJS,
-          pkLen.toJS,
-          alpha.address.toJS,
-          alphaLen.toJS,
-          pi.address.toJS,
-          piLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_bbs_keygen':
+        Pointer<NativeType> commitmentWithProof,
+        int commitLen,
+        Pointer<NativeType> header,
+        int headerLen,
+        Pointer<NativeType> msgs,
+        Pointer<NativeType> msgLens,
+        int msgCount,
+        Pointer<NativeType> signerNymEntropy,
+        int entropyLen,
+        int lengthNymVector,
+        Pointer<NativeType> out,
+      ) =>
+          WebEngine.current.callInt('_cbw_cipherbird_bbs_blind_sign_with_nym', [
+            sk.address.toJS,
+            skLen.toJS,
+            pk.address.toJS,
+            pkLen.toJS,
+            commitmentWithProof.address.toJS,
+            commitLen.toJS,
+            header.address.toJS,
+            headerLen.toJS,
+            msgs.address.toJS,
+            msgLens.address.toJS,
+            msgCount.toJS,
+            signerNymEntropy.address.toJS,
+            entropyLen.toJS,
+            (lengthNymVector % 4294967296).toJS,
+            (lengthNymVector ~/ 4294967296).toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_bbs_finalize_nym_secrets':
       (
-        Pointer<NativeType> keyMaterial,
-        int kmLen,
-        Pointer<NativeType> keyInfo,
-        int kiLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_bbs_keygen',
-        [
-          keyMaterial.address.toJS,
-          kmLen.toJS,
-          keyInfo.address.toJS,
-          kiLen.toJS,
-        ],
-        CipherBirdKeyPair.size,
-        CipherBirdKeyPair._new,
-      ),
+        Pointer<NativeType> proverNyms,
+        Pointer<NativeType> nymLens,
+        int nymCount,
+        Pointer<NativeType> signerNymEntropy,
+        int entropyLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current
+          .callInt('_cbw_cipherbird_bbs_finalize_nym_secrets', [
+            proverNyms.address.toJS,
+            nymLens.address.toJS,
+            nymCount.toJS,
+            signerNymEntropy.address.toJS,
+            entropyLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_bbs_calculate_pseudonym':
+      (
+        Pointer<NativeType> contextId,
+        int ctxLen,
+        Pointer<NativeType> nymSecrets,
+        Pointer<NativeType> nymLens,
+        int nymCount,
+        Pointer<NativeType> out,
+      ) =>
+          WebEngine.current.callInt('_cbw_cipherbird_bbs_calculate_pseudonym', [
+            contextId.address.toJS,
+            ctxLen.toJS,
+            nymSecrets.address.toJS,
+            nymLens.address.toJS,
+            nymCount.toJS,
+            out.address.toJS,
+          ]),
 };

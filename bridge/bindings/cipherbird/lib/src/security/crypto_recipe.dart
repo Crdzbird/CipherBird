@@ -60,12 +60,14 @@ final class CipherBirdRecipe {
   }
 
   static (Uint8List, Uint8List) _splitLengthed(Uint8List data) {
-    if (data.length < 4) {
-      throw Exception('cipherbird: malformed signed payload');
-    }
-    final n = ByteData.sublistView(data, 0, 4).getUint32(0);
-    if (data.length < 4 + n) {
-      throw Exception('cipherbird: malformed signed payload');
+    final n = data.length < 4
+        ? -1
+        : ByteData.sublistView(data, 0, 4).getUint32(0);
+    if (n < 0 || data.length < 4 + n) {
+      throw _error(
+        CipherBirdStatus.format,
+        'cipherbird: malformed signed payload',
+      );
     }
     return (
       Uint8List.fromList(data.sublist(4, 4 + n)),

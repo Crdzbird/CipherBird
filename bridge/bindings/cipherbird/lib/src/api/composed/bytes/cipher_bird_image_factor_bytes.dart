@@ -17,8 +17,8 @@ extension CipherBirdImageFactorBytes on CipherBird {
     final a = aad ?? Uint8List(0);
     return _withNativeAll(
       [oprfSecretSeed, referenceImage, plaintext, a, cover],
-      (p) => _checkBufResult(
-        _composedBytes.imageFactorSeal(
+      (p) => _buf(
+        (o) => _composedBytes.imageFactorSeal(
           p[0],
           oprfSecretSeed.length,
           p[1],
@@ -30,6 +30,7 @@ extension CipherBirdImageFactorBytes on CipherBird {
           p[4],
           cover.length,
           coverFormat.value,
+          o,
         ),
       ),
     );
@@ -48,8 +49,8 @@ extension CipherBirdImageFactorBytes on CipherBird {
     final a = aad ?? Uint8List(0);
     return _withNativeAll(
       [oprfSecretSeed, referenceImage, a, stego],
-      (p) => _checkBufResult(
-        _composedBytes.imageFactorOpen(
+      (p) => _buf(
+        (o) => _composedBytes.imageFactorOpen(
           p[0],
           oprfSecretSeed.length,
           p[1],
@@ -59,6 +60,7 @@ extension CipherBirdImageFactorBytes on CipherBird {
           p[3],
           stego.length,
           stegoFormat.value,
+          o,
         ),
       ),
     );

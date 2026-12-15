@@ -19,31 +19,43 @@ extension CipherBirdSuiteKeyringFactorCall on CipherBird {
     final pd = _toNative(data), pf = _toNative(factor);
     final pad = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
-      return _checkBufResult(
-        _bind(
-          symbol,
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(pd, data.length, keyring, pf, factor.length, pad, aad?.length ?? 0),
+      return _buf(
+        (o) =>
+            _bind(
+              symbol,
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Void>,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<CipherBirdBuffer>,
+                    ),
+                    int Function(
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Void>,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<CipherBirdBuffer>,
+                    )
+                  >(s),
+            )(
+              pd,
+              data.length,
+              keyring,
+              pf,
+              factor.length,
+              pad,
+              aad?.length ?? 0,
+              o,
+            ),
       );
     } finally {
       if (pd != nullptr) {

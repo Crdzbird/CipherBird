@@ -1,19 +1,11 @@
 part of '../cipher_bird.dart';
 
 extension _MarshalHealthReport on CipherBird {
-  /// The Dart view of a calibrated health report, freeing its strings;
-  /// throws when the report carries an error.
-  HealthReport _healthReportOf(CipherBirdHealthReport2 r) {
-    if (r.error != nullptr) {
-      final message = r.error.toDartString();
-      _core.strFree(r.error);
-      throw Exception(message);
-    }
-    final summary = r.summary == nullptr ? '' : r.summary.toDartString();
-    if (r.summary != nullptr) {
-      _core.strFree(r.summary);
-    }
-    return HealthReport(
+  /// The Dart view of the calibrated health report at [p], whose summary
+  /// string is released with `cipherbird_health_report2_free`.
+  HealthReport _healthReportOf(Pointer<CipherBirdHealthReport2> p) {
+    final r = p.ref;
+    final report = HealthReport(
       minEntropyPerByte: r.minEntropyPerByte,
       mcvBitsPerByte: r.mcvBitsPerByte,
       markovBitsPerByte: r.markovBitsPerByte,
@@ -26,7 +18,9 @@ extension _MarshalHealthReport on CipherBird {
       aptWindow: r.aptWindow,
       rctPassed: r.rctPassed == 1,
       aptPassed: r.aptPassed == 1,
-      summary: summary,
+      summary: _readString(r.summary),
     );
+    _freeStruct('cipherbird_health_report2_free', p);
+    return report;
   }
 }

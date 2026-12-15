@@ -12,12 +12,11 @@ extension CipherBirdBlake3 on CipherBird {
     final pm = _toNative(msg);
     final pk = _toNative(key);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_blake3_keyed',
-          (l, s) => l.lookupFunction<_Blake3KeyedNative, _Blake3KeyedCall>(s),
-        )(pm, msg.length, pk, key.length, outLen),
+      final fn = _bind(
+        'cipherbird_blake3_keyed',
+        (l, s) => l.lookupFunction<_Blake3KeyedNative, _Blake3KeyedCall>(s),
       );
+      return _buf((out) => fn(pm, msg.length, pk, key.length, outLen, out));
     } finally {
       if (pm != nullptr) {
         calloc.free(pm);
@@ -35,13 +34,12 @@ extension CipherBirdBlake3 on CipherBird {
     final cc = context.toNativeUtf8();
     final pk = _toNative(ikm);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_blake3_derive_key',
-          (l, s) =>
-              l.lookupFunction<_Blake3DeriveKeyNative, _Blake3DeriveKeyCall>(s),
-        )(cc, pk, ikm.length, outLen),
+      final fn = _bind(
+        'cipherbird_blake3_derive_key',
+        (l, s) =>
+            l.lookupFunction<_Blake3DeriveKeyNative, _Blake3DeriveKeyCall>(s),
       );
+      return _buf((out) => fn(cc, pk, ikm.length, outLen, out));
     } finally {
       calloc.free(cc);
       if (pk != nullptr) {
@@ -55,12 +53,11 @@ extension CipherBirdBlake3 on CipherBird {
   Uint8List blake3(Uint8List msg, {int outLen = 32}) {
     final pm = _toNative(msg);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_blake3',
-          (l, s) => l.lookupFunction<_Blake3Native, _Blake3Call>(s),
-        )(pm, msg.length, outLen),
+      final fn = _bind(
+        'cipherbird_blake3',
+        (l, s) => l.lookupFunction<_Blake3Native, _Blake3Call>(s),
       );
+      return _buf((out) => fn(pm, msg.length, outLen, out));
     } finally {
       if (pm != nullptr) {
         calloc.free(pm);

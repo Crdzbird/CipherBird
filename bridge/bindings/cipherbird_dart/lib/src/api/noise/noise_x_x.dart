@@ -17,12 +17,11 @@ final class NoiseXX {
     final pa = _lib._toNative(a);
     final pb = (b == null || b.isEmpty) ? nullptr : _lib._toNative(b);
     try {
-      return _lib._checkBufResult(
-        _lib._bind(
-          sym,
-          (l, s) => l.lookupFunction<_NoiseXX1Native, _NoiseXX1Call>(s),
-        )(_h, pa, a.length, pb, b?.length ?? 0),
+      final fn = _lib._bind(
+        sym,
+        (l, s) => l.lookupFunction<_NoiseXX1Native, _NoiseXX1Call>(s),
       );
+      return _lib._buf((out) => fn(_h, pa, a.length, pb, b?.length ?? 0, out));
     } finally {
       if (pa != nullptr) {
         calloc.free(pa);
@@ -36,12 +35,11 @@ final class NoiseXX {
   Uint8List _handshakeMsg(String sym, Uint8List? data) {
     final p = (data == null || data.isEmpty) ? nullptr : _lib._toNative(data);
     try {
-      return _lib._checkBufResult(
-        _lib._bind(
-          sym,
-          (l, s) => l.lookupFunction<_NoiseXX2Native, _NoiseXX2Call>(s),
-        )(_h, p, data?.length ?? 0),
+      final fn = _lib._bind(
+        sym,
+        (l, s) => l.lookupFunction<_NoiseXX2Native, _NoiseXX2Call>(s),
       );
+      return _lib._buf((out) => fn(_h, p, data?.length ?? 0, out));
     } finally {
       if (p != nullptr) {
         calloc.free(p);
@@ -70,23 +68,25 @@ final class NoiseXX {
       1;
 
   /// 32-byte channel-binding value both sides agree on after the handshake.
-  Uint8List get handshakeHash => _lib._checkBufResult(
-    _lib._bind(
+  Uint8List get handshakeHash {
+    final fn = _lib._bind(
       'cipherbird_noise_handshake_hash',
       (l, s) =>
           l.lookupFunction<_NoiseHandshakeHashNative, _NoiseHandshakeHashCall>(
             s,
           ),
-    )(_h),
-  );
+    );
+    return _lib._buf((out) => fn(_h, out));
+  }
 
   /// The peer's static X25519 public key learned in the handshake - pin it to
   /// stop an active MITM.
-  Uint8List get remoteStatic => _lib._checkBufResult(
-    _lib._bind(
+  Uint8List get remoteStatic {
+    final fn = _lib._bind(
       'cipherbird_noise_remote_static',
       (l, s) =>
           l.lookupFunction<_NoiseRemoteStaticNative, _NoiseRemoteStaticCall>(s),
-    )(_h),
-  );
+    );
+    return _lib._buf((out) => fn(_h, out));
+  }
 }

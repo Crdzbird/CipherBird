@@ -49,10 +49,25 @@ final class EngineWorker {
     }
     final error = data.getProperty<JSString?>('error'.toJS);
     if (error != null) {
-      completer.completeError(Exception(error.toDart));
+      completer.completeError(_failure(data, error.toDart));
       return;
     }
     completer.complete(data.getProperty<JSAny?>('result'.toJS).dartify());
+  }
+
+  /// The worker's failure as a [CipherBirdException]: the engine status
+  /// when the engine refused the call, `CIPHERBIRD_E_FAILED` for a failure
+  /// of the worker itself.
+  static CipherBirdException _failure(JSObject data, String message) {
+    final status =
+        data.getProperty<JSNumber?>('status'.toJS)?.toDartInt ??
+        CipherBirdStatus.failed;
+    final name = data.getProperty<JSString?>('statusName'.toJS)?.toDart;
+    return CipherBirdException(
+      status,
+      name ?? CipherBirdStatus.nameOf(status),
+      message,
+    );
   }
 
   void _onError(JSObject event) {

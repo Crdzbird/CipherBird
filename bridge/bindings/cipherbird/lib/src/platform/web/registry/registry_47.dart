@@ -1,89 +1,73 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry47 = {
-  'cipherbird_physical_seal_bytes':
+  'cipherbird_live_entropy_feed':
       (
-        Pointer<NativeType> keyMedia,
-        int mediaLen,
+        Pointer<NativeType> h,
+        Pointer<NativeType> data,
+        int len,
+        int sourceId,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_live_entropy_feed', [
+        h.address.toJS,
+        data.address.toJS,
+        len.toJS,
+        sourceId.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_live_entropy_generate':
+      (Pointer<NativeType> h, int numBytes, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_live_entropy_generate', [
+            h.address.toJS,
+            numBytes.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_live_entropy_status':
+      (Pointer<NativeType> h, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_live_entropy_status', [
+            h.address.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_live_entropy_free': (Pointer<NativeType> h) => WebEngine.current
+      .callVoid('_cbw_cipherbird_live_entropy_free', [h.address.toJS]),
+  'cipherbird_image_factor_seal':
+      (
+        Pointer<NativeType> oprfSecretSeed,
+        int seedLen,
+        Pointer<NativeType> referenceImagePath,
         Pointer<NativeType> plaintext,
         int ptLen,
         Pointer<NativeType> aad,
         int aadLen,
-        Pointer<NativeType> cover,
-        int coverLen,
-        int coverFormat,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_physical_seal_bytes',
-        [
-          keyMedia.address.toJS,
-          mediaLen.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          cover.address.toJS,
-          coverLen.toJS,
-          coverFormat.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_physical_open_bytes':
+        Pointer<NativeType> coverPath,
+        Pointer<NativeType> outputPath,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_image_factor_seal', [
+        oprfSecretSeed.address.toJS,
+        seedLen.toJS,
+        referenceImagePath.address.toJS,
+        plaintext.address.toJS,
+        ptLen.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        coverPath.address.toJS,
+        outputPath.address.toJS,
+      ]),
+  'cipherbird_image_factor_open':
       (
-        Pointer<NativeType> keyMedia,
-        int mediaLen,
+        Pointer<NativeType> oprfSecretSeed,
+        int seedLen,
+        Pointer<NativeType> referenceImagePath,
         Pointer<NativeType> aad,
         int aadLen,
-        Pointer<NativeType> stego,
-        int stegoLen,
-        int stegoFormat,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_physical_open_bytes',
-        [
-          keyMedia.address.toJS,
-          mediaLen.toJS,
-          aad.address.toJS,
-          aadLen.toJS,
-          stego.address.toJS,
-          stegoLen.toJS,
-          stegoFormat.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_fec_encode': (Pointer<NativeType> data, int len, int scheme) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_fec_encode',
-        [data.address.toJS, len.toJS, scheme.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_fec_decode':
-      (Pointer<NativeType> data, int len, int scheme, int originalLen) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_fec_decode',
-            [data.address.toJS, len.toJS, scheme.toJS, originalLen.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
-  'cipherbird_file_inspection_free': (Pointer<NativeType> r) => WebEngine
-      .current
-      .callVoid('_cbw_cipherbird_file_inspection_free', [r.address.toJS]),
-  'cipherbird_hidden_data_report_free': (Pointer<NativeType> r) => WebEngine
-      .current
-      .callVoid('_cbw_cipherbird_hidden_data_report_free', [r.address.toJS]),
-  'cipherbird_stego_inspect': (Pointer<NativeType> path) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_inspect',
-        [path.address.toJS],
-        CipherBirdFileInspection.size,
-        CipherBirdFileInspection._new,
-      ),
-  'cipherbird_stego_content_digest': (Pointer<NativeType> path) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_content_digest',
-        [path.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
+        Pointer<NativeType> stegoPath,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_image_factor_open', [
+        oprfSecretSeed.address.toJS,
+        seedLen.toJS,
+        referenceImagePath.address.toJS,
+        aad.address.toJS,
+        aadLen.toJS,
+        stegoPath.address.toJS,
+        out.address.toJS,
+      ]),
 };

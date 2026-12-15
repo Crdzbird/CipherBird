@@ -12,7 +12,7 @@ extension CipherBirdHashing on CipherBird {
       kl = key.length;
     }
     try {
-      return _checkBufResult(_hashing.blake2b(pm, msg.length, pk, kl));
+      return _buf((out) => _hashing.blake2b(pm, msg.length, pk, kl, out));
     } finally {
       if (pm != nullptr) {
         calloc.free(pm);
@@ -27,7 +27,7 @@ extension CipherBirdHashing on CipherBird {
   Uint8List sha256(Uint8List msg) {
     final pm = _toNative(msg);
     try {
-      return _checkBufResult(_hashing.sha256(pm, msg.length));
+      return _buf((out) => _hashing.sha256(pm, msg.length, out));
     } finally {
       if (pm != nullptr) {
         calloc.free(pm);
@@ -39,7 +39,7 @@ extension CipherBirdHashing on CipherBird {
   Uint8List sha512(Uint8List msg) {
     final pm = _toNative(msg);
     try {
-      return _checkBufResult(_hashing.sha512(pm, msg.length));
+      return _buf((out) => _hashing.sha512(pm, msg.length, out));
     } finally {
       if (pm != nullptr) {
         calloc.free(pm);
@@ -52,8 +52,8 @@ extension CipherBirdHashing on CipherBird {
     final pm = _toNative(msg);
     final pk = _toNative(key);
     try {
-      return _checkBufResult(
-        _hashing.hmacSha512(pm, msg.length, pk, key.length),
+      return _buf(
+        (out) => _hashing.hmacSha512(pm, msg.length, pk, key.length, out),
       );
     } finally {
       if (pm != nullptr) {
@@ -71,15 +71,16 @@ extension CipherBirdHashing on CipherBird {
     final pmac = _toNative(mac);
     final pk = _toNative(key);
     try {
-      return _hashing.hmacSha512Verify(
-            pm,
-            msg.length,
-            pmac,
-            mac.length,
-            pk,
-            key.length,
-          ) ==
-          1;
+      return _verified(
+        _hashing.hmacSha512Verify(
+          pm,
+          msg.length,
+          pmac,
+          mac.length,
+          pk,
+          key.length,
+        ),
+      );
     } finally {
       if (pm != nullptr) {
         calloc.free(pm);

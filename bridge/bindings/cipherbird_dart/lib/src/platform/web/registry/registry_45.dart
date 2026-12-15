@@ -1,90 +1,80 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry45 = {
-  'cipherbird_p256_verify':
+  'cipherbird_stego_embed_keyed_bytes':
       (
-        Pointer<NativeType> publicKey,
-        int pkLen,
-        Pointer<NativeType> message,
-        int msgLen,
-        Pointer<NativeType> signature,
-        int sigLen,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_p256_verify', [
-        publicKey.address.toJS,
-        pkLen.toJS,
-        message.address.toJS,
-        msgLen.toJS,
-        signature.address.toJS,
-        sigLen.toJS,
-      ]),
-  'cipherbird_p256_import_pkcs8_der': (Pointer<NativeType> der, int derLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_p256_import_pkcs8_der',
-        [der.address.toJS, derLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_p256_import_pkcs8_pem': (Pointer<NativeType> pem, int pemLen) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_p256_import_pkcs8_pem',
-        [pem.address.toJS, pemLen.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_stego_embed':
-      (
-        Pointer<NativeType> coverPath,
+        Pointer<NativeType> cover,
+        int coverLen,
+        int format,
         Pointer<NativeType> payload,
         int payloadLen,
-        Pointer<NativeType> outputPath,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_embed',
-        [
-          coverPath.address.toJS,
-          payload.address.toJS,
-          payloadLen.toJS,
-          outputPath.address.toJS,
-        ],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
-      ),
-  'cipherbird_stego_extract': (Pointer<NativeType> stegoPath) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_extract',
-        [stegoPath.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_stego_capacity': (Pointer<NativeType> coverPath) => WebEngine
-      .current
-      .callInt('_cbw_cipherbird_stego_capacity', [coverPath.address.toJS]),
-  'cipherbird_stego_embed_keyed':
-      (
-        Pointer<NativeType> coverPath,
-        Pointer<NativeType> payload,
-        int payloadLen,
-        Pointer<NativeType> outputPath,
         Pointer<NativeType> key,
         int keyLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_stego_embed_keyed',
-        [
-          coverPath.address.toJS,
-          payload.address.toJS,
-          payloadLen.toJS,
-          outputPath.address.toJS,
-          key.address.toJS,
-          keyLen.toJS,
-        ],
-        CipherBirdResult.size,
-        CipherBirdResult._new,
-      ),
-  'cipherbird_stego_extract_keyed':
-      (Pointer<NativeType> stegoPath, Pointer<NativeType> key, int keyLen) =>
-          WebEngine.current.callStruct(
-            '_cbw_cipherbird_stego_extract_keyed',
-            [stegoPath.address.toJS, key.address.toJS, keyLen.toJS],
-            CipherBirdBufferResult.size,
-            CipherBirdBufferResult._new,
-          ),
+        Pointer<NativeType> out,
+      ) =>
+          WebEngine.current.callInt('_cbw_cipherbird_stego_embed_keyed_bytes', [
+            cover.address.toJS,
+            coverLen.toJS,
+            format.toJS,
+            payload.address.toJS,
+            payloadLen.toJS,
+            key.address.toJS,
+            keyLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_stego_extract_keyed_bytes':
+      (
+        Pointer<NativeType> stego,
+        int stegoLen,
+        int format,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current
+          .callInt('_cbw_cipherbird_stego_extract_keyed_bytes', [
+            stego.address.toJS,
+            stegoLen.toJS,
+            format.toJS,
+            key.address.toJS,
+            keyLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_stego_embed_encrypted_bytes':
+      (
+        Pointer<NativeType> cover,
+        int coverLen,
+        int format,
+        Pointer<NativeType> plaintext,
+        int ptLen,
+        Pointer<NativeType> masterKey,
+        int keyLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current
+          .callInt('_cbw_cipherbird_stego_embed_encrypted_bytes', [
+            cover.address.toJS,
+            coverLen.toJS,
+            format.toJS,
+            plaintext.address.toJS,
+            ptLen.toJS,
+            masterKey.address.toJS,
+            keyLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_stego_extract_decrypt_bytes':
+      (
+        Pointer<NativeType> stego,
+        int stegoLen,
+        int format,
+        Pointer<NativeType> masterKey,
+        int keyLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current
+          .callInt('_cbw_cipherbird_stego_extract_decrypt_bytes', [
+            stego.address.toJS,
+            stegoLen.toJS,
+            format.toJS,
+            masterKey.address.toJS,
+            keyLen.toJS,
+            out.address.toJS,
+          ]),
 };

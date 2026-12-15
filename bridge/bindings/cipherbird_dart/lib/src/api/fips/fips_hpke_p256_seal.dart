@@ -9,56 +9,57 @@ extension CipherBirdFipsHpkeP256Seal on CipherBird {
     Uint8List? info,
     Uint8List? aad,
   }) {
-    final pk = _toNative(recipientPublic), pt = _toNative(plaintext);
-    final pi = info == null ? nullptr : _toNative(info);
-    final pa = aad == null ? nullptr : _toNative(aad);
     final encOut = calloc<CipherBirdBuffer>();
     try {
-      final ct = _checkBufResult(
-        _bind(
-          'cipherbird_fips_hpke_p256_seal',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<CipherBirdBuffer>,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<CipherBirdBuffer>,
-                )
-              >(s),
-        )(
-          pk,
-          recipientPublic.length,
-          pi,
-          info?.length ?? 0,
-          pa,
-          aad?.length ?? 0,
-          pt,
-          plaintext.length,
-          encOut,
+      final ct = _withNativeAll(
+        [recipientPublic, info ?? Uint8List(0), aad ?? Uint8List(0), plaintext],
+        (p) => _buf(
+          (out) =>
+              _bind(
+                'cipherbird_fips_hpke_p256_seal',
+                (l, s) =>
+                    l.lookupFunction<
+                      Int32 Function(
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<CipherBirdBuffer>,
+                        Pointer<CipherBirdBuffer>,
+                      ),
+                      int Function(
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<CipherBirdBuffer>,
+                        Pointer<CipherBirdBuffer>,
+                      )
+                    >(s),
+              )(
+                p[0],
+                recipientPublic.length,
+                p[1],
+                info?.length ?? 0,
+                p[2],
+                aad?.length ?? 0,
+                p[3],
+                plaintext.length,
+                encOut,
+                out,
+              ),
         ),
       );
       return (_copyBuf(encOut.ref), ct);
     } finally {
-      for (final p in [pk, pt, pi, pa]) {
-        if (p != nullptr) calloc.free(p);
-      }
       calloc.free(encOut);
     }
   }

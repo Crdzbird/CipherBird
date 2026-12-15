@@ -7,75 +7,40 @@ extension CipherBirdFrostCommitWithNonces on CipherBird {
     int identifier,
     Uint8List hiding,
     Uint8List binding,
-  ) {
-    final ph = _toNative(hiding), pb = _toNative(binding);
-    try {
-      final c = _lib
-          .lookupFunction<
-            CipherBirdFrostCommit Function(
-              Uint16,
-              Pointer<Uint8>,
-              Size,
-              Pointer<Uint8>,
-              Size,
-            ),
-            CipherBirdFrostCommit Function(
-              int,
-              Pointer<Uint8>,
-              int,
-              Pointer<Uint8>,
-              int,
-            )
-          >(
-            'cipherbird_frost_commit_with_nonces',
-          )(identifier, ph, hiding.length, pb, binding.length);
-      return _frostCommitOut(c, identifier);
-    } finally {
-      if (ph != nullptr) calloc.free(ph);
-      if (pb != nullptr) calloc.free(pb);
-    }
-  }
+  ) => _withNativeAll(
+    [hiding, binding],
+    (p) => _frostCommitOut(
+      (out) => _bind(
+        'cipherbird_frost_commit_with_nonces',
+        (l, s) =>
+            l.lookupFunction<
+              _FrostCommitWithNoncesNative,
+              _FrostCommitWithNoncesCall
+            >(s),
+      )(identifier, p[0], hiding.length, p[1], binding.length, out),
+      identifier,
+    ),
+  );
 
   (FrostNonces, FrostCommitment) _frostCommitOut(
-    CipherBirdFrostCommit c,
+    int Function(Pointer<CipherBirdFrostCommit> out) call,
     int identifier,
-  ) {
-    if (c.error != nullptr) {
-      final m = c.error.toDartString();
-      _frostCommitFree(c);
-      throw Exception(m);
-    }
-    final nonces = FrostNonces(
-      _frostCopy(c.hidingNonce),
-      _frostCopy(c.bindingNonce),
-    );
-    final commit = FrostCommitment(
-      identifier,
-      _frostCopy(c.hidingCommit),
-      _frostCopy(c.bindingCommit),
-    );
-    _frostCommitFree(c);
-    return (nonces, commit);
-  }
-
-  void _frostCommitFree(CipherBirdFrostCommit c) {
-    final p = calloc<CipherBirdFrostCommit>();
-    p.ref.hidingNonce.data = c.hidingNonce.data;
-    p.ref.hidingNonce.len = c.hidingNonce.len;
-    p.ref.bindingNonce.data = c.bindingNonce.data;
-    p.ref.bindingNonce.len = c.bindingNonce.len;
-    p.ref.hidingCommit.data = c.hidingCommit.data;
-    p.ref.hidingCommit.len = c.hidingCommit.len;
-    p.ref.bindingCommit.data = c.bindingCommit.data;
-    p.ref.bindingCommit.len = c.bindingCommit.len;
-    p.ref.error = c.error;
-    _bind(
-      'cipherbird_frost_commit_free',
-      (l, s) =>
-          l.lookupFunction<_FrostCommitFreeNative, _FrostCommitFreeCall>(s),
-    )(p);
-    calloc.free(p);
-  }
+  ) => _frostOwnedOut(
+    'cipherbird_frost_commit_free',
+    calloc<CipherBirdFrostCommit>(),
+    call,
+    (o) => (
+      FrostNonces(
+        _frostCopy(o.ref.hidingNonce),
+        _frostCopy(o.ref.bindingNonce),
+      ),
+      FrostCommitment(
+        identifier,
+        _frostCopy(o.ref.hidingCommit),
+        _frostCopy(o.ref.bindingCommit),
+      ),
+    ),
+  );
 
   (Pointer<Uint16>, Pointer<Uint8>, Pointer<Uint8>) _frostBufs(
     List<FrostCommitment> cs,

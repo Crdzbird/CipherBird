@@ -17,25 +17,28 @@ final class Drbg {
   Uint8List generate(int numBytes, [Uint8List? additional]) {
     final add = _toNativeOrNull(additional);
     try {
-      return _lib._checkBufResult(
-        _lib._bind(
-          'cipherbird_drbg_generate',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(_h, numBytes, add, additional?.length ?? 0),
+      final fn = _lib._bind(
+        'cipherbird_drbg_generate',
+        (l, s) =>
+            l.lookupFunction<
+              Int32 Function(
+                Pointer<Void>,
+                Size,
+                Pointer<Uint8>,
+                Size,
+                Pointer<CipherBirdBuffer>,
+              ),
+              int Function(
+                Pointer<Void>,
+                int,
+                Pointer<Uint8>,
+                int,
+                Pointer<CipherBirdBuffer>,
+              )
+            >(s),
+      );
+      return _lib._buf(
+        (out) => fn(_h, numBytes, add, additional?.length ?? 0, out),
       );
     } finally {
       if (add != nullptr) {

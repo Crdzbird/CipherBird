@@ -22,29 +22,31 @@ extension CipherBirdSuiteOpenThreshold on CipherBird {
     final ps = _toNative(joined);
     final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (o) => _bind(
           'cipherbird_suite_open_threshold',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Uint8>,
                   Size,
                   Pointer<Uint8>,
                   Size,
                   Pointer<Uint8>,
                   Size,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Uint8>,
                   int,
                   Pointer<Uint8>,
                   int,
                   Pointer<Uint8>,
                   int,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(pe, envelope.length, ps, joined.length, pa, aad?.length ?? 0),
+        )(pe, envelope.length, ps, joined.length, pa, aad?.length ?? 0, o),
       );
     } finally {
       if (pe != nullptr) {

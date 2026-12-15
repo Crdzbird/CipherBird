@@ -1,24 +1,34 @@
 part of '../../cipher_bird.dart';
 
-typedef _Ed25519KeygenC = CipherBirdKeyPair Function();
-typedef _Ed25519KeygenDart = CipherBirdKeyPair Function();
+typedef _Ed25519KeygenC = Int32 Function(Pointer<CipherBirdKeyPair> out);
+typedef _Ed25519KeygenDart = int Function(Pointer<CipherBirdKeyPair> out);
 typedef _Ed25519KeygenFromSeedC =
-    CipherBirdKeyPair Function(Pointer<Uint8> seed, Size seedLen);
+    Int32 Function(
+      Pointer<Uint8> seed,
+      Size seedLen,
+      Pointer<CipherBirdKeyPair> out,
+    );
 typedef _Ed25519KeygenFromSeedDart =
-    CipherBirdKeyPair Function(Pointer<Uint8> seed, int seedLen);
+    int Function(
+      Pointer<Uint8> seed,
+      int seedLen,
+      Pointer<CipherBirdKeyPair> out,
+    );
 typedef _Ed25519SignC =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Uint8> msg,
       Size msgLen,
-      Pointer<Uint8> sk,
+      Pointer<Uint8> secretKey,
       Size skLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Ed25519SignDart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Uint8> msg,
       int msgLen,
-      Pointer<Uint8> sk,
+      Pointer<Uint8> secretKey,
       int skLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _Ed25519VerifyC =
     Int32 Function(
@@ -26,7 +36,7 @@ typedef _Ed25519VerifyC =
       Size msgLen,
       Pointer<Uint8> sig,
       Size sigLen,
-      Pointer<Uint8> pk,
+      Pointer<Uint8> publicKey,
       Size pkLen,
     );
 typedef _Ed25519VerifyDart =
@@ -35,6 +45,6 @@ typedef _Ed25519VerifyDart =
       int msgLen,
       Pointer<Uint8> sig,
       int sigLen,
-      Pointer<Uint8> pk,
+      Pointer<Uint8> publicKey,
       int pkLen,
     );

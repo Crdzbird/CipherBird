@@ -17,45 +17,49 @@ extension CipherBirdComposedHpkeStegoOpen on CipherBird {
     final i = (info == null || info.isEmpty) ? nullptr : _toNative(info);
     final sp = stegoPath.toNativeUtf8();
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_hpke_stego_open',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Utf8>,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Utf8>,
-                )
-              >(s),
-        )(
-          sk,
-          recipientSecret.length,
-          e,
-          enc.length,
-          a,
-          aad?.length ?? 0,
-          i,
-          info?.length ?? 0,
-          sp,
-        ),
+      return _buf(
+        (o) =>
+            _bind(
+              'cipherbird_hpke_stego_open',
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Utf8>,
+                      Pointer<CipherBirdBuffer>,
+                    ),
+                    int Function(
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Utf8>,
+                      Pointer<CipherBirdBuffer>,
+                    )
+                  >(s),
+            )(
+              sk,
+              recipientSecret.length,
+              e,
+              enc.length,
+              a,
+              aad?.length ?? 0,
+              i,
+              info?.length ?? 0,
+              sp,
+              o,
+            ),
       );
     } finally {
       if (sk != nullptr) {

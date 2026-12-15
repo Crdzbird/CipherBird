@@ -32,6 +32,4 @@ final class CipherBirdHealthReport2 extends Struct {
   set aptPassed(int value) => _memory.setI32(_base + 84, value);
   Pointer<Utf8> get summary => Pointer<Utf8>._(_memory.getU32(_base + 88));
   set summary(Pointer<Utf8> value) => _memory.setU32(_base + 88, value.address);
-  Pointer<Utf8> get error => Pointer<Utf8>._(_memory.getU32(_base + 92));
-  set error(Pointer<Utf8> value) => _memory.setU32(_base + 92, value.address);
 }

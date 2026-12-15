@@ -39,5 +39,4 @@ final class CipherBirdLiveStatus extends Struct {
   external int lastRctCutoff;
 
   external Pointer<Utf8> lastReason;
-  external Pointer<Utf8> error;
 }

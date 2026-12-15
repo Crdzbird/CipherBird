@@ -13,29 +13,31 @@ extension CipherBirdSuiteTwoBufferCall on CipherBird {
     final pa = _toNative(a), pb = _toNative(b);
     final pad = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (o) => _bind(
           symbol,
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(
+                Int32 Function(
                   Pointer<Uint8>,
                   Size,
                   Pointer<Uint8>,
                   Size,
                   Pointer<Uint8>,
                   Size,
+                  Pointer<CipherBirdBuffer>,
                 ),
-                CipherBirdBufferResult Function(
+                int Function(
                   Pointer<Uint8>,
                   int,
                   Pointer<Uint8>,
                   int,
                   Pointer<Uint8>,
                   int,
+                  Pointer<CipherBirdBuffer>,
                 )
               >(s),
-        )(pa, a.length, pb, b.length, pad, aad?.length ?? 0),
+        )(pa, a.length, pb, b.length, pad, aad?.length ?? 0, o),
       );
     } finally {
       if (pa != nullptr) {

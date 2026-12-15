@@ -13,71 +13,71 @@ extension CipherBirdBbsBlindSignWithNym on CipherBird {
     Uint8List signerNymEntropy,
     int lengthNymVector,
   ) {
-    final sk = _toNative(secretKey),
-        pk = _toNative(publicKey),
-        cwp = _toNative(commitmentWithProof);
-    final h = _toNative(header), e = _toNative(signerNymEntropy);
     final (mp, ml) = _toNativeList(messages);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_bbs_blind_sign_with_nym',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Uint64,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Pointer<Uint8>>,
-                  Pointer<Size>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  int,
-                )
-              >(s),
-        )(
-          sk,
-          secretKey.length,
-          pk,
-          publicKey.length,
-          cwp,
-          commitmentWithProof.length,
-          h,
-          header.length,
-          mp,
-          ml,
-          messages.length,
-          e,
-          signerNymEntropy.length,
-          lengthNymVector,
+      return _withNativeAll(
+        [secretKey, publicKey, commitmentWithProof, header, signerNymEntropy],
+        (p) => _buf(
+          (out) =>
+              _bind(
+                'cipherbird_bbs_blind_sign_with_nym',
+                (l, s) =>
+                    l.lookupFunction<
+                      Int32 Function(
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Pointer<Pointer<Uint8>>,
+                        Pointer<Size>,
+                        Size,
+                        Pointer<Uint8>,
+                        Size,
+                        Uint64,
+                        Pointer<CipherBirdBuffer>,
+                      ),
+                      int Function(
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        Pointer<Pointer<Uint8>>,
+                        Pointer<Size>,
+                        int,
+                        Pointer<Uint8>,
+                        int,
+                        int,
+                        Pointer<CipherBirdBuffer>,
+                      )
+                    >(s),
+              )(
+                p[0],
+                secretKey.length,
+                p[1],
+                publicKey.length,
+                p[2],
+                commitmentWithProof.length,
+                p[3],
+                header.length,
+                mp,
+                ml,
+                messages.length,
+                p[4],
+                signerNymEntropy.length,
+                lengthNymVector,
+                out,
+              ),
         ),
       );
     } finally {
-      for (final x in [sk, pk, cwp, h, e]) {
-        if (x != nullptr) calloc.free(x);
-      }
       _freeNativeList(mp, ml, messages.length);
     }
   }

@@ -1,4 +1,15 @@
-## Unreleased
+## 2.0.0
+
+- Breaking: built on C ABI 4 (engine 4.0.0). Every engine call reports a
+  status, and a failure throws `CipherBirdException` with `status`,
+  `statusName` and the engine's message, in place of a plain `Exception`.
+  `CipherBirdStatus` lists the codes. `TokenException`, `ZstdException` and
+  `SecretStreamException` keep their shape and carry the engine exception as
+  `cause`. Checks still return booleans: false when the check does not hold
+  or the input is malformed; an unavailable feature now throws instead of
+  answering false. `CipherBirdBufferResult` and `CipherBirdResult` are gone
+  with the C structs they mirrored. `stegoCapacity` and `stegoCapacityOf`
+  throw for an unreadable or malformed file instead of returning 0.
 
 - `dart run cipherbird_dart:install_engine` installs the Linux x64, Linux
   arm64 or Windows x64 engine: it downloads the release asset of the

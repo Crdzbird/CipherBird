@@ -15,45 +15,49 @@ extension CipherBirdSuite2 on CipherBird {
     final signerSigSecretPtr = _toNative(signerSigSecret);
     final aadPtr = aad == null ? nullptr : _toNative(aad);
     try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_suite2_seal',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Int32,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  int,
-                )
-              >(s),
-        )(
-          plaintextPtr,
-          plaintext.length,
-          recipientKemPublicPtr,
-          recipientKemPublic.length,
-          signerSigSecretPtr,
-          signerSigSecret.length,
-          aadPtr,
-          aad?.length ?? 0,
-          suite.value,
-        ),
+      return _buf(
+        (o) =>
+            _bind(
+              'cipherbird_suite2_seal',
+              (l, s) =>
+                  l.lookupFunction<
+                    Int32 Function(
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Pointer<Uint8>,
+                      Size,
+                      Int32,
+                      Pointer<CipherBirdBuffer>,
+                    ),
+                    int Function(
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      Pointer<Uint8>,
+                      int,
+                      int,
+                      Pointer<CipherBirdBuffer>,
+                    )
+                  >(s),
+            )(
+              plaintextPtr,
+              plaintext.length,
+              recipientKemPublicPtr,
+              recipientKemPublic.length,
+              signerSigSecretPtr,
+              signerSigSecret.length,
+              aadPtr,
+              aad?.length ?? 0,
+              suite.value,
+              o,
+            ),
       );
     } finally {
       if (plaintextPtr != nullptr) calloc.free(plaintextPtr);
@@ -64,19 +68,25 @@ extension CipherBirdSuite2 on CipherBird {
   }
 
   /// The suite id of a v2 envelope, or 0 when it is not one.
-  int suite2SuiteOf(Uint8List envelope) {
-    final envelopePtr = _toNative(envelope);
+  int suite2SuiteOf(Uint8List envelope) => _withNativeBytes(envelope, (p, n) {
+    final out = calloc<Int32>();
     try {
-      return _bind(
+      final status = _bind(
         'cipherbird_suite2_suite_of',
         (l, s) =>
             l.lookupFunction<
-              Int32 Function(Pointer<Uint8>, Size),
-              int Function(Pointer<Uint8>, int)
+              Int32 Function(Pointer<Uint8>, Size, Pointer<Int32>),
+              int Function(Pointer<Uint8>, int, Pointer<Int32>)
             >(s),
-      )(envelopePtr, envelope.length);
+      )(p, n, out);
+      if (status == CipherBirdStatus.format ||
+          status == CipherBirdStatus.argument) {
+        return 0;
+      }
+      _check(status);
+      return out.value;
     } finally {
-      if (envelopePtr != nullptr) calloc.free(envelopePtr);
+      calloc.free(out);
     }
-  }
+  });
 }

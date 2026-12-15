@@ -67,15 +67,15 @@ extension CipherBirdSuiteKeyring on CipherBird {
   Uint8List suiteEvmAddress(Uint8List secp256k1PublicKey) {
     final pk = _toNative(secp256k1PublicKey);
     try {
-      return _checkBufResult(
-        _bind(
+      return _buf(
+        (o) => _bind(
           'cipherbird_suite_evm_address',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdBufferResult Function(Pointer<Uint8>, Size),
-                CipherBirdBufferResult Function(Pointer<Uint8>, int)
+                Int32 Function(Pointer<Uint8>, Size, Pointer<CipherBirdBuffer>),
+                int Function(Pointer<Uint8>, int, Pointer<CipherBirdBuffer>)
               >(s),
-        )(pk, secp256k1PublicKey.length),
+        )(pk, secp256k1PublicKey.length, o),
       );
     } finally {
       if (pk != nullptr) {

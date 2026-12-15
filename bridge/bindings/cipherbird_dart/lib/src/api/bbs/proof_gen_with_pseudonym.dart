@@ -18,11 +18,6 @@ extension CipherBirdBbsProofGenWithPseudonym on CipherBird {
     List<int> disclosedSignerIndexes,
     List<int> disclosedCommittedIndexes,
   ) {
-    final pk = _toNative(publicKey),
-        s = _toNative(signature),
-        h = _toNative(header),
-        p = _toNative(ph);
-    final c = _toNative(contextId), spb = _toNative(secretProverBlind);
     final (sm, sl) = _toNativeList(signerMessages);
     final (cm, cl) = _toNativeList(committedMessages);
     final (nm, nl) = _toNativeList(nymSecrets);
@@ -30,45 +25,50 @@ extension CipherBirdBbsProofGenWithPseudonym on CipherBird {
         ci = _bbsU64(disclosedCommittedIndexes);
     final nymOut = calloc<CipherBirdBuffer>();
     try {
-      final proof = _checkBufResult(
-        _bind(
-          'cipherbird_bbs_proof_gen_with_pseudonym',
-          (l, s) => l
-              .lookupFunction<_BbsProofGenWithNymC, _BbsProofGenWithNymDart>(s),
-        )(
-          pk,
-          publicKey.length,
-          s,
-          signature.length,
-          h,
-          header.length,
-          p,
-          ph.length,
-          c,
-          contextId.length,
-          sm,
-          sl,
-          signerMessages.length,
-          cm,
-          cl,
-          committedMessages.length,
-          spb,
-          secretProverBlind.length,
-          nm,
-          nl,
-          nymSecrets.length,
-          si,
-          disclosedSignerIndexes.length,
-          ci,
-          disclosedCommittedIndexes.length,
-          nymOut,
+      final proof = _withNativeAll(
+        [publicKey, signature, header, ph, contextId, secretProverBlind],
+        (p) => _buf(
+          (out) =>
+              _bind(
+                'cipherbird_bbs_proof_gen_with_pseudonym',
+                (l, s) =>
+                    l.lookupFunction<
+                      _BbsProofGenWithNymC,
+                      _BbsProofGenWithNymDart
+                    >(s),
+              )(
+                p[0],
+                publicKey.length,
+                p[1],
+                signature.length,
+                p[2],
+                header.length,
+                p[3],
+                ph.length,
+                p[4],
+                contextId.length,
+                sm,
+                sl,
+                signerMessages.length,
+                cm,
+                cl,
+                committedMessages.length,
+                p[5],
+                secretProverBlind.length,
+                nm,
+                nl,
+                nymSecrets.length,
+                si,
+                disclosedSignerIndexes.length,
+                ci,
+                disclosedCommittedIndexes.length,
+                nymOut,
+                out,
+              ),
         ),
       );
       return (proof, _copyBuf(nymOut.ref));
     } finally {
-      for (final x in [pk, s, h, p, c, spb]) {
-        if (x != nullptr) calloc.free(x);
-      }
       _freeNativeList(sm, sl, signerMessages.length);
       _freeNativeList(cm, cl, committedMessages.length);
       _freeNativeList(nm, nl, nymSecrets.length);

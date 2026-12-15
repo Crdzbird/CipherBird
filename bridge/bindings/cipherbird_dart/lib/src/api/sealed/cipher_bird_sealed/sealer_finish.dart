@@ -6,32 +6,35 @@ extension CipherBirdSealedSealerFinish on CipherBird {
     Pointer<Void> h,
     Uint8List? last,
   ) {
-    final pl = (last != null && last.isNotEmpty) ? _toNative(last) : nullptr;
     final outTrailer = calloc<CipherBirdBuffer>();
     try {
-      final ct = _checkBufResult(
-        _bind(
-          'cipherbird_sealed_sealer_finalize',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<CipherBirdBuffer>,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Void>,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<CipherBirdBuffer>,
-                )
-              >(s),
-        )(h, pl, last?.length ?? 0, outTrailer),
+      final ct = _withNativeBytes(
+        last ?? Uint8List(0),
+        (pl, n) => _buf(
+          (out) => _bind(
+            'cipherbird_sealed_sealer_finalize',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Void>,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Void>,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(h, pl, n, outTrailer, out),
+        ),
       );
       return (ct, _copyBuf(outTrailer.ref));
     } finally {
-      if (pl != nullptr) calloc.free(pl);
       calloc.free(outTrailer);
     }
   }

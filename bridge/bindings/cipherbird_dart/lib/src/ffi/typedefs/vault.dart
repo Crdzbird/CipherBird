@@ -1,95 +1,76 @@
 part of '../../cipher_bird.dart';
 
 typedef _VaultCreateC =
-    Pointer<Void> Function(
+    Int32 Function(
       Pointer<Uint8> masterKey,
       Size mkLen,
       Int32 kdfPreset,
+      Pointer<Pointer<Void>> out,
     );
 typedef _VaultCreateDart =
-    Pointer<Void> Function(Pointer<Uint8> masterKey, int mkLen, int kdfPreset);
+    int Function(
+      Pointer<Uint8> masterKey,
+      int mkLen,
+      int kdfPreset,
+      Pointer<Pointer<Void>> out,
+    );
 typedef _VaultFromEntropyC =
-    Pointer<Void> Function(Pointer<Void> entropy, Int32 kdfPreset);
+    Int32 Function(
+      Pointer<Void> entropy,
+      Int32 kdfPreset,
+      Pointer<Pointer<Void>> out,
+    );
 typedef _VaultFromEntropyDart =
-    Pointer<Void> Function(Pointer<Void> entropy, int kdfPreset);
+    int Function(
+      Pointer<Void> entropy,
+      int kdfPreset,
+      Pointer<Pointer<Void>> out,
+    );
 typedef _VaultSealC =
-    CipherBirdPacket Function(
+    Int32 Function(
       Pointer<Void> vault,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Utf8> aad,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _VaultSealDart =
-    CipherBirdPacket Function(
+    int Function(
       Pointer<Void> vault,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Utf8> aad,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _VaultSealBoostedC =
-    CipherBirdPacket Function(
+    Int32 Function(
       Pointer<Void> vault,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Utf8> aad,
       Pointer<Void> boost,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _VaultSealBoostedDart =
-    CipherBirdPacket Function(
+    int Function(
       Pointer<Void> vault,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Utf8> aad,
       Pointer<Void> boost,
-      Pointer<Pointer<Utf8>> outError,
+      Pointer<CipherBirdPacket> out,
     );
 typedef _VaultOpenC =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Void> vault,
-      Pointer<CipherBirdPacket> pkt,
+      Pointer<CipherBirdPacket> packet,
       Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _VaultOpenDart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Void> vault,
-      Pointer<CipherBirdPacket> pkt,
+      Pointer<CipherBirdPacket> packet,
       Pointer<Utf8> aad,
+      Pointer<CipherBirdBuffer> out,
     );
-typedef _VaultOpenBoostedC =
-    CipherBirdBufferResult Function(
-      Pointer<Void> vault,
-      Pointer<CipherBirdPacket> pkt,
-      Pointer<Utf8> aad,
-      Pointer<Void> boost,
-    );
-typedef _VaultOpenBoostedDart =
-    CipherBirdBufferResult Function(
-      Pointer<Void> vault,
-      Pointer<CipherBirdPacket> pkt,
-      Pointer<Utf8> aad,
-      Pointer<Void> boost,
-    );
-typedef _VaultPublicKeyC = CipherBirdBufferResult Function(Pointer<Void> vault);
-typedef _VaultPublicKeyDart =
-    CipherBirdBufferResult Function(Pointer<Void> vault);
-typedef _PacketSerialiseC =
-    CipherBirdBufferResult Function(Pointer<CipherBirdPacket> pkt);
-typedef _PacketSerialiseDart =
-    CipherBirdBufferResult Function(Pointer<CipherBirdPacket> pkt);
-typedef _PacketDeserialiseC =
-    CipherBirdPacket Function(
-      Pointer<Uint8> data,
-      Size len,
-      Pointer<Pointer<Utf8>> outError,
-    );
-typedef _PacketDeserialiseDart =
-    CipherBirdPacket Function(
-      Pointer<Uint8> data,
-      int len,
-      Pointer<Pointer<Utf8>> outError,
-    );
-typedef _VaultFreeC = Void Function(Pointer<Void> vault);
-typedef _VaultFreeDart = void Function(Pointer<Void> vault);

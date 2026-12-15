@@ -1,85 +1,92 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry24 = {
-  'cipherbird_noise_handshake_finished': (Pointer<NativeType> h) => WebEngine
+  'cipherbird_ml_kem_encapsulate':
+      (
+        Pointer<NativeType> publicKey,
+        int pkLen,
+        int level,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_ml_kem_encapsulate', [
+        publicKey.address.toJS,
+        pkLen.toJS,
+        level.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_ml_kem_decapsulate':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> secretKey,
+        int skLen,
+        int level,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_ml_kem_decapsulate', [
+        ciphertext.address.toJS,
+        ctLen.toJS,
+        secretKey.address.toJS,
+        skLen.toJS,
+        level.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_hybrid_kem_keygen': (Pointer<NativeType> out) => WebEngine.current
+      .callInt('_cbw_cipherbird_hybrid_kem_keygen', [out.address.toJS]),
+  'cipherbird_hybrid_kem_encapsulate':
+      (Pointer<NativeType> publicKey, int pkLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt('_cbw_cipherbird_hybrid_kem_encapsulate', [
+            publicKey.address.toJS,
+            pkLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_hybrid_kem_decapsulate':
+      (
+        Pointer<NativeType> ciphertext,
+        int ctLen,
+        Pointer<NativeType> secretKey,
+        int skLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_hybrid_kem_decapsulate', [
+        ciphertext.address.toJS,
+        ctLen.toJS,
+        secretKey.address.toJS,
+        skLen.toJS,
+        out.address.toJS,
+      ]),
+  'cipherbird_sntrup_x25519_keygen': (Pointer<NativeType> out) => WebEngine
       .current
-      .callInt('_cbw_cipherbird_noise_handshake_finished', [h.address.toJS]),
-  'cipherbird_noise_handshake_hash': (Pointer<NativeType> h) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_handshake_hash',
-        [h.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_remote_static': (Pointer<NativeType> h) =>
-      WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_remote_static',
-        [h.address.toJS],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_split': (Pointer<NativeType> h) => WebEngine.current
-      .callInt('_cbw_cipherbird_noise_split', [h.address.toJS]),
-  'cipherbird_noise_encrypt':
+      .callInt('_cbw_cipherbird_sntrup_x25519_keygen', [out.address.toJS]),
+  'cipherbird_sntrup_x25519_encapsulate':
+      (Pointer<NativeType> publicKey, int pkLen, Pointer<NativeType> out) =>
+          WebEngine.current.callInt(
+            '_cbw_cipherbird_sntrup_x25519_encapsulate',
+            [publicKey.address.toJS, pkLen.toJS, out.address.toJS],
+          ),
+  'cipherbird_sntrup_x25519_decapsulate':
       (
-        Pointer<NativeType> h,
-        Pointer<NativeType> plaintext,
-        int ptLen,
-        Pointer<NativeType> ad,
-        int adLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_encrypt',
-        [
-          h.address.toJS,
-          plaintext.address.toJS,
-          ptLen.toJS,
-          ad.address.toJS,
-          adLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_decrypt':
-      (
-        Pointer<NativeType> h,
         Pointer<NativeType> ciphertext,
         int ctLen,
-        Pointer<NativeType> ad,
-        int adLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_decrypt',
-        [
-          h.address.toJS,
-          ciphertext.address.toJS,
-          ctLen.toJS,
-          ad.address.toJS,
-          adLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_decrypt_at':
+        Pointer<NativeType> secretKey,
+        int skLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current
+          .callInt('_cbw_cipherbird_sntrup_x25519_decapsulate', [
+            ciphertext.address.toJS,
+            ctLen.toJS,
+            secretKey.address.toJS,
+            skLen.toJS,
+            out.address.toJS,
+          ]),
+  'cipherbird_session_generate_prekey': (Pointer<NativeType> out) => WebEngine
+      .current
+      .callInt('_cbw_cipherbird_session_generate_prekey', [out.address.toJS]),
+  'cipherbird_session_initiate':
       (
-        Pointer<NativeType> h,
-        int nonceCounter,
-        Pointer<NativeType> ciphertext,
-        int ctLen,
-        Pointer<NativeType> ad,
-        int adLen,
-      ) => WebEngine.current.callStruct(
-        '_cbw_cipherbird_noise_decrypt_at',
-        [
-          h.address.toJS,
-          (nonceCounter % 4294967296).toJS,
-          (nonceCounter ~/ 4294967296).toJS,
-          ciphertext.address.toJS,
-          ctLen.toJS,
-          ad.address.toJS,
-          adLen.toJS,
-        ],
-        CipherBirdBufferResult.size,
-        CipherBirdBufferResult._new,
-      ),
-  'cipherbird_noise_free': (Pointer<NativeType> h) => WebEngine.current
-      .callVoid('_cbw_cipherbird_noise_free', [h.address.toJS]),
+        Pointer<NativeType> responderPrekeyPublic,
+        int pkLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_session_initiate', [
+        responderPrekeyPublic.address.toJS,
+        pkLen.toJS,
+        out.address.toJS,
+      ]),
 };

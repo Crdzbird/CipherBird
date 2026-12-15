@@ -40,19 +40,26 @@ extension CipherBirdRecipeHeader on CipherBirdRecipe {
 
   _ParsedHeader _parseHeader(Uint8List env, KeySource source) {
     if (env.length < 8 + CipherBirdRecipe._saltLen + 8) {
-      throw Exception('cipherbird: envelope too short');
+      throw _error(CipherBirdStatus.format, 'cipherbird: envelope too short');
     }
     for (var i = 0; i < 4; i++) {
       if (env[i] != CipherBirdRecipe._magic[i]) {
-        throw Exception('cipherbird: not a CipherBirdRecipe envelope');
+        throw _error(
+          CipherBirdStatus.format,
+          'cipherbird: not a CipherBirdRecipe envelope',
+        );
       }
     }
     if (env[4] != CipherBirdRecipe._version) {
-      throw Exception('cipherbird: unsupported envelope version ${env[4]}');
+      throw _error(
+        CipherBirdStatus.format,
+        'cipherbird: unsupported envelope version ${env[4]}',
+      );
     }
     final sourceId = env[5];
     if (sourceId != source.id) {
-      throw Exception(
+      throw _error(
+        CipherBirdStatus.argument,
         'cipherbird: envelope was sealed with key source id $sourceId, '
         'but this recipe is configured for "${source.label}" (id ${source.id})',
       );
@@ -61,7 +68,10 @@ extension CipherBirdRecipeHeader on CipherBirdRecipe {
     final layerCount = env[7];
     final headerLen = 8 + layerCount + CipherBirdRecipe._saltLen + 8;
     if (env.length < headerLen) {
-      throw Exception('cipherbird: truncated envelope header');
+      throw _error(
+        CipherBirdStatus.format,
+        'cipherbird: truncated envelope header',
+      );
     }
     final layers = [
       for (var i = 0; i < layerCount; i++) ProtectionLayer._resolve(env[8 + i]),

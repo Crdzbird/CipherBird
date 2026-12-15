@@ -1,18 +1,16 @@
 part of '../cipher_bird.dart';
 
 extension _MarshalStructs on CipherBird {
-  Packet _extractPacket(CipherBirdPacket cp, Pointer<Pointer<Utf8>> errPtr) {
-    if (errPtr.value != nullptr) {
-      final msg = errPtr.value.toDartString();
-      _core.strFree(errPtr.value);
-      throw Exception(msg);
-    }
-    return Packet(
-      ciphertext: _copyBuf(cp.ciphertext),
-      signature: _copyBuf(cp.signature),
-      kdfSalt: _copyBuf(cp.kdfSalt),
-    );
-  }
+  /// The packet a call writes to its `CryptoPacket* out`.
+  Packet _packet(int Function(Pointer<CipherBirdPacket> out) call) => _out(
+    calloc<CipherBirdPacket>(),
+    call,
+    (o) => Packet(
+      ciphertext: _copyBuf(o.ref.ciphertext),
+      signature: _copyBuf(o.ref.signature),
+      kdfSalt: _copyBuf(o.ref.kdfSalt),
+    ),
+  );
 
   Pointer<CipherBirdPacket> _packetToNative(Packet pkt) {
     final cpkt = calloc<CipherBirdPacket>();
@@ -63,8 +61,4 @@ extension _MarshalStructs on CipherBird {
       signSecret: _copyBuf(ab.signSecret),
     );
   }
-
-  /// Marshal a list of byte buffers into the C `const uint8_t* const*` +
-  /// `const size_t*` array pair. Release both (and the element buffers) with
-  /// [_freeNativeList].
 }

@@ -1,9 +1,9 @@
 part of '../../cipher_bird.dart';
 
 typedef _TokenPeekFormatNative =
-    Size Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size);
+    Int32 Function(Pointer<Uint8>, Size, Pointer<Utf8>, Size, Pointer<Size>);
 typedef _TokenPeekFormat =
-    int Function(Pointer<Uint8>, int, Pointer<Uint8>, int);
+    int Function(Pointer<Uint8>, int, Pointer<Utf8>, int, Pointer<Size>);
 typedef _TokenPeekFooterNative =
     Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size, Pointer<Size>);
 typedef _TokenPeekFooter =
@@ -23,19 +23,21 @@ extension CipherBirdTokenPeek on CipherBird {
       'cipherbird_token_peek_format',
       (l, s) => l.lookupFunction<_TokenPeekFormatNative, _TokenPeekFormat>(s),
     );
-    final pt = _toNative(text);
     try {
-      final n = f(pt, text.length, nullptr, 0);
-      if (n == 0) return '';
-      final out = calloc<Uint8>(n);
-      try {
-        f(pt, text.length, out, n);
-        return String.fromCharCodes(out.asTypedList(n));
-      } finally {
-        calloc.free(out);
+      return String.fromCharCodes(
+        _tokenCall(
+          text.length,
+          'token',
+          [text],
+          (out, outLen, p) =>
+              f(p[0], text.length, out.cast<Utf8>(), text.length, outLen),
+        ),
+      );
+    } on TokenException catch (e) {
+      if (e.cause?.status == CipherBirdStatus.format) {
+        return '';
       }
-    } finally {
-      calloc.free(pt);
+      rethrow;
     }
   }
 
@@ -50,21 +52,9 @@ extension CipherBirdTokenPeek on CipherBird {
       'cipherbird_token_peek_footer',
       (l, s) => l.lookupFunction<_TokenPeekFooterNative, _TokenPeekFooter>(s),
     );
-    final cap = text.isEmpty ? 1 : text.length;
-    final pt = _toNative(text);
-    final out = calloc<Uint8>(cap);
-    final outLen = calloc<Size>();
-    try {
-      final rc = f(pt, text.length, out, cap, outLen);
-      if (rc != 0) {
-        throw TokenException(TokenStatus.fromCode(rc), 'token');
-      }
-      if (outLen.value == 0) return null;
-      return Uint8List.fromList(out.asTypedList(outLen.value));
-    } finally {
-      calloc.free(outLen);
-      calloc.free(out);
-      calloc.free(pt);
-    }
+    final footer = _tokenCall(text.length, 'token', [
+      text,
+    ], (out, outLen, p) => f(p[0], text.length, out, text.length, outLen));
+    return footer.isEmpty ? null : footer;
   }
 }

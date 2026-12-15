@@ -1,42 +1,58 @@
 part of '../../cipher_bird.dart';
 
-typedef _StreamEncCreateC = Pointer<Void> Function(Pointer<Uint8> key);
-typedef _StreamEncCreateDart = Pointer<Void> Function(Pointer<Uint8> key);
-typedef _StreamEncHeaderC = CipherBirdBufferResult Function(Pointer<Void> h);
-typedef _StreamEncHeaderDart = CipherBirdBufferResult Function(Pointer<Void> h);
+typedef _StreamEncCreateC =
+    Int32 Function(Pointer<Uint8> key, Pointer<Pointer<Void>> out);
+typedef _StreamEncCreateDart =
+    int Function(Pointer<Uint8> key, Pointer<Pointer<Void>> out);
+typedef _StreamEncHeaderC =
+    Int32 Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
+typedef _StreamEncHeaderDart =
+    int Function(Pointer<Void> h, Pointer<CipherBirdBuffer> out);
 typedef _StreamEncPushC =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Void> h,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Uint8 tag,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StreamEncPushDart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Void> h,
-      Pointer<Uint8> pt,
+      Pointer<Uint8> plaintext,
       int ptLen,
       int tag,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StreamEncFreeC = Void Function(Pointer<Void> h);
 typedef _StreamEncFreeDart = void Function(Pointer<Void> h);
 typedef _StreamDecCreateC =
-    Pointer<Void> Function(Pointer<Uint8> key, Pointer<Uint8> header);
+    Int32 Function(
+      Pointer<Uint8> key,
+      Pointer<Uint8> header,
+      Pointer<Pointer<Void>> out,
+    );
 typedef _StreamDecCreateDart =
-    Pointer<Void> Function(Pointer<Uint8> key, Pointer<Uint8> header);
+    int Function(
+      Pointer<Uint8> key,
+      Pointer<Uint8> header,
+      Pointer<Pointer<Void>> out,
+    );
 typedef _StreamDecPullC =
-    CipherBirdBufferResult Function(
+    Int32 Function(
       Pointer<Void> h,
-      Pointer<Uint8> ct,
+      Pointer<Uint8> ciphertext,
       Size ctLen,
       Pointer<Uint8> outTag,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StreamDecPullDart =
-    CipherBirdBufferResult Function(
+    int Function(
       Pointer<Void> h,
-      Pointer<Uint8> ct,
+      Pointer<Uint8> ciphertext,
       int ctLen,
       Pointer<Uint8> outTag,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _StreamDecFreeC = Void Function(Pointer<Void> h);
 typedef _StreamDecFreeDart = void Function(Pointer<Void> h);

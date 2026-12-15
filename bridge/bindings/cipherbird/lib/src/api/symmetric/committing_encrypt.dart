@@ -9,44 +9,10 @@ extension CipherBirdSymmetricCommittingEncrypt on CipherBird {
     Uint8List plaintext,
     Uint8List key, [
     Uint8List? aad,
-  ]) {
-    final pp = _toNative(plaintext), pk = _toNative(key);
-    final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_committing_encrypt',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(pp, plaintext.length, pk, key.length, pa, aad?.length ?? 0),
-      );
-    } finally {
-      if (pp != nullptr) {
-        calloc.free(pp);
-      }
-      if (pk != nullptr) {
-        calloc.free(pk);
-      }
-      if (pa != nullptr) {
-        calloc.free(pa);
-      }
-    }
-  }
+  ]) => _symAead(
+    _symAeadFn('cipherbird_committing_encrypt'),
+    plaintext,
+    key,
+    aad,
+  );
 }

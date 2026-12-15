@@ -1,47 +1,35 @@
 part of '../cipher_bird.dart';
 
 extension _MarshalStegoReports on CipherBird {
-  /// Converts an engine inspection, freeing its strings; throws on error.
-  StegoFileInspection _inspectionOf(CipherBirdFileInspection r) {
-    final detail = _takeString(r.detail);
-    _throwIfError(r.error);
-    return StegoFileInspection(
+  /// The Dart view of the engine inspection at [p], whose strings are
+  /// released with `cipherbird_file_inspection_free`.
+  StegoFileInspection _inspectionOf(Pointer<CipherBirdFileInspection> p) {
+    final r = p.ref;
+    final inspection = StegoFileInspection(
       parses: r.parses == 1,
       format: MediaFormat.fromValue(r.format),
       extensionMatches: r.extMatches == 1,
       width: r.width,
       height: r.height,
       fileSize: r.fileSize,
-      detail: detail,
+      detail: _readString(r.detail),
     );
+    _freeStruct('cipherbird_file_inspection_free', p);
+    return inspection;
   }
 
-  /// Converts an engine hidden-data report, freeing its strings; throws on
-  /// error.
-  StegoHiddenDataReport _hiddenReportOf(CipherBirdHiddenDataReport r) {
-    final note = _takeString(r.note);
-    _throwIfError(r.error);
-    return StegoHiddenDataReport(
+  /// The Dart view of the engine hidden-data report at [p], whose strings
+  /// are released with `cipherbird_hidden_data_report_free`.
+  StegoHiddenDataReport _hiddenReportOf(Pointer<CipherBirdHiddenDataReport> p) {
+    final r = p.ref;
+    final report = StegoHiddenDataReport(
       cipherbirdPayload: r.cipherbirdPayload == 1,
       lsbChiSquare: r.lsbChiSquare,
       lsbEmbeddingLikelihood: r.lsbEmbeddingLikelihood,
       samplesAnalysed: r.samplesAnalysed,
-      note: note,
+      note: _readString(r.note),
     );
-  }
-
-  String _takeString(Pointer<Utf8> s) {
-    if (s == nullptr) {
-      return '';
-    }
-    final value = s.toDartString();
-    _core.strFree(s);
-    return value;
-  }
-
-  void _throwIfError(Pointer<Utf8> error) {
-    if (error != nullptr) {
-      throw Exception(_takeString(error));
-    }
+    _freeStruct('cipherbird_hidden_data_report_free', p);
+    return report;
   }
 }

@@ -1,34 +1,38 @@
 part of '../../cipher_bird.dart';
 
 typedef _SealedBoxEncryptC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    Int32 Function(
+      Pointer<Uint8> plaintext,
       Size ptLen,
       Pointer<Uint8> recipientPub,
       Size rpubLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _SealedBoxEncryptDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> pt,
+    int Function(
+      Pointer<Uint8> plaintext,
       int ptLen,
       Pointer<Uint8> recipientPub,
       int rpubLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _SealedBoxDecryptC =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    Int32 Function(
+      Pointer<Uint8> ciphertext,
       Size ctLen,
       Pointer<Uint8> recipientPub,
       Size rpubLen,
       Pointer<Uint8> recipientSec,
       Size rsecLen,
+      Pointer<CipherBirdBuffer> out,
     );
 typedef _SealedBoxDecryptDart =
-    CipherBirdBufferResult Function(
-      Pointer<Uint8> ct,
+    int Function(
+      Pointer<Uint8> ciphertext,
       int ctLen,
       Pointer<Uint8> recipientPub,
       int rpubLen,
       Pointer<Uint8> recipientSec,
       int rsecLen,
+      Pointer<CipherBirdBuffer> out,
     );

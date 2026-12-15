@@ -26,8 +26,8 @@ extension CipherBirdSuiteMedia on CipherBird {
     final a = aad ?? Uint8List(0);
     return _withNativeAll(
       [data, keyMedia, a],
-      (p) => _checkBufResult(
-        fn(p[0], data.length, p[1], keyMedia.length, p[2], a.length),
+      (p) => _buf(
+        (o) => fn(p[0], data.length, p[1], keyMedia.length, p[2], a.length, o),
       ),
     );
   }

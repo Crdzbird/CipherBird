@@ -22,12 +22,12 @@ extension CipherBirdComposedImageFactorSeal on CipherBird {
     final cv = coverPath.toNativeUtf8();
     final out = outputPath.toNativeUtf8();
     try {
-      _checkResult(
+      _check(
         _bind(
           'cipherbird_image_factor_seal',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdResult Function(
+                Int32 Function(
                   Pointer<Uint8>,
                   Size,
                   Pointer<Utf8>,
@@ -38,7 +38,7 @@ extension CipherBirdComposedImageFactorSeal on CipherBird {
                   Pointer<Utf8>,
                   Pointer<Utf8>,
                 ),
-                CipherBirdResult Function(
+                int Function(
                   Pointer<Uint8>,
                   int,
                   Pointer<Utf8>,

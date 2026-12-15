@@ -33,6 +33,4 @@ final class CipherBirdLiveStatus extends Struct {
   Pointer<Utf8> get lastReason => Pointer<Utf8>._(_memory.getU32(_base + 96));
   set lastReason(Pointer<Utf8> value) =>
       _memory.setU32(_base + 96, value.address);
-  Pointer<Utf8> get error => Pointer<Utf8>._(_memory.getU32(_base + 100));
-  set error(Pointer<Utf8> value) => _memory.setU32(_base + 100, value.address);
 }

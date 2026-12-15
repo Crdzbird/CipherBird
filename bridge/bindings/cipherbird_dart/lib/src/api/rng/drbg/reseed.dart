@@ -6,19 +6,19 @@ extension DrbgReseed on Drbg {
     final e = _lib._toNative(entropy);
     final add = _toNativeOrNull(additional);
     try {
-      _lib._checkResult(
+      _lib._check(
         _lib._bind(
           'cipherbird_drbg_reseed',
           (l, s) =>
               l.lookupFunction<
-                CipherBirdResult Function(
+                Int32 Function(
                   Pointer<Void>,
                   Pointer<Uint8>,
                   Size,
                   Pointer<Uint8>,
                   Size,
                 ),
-                CipherBirdResult Function(
+                int Function(
                   Pointer<Void>,
                   Pointer<Uint8>,
                   int,

@@ -12,45 +12,42 @@ extension CipherBirdMolecularOpenWithKey on CipherBird {
     Uint8List envelope,
     Uint8List masterKey, {
     Uint8List? aad,
-  }) {
-    final pe = _toNative(envelope);
-    final pk = _toNative(masterKey);
-    final pa = (aad != null && aad.isNotEmpty) ? _toNative(aad) : nullptr;
-    try {
-      return _checkBufResult(
-        _bind(
-          'cipherbird_molecular_open_with_key',
-          (l, s) =>
-              l.lookupFunction<
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                  Pointer<Uint8>,
-                  Size,
-                ),
-                CipherBirdBufferResult Function(
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                  Pointer<Uint8>,
-                  int,
-                )
-              >(s),
-        )(pe, envelope.length, pk, masterKey.length, pa, aad?.length ?? 0),
-      );
-    } finally {
-      if (pe != nullptr) {
-        calloc.free(pe);
-      }
-      if (pk != nullptr) {
-        calloc.free(pk);
-      }
-      if (pa != nullptr) {
-        calloc.free(pa);
-      }
-    }
-  }
+  }) => _withNativeAll(
+    [envelope, masterKey, aad ?? Uint8List(0)],
+    (p) => _buf(
+      (out) =>
+          _bind(
+            'cipherbird_molecular_open_with_key',
+            (l, s) =>
+                l.lookupFunction<
+                  Int32 Function(
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<Uint8>,
+                    Size,
+                    Pointer<CipherBirdBuffer>,
+                  ),
+                  int Function(
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<Uint8>,
+                    int,
+                    Pointer<CipherBirdBuffer>,
+                  )
+                >(s),
+          )(
+            p[0],
+            envelope.length,
+            p[1],
+            masterKey.length,
+            p[2],
+            aad?.length ?? 0,
+            out,
+          ),
+    ),
+  );
 }
