@@ -11,16 +11,25 @@ bool valid_level(JNIEnv* env, jint level) {
     return false;
 }
 
-using SignFn = CryptoBufferResult (*)(const std::uint8_t*, std::size_t, const std::uint8_t*, std::size_t);
-using VerifyFn = int (*)(const std::uint8_t*, std::size_t, const std::uint8_t*, std::size_t, const std::uint8_t*,
-                         std::size_t);
+using SignFn = CryptoStatus (*)(const std::uint8_t*, std::size_t, const std::uint8_t*, std::size_t, CryptoBuffer*);
+using VerifyFn = CryptoStatus (*)(const std::uint8_t*, std::size_t, const std::uint8_t*, std::size_t,
+                                  const std::uint8_t*, std::size_t);
+using KeygenFn = CryptoStatus (*)(CryptoKeyPair*);
+
+jobjectArray keygen_with(JNIEnv* env, KeygenFn fn) {
+    CryptoKeyPair kp{};
+    const CryptoStatus status = fn(&kp);
+    return take_pair(env, status, kp);
+}
 
 jbyteArray sign_with(JNIEnv* env, SignFn fn, jbyteArray msg, jbyteArray secret_key) {
     Bytes m(env, msg);
     if (!m.ok()) return nullptr;
     Bytes k(env, secret_key);
     if (!k.ok()) return nullptr;
-    return take(env, fn(m.data(), m.size(), k.data(), k.size()));
+    CryptoBuffer out{};
+    const CryptoStatus status = fn(m.data(), m.size(), k.data(), k.size(), &out);
+    return take(env, status, out);
 }
 
 jboolean verify_with(JNIEnv* env, VerifyFn fn, jbyteArray msg, jbyteArray sig, jbyteArray public_key) {
@@ -30,11 +39,11 @@ jboolean verify_with(JNIEnv* env, VerifyFn fn, jbyteArray msg, jbyteArray sig, j
     if (!s.ok()) return JNI_FALSE;
     Bytes k(env, public_key);
     if (!k.ok()) return JNI_FALSE;
-    return fn(m.data(), m.size(), s.data(), s.size(), k.data(), k.size()) == 1 ? JNI_TRUE : JNI_FALSE;
+    return holds(env, fn(m.data(), m.size(), s.data(), s.size(), k.data(), k.size()));
 }
 
 jobjectArray ed25519_keygen(JNIEnv* env, jobject) {
-    return take_pair(env, cipherbird_ed25519_keygen(), "cipherbird: Ed25519 key generation failed");
+    return keygen_with(env, cipherbird_ed25519_keygen);
 }
 
 jobjectArray ed25519_keygen_from_seed(JNIEnv* env, jobject, jbyteArray seed) {
@@ -44,8 +53,9 @@ jobjectArray ed25519_keygen_from_seed(JNIEnv* env, jobject, jbyteArray seed) {
         throw_argument(env, "cipherbird: an Ed25519 seed is 32 bytes");
         return nullptr;
     }
-    return take_pair(env, cipherbird_ed25519_keygen_from_seed(s.data(), s.size()),
-                     "cipherbird: Ed25519 key generation failed");
+    CryptoKeyPair kp{};
+    const CryptoStatus status = cipherbird_ed25519_keygen_from_seed(s.data(), s.size(), &kp);
+    return take_pair(env, status, kp);
 }
 
 jbyteArray ed25519_sign(JNIEnv* env, jobject, jbyteArray msg, jbyteArray secret_key) {
@@ -57,7 +67,7 @@ jboolean ed25519_verify(JNIEnv* env, jobject, jbyteArray msg, jbyteArray sig, jb
 }
 
 jobjectArray hybrid_sig_keygen(JNIEnv* env, jobject) {
-    return take_pair(env, cipherbird_hybrid_sig_keygen(), "cipherbird: hybrid signature key generation failed");
+    return keygen_with(env, cipherbird_hybrid_sig_keygen);
 }
 
 jbyteArray hybrid_sig_sign(JNIEnv* env, jobject, jbyteArray msg, jbyteArray secret_key) {
@@ -70,7 +80,9 @@ jboolean hybrid_sig_verify(JNIEnv* env, jobject, jbyteArray msg, jbyteArray sig,
 
 jobjectArray ml_dsa_keygen(JNIEnv* env, jobject, jint level) {
     if (!valid_level(env, level)) return nullptr;
-    return take_pair(env, cipherbird_ml_dsa_keygen(level), "cipherbird: ML-DSA key generation failed");
+    CryptoKeyPair kp{};
+    const CryptoStatus status = cipherbird_ml_dsa_keygen(level, &kp);
+    return take_pair(env, status, kp);
 }
 
 jbyteArray ml_dsa_sign(JNIEnv* env, jobject, jbyteArray msg, jbyteArray secret_key, jint level) {
@@ -79,7 +91,9 @@ jbyteArray ml_dsa_sign(JNIEnv* env, jobject, jbyteArray msg, jbyteArray secret_k
     if (!m.ok()) return nullptr;
     Bytes k(env, secret_key);
     if (!k.ok()) return nullptr;
-    return take(env, cipherbird_ml_dsa_sign(m.data(), m.size(), k.data(), k.size(), level));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_ml_dsa_sign(m.data(), m.size(), k.data(), k.size(), level, &out);
+    return take(env, status, out);
 }
 
 jboolean ml_dsa_verify(JNIEnv* env, jobject, jbyteArray msg, jbyteArray sig, jbyteArray public_key, jint level) {
@@ -90,9 +104,7 @@ jboolean ml_dsa_verify(JNIEnv* env, jobject, jbyteArray msg, jbyteArray sig, jby
     if (!s.ok()) return JNI_FALSE;
     Bytes k(env, public_key);
     if (!k.ok()) return JNI_FALSE;
-    return cipherbird_ml_dsa_verify(m.data(), m.size(), s.data(), s.size(), k.data(), k.size(), level) == 1
-               ? JNI_TRUE
-               : JNI_FALSE;
+    return holds(env, cipherbird_ml_dsa_verify(m.data(), m.size(), s.data(), s.size(), k.data(), k.size(), level));
 }
 
 const JNINativeMethod kMethods[] = {

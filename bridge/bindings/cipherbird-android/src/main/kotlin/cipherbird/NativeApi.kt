@@ -9,6 +9,12 @@ package cipherbird
  * {publicKey, secretKey} and {ciphertext, sharedSecret}, so the native side
  * never constructs Kotlin objects. Text arguments are UTF-8 bytes without a
  * terminator; the native side adds it.
+ *
+ * A failed engine call raises [CipherBirdException] carrying the engine's
+ * status and its message, read on the calling thread right after the call.
+ * The boolean checks return true for CIPHERBIRD_OK, false for
+ * CIPHERBIRD_E_VERIFY and for a malformed argument (E_ARGUMENT, E_FORMAT),
+ * and raise [CipherBirdException] for any other status.
  */
 internal interface NativeApi {
     fun init(): Int
@@ -64,6 +70,6 @@ internal interface NativeApi {
     fun mlKemEncapsulate(publicKey: ByteArray, level: Int): Array<ByteArray>
     fun mlKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray, level: Int): ByteArray
 
-    /** Writes the engine's return code to codeOut[0]; returns the output only when that code is 0. */
-    fun zstdDecompress(src: ByteArray, maxOutput: Int, flags: Int, codeOut: IntArray): ByteArray?
+    /** The decompressed output; a refusal raises [CipherBirdException] with the engine's status. */
+    fun zstdDecompress(src: ByteArray, maxOutput: Int, flags: Int): ByteArray
 }

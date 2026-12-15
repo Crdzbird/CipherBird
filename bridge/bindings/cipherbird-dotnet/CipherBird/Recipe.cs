@@ -548,9 +548,9 @@ public sealed class Recipe
 
         if (signatureId == 0) return body;
 
-        if (body.Length < 4) throw new CipherBirdException("cipherbird: malformed signed payload");
+        if (body.Length < 4) throw new CipherBirdException(CipherBirdStatus.Format, "cipherbird: malformed signed payload");
         var n = (int)BinaryPrimitives.ReadUInt32BigEndian(body.AsSpan(0, 4));
-        if (n < 0 || body.Length < 4 + n) throw new CipherBirdException("cipherbird: malformed signed payload");
+        if (n < 0 || body.Length < 4 + n) throw new CipherBirdException(CipherBirdStatus.Format, "cipherbird: malformed signed payload");
         var sig = body[4..(4 + n)];
         var plaintext = body[(4 + n)..];
         var verifier = _verifier ?? BuiltinVerifier(signatureId);
@@ -567,7 +567,7 @@ public sealed class Recipe
         if (verifier.Id != signatureId)
             throw new CipherBirdException(
                 $"cipherbird: envelope was signed with scheme id {signatureId}, but the verifier is '{verifier.Label}' (id {verifier.Id})");
-        if (!verifier.Verify(plaintext, sig)) throw new CipherBirdException("cipherbird: signature verification failed");
+        if (!verifier.Verify(plaintext, sig)) throw new CipherBirdException(CipherBirdStatus.Verify, "cipherbird: signature verification failed");
         return plaintext;
     }
 
@@ -634,19 +634,19 @@ public sealed class Recipe
     private static (byte[] header, List<ProtectionLayer> layers, byte[] salt,
                     int signatureId, ulong ops, ulong memory) ParseHeader(byte[] env, KeySource source)
     {
-        if (env.Length < 8 + SaltLen + 8) throw new CipherBirdException("cipherbird: envelope too short");
+        if (env.Length < 8 + SaltLen + 8) throw new CipherBirdException(CipherBirdStatus.Format, "cipherbird: envelope too short");
         for (var i = 0; i < 4; i++)
-            if (env[i] != Magic[i]) throw new CipherBirdException("cipherbird: not a CryptoRecipe envelope");
-        if (env[4] != Version) throw new CipherBirdException($"cipherbird: unsupported envelope version {env[4]}");
+            if (env[i] != Magic[i]) throw new CipherBirdException(CipherBirdStatus.Format, "cipherbird: not a CryptoRecipe envelope");
+        if (env[4] != Version) throw new CipherBirdException(CipherBirdStatus.Format, $"cipherbird: unsupported envelope version {env[4]}");
         int src = env[5];
         if (src != source.Id)
-            throw new CipherBirdException(
+            throw new CipherBirdException(CipherBirdStatus.Argument,
                 $"cipherbird: envelope was sealed with key source id {src}, "
                 + $"but this recipe is configured for '{source.Label}' (id {source.Id})");
         int signatureId = env[6];
         int count = env[7];
         var headerLen = 8 + count + SaltLen + 8;
-        if (env.Length < headerLen) throw new CipherBirdException("cipherbird: truncated envelope header");
+        if (env.Length < headerLen) throw new CipherBirdException(CipherBirdStatus.Format, "cipherbird: truncated envelope header");
         var layers = new List<ProtectionLayer>(count);
         for (var i = 0; i < count; i++) layers.Add(ProtectionLayer.FromId(env[8 + i]));
         var salt = env[(8 + count)..(8 + count + SaltLen)];

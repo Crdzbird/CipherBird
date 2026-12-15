@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/** The zstd call's flags, argument check and refusal mapping, against the fake native layer. */
+/** The zstd call's flags, argument check and status to refusal mapping, against the fake native layer. */
 class ZstdTest {
     private val native = FakeNative()
     private val cb = CipherBird(native)
@@ -31,19 +31,27 @@ class ZstdTest {
     }
 
     @Test
-    fun eachRefusalCodeIsItsOwnReason() {
-        for (refusal in ZstdRefusal.entries) {
-            native.zstdCode = refusal.code
+    fun eachRefusalStatusIsItsReason() {
+        val expected = listOf(
+            CipherBirdStatus.FORMAT to ZstdRefusal.MALFORMED,
+            CipherBirdStatus.LIMIT to ZstdRefusal.TOO_LARGE,
+            CipherBirdStatus.UNAVAILABLE to ZstdRefusal.DICTIONARY,
+        )
+        for ((status, refusal) in expected) {
+            native.zstdStatus = status
             val thrown = assertThrows(ZstdException::class.java) { cb.zstdDecompress(byteArrayOf(1), 1) }
             assertEquals(refusal, thrown.refusal)
+            assertEquals(status, thrown.status)
+            assertEquals("fake zstd refusal", thrown.message)
         }
         assertEquals(listOf(-2, -3, -4, -5, -6, -7), ZstdRefusal.entries.map { it.code })
     }
 
     @Test
-    fun anUnknownCodeIsAnEngineFailure() {
-        native.zstdCode = -8
+    fun anyOtherStatusIsAPlainEngineFailure() {
+        native.zstdStatus = CipherBirdStatus.NOMEM
         val thrown = assertThrows(CipherBirdException::class.java) { cb.zstdDecompress(byteArrayOf(1), 1) }
         assertEquals(CipherBirdException::class.java, thrown.javaClass)
+        assertEquals(CipherBirdStatus.NOMEM, thrown.status)
     }
 }

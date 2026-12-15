@@ -12,7 +12,7 @@ internal class FakeNative : NativeApi {
     var hasherUpdateResult = true
     var pulledTag = 0
     var failHeader = false
-    var zstdCode = 0
+    var zstdStatus = CipherBirdStatus.OK
 
     private fun record(name: String, vararg args: Any?): ByteArray {
         calls += name
@@ -116,9 +116,9 @@ internal class FakeNative : NativeApi {
     override fun mlKemDecapsulate(ciphertext: ByteArray, secretKey: ByteArray, level: Int) =
         record("mlKemDecapsulate", ciphertext, secretKey, level)
 
-    override fun zstdDecompress(src: ByteArray, maxOutput: Int, flags: Int, codeOut: IntArray): ByteArray? {
+    override fun zstdDecompress(src: ByteArray, maxOutput: Int, flags: Int): ByteArray {
         val out = record("zstdDecompress", src, maxOutput, flags)
-        codeOut[0] = zstdCode
-        return if (zstdCode == 0) out else null
+        if (zstdStatus != CipherBirdStatus.OK) throw CipherBirdException(zstdStatus, "fake zstd refusal")
+        return out
     }
 }

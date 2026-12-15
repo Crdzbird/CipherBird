@@ -9,7 +9,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <PackageId>CipherBird</PackageId>
-    <Version>1.7.1</Version>
+    <Version>2.0.0</Version>
     <Authors>Crdzbird</Authors>
     <Description>CipherBird for .NET: hashing, authenticated encryption, Ed25519, post-quantum and hybrid key agreement and signatures, and composable security recipes over one bundled native engine, through P/Invoke.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

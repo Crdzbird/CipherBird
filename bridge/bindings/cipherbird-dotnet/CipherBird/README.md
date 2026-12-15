@@ -38,6 +38,19 @@ byte[] back = CipherBird.NewRecipe(SecurityProfile.High).WithKey(key).Open(envel
 ```
 
 A failure in the engine or in recipe validation throws `CipherBirdException`.
+Its `Status` property is a `CipherBirdStatus` (`Argument`, `Verify`,
+`Format`, `Unavailable`, ...; the `CIPHERBIRD_E_*` codes of the C ABI v4),
+`StatusName` is the C constant's name such as `CIPHERBIRD_E_VERIFY`, and
+`Message` is the engine's description. Branch on the status, not the text:
+
+```csharp
+try { CipherBird.XChaCha20Decrypt(sealedBytes, key, Array.Empty<byte>()); }
+catch (CipherBirdException e) when (e.Status == CipherBirdStatus.Verify) { /* tampered or wrong key */ }
+```
+
+Checks that return a `bool` (`Ed25519Verify`, `HybridSigVerify`) return
+`false` when the signature does not hold or an argument is malformed, and
+throw for any other status.
 `CipherBird.Version()`, `CipherBird.AbiVersion()` and `CipherBird.Features()`
 describe the loaded engine; `CipherBird.Has(EngineFeature.PostQuantum)` checks
 for one family.

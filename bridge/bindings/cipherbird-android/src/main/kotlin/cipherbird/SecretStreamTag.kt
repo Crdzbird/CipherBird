@@ -11,6 +11,6 @@ public enum class SecretStreamTag(public val value: Int) {
     internal companion object {
         fun of(value: Int): SecretStreamTag =
             entries.firstOrNull { it.value == value }
-                ?: throw CipherBirdException("cipherbird: unknown SecretStream tag $value")
+                ?: throw CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: unknown SecretStream tag $value")
     }
 }

@@ -40,8 +40,25 @@ private:
 /** Caches global references to the exception classes. False on failure. */
 bool cache_classes(JNIEnv* env);
 
-/** Throws cipherbird.CipherBirdException with an ASCII-safe copy of msg. */
-void throw_cipherbird(JNIEnv* env, const char* msg);
+/** Throws cipherbird.CipherBirdException with status and an ASCII-safe copy of msg. */
+void throw_cipherbird(JNIEnv* env, CryptoStatus status, const char* msg);
+
+/**
+ * Throws cipherbird.CipherBirdException for a failed engine call: status and
+ * cipherbird_last_error(). Call it right after that call, on the same thread,
+ * before any other engine call replaces the message.
+ */
+void throw_status(JNIEnv* env, CryptoStatus status);
+
+/** True when status is CIPHERBIRD_OK; otherwise throws it and returns false. */
+bool check(JNIEnv* env, CryptoStatus status);
+
+/**
+ * The result of a check function: JNI_TRUE for CIPHERBIRD_OK, JNI_FALSE for
+ * CIPHERBIRD_E_VERIFY and for a malformed argument (E_ARGUMENT, E_FORMAT),
+ * as before ABI v4. Any other status throws and returns JNI_FALSE.
+ */
+jboolean holds(JNIEnv* env, CryptoStatus status);
 
 /** Throws java.lang.IllegalArgumentException. */
 void throw_argument(JNIEnv* env, const char* msg);
@@ -52,14 +69,14 @@ void throw_state(JNIEnv* env, const char* msg);
 /** A new Java byte array holding len bytes from data, or null with an exception pending. */
 jbyteArray to_array(JNIEnv* env, const std::uint8_t* data, std::size_t len);
 
-/** Converts a buffer result into a byte array, throwing on error. Frees everything in r. */
-jbyteArray take(JNIEnv* env, CryptoBufferResult r);
+/** Converts the buffer of a call that returned status into a byte array, throwing on failure. Frees buf. */
+jbyteArray take(JNIEnv* env, CryptoStatus status, CryptoBuffer& buf);
 
-/** Converts a key pair into {publicKey, secretKey}. Frees kp. Throws when either half is empty. */
-jobjectArray take_pair(JNIEnv* env, CryptoKeyPair kp, const char* what);
+/** Converts the key pair of a call that returned status into {publicKey, secretKey}, throwing on failure. Frees kp. */
+jobjectArray take_pair(JNIEnv* env, CryptoStatus status, CryptoKeyPair& kp);
 
-/** Converts an encapsulation into {ciphertext, sharedSecret}. Frees r and error. */
-jobjectArray take_encaps(JNIEnv* env, CryptoKemEncapsResult r, char* error, const char* what);
+/** Converts the encapsulation of a call that returned status into {ciphertext, sharedSecret}. Frees r. */
+jobjectArray take_encaps(JNIEnv* env, CryptoStatus status, CryptoKemEncapsResult& r);
 
 /** A two element byte[][] of first and second, or null with an exception pending. */
 jobjectArray pair_array(JNIEnv* env, jbyteArray first, jbyteArray second);

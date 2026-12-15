@@ -220,7 +220,7 @@ public final class Recipe {
             throw new IllegalStateException("cipherbird: envelope was signed with scheme id " + h.signatureId
                     + ", but the verifier is '" + v.label() + "' (id " + v.id() + ")");
         }
-        if (!v.verify(lib, parts[1], parts[0])) throw new RuntimeException("cipherbird: signature verification failed");
+        if (!v.verify(lib, parts[1], parts[0])) throw new CipherBirdException(CipherBirdStatus.VERIFY, "cipherbird: signature verification failed");
         return parts[1];
     }
 
@@ -316,20 +316,20 @@ public final class Recipe {
                           int signatureId, long ops, long memory) {}
 
     private Parsed parseHeader(byte[] env, KeySource src) {
-        if (env.length < 8 + SALT_LEN + 8) throw new RuntimeException("cipherbird: envelope too short");
+        if (env.length < 8 + SALT_LEN + 8) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: envelope too short");
         for (int i = 0; i < 4; i++) {
-            if (env[i] != MAGIC[i]) throw new RuntimeException("cipherbird: not a CryptoRecipe envelope");
+            if (env[i] != MAGIC[i]) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: not a CryptoRecipe envelope");
         }
-        if (env[4] != VERSION) throw new RuntimeException("cipherbird: unsupported envelope version " + env[4]);
+        if (env[4] != VERSION) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: unsupported envelope version " + env[4]);
         int srcId = env[5] & 0xFF;
         if (srcId != src.id()) {
-            throw new RuntimeException("cipherbird: envelope was sealed with key source id " + srcId
+            throw new CipherBirdException(CipherBirdStatus.ARGUMENT, "cipherbird: envelope was sealed with key source id " + srcId
                     + ", but this recipe is configured for '" + src.label() + "' (id " + src.id() + ")");
         }
         int sa = env[6] & 0xFF;
         int count = env[7] & 0xFF;
         int headerLen = 8 + count + SALT_LEN + 8;
-        if (env.length < headerLen) throw new RuntimeException("cipherbird: truncated envelope header");
+        if (env.length < headerLen) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: truncated envelope header");
         List<ProtectionLayer> ls = new ArrayList<>(count);
         for (int i = 0; i < count; i++) ls.add(ProtectionLayer.fromId(env[8 + i] & 0xFF));
         byte[] salt = Arrays.copyOfRange(env, 8 + count, 8 + count + SALT_LEN);
@@ -366,9 +366,9 @@ public final class Recipe {
     }
 
     private static byte[][] splitLengthed(byte[] data) {
-        if (data.length < 4) throw new RuntimeException("cipherbird: malformed signed payload");
+        if (data.length < 4) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: malformed signed payload");
         int n = ByteBuffer.wrap(data, 0, 4).getInt();
-        if (n < 0 || data.length < 4 + n) throw new RuntimeException("cipherbird: malformed signed payload");
+        if (n < 0 || data.length < 4 + n) throw new CipherBirdException(CipherBirdStatus.FORMAT, "cipherbird: malformed signed payload");
         return new byte[][]{Arrays.copyOfRange(data, 4, 4 + n), Arrays.copyOfRange(data, 4 + n, data.length)};
     }
 

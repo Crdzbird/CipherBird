@@ -14,7 +14,7 @@ public class Blake3Hasher internal constructor(private val native: NativeApi, ha
     public fun update(data: ByteArray): Blake3Hasher {
         handle.withHandle { h ->
             if (!native.blake3HasherUpdate(h, data)) {
-                throw CipherBirdException("cipherbird: BLAKE3 hasher is already finalized")
+                throw CipherBirdException(CipherBirdStatus.STATE, "cipherbird: BLAKE3 hasher is already finalized")
             }
         }
         return this

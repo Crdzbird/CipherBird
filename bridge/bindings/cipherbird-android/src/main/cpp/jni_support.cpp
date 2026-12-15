@@ -2,6 +2,7 @@
 
 #include <climits>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -9,6 +10,7 @@ namespace cbjni {
 namespace {
 
 jclass g_cipherbird_exception = nullptr;
+jmethodID g_cipherbird_exception_init = nullptr;
 jclass g_illegal_argument = nullptr;
 jclass g_illegal_state = nullptr;
 jclass g_null_pointer = nullptr;
@@ -24,9 +26,8 @@ jclass global_class(JNIEnv* env, const char* name) {
     return global;
 }
 
-void throw_with(JNIEnv* env, jclass cls, const char* msg) {
-    if (env->ExceptionCheck()) return;
-    char safe[kMaxMessage + 1];
+/** Copies msg into safe as printable ASCII, at most kMaxMessage bytes. False when msg is empty. */
+bool ascii_copy(const char* msg, char (&safe)[kMaxMessage + 1]) {
     std::size_t n = 0;
     if (msg != nullptr) {
         for (; msg[n] != '\0' && n < kMaxMessage; ++n) {
@@ -35,7 +36,13 @@ void throw_with(JNIEnv* env, jclass cls, const char* msg) {
         }
     }
     safe[n] = '\0';
-    env->ThrowNew(cls, n == 0 ? "cipherbird: operation failed" : safe);
+    return n > 0;
+}
+
+void throw_with(JNIEnv* env, jclass cls, const char* msg) {
+    if (env->ExceptionCheck()) return;
+    char safe[kMaxMessage + 1];
+    env->ThrowNew(cls, ascii_copy(msg, safe) ? safe : "cipherbird: operation failed");
 }
 
 }
@@ -80,15 +87,56 @@ Bytes::~Bytes() {
 
 bool cache_classes(JNIEnv* env) {
     g_cipherbird_exception = global_class(env, "cipherbird/CipherBirdException");
+    if (g_cipherbird_exception != nullptr) {
+        g_cipherbird_exception_init = env->GetMethodID(g_cipherbird_exception, "<init>", "(ILjava/lang/String;)V");
+    }
     g_illegal_argument = global_class(env, "java/lang/IllegalArgumentException");
     g_illegal_state = global_class(env, "java/lang/IllegalStateException");
     g_null_pointer = global_class(env, "java/lang/NullPointerException");
     g_out_of_memory = global_class(env, "java/lang/OutOfMemoryError");
-    return g_cipherbird_exception != nullptr && g_illegal_argument != nullptr &&
+    return g_cipherbird_exception != nullptr && g_cipherbird_exception_init != nullptr && g_illegal_argument != nullptr &&
            g_illegal_state != nullptr && g_null_pointer != nullptr && g_out_of_memory != nullptr;
 }
 
-void throw_cipherbird(JNIEnv* env, const char* msg) { throw_with(env, g_cipherbird_exception, msg); }
+void throw_cipherbird(JNIEnv* env, CryptoStatus status, const char* msg) {
+    if (env->ExceptionCheck()) return;
+    char safe[kMaxMessage + 1];
+    if (!ascii_copy(msg, safe)) std::snprintf(safe, sizeof safe, "cipherbird: %s", cipherbird_status_name(status));
+    jstring text = env->NewStringUTF(safe);
+    if (text == nullptr) return;
+    auto error = static_cast<jthrowable>(
+        env->NewObject(g_cipherbird_exception, g_cipherbird_exception_init, static_cast<jint>(status), text));
+    env->DeleteLocalRef(text);
+    if (error == nullptr) return;
+    env->Throw(error);
+    env->DeleteLocalRef(error);
+}
+
+void throw_status(JNIEnv* env, CryptoStatus status) {
+    char message[kMaxMessage + 1];
+    ascii_copy(cipherbird_last_error(), message);
+    throw_cipherbird(env, status, message);
+}
+
+bool check(JNIEnv* env, CryptoStatus status) {
+    if (status == CIPHERBIRD_OK) return true;
+    throw_status(env, status);
+    return false;
+}
+
+jboolean holds(JNIEnv* env, CryptoStatus status) {
+    switch (status) {
+        case CIPHERBIRD_OK:
+            return JNI_TRUE;
+        case CIPHERBIRD_E_VERIFY:
+        case CIPHERBIRD_E_ARGUMENT:
+        case CIPHERBIRD_E_FORMAT:
+            return JNI_FALSE;
+        default:
+            throw_status(env, status);
+            return JNI_FALSE;
+    }
+}
 
 void throw_argument(JNIEnv* env, const char* msg) { throw_with(env, g_illegal_argument, msg); }
 
@@ -96,7 +144,7 @@ void throw_state(JNIEnv* env, const char* msg) { throw_with(env, g_illegal_state
 
 jbyteArray to_array(JNIEnv* env, const std::uint8_t* data, std::size_t len) {
     if (len > static_cast<std::size_t>(INT_MAX)) {
-        throw_cipherbird(env, "cipherbird: result does not fit a Java array");
+        throw_cipherbird(env, CIPHERBIRD_E_LIMIT, "cipherbird: result does not fit a Java array");
         return nullptr;
     }
     jbyteArray out = env->NewByteArray(static_cast<jsize>(len));
@@ -107,15 +155,10 @@ jbyteArray to_array(JNIEnv* env, const std::uint8_t* data, std::size_t len) {
     return out;
 }
 
-jbyteArray take(JNIEnv* env, CryptoBufferResult r) {
-    jbyteArray out = nullptr;
-    if (r.error != nullptr) {
-        throw_cipherbird(env, r.error);
-        cipherbird_str_free(r.error);
-    } else {
-        out = to_array(env, r.buf.data, r.buf.len);
-    }
-    cipherbird_buffer_free(&r.buf);
+jbyteArray take(JNIEnv* env, CryptoStatus status, CryptoBuffer& buf) {
+    if (!check(env, status)) return nullptr;
+    jbyteArray out = to_array(env, buf.data, buf.len);
+    cipherbird_buffer_free(&buf);
     return out;
 }
 
@@ -130,35 +173,20 @@ jobjectArray pair_array(JNIEnv* env, jbyteArray first, jbyteArray second) {
     return out;
 }
 
-jobjectArray take_pair(JNIEnv* env, CryptoKeyPair kp, const char* what) {
-    jobjectArray out = nullptr;
-    if (kp.public_key.data == nullptr || kp.public_key.len == 0 ||
-        kp.secret_key.data == nullptr || kp.secret_key.len == 0) {
-        throw_cipherbird(env, what);
-    } else {
-        jbyteArray pub = to_array(env, kp.public_key.data, kp.public_key.len);
-        jbyteArray sec = pub == nullptr ? nullptr : to_array(env, kp.secret_key.data, kp.secret_key.len);
-        out = pair_array(env, pub, sec);
-    }
+jobjectArray take_pair(JNIEnv* env, CryptoStatus status, CryptoKeyPair& kp) {
+    if (!check(env, status)) return nullptr;
+    jbyteArray pub = to_array(env, kp.public_key.data, kp.public_key.len);
+    jbyteArray sec = pub == nullptr ? nullptr : to_array(env, kp.secret_key.data, kp.secret_key.len);
     cipherbird_keypair_free(&kp);
-    return out;
+    return pair_array(env, pub, sec);
 }
 
-jobjectArray take_encaps(JNIEnv* env, CryptoKemEncapsResult r, char* error, const char* what) {
-    jobjectArray out = nullptr;
-    if (error != nullptr) {
-        throw_cipherbird(env, error);
-    } else if (r.ciphertext.data == nullptr || r.ciphertext.len == 0 ||
-               r.shared_secret.data == nullptr || r.shared_secret.len == 0) {
-        throw_cipherbird(env, what);
-    } else {
-        jbyteArray ct = to_array(env, r.ciphertext.data, r.ciphertext.len);
-        jbyteArray ss = ct == nullptr ? nullptr : to_array(env, r.shared_secret.data, r.shared_secret.len);
-        out = pair_array(env, ct, ss);
-    }
-    if (error != nullptr) cipherbird_str_free(error);
+jobjectArray take_encaps(JNIEnv* env, CryptoStatus status, CryptoKemEncapsResult& r) {
+    if (!check(env, status)) return nullptr;
+    jbyteArray ct = to_array(env, r.ciphertext.data, r.ciphertext.len);
+    jbyteArray ss = ct == nullptr ? nullptr : to_array(env, r.shared_secret.data, r.shared_secret.len);
     cipherbird_kem_encaps_free(&r);
-    return out;
+    return pair_array(env, ct, ss);
 }
 
 bool valid_costs(JNIEnv* env, jlong ops, jlong mem) {

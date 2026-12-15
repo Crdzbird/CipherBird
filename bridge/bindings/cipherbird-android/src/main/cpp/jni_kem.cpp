@@ -10,15 +10,17 @@ bool valid_level(JNIEnv* env, jint level) {
 }
 
 jobjectArray hybrid_kem_keygen(JNIEnv* env, jobject) {
-    return take_pair(env, cipherbird_hybrid_kem_keygen(), "cipherbird: hybrid KEM key generation failed");
+    CryptoKeyPair kp{};
+    const CryptoStatus status = cipherbird_hybrid_kem_keygen(&kp);
+    return take_pair(env, status, kp);
 }
 
 jobjectArray hybrid_kem_encapsulate(JNIEnv* env, jobject, jbyteArray public_key) {
     Bytes k(env, public_key);
     if (!k.ok()) return nullptr;
-    char* error = nullptr;
-    CryptoKemEncapsResult r = cipherbird_hybrid_kem_encapsulate(k.data(), k.size(), &error);
-    return take_encaps(env, r, error, "cipherbird: hybrid KEM encapsulation failed");
+    CryptoKemEncapsResult r{};
+    const CryptoStatus status = cipherbird_hybrid_kem_encapsulate(k.data(), k.size(), &r);
+    return take_encaps(env, status, r);
 }
 
 jbyteArray hybrid_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, jbyteArray secret_key) {
@@ -26,21 +28,25 @@ jbyteArray hybrid_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, j
     if (!c.ok()) return nullptr;
     Bytes k(env, secret_key);
     if (!k.ok()) return nullptr;
-    return take(env, cipherbird_hybrid_kem_decapsulate(c.data(), c.size(), k.data(), k.size()));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_hybrid_kem_decapsulate(c.data(), c.size(), k.data(), k.size(), &out);
+    return take(env, status, out);
 }
 
 jobjectArray ml_kem_keygen(JNIEnv* env, jobject, jint level) {
     if (!valid_level(env, level)) return nullptr;
-    return take_pair(env, cipherbird_ml_kem_keygen(level), "cipherbird: ML-KEM key generation failed");
+    CryptoKeyPair kp{};
+    const CryptoStatus status = cipherbird_ml_kem_keygen(level, &kp);
+    return take_pair(env, status, kp);
 }
 
 jobjectArray ml_kem_encapsulate(JNIEnv* env, jobject, jbyteArray public_key, jint level) {
     if (!valid_level(env, level)) return nullptr;
     Bytes k(env, public_key);
     if (!k.ok()) return nullptr;
-    char* error = nullptr;
-    CryptoKemEncapsResult r = cipherbird_ml_kem_encapsulate(k.data(), k.size(), level, &error);
-    return take_encaps(env, r, error, "cipherbird: ML-KEM encapsulation failed");
+    CryptoKemEncapsResult r{};
+    const CryptoStatus status = cipherbird_ml_kem_encapsulate(k.data(), k.size(), level, &r);
+    return take_encaps(env, status, r);
 }
 
 jbyteArray ml_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, jbyteArray secret_key, jint level) {
@@ -49,7 +55,9 @@ jbyteArray ml_kem_decapsulate(JNIEnv* env, jobject, jbyteArray ciphertext, jbyte
     if (!c.ok()) return nullptr;
     Bytes k(env, secret_key);
     if (!k.ok()) return nullptr;
-    return take(env, cipherbird_ml_kem_decapsulate(c.data(), c.size(), k.data(), k.size(), level));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_ml_kem_decapsulate(c.data(), c.size(), k.data(), k.size(), level, &out);
+    return take(env, status, out);
 }
 
 const JNINativeMethod kMethods[] = {

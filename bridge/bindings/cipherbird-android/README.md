@@ -78,10 +78,16 @@ apart from P-256: the mobile engines are built with OpenSSL's `no-ec`, so
 Behaviour:
 
 - Errors from the engine (a wrong key, a forged ciphertext, a malformed input)
-  are `CipherBirdException`, a `RuntimeException`, carrying the engine's
-  message. A wrong argument caught before the native call, such as a 31 byte
-  key, is `IllegalArgumentException`. Using a closed hasher or stream is
-  `IllegalStateException`. `*Verify` methods return `false` and do not throw.
+  are `CipherBirdException`, a `RuntimeException`. Its `status` is one of the
+  `CipherBirdStatus` codes of the C ABI v4 (`ARGUMENT`, `VERIFY`, `FORMAT`,
+  `UNAVAILABLE`, ...), `statusName` is the C constant's name such as
+  `CIPHERBIRD_E_VERIFY`, and the message is the engine's own description in
+  plain ASCII. Branch on `status`, not on the message. A wrong argument
+  caught before the native call, such as a 31 byte key, is
+  `IllegalArgumentException`. Using a closed hasher or stream is
+  `IllegalStateException`. `*Verify` methods and `secureEqual` return `false`
+  when the check does not hold or an argument is malformed, and throw
+  `CipherBirdException` only when the check could not be made at all.
 - Every input is copied into native memory for the call and that copy is
   wiped afterwards. Every engine result is copied into a Java array and then
   wiped and freed by `cipherbird_buffer_free`. String passwords and
@@ -98,9 +104,12 @@ Behaviour:
 - `zstdDecompress(src, maxOutput, oneFrame, requireContentSize)` decodes zstd
   frames with the engine's vendored zstd 1.6.0 decoder and never returns more
   than `maxOutput` bytes. A refused input is a `ZstdException`, a
-  `CipherBirdException` whose `refusal` is one `ZstdRefusal` (`MALFORMED`,
-  `TOO_LARGE`, `NO_CONTENT_SIZE`, `TRAILING_DATA`, `FRAME_COUNT`,
-  `DICTIONARY`). Every frame header is checked before decoding, so a frame
+  `CipherBirdException` whose `refusal` is a `ZstdRefusal`: `MALFORMED`
+  (status `FORMAT`), `TOO_LARGE` (`LIMIT`) or `DICTIONARY` (`UNAVAILABLE`).
+  A v4 engine reports a missing content size, trailing data and a second
+  frame as `MALFORMED` too, and its message names which; the
+  `NO_CONTENT_SIZE`, `TRAILING_DATA` and `FRAME_COUNT` values remain for
+  source compatibility. Every frame header is checked before decoding, so a frame
   that declares more than `maxOutput` costs nothing; a frame that declares no
   size is decoded into a `maxOutput` byte buffer. A cipherpack chunk body is
   read with `oneFrame = true` and `maxOutput` set to the file's `chunk_size`.

@@ -159,6 +159,31 @@ class EngineTest {
     }
 
     @Test
+    fun failuresCarryTheEngineStatus() {
+        assertTrue("ABI major 4 engine, got ${cb.version()}", cb.version().startsWith("4."))
+        val key = cb.randomBytes(32)
+        val ct = cb.xchacha20Encrypt("attack at dawn".toByteArray(), key)
+        ct[ct.size - 1] = (ct[ct.size - 1].toInt() xor 1).toByte()
+        val tampered = assertThrows(CipherBirdException::class.java) { cb.xchacha20Decrypt(ct, key) }
+        assertEquals(CipherBirdStatus.VERIFY, tampered.status)
+        assertEquals("CIPHERBIRD_E_VERIFY", tampered.statusName)
+        val message = tampered.message.orEmpty()
+        assertTrue(message, message.isNotEmpty() && message.all { it.code in 0x20..0x7e })
+        val shortKey = assertThrows(CipherBirdException::class.java) { cb.hybridKemEncapsulate(ByteArray(10)) }
+        assertEquals(CipherBirdStatus.ARGUMENT, shortKey.status)
+        val truncated = assertThrows(CipherBirdException::class.java) { cb.xchacha20Decrypt(ByteArray(10), key) }
+        assertEquals(CipherBirdStatus.FORMAT, truncated.status)
+        val ed = cb.ed25519Keygen()
+        val sig = cb.ed25519Sign(byteArrayOf(1), ed.secretKey)
+        sig[0] = (sig[0].toInt() xor 1).toByte()
+        assertFalse(cb.ed25519Verify(byteArrayOf(1), sig, ed.publicKey))
+        assertFalse(cb.ed25519Verify(byteArrayOf(1), sig, ByteArray(31)))
+        val refused = assertThrows(ZstdException::class.java) { cb.zstdDecompress(byteArrayOf(1, 2, 3), 16) }
+        assertEquals(CipherBirdStatus.FORMAT, refused.status)
+        assertEquals(ZstdRefusal.MALFORMED, refused.refusal)
+    }
+
+    @Test
     fun manyThreadsShareTheEngine() {
         val pool = Executors.newFixedThreadPool(8)
         val kp = cb.ed25519Keygen()

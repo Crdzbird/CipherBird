@@ -14,8 +14,12 @@ package cipherbird
  * wiped afterwards; every native result is copied out and then wiped and
  * freed by the engine. Results that hold secrets (secret keys, shared
  * secrets, plaintexts) live on the Java heap from then on: overwrite them with
- * `fill(0)` when done. Engine failures raise [CipherBirdException], arguments
- * that are wrong before the call raise [IllegalArgumentException].
+ * `fill(0)` when done. Engine failures raise [CipherBirdException], whose
+ * [CipherBirdException.status] is one of the [CipherBirdStatus] codes;
+ * arguments that are wrong before the call raise [IllegalArgumentException].
+ * The `*Verify` and [secureEqual] checks return false when the check does not
+ * hold or an argument is malformed, and throw only when the check could not
+ * be made at all.
  */
 public class CipherBird internal constructor(private val native: NativeApi) {
     /** Loads and initialises the native engine bundled in the AAR. */
@@ -33,7 +37,8 @@ public class CipherBird internal constructor(private val native: NativeApi) {
 
     /** Initialises the engine. Called by the constructor; calling it again is harmless. */
     public fun init() {
-        if (native.init() != 0) throw CipherBirdException("cipherbird: engine initialisation failed")
+        val status = native.init()
+        if (status != CipherBirdStatus.OK) throw CipherBirdException(status, "cipherbird: engine initialisation failed")
     }
 
     /** The engine's version string. */
@@ -261,7 +266,8 @@ public class CipherBird internal constructor(private val native: NativeApi) {
      * decoded into a buffer of at most [maxOutput] bytes, and no more than
      * its blocks can hold (128 KiB each). A cipherpack chunk body is
      * read with `oneFrame = true` and [maxOutput] set to the file's
-     * `chunk_size`. A refused input raises [ZstdException] naming the reason.
+     * `chunk_size`. A refused input raises [ZstdException] with the engine's
+     * status and a message naming the reason.
      */
     public fun zstdDecompress(
         src: ByteArray,
@@ -271,11 +277,12 @@ public class CipherBird internal constructor(private val native: NativeApi) {
     ): ByteArray {
         Checks.nonNegative(maxOutput, "zstd maximum output")
         val flags = (if (oneFrame) ZSTD_ONE_FRAME else 0) or (if (requireContentSize) ZSTD_REQUIRE_CONTENT_SIZE else 0)
-        val code = IntArray(1)
-        val out = native.zstdDecompress(src, maxOutput, flags, code)
-        if (out != null && code[0] == 0) return out
-        throw ZstdRefusal.of(code[0])?.let(::ZstdException)
-            ?: CipherBirdException("cipherbird: zstd decompression failed with code ${code[0]}")
+        try {
+            return native.zstdDecompress(src, maxOutput, flags)
+        } catch (e: CipherBirdException) {
+            val refusal = ZstdRefusal.of(e.status) ?: throw e
+            throw ZstdException(refusal, e.status, e.message.orEmpty())
+        }
     }
 
     private fun pair(parts: Array<ByteArray>): KeyPair = KeyPair(parts[0], parts[1])

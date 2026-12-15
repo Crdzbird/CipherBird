@@ -11,8 +11,8 @@ Handle handle_of(jlong h) { return reinterpret_cast<Handle>(static_cast<std::int
 
 jlong to_handle(void* p) { return static_cast<jlong>(reinterpret_cast<std::intptr_t>(p)); }
 
-using AeadFn = CryptoBufferResult (*)(const std::uint8_t*, std::size_t, const std::uint8_t*, std::size_t,
-                                      const std::uint8_t*, std::size_t);
+using AeadFn = CryptoStatus (*)(const std::uint8_t*, std::size_t, const std::uint8_t*, std::size_t,
+                                const std::uint8_t*, std::size_t, CryptoBuffer*);
 
 jbyteArray aead(JNIEnv* env, AeadFn fn, jbyteArray data, jbyteArray key, jbyteArray aad) {
     Bytes d(env, data);
@@ -21,7 +21,9 @@ jbyteArray aead(JNIEnv* env, AeadFn fn, jbyteArray data, jbyteArray key, jbyteAr
     if (!k.ok()) return nullptr;
     Bytes a(env, aad);
     if (!a.ok()) return nullptr;
-    return take(env, fn(d.data(), d.size(), k.data(), k.size(), a.data(), a.size()));
+    CryptoBuffer out{};
+    const CryptoStatus status = fn(d.data(), d.size(), k.data(), k.size(), a.data(), a.size(), &out);
+    return take(env, status, out);
 }
 
 jbyteArray xchacha20_encrypt(JNIEnv* env, jobject, jbyteArray pt, jbyteArray key, jbyteArray aad) {
@@ -49,8 +51,11 @@ jbyteArray molecular_seal(JNIEnv* env, jobject, jbyteArray pt, jbyteArray passph
     if (!p.ok()) return nullptr;
     Bytes a(env, aad);
     if (!a.ok()) return nullptr;
-    return take(env, cipherbird_molecular_seal(d.data(), d.size(), p.c_str(), a.data(), a.size(),
-                                               static_cast<std::uint64_t>(ops), static_cast<std::size_t>(mem)));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_molecular_seal(d.data(), d.size(), p.c_str(), a.data(), a.size(),
+                                                          static_cast<std::uint64_t>(ops),
+                                                          static_cast<std::size_t>(mem), &out);
+    return take(env, status, out);
 }
 
 jbyteArray molecular_open(JNIEnv* env, jobject, jbyteArray envelope, jbyteArray passphrase, jbyteArray aad) {
@@ -60,7 +65,9 @@ jbyteArray molecular_open(JNIEnv* env, jobject, jbyteArray envelope, jbyteArray 
     if (!p.ok()) return nullptr;
     Bytes a(env, aad);
     if (!a.ok()) return nullptr;
-    return take(env, cipherbird_molecular_open(e.data(), e.size(), p.c_str(), a.data(), a.size()));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_molecular_open(e.data(), e.size(), p.c_str(), a.data(), a.size(), &out);
+    return take(env, status, out);
 }
 
 jlong stream_enc_create(JNIEnv* env, jobject, jbyteArray key) {
@@ -70,8 +77,8 @@ jlong stream_enc_create(JNIEnv* env, jobject, jbyteArray key) {
         throw_argument(env, "cipherbird: a SecretStream key is 32 bytes");
         return 0;
     }
-    CryptoStreamEncHandle h = cipherbird_stream_enc_create(k.data());
-    if (h == nullptr) throw_cipherbird(env, "cipherbird: SecretStream encryptor could not be created");
+    CryptoStreamEncHandle h = nullptr;
+    if (!check(env, cipherbird_stream_enc_create(k.data(), &h))) return 0;
     return to_handle(h);
 }
 
@@ -80,7 +87,9 @@ jbyteArray stream_enc_header(JNIEnv* env, jobject, jlong h) {
         throw_state(env, "cipherbird: SecretStream encryptor is closed");
         return nullptr;
     }
-    return take(env, cipherbird_stream_enc_header(handle_of<CryptoStreamEncHandle>(h)));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_stream_enc_header(handle_of<CryptoStreamEncHandle>(h), &out);
+    return take(env, status, out);
 }
 
 jbyteArray stream_enc_push(JNIEnv* env, jobject, jlong h, jbyteArray pt, jint tag) {
@@ -94,7 +103,10 @@ jbyteArray stream_enc_push(JNIEnv* env, jobject, jlong h, jbyteArray pt, jint ta
     }
     Bytes d(env, pt);
     if (!d.ok()) return nullptr;
-    return take(env, cipherbird_stream_enc_push(handle_of<CryptoStreamEncHandle>(h), d.data(), d.size(), static_cast<std::uint8_t>(tag)));
+    CryptoBuffer out{};
+    const CryptoStatus status = cipherbird_stream_enc_push(handle_of<CryptoStreamEncHandle>(h), d.data(), d.size(),
+                                                           static_cast<std::uint8_t>(tag), &out);
+    return take(env, status, out);
 }
 
 void stream_enc_free(JNIEnv*, jobject, jlong h) { cipherbird_stream_enc_free(handle_of<CryptoStreamEncHandle>(h)); }
@@ -112,8 +124,8 @@ jlong stream_dec_create(JNIEnv* env, jobject, jbyteArray key, jbyteArray header)
         throw_argument(env, "cipherbird: a SecretStream header is 24 bytes");
         return 0;
     }
-    CryptoStreamDecHandle h = cipherbird_stream_dec_create(k.data(), hd.data());
-    if (h == nullptr) throw_cipherbird(env, "cipherbird: SecretStream decryptor could not be created");
+    CryptoStreamDecHandle h = nullptr;
+    if (!check(env, cipherbird_stream_dec_create(k.data(), hd.data(), &h))) return 0;
     return to_handle(h);
 }
 
@@ -129,7 +141,10 @@ jbyteArray stream_dec_pull(JNIEnv* env, jobject, jlong h, jbyteArray ct, jintArr
     Bytes d(env, ct);
     if (!d.ok()) return nullptr;
     std::uint8_t tag = 0;
-    jbyteArray out = take(env, cipherbird_stream_dec_pull(handle_of<CryptoStreamDecHandle>(h), d.data(), d.size(), &tag));
+    CryptoBuffer plain{};
+    const CryptoStatus status =
+        cipherbird_stream_dec_pull(handle_of<CryptoStreamDecHandle>(h), d.data(), d.size(), &tag, &plain);
+    jbyteArray out = take(env, status, plain);
     if (out != nullptr) {
         const jint value = tag;
         env->SetIntArrayRegion(tag_out, 0, 1, &value);

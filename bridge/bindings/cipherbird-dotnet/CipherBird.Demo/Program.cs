@@ -15,6 +15,8 @@ byte[] plaintextBytes = "cross-language recipe envelope"u8.ToArray();
 int pass = 0, fail = 0;
 void Ck(string label, bool ok) { Console.WriteLine($"  {(ok ? "ok" : "FAIL")} {label}"); if (ok) pass++; else fail++; }
 bool Throws(Action a) { try { a(); return false; } catch { return true; } }
+CipherBirdException? Raised(Action a) { try { a(); return null; } catch (CipherBirdException e) { return e; } }
+bool Ascii(string s) => s.All(c => c >= 0x20 && c < 0x7f);
 Recipe Cheap(Recipe r) => r.Argon2Cost(1, 8UL * 1024 * 1024);
 
 byte[] NoisePpm(int w, int h, uint seed)
@@ -70,13 +72,59 @@ if (args.Length >= 2 && (args[0] == "seal" || args[0] == "open"))
     Environment.Exit(failures == 0 ? 0 : 1);
 }
 
-Ck("abi version names engine major 3", CipherBird.AbiVersion() >> 16 == 3);
+Ck("abi version names engine major 4", CipherBird.AbiVersion() >> 16 == 4);
 Ck("engine reports the classic and post-quantum families", CipherBird.Has(EngineFeature.Classic | EngineFeature.PostQuantum));
 Ck("shipped engine has no test hooks", !CipherBird.Has(EngineFeature.TestHooks));
 Ck("version is MAJOR.MINOR.PATCH", System.Text.RegularExpressions.Regex.IsMatch(CipherBird.Version(), @"^\d+\.\d+\.\d+$"));
 Ck("SHA-256(\"abc\") KAT",
    Convert.ToHexString(CipherBird.Sha256("abc"u8.ToArray())).ToLowerInvariant() ==
    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+
+/* ABI v4 errors: a typed status, its name and the engine's message */
+var errKey = CipherBird.RandomBytes(32);
+var shortKey = Raised(() => CipherBird.XChaCha20Encrypt("x"u8.ToArray(), new byte[31], Array.Empty<byte>()));
+Ck("wrong-length key raises E_ARGUMENT",
+   shortKey is { Status: CipherBirdStatus.Argument, StatusName: "CIPHERBIRD_E_ARGUMENT" }
+   && shortKey.Message.Length > 0 && Ascii(shortKey.Message));
+var sealedErr = CipherBird.XChaCha20Encrypt("attack at dawn"u8.ToArray(), errKey, Array.Empty<byte>());
+sealedErr[^1] ^= 1;
+var tampered = Raised(() => CipherBird.XChaCha20Decrypt(sealedErr, errKey, Array.Empty<byte>()));
+Ck("tampered AEAD ciphertext raises E_VERIFY",
+   tampered is { Status: CipherBirdStatus.Verify, StatusName: "CIPHERBIRD_E_VERIFY" } && Ascii(tampered.Message));
+var gcmErr = CipherBird.Aes256GcmEncrypt("attack at dawn"u8.ToArray(), errKey, "aad"u8.ToArray());
+Ck("AES-256-GCM under the wrong AAD raises E_VERIFY",
+   Raised(() => CipherBird.Aes256GcmDecrypt(gcmErr, errKey, "other"u8.ToArray()))?.Status == CipherBirdStatus.Verify);
+Ck("unknown FEC scheme raises E_ARGUMENT",
+   Raised(() => CipherBird.FecEncode("data"u8.ToArray(), 99))?.Status == CipherBirdStatus.Argument);
+Ck("missing key file raises a typed error",
+   Raised(() => CipherBird.KeyFromFileDeterministic("/nonexistent/cipherbird/key.ppm")) is { Status: not CipherBirdStatus.Ok });
+var (vPub, vSec) = CipherBird.Ed25519Keygen();
+var vMsg = "signed words"u8.ToArray();
+var vSig = CipherBird.Ed25519Sign(vMsg, vSec);
+var vBad = (byte[])vSig.Clone(); vBad[0] ^= 1;
+Ck("Ed25519 verify: a good signature holds", CipherBird.Ed25519Verify(vMsg, vSig, vPub));
+Ck("Ed25519 verify: a corrupted signature returns false", !CipherBird.Ed25519Verify(vMsg, vBad, vPub));
+Ck("Ed25519 verify: a wrong-length public key returns false", !CipherBird.Ed25519Verify(vMsg, vSig, new byte[31]));
+Ck("Ed25519 sign with a short secret key raises E_ARGUMENT",
+   Raised(() => CipherBird.Ed25519Sign(vMsg, new byte[10]))?.Status == CipherBirdStatus.Argument);
+var (hvPub, hvSec) = CipherBird.HybridSigKeygen();
+var hvSig = CipherBird.HybridSigSign(vMsg, hvSec);
+var hvBad = (byte[])hvSig.Clone(); hvBad[^1] ^= 1;
+Ck("hybrid verify: a corrupted signature returns false", !CipherBird.HybridSigVerify(vMsg, hvBad, hvPub));
+Ck("hybrid verify: a truncated signature returns false", !CipherBird.HybridSigVerify(vMsg, hvSig[..10], hvPub));
+Ck("status names match the C constants",
+   CipherBirdException.NameOf(CipherBirdStatus.Internal) == "CIPHERBIRD_E_INTERNAL"
+   && CipherBirdException.NameOf((CipherBirdStatus)99) == "CIPHERBIRD_E_UNKNOWN"
+   && (int)CipherBirdStatus.Limit == 9);
+var badEnv = CipherBird.NewRecipe().WithKey(errKey).Seal("x"u8.ToArray()); badEnv[^1] ^= 1;
+Ck("tampered recipe envelope raises E_VERIFY",
+   Raised(() => CipherBird.NewRecipe().WithKey(errKey).Open(badEnv))?.Status == CipherBirdStatus.Verify);
+Ck("foreign bytes in a recipe raise E_FORMAT",
+   Raised(() => CipherBird.NewRecipe().WithKey(errKey).Open(new byte[64]))?.Status == CipherBirdStatus.Format);
+var threadStatus = CipherBirdStatus.Ok;
+var worker = new Thread(() => threadStatus = Raised(() => CipherBird.XChaCha20Decrypt(sealedErr, errKey, Array.Empty<byte>()))?.Status ?? CipherBirdStatus.Ok);
+worker.Start(); worker.Join();
+Ck("errors on another thread carry their own status", threadStatus == CipherBirdStatus.Verify);
 
 var (kemPub, kemSec) = CipherBird.HybridKemKeygen();
 var (kemCt, kemSs) = CipherBird.HybridKemEncapsulate(kemPub);
