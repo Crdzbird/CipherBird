@@ -49,3 +49,6 @@ with `scripts/android/build_aar.sh` or taken from a release attachment.
 - `ZstdRefusal.NO_CONTENT_SIZE`, `TRAILING_DATA` and `FRAME_COUNT`, which a
   v4 engine never reports (it reports `MALFORMED`), and `ZstdRefusal.code`.
   Replace a `when` branch on one of them with the `MALFORMED` branch.
+- SHA-256, HMAC-SHA256 and SHA-512 use the SHA instructions of the processor
+  where it has them. On an Apple M3 Max SHA-256 is about 6 times faster and
+  SHA-512 about 2.4 times; the digests are the same as before.

@@ -77,3 +77,6 @@ In 1.7.1 the binding was one console project, failures were a
 tampered data or a bad signature, `Argument` for a wrong-size key or bad
 option, `Format` for malformed input, `Unavailable` for a family the engine
 lacks.
+- SHA-256, HMAC-SHA256 and SHA-512 use the SHA instructions of the processor
+  where it has them. On an Apple M3 Max SHA-256 is about 6 times faster and
+  SHA-512 about 2.4 times; the digests are the same as before.

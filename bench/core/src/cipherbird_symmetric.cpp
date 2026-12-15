@@ -55,7 +55,7 @@ void add_cipherbird_symmetric(Cases& cases) {
     check();
     for (std::size_t size : {std::size_t{64}, KiB, MiB}) {
         auto msg = random_bytes(size);
-        add(cases, "sha256", size, "libsodium's portable C SHA-256, no ARMv8 SHA instructions",
+        add(cases, "sha256", size, "OpenSSL's SHA-256 with the CPU's SHA instructions",
             loop([msg] { consume(Sha256::digest(msg).value().data()); }));
         auto key = random_bytes(32);
         add(cases, "xchacha20poly1305", size, XCHACHA_NOTE,
@@ -65,7 +65,7 @@ void add_cipherbird_symmetric(Cases& cases) {
     }
     for (std::size_t size : {KiB, MiB}) {
         auto msg = random_bytes(size);
-        add(cases, "sha512", size, "libsodium's portable C SHA-512, no ARMv8 SHA instructions",
+        add(cases, "sha512", size, "OpenSSL's SHA-512 with the CPU's SHA instructions",
             loop([msg] { consume(Sha512::digest(msg).value().data()); }));
         add(cases, "blake2b-256", size, "libsodium BLAKE2b; the digest is a SecureBuffer from the locked pool",
             loop([msg] { consume(Blake2b::compute(msg, {}, 32).value().data()); }));
@@ -74,7 +74,7 @@ void add_cipherbird_symmetric(Cases& cases) {
     }
     auto msg = random_bytes(KiB);
     auto mac_key = random_bytes(32);
-    add(cases, "hmac-sha256", KiB, "libsodium HMAC; the tag is a SecureBuffer from the locked pool",
+    add(cases, "hmac-sha256", KiB, "HMAC over OpenSSL's SHA-256; the tag is a SecureBuffer from the locked pool",
         loop([msg, mac_key] { consume(HmacSha256::compute(msg, mac_key).value().data()); }));
     auto big = random_bytes(MiB);
     auto key = random_bytes(32);

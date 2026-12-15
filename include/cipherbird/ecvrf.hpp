@@ -23,6 +23,7 @@
  */
 
 #include "types.hpp"
+#include "detail/sha2.hpp"
 
 #include <sodium.h>
 #include <array>
@@ -179,7 +180,7 @@ private:
         (in.insert(in.end(), std::span<const uint8_t>(parts).begin(),
                               std::span<const uint8_t>(parts).end()), ...);
         SecureBuffer out(HASH_BYTES);
-        crypto_hash_sha512(out.data(), in.data(), in.size());
+        crypto::detail::sha512(out.data(), in);
         return out;
     }
 
@@ -208,7 +209,7 @@ private:
     // x = clamp(SHA512(sk)[0:32]) reduced mod q; trunc = SHA512(sk)[32:64].
     static std::pair<SecureBuffer, SecureBuffer> expand_sk(std::span<const uint8_t> sk) {
         uint8_t h[HASH_BYTES];
-        crypto_hash_sha512(h, sk.data(), sk.size());
+        crypto::detail::sha512(h, sk);
         uint8_t clamped[SCALAR_BYTES];
         std::memcpy(clamped, h, SCALAR_BYTES);
         clamped[0]  &= 248;

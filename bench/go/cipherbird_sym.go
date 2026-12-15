@@ -66,8 +66,8 @@ func cipherbirdArgon2() Bench {
 // CipherbirdSymmetric lists the hash, MAC, AEAD and KDF operations of the binding.
 func CipherbirdSymmetric() []Bench {
 	var out []Bench
-	out = append(out, cipherbirdHash("sha256", sha256Sizes, cbPortable+", no ARMv8 SHA-2 instructions", cb.SHA256)...)
-	out = append(out, cipherbirdHash("sha512", hashSizes, cbPortable+", no ARMv8 SHA-512 instructions", cb.SHA512)...)
+	out = append(out, cipherbirdHash("sha256", sha256Sizes, cbNote+"; OpenSSL's SHA-256 with the CPU's SHA instructions", cb.SHA256)...)
+	out = append(out, cipherbirdHash("sha512", hashSizes, cbNote+"; OpenSSL's SHA-512 with the CPU's SHA instructions", cb.SHA512)...)
 	out = append(out, cipherbirdHash("blake2b-256", hashSizes, cbPortable, func(m []byte) ([]byte, error) {
 		return cb.Blake2bKeyed(m, nil, 32)
 	})...)
@@ -75,7 +75,7 @@ func CipherbirdSymmetric() []Bench {
 		return cb.Blake3(m, 32)
 	})...)
 	key := randBytes(32)
-	out = append(out, cipherbirdHash("hmac-sha256", []int{1024}, cbPortable+", no ARMv8 SHA-2 instructions", func(m []byte) ([]byte, error) {
+	out = append(out, cipherbirdHash("hmac-sha256", []int{1024}, cbNote+"; OpenSSL's SHA-256 with the CPU's SHA instructions", func(m []byte) ([]byte, error) {
 		return cb.HmacSHA256(m, key)
 	})...)
 	out = append(out, cipherbirdAead("xchacha20poly1305", cbAeadNote+"; ChaCha20 in libsodium's portable C on arm64", cb.XChaCha20Encrypt)...)

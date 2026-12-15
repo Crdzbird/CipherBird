@@ -20,6 +20,7 @@
  */
 
 #include "types.hpp"
+#include "detail/sha2.hpp"
 #include "hash.hpp"   // HkdfSha512
 #include "oprf.hpp"   // crypto::Oprf (ristretto255-SHA-512)
 
@@ -385,12 +386,10 @@ protected:
 
     // HMAC-SHA-512 with an arbitrary-length key (libsodium streaming API).
     static SecureBuffer hmac(std::span<const uint8_t> key, std::span<const uint8_t> msg) {
-        crypto_auth_hmacsha512_state st;
-        crypto_auth_hmacsha512_init(&st, key.data(), key.size());
-        crypto_auth_hmacsha512_update(&st, msg.data(), msg.size());
+        crypto::detail::HmacSha512State st(key);
+        st.update(msg);
         SecureBuffer out(Nm);
-        crypto_auth_hmacsha512_final(&st, out.data());
-        sodium_memzero(&st, sizeof st);
+        st.final(out.data());
         return out;
     }
     static SecureBuffer hmac(std::span<const uint8_t> key, const std::vector<uint8_t>& msg) {
@@ -417,7 +416,7 @@ protected:
 
     static SecureBuffer sha512(std::span<const uint8_t> msg) {
         SecureBuffer out(Nh);
-        crypto_hash_sha512(out.data(), msg.data(), msg.size());
+        crypto::detail::sha512(out.data(), msg);
         return out;
     }
     static SecureBuffer sha512(const std::vector<uint8_t>& msg) {

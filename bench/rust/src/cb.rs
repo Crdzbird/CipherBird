@@ -5,6 +5,7 @@ pub const LIB: &str = "cipherbird";
 
 const NOTE: &str = "Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer";
 const AEAD_NOTE: &str = "Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; the engine draws a random nonce per call (libsodium randombytes_buf, about 1.5 us per call on the measuring machine, which dominates small messages) and returns nonce||ciphertext||tag";
+const SHA2: &str = "Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; OpenSSL's SHA-256 with the CPU's SHA instructions";
 const PORTABLE: &str = "Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; libsodium's portable C on arm64";
 const KEY_NOTE: &str = "Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; keys cross as bytes and are parsed on every call";
 
@@ -40,7 +41,7 @@ pub fn benches() -> Vec<Bench> {
         .iter()
         .map(|&size| {
             let msg = rand_bytes(size);
-            bench(LIB, "sha256", size, &format!("{PORTABLE}, no ARMv8 SHA-2 instructions"), move || cipherbird::sha256(&msg).expect("sha256"))
+            bench(LIB, "sha256", size, SHA2, move || cipherbird::sha256(&msg).expect("sha256"))
         })
         .collect();
     out.extend(aead("xchacha20poly1305", &format!("{AEAD_NOTE}; ChaCha20 in libsodium's portable C on arm64"), cipherbird::xchacha20_encrypt));

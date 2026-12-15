@@ -26,7 +26,7 @@ profile compiles. Headers under `include/cipherbird/`:
 | Area | Headers | Standard or construction |
 |---|---|---|
 | Core types and secrets | `types.hpp`, `shamir.hpp` | SecureBuffer, Result, Shamir over GF(256) |
-| Hashing and KDFs | `hash.hpp`, `keccak.hpp`, `ripemd160.hpp` | SHA-2, BLAKE2b, HMAC, HKDF, Argon2id (cost capped), Keccak |
+| Hashing and KDFs | `hash.hpp`, `detail/sha2.hpp`, `keccak.hpp`, `ripemd160.hpp` | SHA-2 over libcrypto (libsodium on the web), BLAKE2b, HMAC, HKDF, Argon2id (cost capped), Keccak |
 | Symmetric | `symmetric.hpp`, `committing.hpp`, `aead_siv.hpp` | XChaCha20-Poly1305, AES-256-GCM, UtC committing AEAD, AES-GCM-SIV |
 | Classical asymmetric | `asymmetric.hpp`, `p256.hpp` | X25519, Ed25519, Box, SealedBox; P-256 ECDSA with SHA-256 over libcrypto (`docs/P256.md`; CAVP and RFC 6979 vectors under `tests/vectors/p256`) |
 | Post-quantum | `pq.hpp`, `xwing.hpp`, `hybrid_sig.hpp` | ML-KEM, ML-DSA, SLH-DSA (liboqs); X-Wing (draft-connolly-cfrg-xwing-kem-11); Ed25519 + ML-DSA-65 |

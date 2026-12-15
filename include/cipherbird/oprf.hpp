@@ -20,6 +20,7 @@
  */
 
 #include "types.hpp"
+#include "detail/sha2.hpp"
 
 #include <sodium.h>
 #include <cstdint>
@@ -167,12 +168,12 @@ private:
         msg_prime.insert(msg_prime.end(), dst_prime.begin(), dst_prime.end());
 
         uint8_t b0[b_in];
-        crypto_hash_sha512(b0, msg_prime.data(), msg_prime.size());
+        crypto::detail::sha512(b0, msg_prime);
         std::vector<uint8_t> t(b0, b0 + b_in);
         t.push_back(0x01);
         t.insert(t.end(), dst_prime.begin(), dst_prime.end());
         uint8_t prev[b_in];
-        crypto_hash_sha512(prev, t.data(), t.size());
+        crypto::detail::sha512(prev, t);
         std::vector<uint8_t> out(prev, prev + b_in);
         for (std::size_t i = 2; i <= ell; ++i) {
             uint8_t x[b_in];
@@ -180,7 +181,7 @@ private:
             std::vector<uint8_t> ti(x, x + b_in);
             ti.push_back(static_cast<uint8_t>(i));
             ti.insert(ti.end(), dst_prime.begin(), dst_prime.end());
-            crypto_hash_sha512(prev, ti.data(), ti.size());
+            crypto::detail::sha512(prev, ti);
             out.insert(out.end(), prev, prev + b_in);
         }
         out.resize(len);
@@ -215,7 +216,7 @@ private:
         h.insert(h.end(), element.begin(), element.end());
         put(h, "Finalize");
         SecureBuffer out(OUTPUT_BYTES);
-        crypto_hash_sha512(out.data(), h.data(), h.size());
+        crypto::detail::sha512(out.data(), h);
         return out;
     }
 };

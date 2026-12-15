@@ -29,6 +29,10 @@
   memory cost explained, ML-KEM and the hybrid KEM), a section on wiping
   secrets and closing objects, and a link to the API reference. Every
   snippet runs in `test/readme_test.dart`.
+- SHA-256, HMAC-SHA256 and SHA-512 use the SHA instructions of the processor
+  where it has them. On an Apple M3 Max SHA-256 is about 6 times faster and
+  SHA-512 about 2.4 times; the digests are the same as before.
+  The WebAssembly engine keeps its speed.
 
 ## 1.7.1
 

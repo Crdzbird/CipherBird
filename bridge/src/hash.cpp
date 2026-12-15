@@ -52,10 +52,7 @@ CRYPTO_API CryptoStatus cipherbird_sha256(const uint8_t* msg, size_t msg_len, Cr
     CL_OUT(out);
     const auto in = sp(msg, msg_len);
     CryptoBuffer buf = alloc_buf(crypto::hash::Sha256::DIGEST_BYTES);
-    if (crypto_hash_sha256(buf.data, in.data(), in.size()) != 0) {
-        std::free(buf.data);
-        return fail(CIPHERBIRD_E_INTERNAL, "SHA256: failed");
-    }
+    crypto::detail::sha256(buf.data, in);
     *out = buf;
     return succeed();
 } CL_STATUS
@@ -64,10 +61,7 @@ CRYPTO_API CryptoStatus cipherbird_sha512(const uint8_t* msg, size_t msg_len, Cr
     CL_OUT(out);
     const auto in = sp(msg, msg_len);
     CryptoBuffer buf = alloc_buf(crypto::hash::Sha512::DIGEST_BYTES);
-    if (crypto_hash_sha512(buf.data, in.data(), in.size()) != 0) {
-        std::free(buf.data);
-        return fail(CIPHERBIRD_E_INTERNAL, "SHA512: failed");
-    }
+    crypto::detail::sha512(buf.data, in);
     *out = buf;
     return succeed();
 } CL_STATUS

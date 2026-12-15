@@ -24,6 +24,7 @@
  */
 
 #include "types.hpp"
+#include "detail/sha2.hpp"
 
 #include <sodium.h>
 #include <algorithm>
@@ -123,11 +124,9 @@ private:
     uint64_t reseed_counter_ = 0;
 
     static void hmac(const std::array<uint8_t, OUTLEN>& key, std::span<const uint8_t> msg, uint8_t* out) {
-        crypto_auth_hmacsha512_state st;
-        crypto_auth_hmacsha512_init(&st, key.data(), key.size());
-        crypto_auth_hmacsha512_update(&st, msg.data(), msg.size());
-        crypto_auth_hmacsha512_final(&st, out);
-        sodium_memzero(&st, sizeof st);
+        crypto::detail::HmacSha512State st(key);
+        st.update(msg);
+        st.final(out);
     }
 
     // Update (SP 800-90A §10.1.2.2):
@@ -135,14 +134,12 @@ private:
     //   if provided != "":  K = HMAC(K, V || 0x01 || provided);  V = HMAC(K, V)
     void update(std::span<const uint8_t> provided) {
         auto round = [&](uint8_t tag) {
-            crypto_auth_hmacsha512_state st;
-            crypto_auth_hmacsha512_init(&st, K_.data(), OUTLEN);
-            crypto_auth_hmacsha512_update(&st, V_.data(), OUTLEN);
-            crypto_auth_hmacsha512_update(&st, &tag, 1);
+            crypto::detail::HmacSha512State st(K_);
+            st.update(V_);
+            st.update({ &tag, 1 });
             if (!provided.empty())
-                crypto_auth_hmacsha512_update(&st, provided.data(), provided.size());
-            crypto_auth_hmacsha512_final(&st, K_.data());  // K = HMAC(K, V || tag || provided)
-            sodium_memzero(&st, sizeof st);
+                st.update(provided);
+            st.final(K_.data());  // K = HMAC(K, V || tag || provided)
             hmac(K_, { V_.data(), OUTLEN }, V_.data());     // V = HMAC(K, V)
         };
         round(0x00);

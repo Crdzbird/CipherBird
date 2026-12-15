@@ -1,5 +1,7 @@
 #include <type_traits>
 #include "test_framework.hpp"
+#include <algorithm>
+#include <array>
 using namespace test;
 
 TEST("hash/blake2b/one-shot") {
@@ -400,7 +402,78 @@ TEST("hash/argon2id/policy-ceiling") {
     CHECK(!A::verify_str("pw", std::string(crypto_pwhash_STRBYTES + 4, 'x')));
 }
 
+/// Compares detail/sha2.hpp with libsodium, a separate implementation when
+/// libcrypto does the hashing.
+template <class State, std::size_t N>
+static bool same_sha2(int (*reference)(unsigned char*, const unsigned char*, unsigned long long),
+                      std::span<const uint8_t> msg, std::size_t chunk) {
+    std::array<uint8_t, N> want{}, got{};
+    reference(want.data(), msg.data(), msg.size());
+    State h;
+    for (std::size_t at = 0; at < msg.size(); at += chunk)
+        h.update(msg.subspan(at, std::min(chunk, msg.size() - at)));
+    h.final(got.data());
+    return want == got;
+}
+
+static std::vector<uint8_t> counting_bytes(std::size_t n, uint8_t step) {
+    std::vector<uint8_t> v(n);
+    for (std::size_t i = 0; i < n; ++i) v[i] = static_cast<uint8_t>(i * step + (i >> 8));
+    return v;
+}
+
+TEST("hash/sha2/matches-libsodium-at-every-length") {
+    const auto msg = counting_bytes(600, 7);
+    bool same = true;
+    for (std::size_t n = 0; n <= msg.size(); ++n) {
+        const std::span<const uint8_t> m{ msg.data(), n };
+        for (const std::size_t chunk : { std::size_t{1}, std::size_t{63}, std::size_t{1000} }) {
+            same = same && same_sha2<crypto::detail::Sha256State, 32>(crypto_hash_sha256, m, chunk);
+            same = same && same_sha2<crypto::detail::Sha512State, 64>(crypto_hash_sha512, m, chunk);
+        }
+    }
+    CHECK(same);
+}
+
+TEST("hash/sha2/matches-libsodium-on-a-large-unaligned-input") {
+    const auto msg = counting_bytes((std::size_t{5} << 20) + 3, 11);
+    const std::span<const uint8_t> m{ msg.data() + 1, msg.size() - 1 };
+    CHECK((same_sha2<crypto::detail::Sha256State, 32>(crypto_hash_sha256, m, 100003)));
+    CHECK((same_sha2<crypto::detail::Sha512State, 64>(crypto_hash_sha512, m, 100003)));
+}
+
+TEST("hash/hmac-sha2/matches-libsodium-for-every-key-length") {
+    const auto msg = counting_bytes(300, 5);
+    const auto key = counting_bytes(300, 13);
+    bool same = true;
+    for (std::size_t k = 0; k <= key.size(); ++k) {
+        const std::size_t n = (k * 37) % msg.size();
+        std::array<uint8_t, 32> want256{}, got256{};
+        std::array<uint8_t, 64> want512{}, got512{};
+        crypto_auth_hmacsha256_state s256;
+        crypto_auth_hmacsha256_init(&s256, key.data(), k);
+        crypto_auth_hmacsha256_update(&s256, msg.data(), n);
+        crypto_auth_hmacsha256_final(&s256, want256.data());
+        crypto_auth_hmacsha512_state s512;
+        crypto_auth_hmacsha512_init(&s512, key.data(), k);
+        crypto_auth_hmacsha512_update(&s512, msg.data(), n);
+        crypto_auth_hmacsha512_final(&s512, want512.data());
+        crypto::detail::HmacSha256State h256({ key.data(), k });
+        h256.update({ msg.data(), n / 2 });
+        h256.update({ msg.data() + n / 2, n - n / 2 });
+        h256.final(got256.data());
+        crypto::detail::HmacSha512State h512({ key.data(), k });
+        h512.update({ msg.data(), n });
+        h512.final(got512.data());
+        same = same && want256 == got256 && want512 == got512;
+    }
+    CHECK(same);
+}
+
 void run_tests_hash() {
+    RUN("hash/sha2/matches-libsodium-at-every-length");
+    RUN("hash/sha2/matches-libsodium-on-a-large-unaligned-input");
+    RUN("hash/hmac-sha2/matches-libsodium-for-every-key-length");
     RUN("hash/hmac-sha512/rfc4231-case6-long-key");
     RUN("hash/secret-digest/matches-public-digest");
     RUN("hash/blake3/derive-key-context-without-terminator");

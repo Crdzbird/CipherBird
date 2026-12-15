@@ -17,6 +17,7 @@
  */
 
 #include "types.hpp"
+#include "detail/sha2.hpp"
 #include <sodium.h>
 #include <string_view>
 
@@ -266,8 +267,7 @@ public:
     [[nodiscard]] static Result<Digest>
     digest(std::span<const uint8_t> msg) {
         Digest out(DIGEST_BYTES);
-        if (crypto_hash_sha256(out.data(), msg.data(), msg.size()) != 0)
-            return Result<Digest>::err("SHA256: failed");
+        crypto::detail::sha256(out.data(), msg);
         return Result<Digest>::ok(std::move(out));
     }
 
@@ -275,8 +275,7 @@ public:
     [[nodiscard]] static Result<SecureBuffer>
     secret_digest(std::span<const uint8_t> msg) {
         SecureBuffer out(DIGEST_BYTES);
-        if (crypto_hash_sha256(out.data(), msg.data(), msg.size()) != 0)
-            return Result<SecureBuffer>::err("SHA256: failed");
+        crypto::detail::sha256(out.data(), msg);
         return Result<SecureBuffer>::ok(std::move(out));
     }
     [[nodiscard]] static Result<Digest>
@@ -286,23 +285,22 @@ public:
 
     class Stream {
     public:
-        Stream() { crypto_hash_sha256_init(&st_); }
         void update(std::span<const uint8_t> chunk) {
             if (finalized_)
                 throw std::runtime_error("SHA256 stream: update after finalize");
-            crypto_hash_sha256_update(&st_, chunk.data(), chunk.size());
+            st_.update(chunk);
         }
         [[nodiscard]] Digest finalize() {
             if (finalized_)
                 throw std::runtime_error("SHA256 stream: finalize called twice");
             finalized_ = true;
             Digest out(DIGEST_BYTES);
-            crypto_hash_sha256_final(&st_, out.data());
-            sodium_memzero(&st_, sizeof(st_));
+            st_.final(out.data());
+            st_ = crypto::detail::Sha256State{};
             return out;
         }
     private:
-        crypto_hash_sha256_state st_{};
+        crypto::detail::Sha256State st_;
         bool finalized_ = false;
     };
 };
@@ -318,8 +316,7 @@ public:
     [[nodiscard]] static Result<Digest>
     digest(std::span<const uint8_t> msg) {
         Digest out(DIGEST_BYTES);
-        if (crypto_hash_sha512(out.data(), msg.data(), msg.size()) != 0)
-            return Result<Digest>::err("SHA512: failed");
+        crypto::detail::sha512(out.data(), msg);
         return Result<Digest>::ok(std::move(out));
     }
 
@@ -327,8 +324,7 @@ public:
     [[nodiscard]] static Result<SecureBuffer>
     secret_digest(std::span<const uint8_t> msg) {
         SecureBuffer out(DIGEST_BYTES);
-        if (crypto_hash_sha512(out.data(), msg.data(), msg.size()) != 0)
-            return Result<SecureBuffer>::err("SHA512: failed");
+        crypto::detail::sha512(out.data(), msg);
         return Result<SecureBuffer>::ok(std::move(out));
     }
     [[nodiscard]] static Result<Digest>
@@ -338,23 +334,22 @@ public:
 
     class Stream {
     public:
-        Stream() { crypto_hash_sha512_init(&st_); }
         void update(std::span<const uint8_t> chunk) {
             if (finalized_)
                 throw std::runtime_error("SHA512 stream: update after finalize");
-            crypto_hash_sha512_update(&st_, chunk.data(), chunk.size());
+            st_.update(chunk);
         }
         [[nodiscard]] Digest finalize() {
             if (finalized_)
                 throw std::runtime_error("SHA512 stream: finalize called twice");
             finalized_ = true;
             Digest out(DIGEST_BYTES);
-            crypto_hash_sha512_final(&st_, out.data());
-            sodium_memzero(&st_, sizeof(st_));
+            st_.final(out.data());
+            st_ = crypto::detail::Sha512State{};
             return out;
         }
     private:
-        crypto_hash_sha512_state st_{};
+        crypto::detail::Sha512State st_;
         bool finalized_ = false;
     };
 };
@@ -466,14 +461,12 @@ public:
     }
 
     /// Every key byte takes part, as RFC 2104 specifies (keys longer than the
-    /// block are hashed first); the one-shot libsodium call uses exactly 32.
+    /// block are hashed first).
     static void mac_full_key(uint8_t* out, std::span<const uint8_t> msg,
                              std::span<const uint8_t> key) noexcept {
-        crypto_auth_hmacsha512_state st;
-        crypto_auth_hmacsha512_init(&st, key.data(), key.size());
-        crypto_auth_hmacsha512_update(&st, msg.data(), msg.size());
-        crypto_auth_hmacsha512_final(&st, out);
-        sodium_memzero(&st, sizeof st);
+        crypto::detail::HmacSha512State st(key);
+        st.update(msg);
+        st.final(out);
     }
 
     [[nodiscard]] static bool
@@ -502,11 +495,9 @@ public:
         if (key.size() < KEY_BYTES)
             return Result<SecureBuffer>::err("HMAC-SHA256: key too short");
         SecureBuffer mac(MAC_BYTES);
-        crypto_auth_hmacsha256_state st;
-        crypto_auth_hmacsha256_init(&st, key.data(), key.size());
-        crypto_auth_hmacsha256_update(&st, msg.data(), msg.size());
-        crypto_auth_hmacsha256_final(&st, mac.data());
-        sodium_memzero(&st, sizeof(st));
+        crypto::detail::HmacSha256State st(key);
+        st.update(msg);
+        st.final(mac.data());
         return Result<SecureBuffer>::ok(std::move(mac));
     }
 
@@ -524,7 +515,7 @@ public:
 // ─────────────────────────────────────────────────────────────────────────────
 // HKDF-SHA256 — HMAC-based Extract-and-Expand Key Derivation (RFC 5869)
 //
-// Built on top of libsodium's HMAC-SHA256 — no additional dependencies.
+// Built on the HMAC-SHA256 of detail/sha2.hpp.
 //
 // Usage:
 //   auto prk = HkdfSha256::extract(salt, ikm).value();
@@ -549,12 +540,10 @@ public:
             ? std::span<const uint8_t>{zero_salt, HASH_BYTES}
             : salt;
 
-        crypto_auth_hmacsha256_state st;
-        crypto_auth_hmacsha256_init(&st, effective_salt.data(), effective_salt.size());
-        crypto_auth_hmacsha256_update(&st, ikm.data(), ikm.size());
+        crypto::detail::HmacSha256State st(effective_salt);
+        st.update(ikm);
         SecureBuffer prk(PRK_BYTES);
-        crypto_auth_hmacsha256_final(&st, prk.data());
-        sodium_memzero(&st, sizeof(st));
+        st.final(prk.data());
         return Result<SecureBuffer>::ok(std::move(prk));
     }
 
@@ -578,15 +567,13 @@ public:
         uint8_t counter      = 1;
 
         while (offset < out_len) {
-            crypto_auth_hmacsha256_state st;
-            crypto_auth_hmacsha256_init(&st, prk.data(), prk.size());
+            crypto::detail::HmacSha256State st(prk);
             if (prev_len > 0)
-                crypto_auth_hmacsha256_update(&st, prev, prev_len);
+                st.update({ prev, prev_len });
             if (!info.empty())
-                crypto_auth_hmacsha256_update(&st, info.data(), info.size());
-            crypto_auth_hmacsha256_update(&st, &counter, 1);
-            crypto_auth_hmacsha256_final(&st, prev);
-            sodium_memzero(&st, sizeof(st));
+                st.update(info);
+            st.update({ &counter, 1 });
+            st.final(prev);
 
             prev_len = HASH_BYTES;
             std::size_t to_copy = std::min<std::size_t>(HASH_BYTES, out_len - offset);
@@ -634,7 +621,7 @@ public:
 // ─────────────────────────────────────────────────────────────────────────────
 // HKDF-SHA512 — HMAC-based Extract-and-Expand Key Derivation (RFC 5869)
 //
-// Built on libsodium's HMAC-SHA512 — no additional dependencies. Same contract
+// Built on the HMAC-SHA512 of detail/sha2.hpp. Same contract
 // as HkdfSha256 with a 64-byte hash (used by HPKE's HKDF-SHA512 KDF option).
 // ─────────────────────────────────────────────────────────────────────────────
 class HkdfSha512 {
@@ -649,12 +636,10 @@ public:
         auto effective_salt = salt.empty()
             ? std::span<const uint8_t>{zero_salt, HASH_BYTES}
             : salt;
-        crypto_auth_hmacsha512_state st;
-        crypto_auth_hmacsha512_init(&st, effective_salt.data(), effective_salt.size());
-        crypto_auth_hmacsha512_update(&st, ikm.data(), ikm.size());
+        crypto::detail::HmacSha512State st(effective_salt);
+        st.update(ikm);
         SecureBuffer prk(PRK_BYTES);
-        crypto_auth_hmacsha512_final(&st, prk.data());
-        sodium_memzero(&st, sizeof(st));
+        st.final(prk.data());
         return Result<SecureBuffer>::ok(std::move(prk));
     }
 
@@ -673,13 +658,11 @@ public:
         std::size_t prev_len = 0, offset = 0;
         uint8_t counter = 1;
         while (offset < out_len) {
-            crypto_auth_hmacsha512_state st;
-            crypto_auth_hmacsha512_init(&st, prk.data(), prk.size());
-            if (prev_len > 0) crypto_auth_hmacsha512_update(&st, prev, prev_len);
-            if (!info.empty()) crypto_auth_hmacsha512_update(&st, info.data(), info.size());
-            crypto_auth_hmacsha512_update(&st, &counter, 1);
-            crypto_auth_hmacsha512_final(&st, prev);
-            sodium_memzero(&st, sizeof(st));
+            crypto::detail::HmacSha512State st(prk);
+            if (prev_len > 0) st.update({ prev, prev_len });
+            if (!info.empty()) st.update(info);
+            st.update({ &counter, 1 });
+            st.final(prev);
             prev_len = HASH_BYTES;
             std::size_t to_copy = std::min<std::size_t>(HASH_BYTES, out_len - offset);
             std::memcpy(okm.data() + offset, prev, to_copy);

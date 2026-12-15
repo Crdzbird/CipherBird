@@ -22,6 +22,7 @@
  */
 
 #include "types.hpp"
+#include "detail/sha2.hpp"
 #include "asymmetric.hpp"   // crypto::asymmetric::Ed25519 (verify)
 
 #include <sodium.h>
@@ -265,7 +266,7 @@ private:
         in.insert(in.end(), b.begin(), b.end());
         in.insert(in.end(), c.begin(), c.end());
         SecureBuffer out(64);
-        crypto_hash_sha512(out.data(), in.data(), in.size());
+        crypto::detail::sha512(out.data(), in);
         return out;
     }
     static std::span<const uint8_t> ctx() {

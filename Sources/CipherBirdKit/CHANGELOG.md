@@ -68,3 +68,6 @@ conventions with one status code; see `docs/ABI_V4.md`.
   `CIPHERBIRD_OK` or `CIPHERBIRD_E_VERIFY`; any other status means the check
   could not be made. In `CipherBirdKit` that is `true`, `false`, or a thrown
   error.
+- SHA-256, HMAC-SHA256 and SHA-512 use the SHA instructions of the processor
+  where it has them. On an Apple M3 Max SHA-256 is about 6 times faster and
+  SHA-512 about 2.4 times; the digests are the same as before.

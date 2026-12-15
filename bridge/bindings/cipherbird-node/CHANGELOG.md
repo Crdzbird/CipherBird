@@ -15,6 +15,10 @@
   under `prebuilds/`, next to the Apple silicon one. They are the pinned, attested desktop
   engines, staged by `scripts/release/stage_desktop.sh` before publishing,
   and the Engines workflow runs this package's suite against each of them.
+- SHA-256, HMAC-SHA256 and SHA-512 use the SHA instructions of the processor
+  where it has them. On an Apple M3 Max SHA-256 is about 6 times faster and
+  SHA-512 about 2.4 times; the digests are the same as before.
+  The WebAssembly engine keeps its speed.
 
 ## 1.7.1
 
