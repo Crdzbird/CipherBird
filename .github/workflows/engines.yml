@@ -111,7 +111,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install build tools
-        run: brew install cmake ninja autoconf automake libtool
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cmake"
+          "$RUNNER_TEMP/cmake/bin/pip" install --quiet 'cmake>=4.1,<5'
+          echo "$RUNNER_TEMP/cmake/bin" >> "$GITHUB_PATH"
+          for attempt in 1 2 3; do
+            HOMEBREW_NO_INSTALL_UPGRADE=1 brew install ninja autoconf automake libtool && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 60
+          done
+          "$RUNNER_TEMP/cmake/bin/cmake" --version
       - name: Build the dylib and the static archive
         run: bash scripts/macos/build_dylib.sh --with-static
       - name: Build the core variant
