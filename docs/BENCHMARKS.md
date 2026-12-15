@@ -5,96 +5,207 @@ the C++ core and every binding, and what each library can and cannot do. Generat
 `bench/aggregate.py` from the raw results in `bench/results/raw/`; `bench/README.md`
 describes the operations, the method and how to run them.
 
-Measured on cpu: Apple M3 Max, cores: 14, memory_gb: 36, os: macOS 27.2.1, cpu_load_percent: 477.4, date: 2026-12-15.
+Measured on cpu: Apple M3 Max, cores: 14, memory_gb: 36, os: macOS 27.2.1, cpu_load_percent: 361.5, date: 2026-12-15.
 
 The machine was in use during this run (`cpu_load_percent` is summed over all cores).
 Every library ran under that load, one after another, so large differences are
-meaningful; treat differences under about 20 percent as a tie. Absolute times may be
-slower than on an idle machine.
+meaningful. Absolute times may be slower than on an idle machine.
 
-Times are the median per operation; sizes of 1 KiB and more are shown as throughput.
+Times are the median per operation, for every library; from 1 MiB the throughput follows.
 "CipherBird vs fastest other" compares CipherBird with the fastest other library in the
-same harness for that row.
+same harness for that row; a gap under 20 percent counts as "about the same".
 
-## CipherBird through each layer
+## Real-world scenarios
 
-| Operation | c-abi | core | dart | dotnet | go | java | node | python | rust | swift |
-|---|---|---|---|---|---|---|---|---|---|---|
-| sha256 64 B | 336 ns | 328 ns | 631 ns | 369 ns | 438 ns | 714 ns | 1.26 us | 2.90 us | 369 ns | 374 ns |
-| sha256 1 KiB | 410 MB/s | 400 MB/s | 333 MB/s | 393 MB/s | 388 MB/s | 322 MB/s | 289 MB/s | 188 MB/s | 387 MB/s | 404 MB/s |
-| sha256 1 MiB | 434 MB/s | 437 MB/s | 402 MB/s | 436 MB/s | 434 MB/s | 406 MB/s | 410 MB/s | 408 MB/s | 421 MB/s | 434 MB/s |
-| sha512 1 KiB | 614 MB/s | 585 MB/s | 462 MB/s | - | 556 MB/s | - | 377 MB/s | - | - | 582 MB/s |
-| sha512 1 MiB | 715 MB/s | 695 MB/s | 628 MB/s | - | 697 MB/s | - | 650 MB/s | - | - | 700 MB/s |
-| blake2b-256 1 KiB | 1221 MB/s | 968 MB/s | 790 MB/s | - | 1107 MB/s | - | 546 MB/s | - | - | 1189 MB/s |
-| blake2b-256 1 MiB | 1270 MB/s | 977 MB/s | 1135 MB/s | - | 1284 MB/s | - | 1235 MB/s | - | - | 1328 MB/s |
-| blake3-256 1 KiB | 1049 MB/s | 817 MB/s | - | - | 958 MB/s | - | 535 MB/s | - | - | 1011 MB/s |
-| blake3-256 1 MiB | 2032 MB/s | 1986 MB/s | 1847 MB/s | - | 2087 MB/s | - | 1980 MB/s | - | - | 2112 MB/s |
-| hmac-sha256 1 KiB | 331 MB/s | 321 MB/s | 268 MB/s | - | 322 MB/s | - | 241 MB/s | - | - | 335 MB/s |
-| xchacha20poly1305 64 B | 1.59 us | 1.53 us | 2.18 us | 1.58 us | 1.69 us | 2.29 us | 2.69 us | 7.98 us | 1.67 us | 1.60 us |
-| xchacha20poly1305 1 KiB | 334 MB/s | 328 MB/s | 261 MB/s | 323 MB/s | 314 MB/s | 249 MB/s | 233 MB/s | 106 MB/s | 324 MB/s | 341 MB/s |
-| xchacha20poly1305 1 MiB | 656 MB/s | 581 MB/s | 503 MB/s | 591 MB/s | 613 MB/s | 577 MB/s | 561 MB/s | 543 MB/s | 605 MB/s | 634 MB/s |
-| aes256gcm 64 B | 1.33 us | 1.26 us | 1.96 us | 1.36 us | 1.50 us | 1.99 us | 3.22 us | 7.60 us | 1.43 us | 1.39 us |
-| aes256gcm 1 KiB | 677 MB/s | 568 MB/s | 481 MB/s | 642 MB/s | 599 MB/s | 434 MB/s | 284 MB/s | 128 MB/s | 638 MB/s | 680 MB/s |
-| aes256gcm 1 MiB | 6212 MB/s | 2539 MB/s | 2110 MB/s | 3147 MB/s | 5559 MB/s | 4099 MB/s | 3918 MB/s | 2488 MB/s | 5473 MB/s | 5599 MB/s |
-| aes256gcm-open 1 MiB | 4776 MB/s | 2268 MB/s | 2044 MB/s | 2333 MB/s | 4134 MB/s | 3143 MB/s | 2926 MB/s | 2492 MB/s | 4034 MB/s | 3984 MB/s |
-| ed25519-keygen | 11.38 us | 12.19 us | 11.84 us | 11.59 us | 11.88 us | 12.94 us | 14.07 us | 13.02 us | 11.95 us | 11.70 us |
-| ed25519-sign 64 B | 10.83 us | 11.78 us | 11.32 us | 11.28 us | 11.10 us | 12.42 us | 12.21 us | 15.76 us | 11.53 us | 11.13 us |
-| ed25519-verify 64 B | 31.58 us | 33.63 us | 30.70 us | 31.11 us | 36.98 us | 32.89 us | 32.35 us | 37.91 us | 31.73 us | 30.88 us |
-| x25519 | 25.84 us | 27.19 us | 28.86 us | - | 26.60 us | - | 28.32 us | - | - | 25.83 us |
-| p256-sign 64 B | 22.42 us | 22.50 us | 23.47 us | - | 23.20 us | - | 25.89 us | - | - | 22.46 us |
-| p256-verify 64 B | 50.34 us | 50.72 us | 53.26 us | - | 56.70 us | - | 52.67 us | - | - | 52.35 us |
-| secp256k1-sign 32 B | 16.19 us | 14.96 us | 16.70 us | - | 16.38 us | - | 17.36 us | - | - | 16.40 us |
-| mlkem768-keygen | 10.21 us | 12.35 us | - | - | 11.27 us | - | 13.19 us | - | - | 10.57 us |
-| mlkem768-encaps | 10.96 us | 13.68 us | - | - | 11.56 us | - | 13.47 us | - | - | 11.56 us |
-| mlkem768-decaps | 12.24 us | 15.80 us | - | - | 13.35 us | - | 14.01 us | - | - | 12.79 us |
-| mldsa65-keygen | 39.20 us | 47.83 us | - | - | 43.82 us | - | 43.66 us | - | - | 40.59 us |
-| mldsa65-sign 64 B | 86.63 us | 104.33 us | - | - | 92.31 us | - | 87.96 us | - | - | 86.98 us |
-| mldsa65-verify 64 B | 36.88 us | 45.59 us | - | - | 42.79 us | - | 37.76 us | - | - | 36.73 us |
-| hybrid-kem-x25519-mlkem768 | 106.52 us | 117.20 us | - | 107.52 us | 112.13 us | 109.16 us | 113.67 us | 119.78 us | 110.09 us | 106.63 us |
-| bls12381-sign 64 B | 249.47 us | 244.60 us | - | - | 263.96 us | - | 254.40 us | - | - | 245.46 us |
-| bls12381-verify 64 B | 956.03 us | 866.80 us | - | - | 915.38 us | - | 901.47 us | - | - | 894.50 us |
-| argon2id 32 B | 70.75 ms | 72.90 ms | 76.16 ms | 74.34 ms | 74.21 ms | 82.58 ms | 86.00 ms | 76.35 ms | 73.34 ms | 81.58 ms |
+Whole workflows, with the same steps for every library. A library that lacks a step is left
+out of that table.
 
-## Speed by language
+### Signed and encrypted message, 1 KiB
+
+AES-256-GCM and Ed25519: encrypt, sign, verify, decrypt.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 49.64 us | - | - |
+| C++ | 55.93 us | libsodium 55.61 us, openssl 113.27 us | about the same (libsodium) |
+| Dart | 50.09 us | cryptography 3.68 ms | 73.4x faster (cryptography) |
+| .NET | 56.02 us | System.Security.Cryptography + BouncyCastle 93.81 us, BouncyCastle.Cryptography 102.06 us | 1.7x faster (System.Security.Cryptography + BouncyCastle) |
+| Go | 52.08 us | go stdlib + x/crypto 54.28 us | about the same (go stdlib + x/crypto) |
+| Java | 58.23 us | bouncycastle 100.76 us, jdk + bouncycastle 851.38 us | 1.7x faster (bouncycastle) |
+| Node.js | 60.13 us | node:crypto 130.22 us, @noble 1.45 ms | 2.2x faster (node:crypto) |
+| Python | 81.83 us | cryptography 114.67 us | 1.4x faster (cryptography) |
+| Rust | 51.27 us | aws-lc-rs + argon2 34.77 us, RustCrypto + dalek 40.95 us, ring 44.27 us | 1.5x slower (aws-lc-rs + argon2) |
+| Swift | 51.27 us | CryptoKit 152.40 us | 3.0x faster (CryptoKit) |
+
+### Post-quantum message, 1 KiB
+
+The same under a fresh key from X25519 with ML-KEM-768: encapsulate, encrypt, sign, verify, decapsulate, decrypt.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 148.40 us | - | - |
+| C++ | 172.93 us | libsodium 202.48 us, openssl 252.93 us | about the same (libsodium) |
+| Dart | 157.70 us | - | - |
+| .NET | 168.03 us | System.Security.Cryptography + BouncyCastle 331.14 us, BouncyCastle.Cryptography 332.00 us | 2.0x faster (System.Security.Cryptography + BouncyCastle) |
+| Go | 153.34 us | go stdlib + x/crypto 217.97 us | 1.4x faster (go stdlib + x/crypto) |
+| Java | 173.75 us | bouncycastle 318.19 us, jdk + bouncycastle 1.26 ms | 1.8x faster (bouncycastle) |
+| Node.js | 177.49 us | node:crypto 256.31 us, @noble 4.23 ms | 1.4x faster (node:crypto) |
+| Python | 207.56 us | cryptography 246.01 us | about the same (cryptography) |
+| Rust | 154.04 us | aws-lc-rs + argon2 96.41 us, RustCrypto + dalek 119.64 us | 1.6x slower (aws-lc-rs + argon2) |
+| Swift | 156.35 us | CryptoKit 272.61 us | 1.7x faster (CryptoKit) |
+
+### API token, 256 B
+
+ECDSA P-256 with SHA-256: issue and verify.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 75.69 us | - | - |
+| C++ | 77.79 us | openssl 60.29 us | 1.3x slower (openssl) |
+| Dart | 73.57 us | pointycastle 8.51 ms | 115.7x faster (pointycastle) |
+| .NET | 81.07 us | BouncyCastle.Cryptography 184.03 us, System.Security.Cryptography + BouncyCastle 218.40 us | 2.3x faster (BouncyCastle.Cryptography) |
+| Go | 85.18 us | go stdlib + x/crypto 64.59 us | 1.3x slower (go stdlib + x/crypto) |
+| Java | 85.22 us | bouncycastle 144.88 us, jdk + bouncycastle 542.48 us | 1.7x faster (bouncycastle) |
+| Node.js | 84.24 us | node:crypto 68.16 us, @noble 1.51 ms | 1.2x slower (node:crypto) |
+| Python | - | cryptography 65.83 us | - |
+| Rust | - | aws-lc-rs + argon2 50.32 us, ring 50.92 us, RustCrypto + dalek 245.67 us | - |
+| Swift | 74.34 us | CryptoKit 197.47 us | 2.7x faster (CryptoKit) |
+
+### Password-protected file, 1 MiB
+
+Argon2id (64 MiB, 3 passes) and AES-256-GCM: derive, encrypt, derive again, decrypt.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 146.42 ms | - | - |
+| C++ | 148.61 ms | libsodium 145.74 ms, openssl 172.22 ms | about the same (libsodium) |
+| Dart | 157.75 ms | cryptography 1.05 s, pointycastle 2.58 s | 6.7x faster (cryptography) |
+| .NET | 161.74 ms | System.Security.Cryptography + BouncyCastle 521.55 ms, BouncyCastle.Cryptography 539.63 ms | 3.2x faster (System.Security.Cryptography + BouncyCastle) |
+| Go | 158.50 ms | go stdlib + x/crypto 233.20 ms | 1.5x faster (go stdlib + x/crypto) |
+| Java | 156.75 ms | jdk + bouncycastle 212.29 ms, bouncycastle 241.77 ms | 1.4x faster (jdk + bouncycastle) |
+| Node.js | 160.82 ms | node:crypto 201.98 ms, @noble 687.39 ms | 1.3x faster (node:crypto) |
+| Python | 156.59 ms | cryptography 173.47 ms | about the same (cryptography) |
+| Rust | 151.03 ms | RustCrypto + dalek 142.77 ms, aws-lc-rs + argon2 145.28 ms | about the same (RustCrypto + dalek) |
+| Swift | 170.11 ms | - | - |
+
+### Encrypted and signed backup, 16 MiB
+
+256 chunks with AES-256-GCM, SHA-256 over the archive and an Ed25519 signature: create, check, restore.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 22.94 ms | - | - |
+| C++ | 30.86 ms | openssl 18.20 ms, libsodium 96.00 ms | 1.7x slower (openssl) |
+| Dart | 33.25 ms | cryptography 2.15 s | 64.7x faster (cryptography) |
+| .NET | 26.70 ms | System.Security.Cryptography + BouncyCastle 24.66 ms, BouncyCastle.Cryptography 407.91 ms | about the same (System.Security.Cryptography + BouncyCastle) |
+| Go | 23.93 ms | go stdlib + x/crypto 19.88 ms | 1.2x slower (go stdlib + x/crypto) |
+| Java | 29.77 ms | jdk + bouncycastle 24.36 ms, bouncycastle 395.02 ms | 1.2x slower (jdk + bouncycastle) |
+| Node.js | 42.43 ms | node:crypto 22.99 ms, @noble 253.75 ms | 1.8x slower (node:crypto) |
+| Python | 45.32 ms | cryptography 35.75 ms | 1.3x slower (cryptography) |
+| Rust | 25.50 ms | aws-lc-rs + argon2 18.87 ms, ring 19.04 ms, RustCrypto + dalek 22.40 ms | 1.4x slower (aws-lc-rs + argon2) |
+| Swift | 26.78 ms | CryptoKit 20.29 ms | 1.3x slower (CryptoKit) |
+
+### Hash tree of 1024 records
+
+2047 small SHA-256 calls, which shows the cost of each call into a library.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 144.54 us | - | - |
+| C++ | 155.25 us | openssl 186.77 us, libsodium 728.85 us | 1.2x faster (openssl) |
+| Dart | 688.22 us | cryptography 2.21 ms, pointycastle 2.84 ms | 3.2x faster (cryptography) |
+| .NET | 201.45 us | System.Security.Cryptography + BouncyCastle 485.68 us, BouncyCastle.Cryptography 1.12 ms | 2.4x faster (System.Security.Cryptography + BouncyCastle) |
+| Go | 395.05 us | go stdlib + x/crypto 136.60 us | 2.9x slower (go stdlib + x/crypto) |
+| Java | 837.77 us | jdk + bouncycastle 132.72 us, bouncycastle 1.02 ms | 6.3x slower (jdk + bouncycastle) |
+| Node.js | 2.10 ms | node:crypto 1.11 ms, @noble 1.70 ms | 1.9x slower (node:crypto) |
+| Python | 5.81 ms | cryptography 1.55 ms | 3.8x slower (cryptography) |
+| Rust | 194.19 us | RustCrypto + dalek 88.69 us, aws-lc-rs + argon2 100.43 us, ring 114.50 us | 2.2x slower (RustCrypto + dalek) |
+| Swift | 339.42 us | CryptoKit 1.06 ms | 3.1x faster (CryptoKit) |
+
+### API server on 8 threads, per request
+
+Decrypt 1 KiB, hash, encrypt and sign the answer; elapsed time divided by the requests of all threads.
+
+| Language | CipherBird | Other libraries | CipherBird vs fastest other |
+|---|---|---|---|
+| C | 3.02 us | - | - |
+| C++ | 3.35 us | libsodium 3.72 us, openssl 5.35 us | about the same (libsodium) |
+| .NET | 2.63 us | System.Security.Cryptography + BouncyCastle 4.95 us, BouncyCastle.Cryptography 6.96 us | 1.9x faster (System.Security.Cryptography + BouncyCastle) |
+| Go | 2.80 us | go stdlib + x/crypto 2.73 us | about the same (go stdlib + x/crypto) |
+| Java | 3.38 us | bouncycastle 6.60 us, jdk + bouncycastle 56.03 us | 2.0x faster (bouncycastle) |
+| Rust | 2.66 us | aws-lc-rs + argon2 1.49 us, RustCrypto + dalek 1.75 us, ring 1.78 us | 1.8x slower (aws-lc-rs + argon2) |
+| Swift | 2.92 us | CryptoKit 14.63 us | 5.0x faster (CryptoKit) |
+
+How each library was used:
+
+- c-abi, cipherbird: every result is a new CryptoBuffer, freed after use
+- core, cipherbird: C++ API; every result is a fresh buffer
+- core, libsodium: the hybrid KEM is X-Wing
+- core, openssl: EVP with algorithms fetched once; the hybrid KEM is X25519MLKEM768 with HKDF-SHA256
+- dart, cipherbird: cipherbird_dart over dart:ffi, native engine 4.0.0
+- dart, cryptography: pure Dart (DartCryptography), Future API awaited per call
+- dart, cryptography: pure Dart (DartCryptography), Future API awaited per call; flow-merkle-tree: DartSha256.hashSync, no Future per call
+- dart, pointycastle: pure Dart
+- dotnet, BouncyCastle.Cryptography: managed C#; the hybrid KEM is X25519 and ML-KEM-768 combined with HKDF-SHA256; table AES, no AES intrinsics on arm64
+- dotnet, System.Security.Cryptography + BouncyCastle: AES-GCM, SHA-256, HKDF and ECDSA from .NET; Ed25519, X25519, ML-KEM-768 and Argon2id from BouncyCastle.Cryptography, because .NET 8 lacks them; the hybrid KEM is X25519 and ML-KEM-768 combined with HKDF-SHA256
+- dotnet, cipherbird: .NET binding; the hybrid KEM is the binding's own, X25519 with ML-KEM-768
+- go, cipherbird: Go binding over cgo; every result is a fresh Go slice copied out of the engine's buffer; keys cross as bytes and are parsed on every call; the hybrid KEM is CipherBird's own X25519 and ML-KEM-768 with HKDF-SHA256
+- go, go stdlib + x/crypto: Go standard library, with Argon2id from x/crypto; keys are parsed objects, the AES key is set per message; the hybrid KEM is crypto/ecdh X25519 with a fresh key and crypto/mlkem ML-KEM-768, combined with HKDF-SHA256 (the library's X-Wing is only reachable through HPKE)
+- java, bouncycastle: lightweight API, pure Java; the hybrid KEM is X-Wing
+- java, cipherbird: JVM binding; it takes whole arrays, so a range of a buffer is copied first; the hybrid KEM is the binding's own, X25519 with ML-KEM-768
+- java, jdk + bouncycastle: the JDK's providers; Argon2id and HKDF are Bouncy Castle's (JDK 24 has no Argon2id and HKDF only as a preview); the hybrid KEM is X25519 and ML-KEM-768 combined with HKDF-SHA256
+- node, @noble: pure JavaScript: @noble/hashes, ciphers, curves and post-quantum together; the hybrid KEM is X-Wing
+- node, cipherbird: engine 4.0.0 through koffi FFI; the hybrid KEM is CipherBird's own (X25519 and ML-KEM-768, not X-Wing)
+- node, node:crypto: OpenSSL 4.1.0; signing keys are KeyObjects; the hybrid KEM is X25519 with a fresh key and ML-KEM-768, combined with HKDF-SHA256
+- python, cipherbird: engine 4.0.0 through ctypes; the hybrid KEM is CipherBird's own (X25519 and ML-KEM-768, not X-Wing); the package does not wrap P-256
+- python, cryptography: OpenSSL 4.1.1 1 Dec 2026; SHA-256 is the package's own one-shot Hash.hash, not hashlib; the hybrid KEM is X25519 with a fresh key and ML-KEM-768, combined with HKDF-SHA256, as its X-Wing is reachable only inside HPKE
+- rust, RustCrypto + dalek: RustCrypto crates, with Ed25519 and X25519 from dalek; keys are parsed objects, the AES key is set per message; the hybrid KEM is X25519 with a fresh key and ML-KEM-768, combined with HKDF-SHA256
+- rust, aws-lc-rs + argon2: aws-lc-rs, with Argon2id from the RustCrypto argon2 crate; keys are parsed objects, the AES key is set per message; the hybrid KEM is X25519 with a fresh key and ML-KEM-768, combined with HKDF-SHA256
+- rust, cipherbird: Rust binding over FFI; every result is a fresh Vec copied out of the engine's buffer; keys cross as bytes and are parsed on every call; the hybrid KEM is CipherBird's own X25519 and ML-KEM-768 with HKDF-SHA256; the binding does not wrap P-256
+- rust, ring: signing keys are parsed objects, public keys are parsed on every verify (ring has no parsed form), the AES key is set per message; ring has no Argon2id and no ML-KEM
+- swift, CryptoKit: the hybrid KEM is X-Wing (XWingMLKEM768X25519); results copied into Swift arrays
+- swift, cipherbird: C ABI; results copied into Swift arrays
+
+## Single operations by language
 
 ### C (`c-abi`)
 
 | Operation | cipherbird 4.0.0 | CipherBird vs fastest other |
 |---|---|---|
-| sha256 64 B | 336 ns | - |
-| sha256 1 KiB | 410 MB/s | - |
-| sha256 1 MiB | 434 MB/s | - |
-| sha512 1 KiB | 614 MB/s | - |
-| sha512 1 MiB | 715 MB/s | - |
-| blake2b-256 1 KiB | 1221 MB/s | - |
-| blake2b-256 1 MiB | 1270 MB/s | - |
-| blake3-256 1 KiB | 1049 MB/s | - |
-| blake3-256 1 MiB | 2032 MB/s | - |
-| hmac-sha256 1 KiB | 331 MB/s | - |
-| xchacha20poly1305 64 B | 1.59 us | - |
-| xchacha20poly1305 1 KiB | 334 MB/s | - |
-| xchacha20poly1305 1 MiB | 656 MB/s | - |
-| aes256gcm 64 B | 1.33 us | - |
-| aes256gcm 1 KiB | 677 MB/s | - |
-| aes256gcm 1 MiB | 6212 MB/s | - |
-| aes256gcm-open 1 MiB | 4776 MB/s | - |
-| ed25519-keygen | 11.38 us | - |
-| ed25519-sign 64 B | 10.83 us | - |
-| ed25519-verify 64 B | 31.58 us | - |
-| x25519 | 25.84 us | - |
-| p256-sign 64 B | 22.42 us | - |
-| p256-verify 64 B | 50.34 us | - |
-| secp256k1-sign 32 B | 16.19 us | - |
-| mlkem768-keygen | 10.21 us | - |
-| mlkem768-encaps | 10.96 us | - |
-| mlkem768-decaps | 12.24 us | - |
-| mldsa65-keygen | 39.20 us | - |
-| mldsa65-sign 64 B | 86.63 us | - |
-| mldsa65-verify 64 B | 36.88 us | - |
-| hybrid-kem-x25519-mlkem768 | 106.52 us | - |
-| bls12381-sign 64 B | 249.47 us | - |
-| bls12381-verify 64 B | 956.03 us | - |
-| argon2id 32 B | 70.75 ms | - |
+| sha256 64 B | 77 ns | - |
+| sha256 1 KiB | 434 ns | - |
+| sha256 1 MiB | 400.64 us (2617 MB/s) | - |
+| sha512 1 KiB | 766 ns | - |
+| sha512 1 MiB | 676.49 us (1550 MB/s) | - |
+| blake2b-256 1 KiB | 868 ns | - |
+| blake2b-256 1 MiB | 833.96 us (1257 MB/s) | - |
+| blake3-256 1 KiB | 1.00 us | - |
+| blake3-256 1 MiB | 513.84 us (2041 MB/s) | - |
+| hmac-sha256 1 KiB | 571 ns | - |
+| xchacha20poly1305 64 B | 1.56 us | - |
+| xchacha20poly1305 1 KiB | 3.08 us | - |
+| xchacha20poly1305 1 MiB | 1.65 ms (637 MB/s) | - |
+| aes256gcm 64 B | 1.34 us | - |
+| aes256gcm 1 KiB | 1.47 us | - |
+| aes256gcm 1 MiB | 165.75 us (6326 MB/s) | - |
+| aes256gcm-open 1 MiB | 233.61 us (4489 MB/s) | - |
+| ed25519-keygen | 11.56 us | - |
+| ed25519-sign 64 B | 10.92 us | - |
+| ed25519-verify 64 B | 32.13 us | - |
+| x25519 | 26.08 us | - |
+| p256-sign 64 B | 22.56 us | - |
+| p256-verify 64 B | 51.62 us | - |
+| secp256k1-sign 32 B | 16.14 us | - |
+| mlkem768-keygen | 10.65 us | - |
+| mlkem768-encaps | 10.74 us | - |
+| mlkem768-decaps | 12.68 us | - |
+| mldsa65-keygen | 39.90 us | - |
+| mldsa65-sign 64 B | 89.18 us | - |
+| mldsa65-verify 64 B | 36.71 us | - |
+| hybrid-kem-x25519-mlkem768 | 99.86 us | - |
+| bls12381-sign 64 B | 251.06 us | - |
+| bls12381-verify 64 B | 944.79 us | - |
+| argon2id 32 B | 75.04 ms | - |
 
 - cipherbird (hybrid-kem-x25519-mlkem768): X25519 and ML-KEM-768 joined by HKDF-SHA256 (library-native combiner)
 - cipherbird (xchacha20poly1305, aes256gcm): the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer
@@ -103,48 +214,51 @@ same harness for that row.
 
 | Operation | cipherbird 4.0.0 | blake3 1.8.7 | blst unknown | liboqs 0.16.0 | libsecp256k1 0.8.0 | libsodium 1.0.22 | openssl 3.5.9 | CipherBird vs fastest other |
 |---|---|---|---|---|---|---|---|---|
-| sha256 64 B | 328 ns | - | - | - | - | 320 ns | 60 ns | 5.46x slower (openssl) |
-| sha256 1 KiB | 400 MB/s | - | - | - | - | 398 MB/s | 2546 MB/s | 6.36x slower (openssl) |
-| sha256 1 MiB | 437 MB/s | - | - | - | - | 436 MB/s | 2762 MB/s | 6.32x slower (openssl) |
-| sha512 1 KiB | 585 MB/s | - | - | - | - | 585 MB/s | 1443 MB/s | 2.47x slower (openssl) |
-| sha512 1 MiB | 695 MB/s | - | - | - | - | 697 MB/s | 1615 MB/s | 2.32x slower (openssl) |
-| blake2b-256 1 KiB | 968 MB/s | - | - | - | - | 985 MB/s | 967 MB/s | 1.02x slower (libsodium) |
-| blake2b-256 1 MiB | 977 MB/s | - | - | - | - | 999 MB/s | 1011 MB/s | 1.03x slower (openssl) |
-| blake3-256 1 KiB | 817 MB/s | 876 MB/s | - | - | - | - | - | 1.07x slower (blake3) |
-| blake3-256 1 MiB | 1986 MB/s | 1986 MB/s | - | - | - | - | - | 1.00x slower (blake3) |
-| hmac-sha256 1 KiB | 321 MB/s | - | - | - | - | 320 MB/s | 1767 MB/s | 5.51x slower (openssl) |
-| chacha20poly1305-ietf 64 B | - | - | - | - | - | 1.52 us | 450 ns | - |
-| chacha20poly1305-ietf 1 KiB | - | - | - | - | - | 327 MB/s | 1196 MB/s | - |
-| chacha20poly1305-ietf 1 MiB | - | - | - | - | - | 563 MB/s | 2140 MB/s | - |
-| xchacha20poly1305 64 B | 1.53 us | - | - | - | - | 1.46 us | - | 1.05x slower (libsodium) |
-| xchacha20poly1305 1 KiB | 328 MB/s | - | - | - | - | 325 MB/s | - | 1.01x faster (libsodium) |
-| xchacha20poly1305 1 MiB | 581 MB/s | - | - | - | - | 579 MB/s | - | 1.00x faster (libsodium) |
-| aes256gcm 64 B | 1.26 us | - | - | - | - | 1.24 us | 248 ns | 5.10x slower (openssl) |
-| aes256gcm 1 KiB | 568 MB/s | - | - | - | - | 592 MB/s | 2900 MB/s | 5.11x slower (openssl) |
-| aes256gcm 1 MiB | 2539 MB/s | - | - | - | - | 2351 MB/s | 8795 MB/s | 3.46x slower (openssl) |
-| aes256gcm-open 1 MiB | 2268 MB/s | - | - | - | - | 2493 MB/s | 8887 MB/s | 3.92x slower (openssl) |
-| ed25519-keygen | 12.19 us | - | - | - | - | 12.06 us | 28.15 us | 1.01x slower (libsodium) |
-| ed25519-sign 64 B | 11.78 us | - | - | - | - | 11.79 us | 28.32 us | 1.00x faster (libsodium) |
-| ed25519-verify 64 B | 33.63 us | - | - | - | - | 32.86 us | 74.68 us | 1.02x slower (libsodium) |
-| x25519 | 27.19 us | - | - | - | - | 26.66 us | 25.53 us | 1.07x slower (openssl) |
-| p256-sign 64 B | 22.50 us | - | - | - | - | - | 14.80 us | 1.52x slower (openssl) |
-| p256-verify 64 B | 50.72 us | - | - | - | - | - | 41.06 us | 1.24x slower (openssl) |
-| secp256k1-sign 32 B | 14.96 us | - | - | - | 14.86 us | - | 174.00 us | 1.01x slower (libsecp256k1) |
-| mlkem768-keygen | 12.35 us | - | - | 11.77 us | - | 19.32 us | 26.66 us | 1.05x slower (liboqs) |
-| mlkem768-encaps | 13.68 us | - | - | 13.24 us | - | 20.17 us | 18.20 us | 1.03x slower (liboqs) |
-| mlkem768-decaps | 15.80 us | - | - | 15.37 us | - | 24.43 us | 27.90 us | 1.03x slower (liboqs) |
-| mldsa65-keygen | 47.83 us | - | - | 48.78 us | - | - | 95.96 us | 1.02x faster (liboqs) |
-| mldsa65-sign 64 B | 104.33 us | - | - | 105.26 us | - | - | 485.59 us | 1.01x faster (liboqs) |
-| mldsa65-verify 64 B | 45.59 us | - | - | 44.93 us | - | - | 84.72 us | 1.01x slower (liboqs) |
-| hybrid-kem-x25519-mlkem768 | 117.20 us | - | - | - | - | 139.68 us | 130.07 us | - |
-| bls12381-sign 64 B | 244.60 us | - | 251.31 us | - | - | - | - | 1.03x faster (blst) |
-| bls12381-verify 64 B | 866.80 us | - | 892.71 us | - | - | - | - | 1.03x faster (blst) |
-| argon2id 32 B | 72.90 ms | - | - | - | - | 75.83 ms | 83.61 ms | 1.04x faster (libsodium) |
+| sha256 64 B | 70 ns | - | - | - | - | 350 ns | 68 ns | about the same (openssl) |
+| sha256 1 KiB | 462 ns | - | - | - | - | 2.73 us | 451 ns | about the same (openssl) |
+| sha256 1 MiB | 436.38 us (2403 MB/s) | - | - | - | - | 2.76 ms (380 MB/s) | 434.66 us (2412 MB/s) | about the same (openssl) |
+| sha512 1 KiB | 825 ns | - | - | - | - | 1.96 us | 798 ns | about the same (openssl) |
+| sha512 1 MiB | 732.51 us (1432 MB/s) | - | - | - | - | 1.69 ms (620 MB/s) | 738.23 us (1420 MB/s) | about the same (openssl) |
+| blake2b-256 1 KiB | 1.20 us | - | - | - | - | 1.19 us | 1.20 us | about the same (libsodium) |
+| blake2b-256 1 MiB | 1.08 ms (972 MB/s) | - | - | - | - | 1.20 ms (871 MB/s) | 1.18 ms (890 MB/s) | about the same (openssl) |
+| blake3-256 1 KiB | 1.35 us | 1.31 us | - | - | - | - | - | about the same (blake3) |
+| blake3-256 1 MiB | 585.89 us (1790 MB/s) | 578.67 us (1812 MB/s) | - | - | - | - | - | about the same (blake3) |
+| hmac-sha256 1 KiB | 569 ns | - | - | - | - | 3.47 us | 624 ns | about the same (openssl) |
+| chacha20poly1305-ietf 64 B | - | - | - | - | - | 1.61 us | 500 ns | - |
+| chacha20poly1305-ietf 1 KiB | - | - | - | - | - | 3.58 us | 943 ns | - |
+| chacha20poly1305-ietf 1 MiB | - | - | - | - | - | 2.11 ms (498 MB/s) | 576.27 us (1820 MB/s) | - |
+| xchacha20poly1305 64 B | 1.78 us | - | - | - | - | 1.75 us | - | about the same (libsodium) |
+| xchacha20poly1305 1 KiB | 3.78 us | - | - | - | - | 3.61 us | - | about the same (libsodium) |
+| xchacha20poly1305 1 MiB | 2.10 ms (499 MB/s) | - | - | - | - | 2.08 ms (503 MB/s) | - | about the same (libsodium) |
+| aes256gcm 64 B | 1.49 us | - | - | - | - | 1.47 us | 283 ns | 5.3x slower (openssl) |
+| aes256gcm 1 KiB | 1.92 us | - | - | - | - | 2.04 us | 418 ns | 4.6x slower (openssl) |
+| aes256gcm 1 MiB | 594.40 us (1764 MB/s) | - | - | - | - | 513.46 us (2042 MB/s) | 139.89 us (7496 MB/s) | 4.2x slower (openssl) |
+| aes256gcm-open 1 MiB | 554.98 us (1889 MB/s) | - | - | - | - | 496.47 us (2112 MB/s) | 138.75 us (7558 MB/s) | 4.0x slower (openssl) |
+| ed25519-keygen | 14.14 us | - | - | - | - | 14.37 us | 32.53 us | about the same (libsodium) |
+| ed25519-sign 64 B | 13.41 us | - | - | - | - | 13.07 us | 32.07 us | about the same (libsodium) |
+| ed25519-verify 64 B | 38.71 us | - | - | - | - | 39.41 us | 86.74 us | about the same (libsodium) |
+| x25519 | 31.18 us | - | - | - | - | 31.16 us | 28.94 us | about the same (openssl) |
+| p256-sign 64 B | 25.84 us | - | - | - | - | - | 17.08 us | 1.5x slower (openssl) |
+| p256-verify 64 B | 56.52 us | - | - | - | - | - | 44.27 us | 1.3x slower (openssl) |
+| secp256k1-sign 32 B | 16.15 us | - | - | - | 15.51 us | - | 183.23 us | about the same (libsecp256k1) |
+| mlkem768-keygen | 13.17 us | - | - | 12.53 us | - | 20.25 us | 28.39 us | about the same (liboqs) |
+| mlkem768-encaps | 14.41 us | - | - | 13.82 us | - | 21.40 us | 19.06 us | about the same (liboqs) |
+| mlkem768-decaps | 16.77 us | - | - | 16.18 us | - | 25.64 us | 29.03 us | about the same (liboqs) |
+| mldsa65-keygen | 49.64 us | - | - | 51.62 us | - | - | 101.14 us | about the same (liboqs) |
+| mldsa65-sign 64 B | 112.65 us | - | - | 113.81 us | - | - | 489.65 us | about the same (liboqs) |
+| mldsa65-verify 64 B | 47.78 us | - | - | 47.97 us | - | - | 90.99 us | about the same (liboqs) |
+| hybrid-kem-x25519-mlkem768 | 115.30 us | - | - | - | - | 146.64 us | 135.95 us | - |
+| bls12381-sign 64 B | 258.43 us | - | 250.82 us | - | - | - | - | about the same (blst) |
+| bls12381-verify 64 B | 884.46 us | - | 903.96 us | - | - | - | - | about the same (blst) |
+| argon2id 32 B | 75.05 ms | - | - | - | - | 74.20 ms | 87.32 ms | about the same (libsodium) |
 
 - blake3 (blake3-256): single-threaded blake3_hasher
 - blst (bls12381-verify): decompresses and subgroup-checks key and signature
 - blst (bls12381-sign): scalar parsed once
+- cipherbird (hmac-sha256): HMAC over OpenSSL's SHA-256; the tag is a SecureBuffer from the locked pool
 - cipherbird (hybrid-kem-x25519-mlkem768): HybridKem: X25519 and liboqs ML-KEM-768 joined by HKDF-SHA256 (library-native combiner, not X-Wing)
+- cipherbird (sha256): OpenSSL's SHA-256 with the CPU's SHA instructions
+- cipherbird (sha512): OpenSSL's SHA-512 with the CPU's SHA instructions
 - cipherbird (p256-sign): OpenSSL; imports the raw key into an EVP_PKEY per call, RFC 6979 nonce, DER to r||s
 - cipherbird (p256-verify): OpenSSL; imports the raw point and re-encodes r||s as DER per call
 - cipherbird (bls12381-verify): blst; decompresses and subgroup-checks key and signature per call
@@ -154,10 +268,7 @@ same harness for that row.
 - cipherbird (ed25519-keygen, ed25519-sign, ed25519-verify, x25519): libsodium
 - cipherbird (aes256gcm-open): libsodium AES-GCM; the 1 MiB plaintext is a SecureBuffer, locked, wiped and unlocked on every call
 - cipherbird (blake2b-256): libsodium BLAKE2b; the digest is a SecureBuffer from the locked pool
-- cipherbird (hmac-sha256): libsodium HMAC; the tag is a SecureBuffer from the locked pool
 - cipherbird (argon2id): libsodium crypto_pwhash (p=1)
-- cipherbird (sha256): libsodium's portable C SHA-256, no ARMv8 SHA instructions
-- cipherbird (sha512): libsodium's portable C SHA-512, no ARMv8 SHA instructions
 - cipherbird (aes256gcm): libsodium, ARMv8 AES instructions; nonce from randombytes_buf (about 1.1 us a call on macOS) and a new output buffer per call; Homebrew's libsodium bottle, whose AES-GCM ran 3x slower here than a -O2 source build
 - cipherbird (xchacha20poly1305): libsodium, portable C on arm64; nonce from randombytes_buf (about 1.1 us a call on macOS) and a new output buffer per call
 - cipherbird (blake3-256): the BLAKE3 C library behind the C++ API
@@ -189,31 +300,31 @@ same harness for that row.
 
 | Operation | cipherbird 2.0.0 | crypto 3.0.8 | cryptography 2.9.0 | pointycastle 4.0.0 | CipherBird vs fastest other |
 |---|---|---|---|---|---|
-| sha256 64 B | 631 ns | 1.13 us | 1.24 us | 1.33 us | 1.79x faster (crypto) |
-| sha256 1 KiB | 333 MB/s | 122 MB/s | 111 MB/s | 89 MB/s | 2.72x faster (crypto) |
-| sha256 1 MiB | 402 MB/s | 134 MB/s | 120 MB/s | 102 MB/s | 2.99x faster (crypto) |
-| sha512 1 KiB | 462 MB/s | 217 MB/s | 219 MB/s | 16 MB/s | 2.11x faster (cryptography) |
-| sha512 1 MiB | 628 MB/s | 267 MB/s | 248 MB/s | 18 MB/s | 2.35x faster (crypto) |
-| blake2b-256 1 KiB | 790 MB/s | - | 166 MB/s | 37 MB/s | 4.75x faster (cryptography) |
-| blake2b-256 1 MiB | 1135 MB/s | - | 180 MB/s | 38 MB/s | 6.32x faster (cryptography) |
-| blake3-256 1 MiB | 1847 MB/s | - | - | - | - |
-| hmac-sha256 1 KiB | 268 MB/s | 101 MB/s | 87 MB/s | 76 MB/s | 2.66x faster (crypto) |
-| chacha20poly1305-ietf 1 MiB | - | - | 34 MB/s | 74 MB/s | - |
-| xchacha20poly1305 64 B | 2.18 us | - | 5.52 us | - | 2.53x faster (cryptography) |
-| xchacha20poly1305 1 KiB | 261 MB/s | - | 31 MB/s | - | 8.50x faster (cryptography) |
-| xchacha20poly1305 1 MiB | 503 MB/s | - | 34 MB/s | - | 14.72x faster (cryptography) |
-| aes256gcm 64 B | 1.96 us | - | 3.36 us | 36.21 us | 1.72x faster (cryptography) |
-| aes256gcm 1 KiB | 481 MB/s | - | 33 MB/s | 2 MB/s | 14.54x faster (cryptography) |
-| aes256gcm 1 MiB | 2110 MB/s | - | 17 MB/s | 1 MB/s | 121.66x faster (cryptography) |
-| aes256gcm-open 1 MiB | 2044 MB/s | - | 19 MB/s | 2 MB/s | 108.54x faster (cryptography) |
-| ed25519-keygen | 11.84 us | - | 870.51 us | - | 73.51x faster (cryptography) |
-| ed25519-sign 64 B | 11.32 us | - | 1.71 ms | - | 151.51x faster (cryptography) |
-| ed25519-verify 64 B | 30.70 us | - | 1.78 ms | - | 58.08x faster (cryptography) |
-| x25519 | 28.86 us | - | 535.63 us | - | 18.56x faster (cryptography) |
-| p256-sign 64 B | 23.47 us | - | - | 3.11 ms | 132.30x faster (pointycastle) |
-| p256-verify 64 B | 53.26 us | - | - | 4.81 ms | 90.22x faster (pointycastle) |
-| secp256k1-sign 32 B | 16.70 us | - | - | 3.36 ms | 201.22x faster (pointycastle) |
-| argon2id 32 B | 76.16 ms | - | 454.03 ms | 607.81 ms | 5.96x faster (cryptography) |
+| sha256 64 B | 298 ns | 1.02 us | 1.12 us | 1.25 us | 3.4x faster (crypto) |
+| sha256 1 KiB | 687 ns | 7.58 us | 8.32 us | 10.80 us | 11.0x faster (crypto) |
+| sha256 1 MiB | 429.26 us (2443 MB/s) | 7.62 ms (138 MB/s) | 8.29 ms (126 MB/s) | 10.39 ms (101 MB/s) | 17.7x faster (crypto) |
+| sha512 1 KiB | 1.02 us | 4.08 us | 4.23 us | 58.21 us | 4.0x faster (crypto) |
+| sha512 1 MiB | 671.71 us (1561 MB/s) | 3.47 ms (302 MB/s) | 3.52 ms (298 MB/s) | 52.02 ms (20 MB/s) | 5.2x faster (crypto) |
+| blake2b-256 1 KiB | 1.14 us | - | 5.44 us | 23.58 us | 4.8x faster (cryptography) |
+| blake2b-256 1 MiB | 837.30 us (1252 MB/s) | - | 5.27 ms (199 MB/s) | 23.40 ms (45 MB/s) | 6.3x faster (cryptography) |
+| blake3-256 1 MiB | 569.79 us (1840 MB/s) | - | - | - | - |
+| hmac-sha256 1 KiB | 945 ns | 9.22 us | 10.52 us | 12.87 us | 9.8x faster (crypto) |
+| chacha20poly1305-ietf 1 MiB | - | - | 28.68 ms (37 MB/s) | 13.36 ms (78 MB/s) | - |
+| xchacha20poly1305 64 B | 1.94 us | - | 5.08 us | - | 2.6x faster (cryptography) |
+| xchacha20poly1305 1 KiB | 3.54 us | - | 30.24 us | - | 8.5x faster (cryptography) |
+| xchacha20poly1305 1 MiB | 2.03 ms (516 MB/s) | - | 27.66 ms (38 MB/s) | - | 13.6x faster (cryptography) |
+| aes256gcm 64 B | 1.71 us | - | 3.11 us | 41.88 us | 1.8x faster (cryptography) |
+| aes256gcm 1 KiB | 2.02 us | - | 28.75 us | 631.87 us | 14.2x faster (cryptography) |
+| aes256gcm 1 MiB | 472.62 us (2219 MB/s) | - | 56.24 ms (19 MB/s) | 659.77 ms (2 MB/s) | 119.0x faster (cryptography) |
+| aes256gcm-open 1 MiB | 456.42 us (2297 MB/s) | - | 56.74 ms (18 MB/s) | 647.35 ms (2 MB/s) | 124.3x faster (cryptography) |
+| ed25519-keygen | 11.61 us | - | 848.49 us | - | 73.1x faster (cryptography) |
+| ed25519-sign 64 B | 11.16 us | - | 1.71 ms | - | 153.2x faster (cryptography) |
+| ed25519-verify 64 B | 31.29 us | - | 1.75 ms | - | 55.9x faster (cryptography) |
+| x25519 | 27.25 us | - | 500.91 us | - | 18.4x faster (cryptography) |
+| p256-sign 64 B | 23.13 us | - | - | 3.26 ms | 140.9x faster (pointycastle) |
+| p256-verify 64 B | 50.97 us | - | - | 4.89 ms | 96.0x faster (pointycastle) |
+| secp256k1-sign 32 B | 16.51 us | - | - | 3.44 ms | 208.7x faster (pointycastle) |
+| argon2id 32 B | 83.12 ms | - | 427.09 ms | 568.80 ms | 5.1x faster (cryptography) |
 
 - cipherbird (sha256, sha512, blake2b-256, hmac-sha256, ed25519-keygen, ed25519-sign, ed25519-verify, p256-verify, argon2id): cipherbird_dart over dart:ffi, native engine 4.0.0
 - cipherbird (aes256gcm-open): cipherbird_dart over dart:ffi, native engine 4.0.0; aes256gcm-open: input is nonce||ciphertext||tag; hardware AES
@@ -247,41 +358,43 @@ same harness for that row.
 
 | Operation | cipherbird 2.0.0 (engine 4.0.0) | BouncyCastle.Cryptography 2.7.0 | System.Security.Cryptography 8.0.7 | CipherBird vs fastest other |
 |---|---|---|---|---|
-| sha256 64 B | 369 ns | 476 ns | 207 ns | 1.79x slower (System.Security.Cryptography) |
-| sha256 1 KiB | 393 MB/s | 258 MB/s | 1919 MB/s | 4.88x slower (System.Security.Cryptography) |
-| sha256 1 MiB | 436 MB/s | 266 MB/s | 2712 MB/s | 6.22x slower (System.Security.Cryptography) |
-| sha512 1 KiB | - | 354 MB/s | 1057 MB/s | - |
-| sha512 1 MiB | - | 409 MB/s | 1597 MB/s | - |
-| blake2b-256 1 KiB | - | 259 MB/s | - | - |
-| blake2b-256 1 MiB | - | 271 MB/s | - | - |
-| blake3-256 1 KiB | - | 153 MB/s | - | - |
-| blake3-256 1 MiB | - | 145 MB/s | - | - |
-| hmac-sha256 1 KiB | - | 238 MB/s | 1477 MB/s | - |
-| chacha20poly1305-ietf 64 B | - | 425 ns | 1.80 us | - |
-| chacha20poly1305-ietf 1 KiB | - | 424 MB/s | 317 MB/s | - |
-| chacha20poly1305-ietf 1 MiB | - | 484 MB/s | 689 MB/s | - |
-| xchacha20poly1305 64 B | 1.58 us | 522 ns | - | 3.02x slower (BouncyCastle.Cryptography) |
-| xchacha20poly1305 1 KiB | 323 MB/s | 412 MB/s | - | 1.27x slower (BouncyCastle.Cryptography) |
-| xchacha20poly1305 1 MiB | 591 MB/s | 492 MB/s | - | 1.20x faster (BouncyCastle.Cryptography) |
-| aes256gcm 64 B | 1.36 us | 957 ns | 1.76 us | 1.42x slower (BouncyCastle.Cryptography) |
-| aes256gcm 1 KiB | 642 MB/s | 132 MB/s | 524 MB/s | 1.22x faster (System.Security.Cryptography) |
-| aes256gcm 1 MiB | 3147 MB/s | 142 MB/s | 4250 MB/s | 1.35x slower (System.Security.Cryptography) |
-| aes256gcm-open 1 MiB | 2333 MB/s | 144 MB/s | 4125 MB/s | 1.77x slower (System.Security.Cryptography) |
-| ed25519-keygen | 11.59 us | 22.94 us | - | 1.98x faster (BouncyCastle.Cryptography) |
-| ed25519-sign 64 B | 11.28 us | 23.46 us | - | 2.08x faster (BouncyCastle.Cryptography) |
-| ed25519-verify 64 B | 31.11 us | 44.81 us | - | 1.44x faster (BouncyCastle.Cryptography) |
-| x25519 | - | 51.43 us | - | - |
-| p256-sign 64 B | - | 79.10 us | 100.62 us | - |
-| p256-verify 64 B | - | 81.14 us | 93.46 us | - |
-| secp256k1-sign 32 B | - | 77.27 us | - | - |
-| mlkem768-keygen | - | 30.17 us | - | - |
-| mlkem768-encaps | - | 32.52 us | - | - |
-| mlkem768-decaps | - | 41.70 us | - | - |
-| mldsa65-keygen | - | 95.69 us | - | - |
-| mldsa65-sign 64 B | - | 334.83 us | - | - |
-| mldsa65-verify 64 B | - | 85.18 us | - | - |
-| hybrid-kem-x25519-mlkem768 | 107.52 us | - | - | - |
-| argon2id 32 B | 74.34 ms | 269.55 ms | - | 3.63x faster (BouncyCastle.Cryptography) |
+| sha256 64 B | 99 ns | 520 ns | 223 ns | 2.3x faster (System.Security.Cryptography) |
+| sha256 1 KiB | 485 ns | 4.27 us | 536 ns | about the same (System.Security.Cryptography) |
+| sha256 1 MiB | 438.51 us (2391 MB/s) | 4.44 ms (236 MB/s) | 412.82 us (2540 MB/s) | about the same (System.Security.Cryptography) |
+| sha512 1 KiB | 789 ns | 3.03 us | 1.09 us | 1.4x faster (System.Security.Cryptography) |
+| sha512 1 MiB | 697.66 us (1503 MB/s) | 2.73 ms (384 MB/s) | 717.69 us (1461 MB/s) | about the same (System.Security.Cryptography) |
+| blake2b-256 1 KiB | - | 4.08 us | - | - |
+| blake2b-256 1 MiB | - | 4.32 ms (243 MB/s) | - | - |
+| blake3-256 1 KiB | 1.10 us | 7.38 us | - | 6.7x faster (BouncyCastle.Cryptography) |
+| blake3-256 1 MiB | 578.64 us (1812 MB/s) | 8.08 ms (130 MB/s) | - | 14.0x faster (BouncyCastle.Cryptography) |
+| hmac-sha256 1 KiB | 589 ns | 4.80 us | 758 ns | 1.3x faster (System.Security.Cryptography) |
+| chacha20poly1305-ietf 64 B | - | 466 ns | 2.02 us | - |
+| chacha20poly1305-ietf 1 KiB | - | 2.64 us | 3.55 us | - |
+| chacha20poly1305-ietf 1 MiB | - | 2.40 ms (437 MB/s) | 1.66 ms (631 MB/s) | - |
+| xchacha20poly1305 64 B | 1.78 us | 582 ns | - | 3.1x slower (BouncyCastle.Cryptography) |
+| xchacha20poly1305 1 KiB | 3.53 us | 2.57 us | - | 1.4x slower (BouncyCastle.Cryptography) |
+| xchacha20poly1305 1 MiB | 2.00 ms (525 MB/s) | 2.38 ms (441 MB/s) | - | about the same (BouncyCastle.Cryptography) |
+| aes256gcm 64 B | 1.54 us | 1.04 us | 1.95 us | 1.5x slower (BouncyCastle.Cryptography) |
+| aes256gcm 1 KiB | 1.55 us | 8.76 us | 2.18 us | 1.4x faster (System.Security.Cryptography) |
+| aes256gcm 1 MiB | 381.71 us (2747 MB/s) | 8.32 ms (126 MB/s) | 265.88 us (3944 MB/s) | 1.4x slower (System.Security.Cryptography) |
+| aes256gcm-open 1 MiB | 442.06 us (2372 MB/s) | 8.41 ms (125 MB/s) | 279.55 us (3751 MB/s) | 1.6x slower (System.Security.Cryptography) |
+| ed25519-keygen | 13.11 us | 25.51 us | - | 1.9x faster (BouncyCastle.Cryptography) |
+| ed25519-sign 64 B | 12.33 us | 26.65 us | - | 2.2x faster (BouncyCastle.Cryptography) |
+| ed25519-verify 64 B | 34.97 us | 50.64 us | - | 1.4x faster (BouncyCastle.Cryptography) |
+| x25519 | 29.58 us | 58.49 us | - | 2.0x faster (BouncyCastle.Cryptography) |
+| p256-sign 64 B | 25.43 us | 87.77 us | 114.45 us | 3.5x faster (BouncyCastle.Cryptography) |
+| p256-verify 64 B | 57.50 us | 89.19 us | 102.36 us | 1.6x faster (BouncyCastle.Cryptography) |
+| secp256k1-sign 32 B | - | 81.31 us | - | - |
+| mlkem768-keygen | 11.93 us | 32.46 us | - | 2.7x faster (BouncyCastle.Cryptography) |
+| mlkem768-encaps | 12.40 us | 36.31 us | - | 2.9x faster (BouncyCastle.Cryptography) |
+| mlkem768-decaps | 14.09 us | 46.72 us | - | 3.3x faster (BouncyCastle.Cryptography) |
+| mldsa65-keygen | 45.00 us | 106.47 us | - | 2.4x faster (BouncyCastle.Cryptography) |
+| mldsa65-sign 64 B | 97.30 us | 371.35 us | - | 3.8x faster (BouncyCastle.Cryptography) |
+| mldsa65-verify 64 B | 41.09 us | 95.31 us | - | 2.3x faster (BouncyCastle.Cryptography) |
+| hybrid-kem-x25519-mlkem768 | 111.15 us | - | - | - |
+| bls12381-sign 64 B | 290.88 us | - | - | - |
+| bls12381-verify 64 B | 978.45 us | - | - | - |
+| argon2id 32 B | 84.58 ms | 256.41 ms | - | 3.0x faster (BouncyCastle.Cryptography) |
 
 - BouncyCastle.Cryptography (p256-sign, p256-verify): RFC 6979 nonces; managed C#
 - BouncyCastle.Cryptography (secp256k1-sign): RFC 6979 nonces; managed C#; no recovery id
@@ -292,7 +405,11 @@ same harness for that row.
 - System.Security.Cryptography (p256-sign, p256-verify): IEEE P1363 r||s; macOS Security framework
 - System.Security.Cryptography (chacha20poly1305-ietf, aes256gcm, aes256gcm-open): counter nonce, output allocated per call; CryptoKit on macOS
 - cipherbird (hybrid-kem-x25519-mlkem768): CipherBird combiner, not X-Wing
+- cipherbird (bls12381-sign, bls12381-verify): blst
+- cipherbird (mlkem768-keygen, mlkem768-encaps, mlkem768-decaps, mldsa65-keygen, mldsa65-sign, mldsa65-verify): liboqs
 - cipherbird (argon2id): libsodium
+- cipherbird (p256-sign): raw r||s, RFC 6979; OpenSSL
+- cipherbird (p256-verify): raw r||s; OpenSSL
 - cipherbird (xchacha20poly1305): the binding draws a random nonce in the engine per call and returns nonce||ciphertext||tag
 - cipherbird (aes256gcm): the binding draws a random nonce in the engine per call and returns nonce||ciphertext||tag; hardware AES
 
@@ -300,54 +417,54 @@ same harness for that row.
 
 | Operation | cipherbird engine 4.0.0 | circl v1.6.5 | decred secp256k1 v4.4.1 | go stdlib go1.27.4 | golang.org/x/crypto v0.61.0 | zeebo/blake3 v0.3.0 | CipherBird vs fastest other |
 |---|---|---|---|---|---|---|---|
-| sha256 64 B | 438 ns | - | - | 49 ns | - | - | 8.89x slower (go stdlib) |
-| sha256 1 KiB | 388 MB/s | - | - | 2578 MB/s | - | - | 6.65x slower (go stdlib) |
-| sha256 1 MiB | 434 MB/s | - | - | 2735 MB/s | - | - | 6.31x slower (go stdlib) |
-| sha512 1 KiB | 556 MB/s | - | - | 1376 MB/s | - | - | 2.48x slower (go stdlib) |
-| sha512 1 MiB | 697 MB/s | - | - | 1570 MB/s | - | - | 2.25x slower (go stdlib) |
-| blake2b-256 1 KiB | 1107 MB/s | - | - | - | 1035 MB/s | - | 1.07x faster (golang.org/x/crypto) |
-| blake2b-256 1 MiB | 1284 MB/s | - | - | - | 1069 MB/s | - | 1.20x faster (golang.org/x/crypto) |
-| blake3-256 1 KiB | 958 MB/s | - | - | - | - | 1011 MB/s | 1.06x slower (zeebo/blake3) |
-| blake3-256 1 MiB | 2087 MB/s | - | - | - | - | 1993 MB/s | 1.05x faster (zeebo/blake3) |
-| hmac-sha256 1 KiB | 322 MB/s | - | - | 1682 MB/s | - | - | 5.23x slower (go stdlib) |
-| chacha20poly1305-ietf 64 B | - | - | - | - | 463 ns | - | - |
-| chacha20poly1305-ietf 1 KiB | - | - | - | - | 679 MB/s | - | - |
-| chacha20poly1305-ietf 1 MiB | - | - | - | - | 1079 MB/s | - | - |
-| xchacha20poly1305 64 B | 1.69 us | - | - | - | 543 ns | - | 3.11x slower (golang.org/x/crypto) |
-| xchacha20poly1305 1 KiB | 314 MB/s | - | - | - | 656 MB/s | - | 2.09x slower (golang.org/x/crypto) |
-| xchacha20poly1305 1 MiB | 613 MB/s | - | - | - | 1081 MB/s | - | 1.76x slower (golang.org/x/crypto) |
-| aes256gcm 64 B | 1.50 us | - | - | 300 ns | - | - | 5.00x slower (go stdlib) |
-| aes256gcm 1 KiB | 599 MB/s | - | - | 2314 MB/s | - | - | 3.86x slower (go stdlib) |
-| aes256gcm 1 MiB | 5559 MB/s | - | - | 6514 MB/s | - | - | 1.17x slower (go stdlib) |
-| aes256gcm-open 1 MiB | 4134 MB/s | - | - | 6991 MB/s | - | - | 1.69x slower (go stdlib) |
-| ed25519-keygen | 11.88 us | - | - | 13.27 us | - | - | 1.12x faster (go stdlib) |
-| ed25519-sign 64 B | 11.10 us | - | - | 16.03 us | - | - | 1.44x faster (go stdlib) |
-| ed25519-verify 64 B | 36.98 us | - | - | 34.27 us | - | - | 1.08x slower (go stdlib) |
-| x25519 | 26.60 us | - | - | 30.80 us | 59.19 us | - | 1.16x faster (go stdlib) |
-| p256-sign 64 B | 23.20 us | - | - | 17.66 us | - | - | 1.31x slower (go stdlib) |
-| p256-verify 64 B | 56.70 us | - | - | 46.78 us | - | - | 1.21x slower (go stdlib) |
-| secp256k1-sign 32 B | 16.38 us | - | 37.28 us | - | - | - | 2.28x faster (decred secp256k1) |
-| mlkem768-keygen | 11.27 us | 31.87 us | - | 35.62 us | - | - | 2.83x faster (circl) |
-| mlkem768-encaps | 11.56 us | 16.88 us | - | 28.11 us | - | - | 1.46x faster (circl) |
-| mlkem768-decaps | 13.35 us | 24.88 us | - | 41.23 us | - | - | 1.86x faster (circl) |
-| mldsa65-keygen | 43.82 us | 123.51 us | - | 143.03 us | - | - | 2.82x faster (circl) |
-| mldsa65-sign 64 B | 92.31 us | 265.13 us | - | 375.04 us | - | - | 2.87x faster (circl) |
-| mldsa65-verify 64 B | 42.79 us | 37.34 us | - | 97.52 us | - | - | 1.15x slower (circl) |
-| hybrid-kem-x25519-mlkem768 | 112.13 us | 129.99 us | - | - | - | - | - |
-| bls12381-sign 64 B | 263.96 us | 918.38 us | - | - | - | - | 3.48x faster (circl) |
-| bls12381-verify 64 B | 915.38 us | 2.07 ms | - | - | - | - | 2.26x faster (circl) |
-| argon2id 32 B | 74.21 ms | - | - | - | 124.85 ms | - | 1.68x faster (golang.org/x/crypto) |
+| sha256 64 B | 172 ns | - | - | 48 ns | - | - | 3.6x slower (go stdlib) |
+| sha256 1 KiB | 527 ns | - | - | 383 ns | - | - | 1.4x slower (go stdlib) |
+| sha256 1 MiB | 371.91 us (2820 MB/s) | - | - | 377.37 us (2779 MB/s) | - | - | about the same (go stdlib) |
+| sha512 1 KiB | 830 ns | - | - | 732 ns | - | - | about the same (go stdlib) |
+| sha512 1 MiB | 642.54 us (1632 MB/s) | - | - | 629.39 us (1666 MB/s) | - | - | about the same (go stdlib) |
+| blake2b-256 1 KiB | 914 ns | - | - | - | 928 ns | - | about the same (golang.org/x/crypto) |
+| blake2b-256 1 MiB | 771.41 us (1359 MB/s) | - | - | - | 957.11 us (1096 MB/s) | - | 1.2x faster (golang.org/x/crypto) |
+| blake3-256 1 KiB | 1.04 us | - | - | - | - | 968 ns | about the same (zeebo/blake3) |
+| blake3-256 1 MiB | 503.98 us (2081 MB/s) | - | - | - | - | 500.96 us (2093 MB/s) | about the same (zeebo/blake3) |
+| hmac-sha256 1 KiB | 630 ns | - | - | 596 ns | - | - | about the same (go stdlib) |
+| chacha20poly1305-ietf 64 B | - | - | - | - | 440 ns | - | - |
+| chacha20poly1305-ietf 1 KiB | - | - | - | - | 1.39 us | - | - |
+| chacha20poly1305-ietf 1 MiB | - | - | - | - | 922.70 us (1136 MB/s) | - | - |
+| xchacha20poly1305 64 B | 1.60 us | - | - | - | 523 ns | - | 3.1x slower (golang.org/x/crypto) |
+| xchacha20poly1305 1 KiB | 3.10 us | - | - | - | 1.48 us | - | 2.1x slower (golang.org/x/crypto) |
+| xchacha20poly1305 1 MiB | 1.60 ms (657 MB/s) | - | - | - | 931.47 us (1126 MB/s) | - | 1.7x slower (golang.org/x/crypto) |
+| aes256gcm 64 B | 1.42 us | - | - | 291 ns | - | - | 4.9x slower (go stdlib) |
+| aes256gcm 1 KiB | 1.63 us | - | - | 428 ns | - | - | 3.8x slower (go stdlib) |
+| aes256gcm 1 MiB | 184.53 us (5682 MB/s) | - | - | 151.87 us (6904 MB/s) | - | - | 1.2x slower (go stdlib) |
+| aes256gcm-open 1 MiB | 241.39 us (4344 MB/s) | - | - | 143.62 us (7301 MB/s) | - | - | 1.7x slower (go stdlib) |
+| ed25519-keygen | 11.22 us | - | - | 12.49 us | - | - | about the same (go stdlib) |
+| ed25519-sign 64 B | 10.82 us | - | - | 15.56 us | - | - | 1.4x faster (go stdlib) |
+| ed25519-verify 64 B | 36.54 us | - | - | 33.35 us | - | - | about the same (go stdlib) |
+| x25519 | 25.88 us | - | - | 28.88 us | 55.85 us | - | about the same (go stdlib) |
+| p256-sign 64 B | 22.32 us | - | - | 16.59 us | - | - | 1.3x slower (go stdlib) |
+| p256-verify 64 B | 55.05 us | - | - | 45.12 us | - | - | 1.2x slower (go stdlib) |
+| secp256k1-sign 32 B | 15.76 us | - | 36.19 us | - | - | - | 2.3x faster (decred secp256k1) |
+| mlkem768-keygen | 10.59 us | 32.79 us | - | 33.99 us | - | - | 3.1x faster (circl) |
+| mlkem768-encaps | 10.74 us | 16.82 us | - | 27.97 us | - | - | 1.6x faster (circl) |
+| mlkem768-decaps | 12.68 us | 25.63 us | - | 40.97 us | - | - | 2.0x faster (circl) |
+| mldsa65-keygen | 40.89 us | 123.63 us | - | 139.59 us | - | - | 3.0x faster (circl) |
+| mldsa65-sign 64 B | 85.61 us | 253.45 us | - | 366.21 us | - | - | 3.0x faster (circl) |
+| mldsa65-verify 64 B | 42.37 us | 37.52 us | - | 97.57 us | - | - | about the same (circl) |
+| hybrid-kem-x25519-mlkem768 | 100.87 us | 130.91 us | - | - | - | - | - |
+| bls12381-sign 64 B | 248.89 us | 895.95 us | - | - | - | - | 3.6x faster (circl) |
+| bls12381-verify 64 B | 871.08 us | 2.07 ms | - | - | - | - | 2.4x faster (circl) |
+| argon2id 32 B | 73.30 ms | - | - | - | 108.91 ms | - | 1.5x faster (golang.org/x/crypto) |
 
 - cipherbird (ed25519-keygen, mlkem768-keygen, mldsa65-keygen): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer
 - cipherbird (aes256gcm-open): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; ARMv8 AES instructions (libsodium); input is nonce||ciphertext||tag
+- cipherbird (sha256, hmac-sha256): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; OpenSSL's SHA-256 with the CPU's SHA instructions
+- cipherbird (sha512): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; OpenSSL's SHA-512 with the CPU's SHA instructions
 - cipherbird (ed25519-sign, ed25519-verify, x25519, mlkem768-encaps, mlkem768-decaps, mldsa65-sign, mldsa65-verify): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; keys cross as bytes and are parsed on every call
 - cipherbird (hybrid-kem-x25519-mlkem768): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; keys cross as bytes and are parsed on every call; CipherBird's own HKDF-SHA256 combiner, not X-Wing
 - cipherbird (p256-sign, p256-verify): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; keys cross as bytes and are parsed on every call; SHA-256 inside the call, RFC 6979 nonces, raw r||s
 - cipherbird (bls12381-sign, bls12381-verify): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; keys cross as bytes and are parsed on every call; blst, minimal-pubkey (G1 keys, G2 signatures)
 - cipherbird (secp256k1-sign): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; keys cross as bytes and are parsed on every call; recoverable 65-byte signature, RFC 6979 nonces
 - cipherbird (blake2b-256, argon2id): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; libsodium's portable C on arm64
-- cipherbird (sha256, hmac-sha256): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; libsodium's portable C on arm64, no ARMv8 SHA-2 instructions
-- cipherbird (sha512): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; libsodium's portable C on arm64, no ARMv8 SHA-512 instructions
 - cipherbird (aes256gcm): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; the engine draws a random nonce per call (libsodium randombytes_buf, about 1.5 us per call on the measuring machine, which dominates small messages) and returns nonce||ciphertext||tag; ARMv8 AES instructions (libsodium)
 - cipherbird (xchacha20poly1305): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; the engine draws a random nonce per call (libsodium randombytes_buf, about 1.5 us per call on the measuring machine, which dominates small messages) and returns nonce||ciphertext||tag; ChaCha20 in libsodium's portable C on arm64
 - cipherbird (blake3-256): Go binding over cgo; every call returns a freshly allocated Go slice copied out of the engine's buffer; the official BLAKE3 C library
@@ -375,51 +492,56 @@ same harness for that row.
 
 | Operation | cipherbird 2.0.0 (engine 4.0.0) | bouncycastle 1.87 | jdk 24.0.2+12-54 | CipherBird vs fastest other |
 |---|---|---|---|---|
-| sha256 64 B | 714 ns | 467 ns | 66 ns | 10.78x slower (jdk) |
-| sha256 1 KiB | 322 MB/s | 262 MB/s | 2277 MB/s | 7.07x slower (jdk) |
-| sha256 1 MiB | 406 MB/s | 277 MB/s | 2527 MB/s | 6.22x slower (jdk) |
-| sha512 1 KiB | - | 352 MB/s | 1365 MB/s | - |
-| sha512 1 MiB | - | 392 MB/s | 1538 MB/s | - |
-| blake2b-256 1 KiB | - | 565 MB/s | - | - |
-| blake2b-256 1 MiB | - | 575 MB/s | - | - |
-| blake3-256 1 KiB | - | 773 MB/s | - | - |
-| blake3-256 1 MiB | - | 728 MB/s | - | - |
-| hmac-sha256 1 KiB | - | 239 MB/s | 2027 MB/s | - |
-| chacha20poly1305-ietf 64 B | - | 467 ns | 553 ns | - |
-| chacha20poly1305-ietf 1 KiB | - | 390 MB/s | 685 MB/s | - |
-| chacha20poly1305-ietf 1 MiB | - | 429 MB/s | 937 MB/s | - |
-| xchacha20poly1305 64 B | 2.29 us | 612 ns | - | 3.75x slower (bouncycastle) |
-| xchacha20poly1305 1 KiB | 249 MB/s | 375 MB/s | - | 1.50x slower (bouncycastle) |
-| xchacha20poly1305 1 MiB | 577 MB/s | 434 MB/s | - | 1.33x faster (bouncycastle) |
-| aes256gcm 64 B | 1.99 us | 1.20 us | 181 ns | 11.01x slower (jdk) |
-| aes256gcm 1 KiB | 434 MB/s | 121 MB/s | 2576 MB/s | 5.93x slower (jdk) |
-| aes256gcm 1 MiB | 4099 MB/s | 133 MB/s | 4295 MB/s | 1.05x slower (jdk) |
-| aes256gcm-open 1 MiB | 3143 MB/s | 130 MB/s | 4187 MB/s | 1.33x slower (jdk) |
-| ed25519-keygen | 12.94 us | 20.92 us | 199.11 us | 1.62x faster (bouncycastle) |
-| ed25519-sign 64 B | 12.42 us | 23.04 us | 406.21 us | 1.85x faster (bouncycastle) |
-| ed25519-verify 64 B | 32.89 us | 52.41 us | 401.15 us | 1.59x faster (bouncycastle) |
-| x25519 | - | 56.35 us | 95.57 us | - |
-| p256-sign 64 B | - | 64.22 us | 118.62 us | - |
-| p256-verify 64 B | - | 68.59 us | 395.26 us | - |
-| secp256k1-sign 32 B | - | 65.12 us | - | - |
-| mlkem768-keygen | - | 30.42 us | 32.42 us | - |
-| mlkem768-encaps | - | 27.87 us | 36.53 us | - |
-| mlkem768-decaps | - | 33.76 us | 43.68 us | - |
-| mldsa65-keygen | - | 84.62 us | 119.77 us | - |
-| mldsa65-sign 64 B | - | 139.25 us | 441.77 us | - |
-| mldsa65-verify 64 B | - | 76.51 us | 107.66 us | - |
-| hybrid-kem-x25519-mlkem768 | 109.16 us | - | - | - |
-| bls12381-sign 64 B | - | 2.55 ms | - | - |
-| bls12381-verify 64 B | - | 6.83 ms | - | - |
-| argon2id 32 B | 82.58 ms | 108.32 ms | - | 1.31x faster (bouncycastle) |
+| sha256 64 B | 426 ns | 479 ns | 65 ns | 6.6x slower (jdk) |
+| sha256 1 KiB | 949 ns | 3.64 us | 450 ns | 2.1x slower (jdk) |
+| sha256 1 MiB | 467.92 us (2241 MB/s) | 3.85 ms (272 MB/s) | 446.45 us (2349 MB/s) | about the same (jdk) |
+| sha512 1 KiB | 1.45 us | 2.93 us | 807 ns | 1.8x slower (jdk) |
+| sha512 1 MiB | 783.67 us (1338 MB/s) | 2.67 ms (393 MB/s) | 733.82 us (1429 MB/s) | about the same (jdk) |
+| blake2b-256 1 KiB | 1.63 us | 1.69 us | - | about the same (bouncycastle) |
+| blake2b-256 1 MiB | 883.15 us (1187 MB/s) | 1.73 ms (607 MB/s) | - | 2.0x faster (bouncycastle) |
+| blake3-256 1 KiB | 1.69 us | 1.30 us | - | 1.3x slower (bouncycastle) |
+| blake3-256 1 MiB | 619.90 us (1692 MB/s) | 1.39 ms (755 MB/s) | - | 2.2x faster (bouncycastle) |
+| hmac-sha256 1 KiB | 1.23 us | 4.30 us | 545 ns | 2.3x slower (jdk) |
+| chacha20poly1305-ietf 64 B | - | 462 ns | 607 ns | - |
+| chacha20poly1305-ietf 1 KiB | - | 2.76 us | 1.57 us | - |
+| chacha20poly1305-ietf 1 MiB | - | 2.53 ms (415 MB/s) | 1.17 ms (895 MB/s) | - |
+| xchacha20poly1305 64 B | 2.31 us | 593 ns | - | 3.9x slower (bouncycastle) |
+| xchacha20poly1305 1 KiB | 4.22 us | 2.84 us | - | 1.5x slower (bouncycastle) |
+| xchacha20poly1305 1 MiB | 1.90 ms (553 MB/s) | 2.54 ms (413 MB/s) | - | 1.3x faster (bouncycastle) |
+| aes256gcm 64 B | 1.93 us | 1.22 us | 195 ns | 9.9x slower (jdk) |
+| aes256gcm 1 KiB | 2.55 us | 9.09 us | 421 ns | 6.1x slower (jdk) |
+| aes256gcm 1 MiB | 266.71 us (3931 MB/s) | 8.64 ms (121 MB/s) | 257.05 us (4079 MB/s) | about the same (jdk) |
+| aes256gcm-open 1 MiB | 345.81 us (3032 MB/s) | 8.48 ms (124 MB/s) | 251.55 us (4168 MB/s) | 1.4x slower (jdk) |
+| ed25519-keygen | 13.48 us | 21.61 us | 190.55 us | 1.6x faster (bouncycastle) |
+| ed25519-sign 64 B | 12.68 us | 22.20 us | 440.42 us | 1.8x faster (bouncycastle) |
+| ed25519-verify 64 B | 35.57 us | 51.85 us | 412.90 us | 1.5x faster (bouncycastle) |
+| x25519 | 30.21 us | 60.62 us | 102.99 us | 2.0x faster (bouncycastle) |
+| p256-sign 64 B | 26.00 us | 68.20 us | 124.69 us | 2.6x faster (bouncycastle) |
+| p256-verify 64 B | 58.86 us | 68.58 us | 415.75 us | about the same (bouncycastle) |
+| secp256k1-sign 32 B | 18.67 us | 65.07 us | - | 3.5x faster (bouncycastle) |
+| mlkem768-keygen | 12.36 us | 31.46 us | 32.94 us | 2.5x faster (bouncycastle) |
+| mlkem768-encaps | 13.94 us | 30.40 us | 34.14 us | 2.2x faster (bouncycastle) |
+| mlkem768-decaps | 15.76 us | 37.18 us | 45.05 us | 2.4x faster (bouncycastle) |
+| mldsa65-keygen | 45.37 us | 94.86 us | 118.80 us | 2.1x faster (bouncycastle) |
+| mldsa65-sign 64 B | 99.87 us | 147.10 us | 430.08 us | 1.5x faster (bouncycastle) |
+| mldsa65-verify 64 B | 41.92 us | 84.32 us | 97.99 us | 2.0x faster (bouncycastle) |
+| hybrid-kem-x25519-mlkem768 | 114.85 us | - | - | - |
+| bls12381-sign 64 B | 246.93 us | 2.25 ms | - | 9.1x faster (bouncycastle) |
+| bls12381-verify 64 B | 876.82 us | 6.80 ms | - | 7.8x faster (bouncycastle) |
+| argon2id 32 B | 78.27 ms | 105.93 ms | - | 1.4x faster (bouncycastle) |
 
 - bouncycastle (p256-sign, p256-verify): RFC 6979 nonces; pure Java
 - bouncycastle (secp256k1-sign): RFC 6979 nonces; pure Java; no recovery id
 - bouncycastle (bls12381-sign, bls12381-verify): basic scheme, 96-byte signature; pure Java
 - bouncycastle (chacha20poly1305-ietf, xchacha20poly1305, aes256gcm): counter nonce, init per message; pure Java
 - bouncycastle (sha256, sha512, blake2b-256, blake3-256, hmac-sha256, aes256gcm-open, ed25519-keygen, ed25519-sign, ed25519-verify, x25519, mlkem768-keygen, mlkem768-encaps, mlkem768-decaps, mldsa65-keygen, mldsa65-sign, mldsa65-verify, argon2id): pure Java
+- cipherbird (secp256k1-sign): 65-byte signature with recovery id
 - cipherbird (hybrid-kem-x25519-mlkem768): CipherBird combiner, not X-Wing
-- cipherbird (argon2id): libsodium
+- cipherbird (bls12381-sign, bls12381-verify): blst
+- cipherbird (mlkem768-keygen, mlkem768-encaps, mlkem768-decaps, mldsa65-keygen, mldsa65-sign, mldsa65-verify): liboqs
+- cipherbird (blake2b-256, argon2id): libsodium
+- cipherbird (p256-sign): raw r||s, RFC 6979; OpenSSL
+- cipherbird (p256-verify): raw r||s; OpenSSL
 - cipherbird (xchacha20poly1305): the binding draws a random nonce in the engine per call and returns nonce||ciphertext||tag
 - cipherbird (aes256gcm): the binding draws a random nonce in the engine per call and returns nonce||ciphertext||tag; hardware AES
 - jdk (p256-sign, p256-verify): DER signature; pure Java
@@ -434,43 +556,43 @@ same harness for that row.
 
 | Operation | cipherbird 2.0.0 | cipherbird-async 2.0.0 | @noble/ciphers 2.5.0 | @noble/curves 2.5.0 | @noble/hashes 2.5.0 | @noble/post-quantum 0.8.0 | hash-wasm 4.13.0 | libsodium-wrappers 0.8.4 | node:crypto 26.13.1 | CipherBird vs fastest other |
 |---|---|---|---|---|---|---|---|---|---|---|
-| sha256 64 B | 1.26 us | - | - | - | 718 ns | - | - | - | 473 ns | 2.66x slower (node:crypto) |
-| sha256 1 KiB | 289 MB/s | 38 MB/s | - | - | 312 MB/s | - | - | - | 1222 MB/s | 4.22x slower (node:crypto) |
-| sha256 1 MiB | 410 MB/s | - | - | - | 387 MB/s | - | - | - | 2620 MB/s | 6.39x slower (node:crypto) |
-| sha512 1 KiB | 377 MB/s | - | - | - | 113 MB/s | - | - | 474 MB/s | 889 MB/s | 2.36x slower (node:crypto) |
-| sha512 1 MiB | 650 MB/s | - | - | - | 133 MB/s | - | - | 591 MB/s | 1549 MB/s | 2.38x slower (node:crypto) |
-| blake2b-256 1 KiB | 546 MB/s | - | - | - | 263 MB/s | - | - | 941 MB/s | - | 1.72x slower (libsodium-wrappers) |
-| blake2b-256 1 MiB | 1235 MB/s | - | - | - | 295 MB/s | - | - | 1071 MB/s | - | 1.15x faster (libsodium-wrappers) |
-| blake3-256 1 KiB | 535 MB/s | - | - | - | 631 MB/s | - | 817 MB/s | - | - | 1.53x slower (hash-wasm) |
-| blake3-256 1 MiB | 1980 MB/s | - | - | - | 846 MB/s | - | 899 MB/s | - | - | 2.20x faster (hash-wasm) |
-| hmac-sha256 1 KiB | 241 MB/s | - | - | - | 230 MB/s | - | - | - | 672 MB/s | 2.79x slower (node:crypto) |
-| chacha20poly1305-ietf 64 B | - | - | 860 ns | - | - | - | - | 559 ns | 1.91 us | - |
-| chacha20poly1305-ietf 1 KiB | - | - | 337 MB/s | - | - | - | - | 375 MB/s | 434 MB/s | - |
-| chacha20poly1305-ietf 1 MiB | - | - | 442 MB/s | - | - | - | - | 488 MB/s | 1898 MB/s | - |
-| xchacha20poly1305 64 B | 2.69 us | - | 965 ns | - | - | - | - | 688 ns | - | 3.91x slower (libsodium-wrappers) |
-| xchacha20poly1305 1 KiB | 233 MB/s | 41 MB/s | 323 MB/s | - | - | - | - | 380 MB/s | - | 1.63x slower (libsodium-wrappers) |
-| xchacha20poly1305 1 MiB | 561 MB/s | - | 449 MB/s | - | - | - | - | 493 MB/s | - | 1.14x faster (libsodium-wrappers) |
-| aes256gcm 64 B | 3.22 us | - | 1.54 us | - | - | - | - | - | 1.63 us | 2.09x slower (@noble/ciphers) |
-| aes256gcm 1 KiB | 284 MB/s | - | 158 MB/s | - | - | - | - | - | 571 MB/s | 2.01x slower (node:crypto) |
-| aes256gcm 1 MiB | 3918 MB/s | - | 233 MB/s | - | - | - | - | - | 6617 MB/s | 1.69x slower (node:crypto) |
-| aes256gcm-open 1 MiB | 2926 MB/s | - | 232 MB/s | - | - | - | - | - | 6902 MB/s | 2.36x slower (node:crypto) |
-| ed25519-keygen | 14.07 us | - | - | 187.00 us | - | - | - | 43.16 us | 29.52 us | 2.10x faster (node:crypto) |
-| ed25519-sign 64 B | 12.21 us | - | - | 366.37 us | - | - | - | 27.21 us | 29.19 us | 2.23x faster (libsodium-wrappers) |
-| ed25519-verify 64 B | 32.35 us | - | - | 895.34 us | - | - | - | 72.71 us | 79.75 us | 2.25x faster (libsodium-wrappers) |
-| x25519 | 28.32 us | - | - | 794.58 us | - | - | - | 63.96 us | 28.20 us | 1.00x slower (node:crypto) |
-| p256-sign 64 B | 25.89 us | - | - | 260.97 us | - | - | - | - | 17.61 us | 1.47x slower (node:crypto) |
-| p256-verify 64 B | 52.67 us | - | - | 1.15 ms | - | - | - | - | 43.11 us | 1.22x slower (node:crypto) |
-| secp256k1-sign 32 B | 17.36 us | - | - | 313.46 us | - | - | - | - | - | 18.06x faster (@noble/curves) |
-| mlkem768-keygen | 13.19 us | - | - | - | - | 44.93 us | - | 57.38 us | 30.73 us | 2.33x faster (node:crypto) |
-| mlkem768-encaps | 13.47 us | - | - | - | - | 49.03 us | - | 42.11 us | 20.77 us | 1.54x faster (node:crypto) |
-| mlkem768-decaps | 14.01 us | - | - | - | - | 62.43 us | - | 32.46 us | 30.95 us | 2.21x faster (node:crypto) |
-| mldsa65-keygen | 43.66 us | - | - | - | - | 174.60 us | - | - | 94.56 us | 2.17x faster (node:crypto) |
-| mldsa65-sign 64 B | 87.96 us | - | - | - | - | 466.16 us | - | - | 393.65 us | 4.48x faster (node:crypto) |
-| mldsa65-verify 64 B | 37.76 us | - | - | - | - | 149.84 us | - | - | 78.84 us | 2.09x faster (node:crypto) |
-| hybrid-kem-x25519-mlkem768 | 113.67 us | - | - | - | - | 2.51 ms | - | 289.46 us | - | - |
-| bls12381-sign 64 B | 254.40 us | - | - | 13.14 ms | - | - | - | - | - | 51.64x faster (@noble/curves) |
-| bls12381-verify 64 B | 901.47 us | - | - | 19.13 ms | - | - | - | - | - | 21.22x faster (@noble/curves) |
-| argon2id 32 B | 86.00 ms | - | - | - | 314.25 ms | - | 112.88 ms | - | 94.39 ms | 1.10x faster (node:crypto) |
+| sha256 64 B | 861 ns | - | - | - | 966 ns | - | - | - | 441 ns | 2.0x slower (node:crypto) |
+| sha256 1 KiB | 1.25 us | 14.34 us | - | - | 3.54 us | - | - | - | 819 ns | 1.5x slower (node:crypto) |
+| sha256 1 MiB | 397.45 us (2638 MB/s) | - | - | - | 2.87 ms (366 MB/s) | - | - | - | 377.33 us (2779 MB/s) | about the same (node:crypto) |
+| sha512 1 KiB | 1.56 us | - | - | - | 9.79 us | - | - | 2.32 us | 1.17 us | 1.3x slower (node:crypto) |
+| sha512 1 MiB | 671.16 us (1562 MB/s) | - | - | - | 7.71 ms (136 MB/s) | - | - | 1.90 ms (550 MB/s) | 691.15 us (1517 MB/s) | about the same (node:crypto) |
+| blake2b-256 1 KiB | 1.69 us | - | - | - | 4.44 us | - | - | 1.17 us | - | 1.4x slower (libsodium-wrappers) |
+| blake2b-256 1 MiB | 843.79 us (1243 MB/s) | - | - | - | 3.92 ms (268 MB/s) | - | - | 1.03 ms (1014 MB/s) | - | 1.2x faster (libsodium-wrappers) |
+| blake3-256 1 KiB | 1.77 us | - | - | - | 1.83 us | - | 1.35 us | - | - | 1.3x slower (hash-wasm) |
+| blake3-256 1 MiB | 510.80 us (2053 MB/s) | - | - | - | 1.31 ms (798 MB/s) | - | 1.28 ms (818 MB/s) | - | - | 2.5x faster (hash-wasm) |
+| hmac-sha256 1 KiB | 1.41 us | - | - | - | 4.74 us | - | - | - | 1.55 us | about the same (node:crypto) |
+| chacha20poly1305-ietf 64 B | - | - | 938 ns | - | - | - | - | 602 ns | 1.94 us | - |
+| chacha20poly1305-ietf 1 KiB | - | - | 3.30 us | - | - | - | - | 2.79 us | 2.37 us | - |
+| chacha20poly1305-ietf 1 MiB | - | - | 2.55 ms (411 MB/s) | - | - | - | - | 2.35 ms (447 MB/s) | 561.94 us (1866 MB/s) | - |
+| xchacha20poly1305 64 B | 2.61 us | - | 1.06 us | - | - | - | - | 751 ns | - | 3.5x slower (libsodium-wrappers) |
+| xchacha20poly1305 1 KiB | 4.21 us | 18.68 us | 3.41 us | - | - | - | - | 2.91 us | - | 1.4x slower (libsodium-wrappers) |
+| xchacha20poly1305 1 MiB | 1.80 ms (584 MB/s) | - | 2.42 ms (433 MB/s) | - | - | - | - | 2.33 ms (450 MB/s) | - | 1.3x faster (libsodium-wrappers) |
+| aes256gcm 64 B | 3.06 us | - | 1.67 us | - | - | - | - | - | 1.70 us | 1.8x slower (@noble/ciphers) |
+| aes256gcm 1 KiB | 3.22 us | - | 7.12 us | - | - | - | - | - | 1.83 us | 1.8x slower (node:crypto) |
+| aes256gcm 1 MiB | 257.26 us (4076 MB/s) | - | 4.88 ms (215 MB/s) | - | - | - | - | - | 158.63 us (6610 MB/s) | 1.6x slower (node:crypto) |
+| aes256gcm-open 1 MiB | 331.51 us (3163 MB/s) | - | 4.91 ms (213 MB/s) | - | - | - | - | - | 156.78 us (6688 MB/s) | 2.1x slower (node:crypto) |
+| ed25519-keygen | 13.92 us | - | - | 206.47 us | - | - | - | 45.42 us | 31.12 us | 2.2x faster (node:crypto) |
+| ed25519-sign 64 B | 12.21 us | - | - | 403.72 us | - | - | - | 28.41 us | 29.94 us | 2.3x faster (libsodium-wrappers) |
+| ed25519-verify 64 B | 32.49 us | - | - | 998.93 us | - | - | - | 79.42 us | 79.33 us | 2.4x faster (node:crypto) |
+| x25519 | 28.27 us | - | - | 851.66 us | - | - | - | 69.01 us | 29.38 us | about the same (node:crypto) |
+| p256-sign 64 B | 25.17 us | - | - | 281.69 us | - | - | - | - | 17.90 us | 1.4x slower (node:crypto) |
+| p256-verify 64 B | 51.01 us | - | - | 1.27 ms | - | - | - | - | 48.00 us | about the same (node:crypto) |
+| secp256k1-sign 32 B | 17.76 us | - | - | 334.90 us | - | - | - | - | - | 18.9x faster (@noble/curves) |
+| mlkem768-keygen | 12.65 us | - | - | - | - | 48.92 us | - | 63.31 us | 32.79 us | 2.6x faster (node:crypto) |
+| mlkem768-encaps | 13.19 us | - | - | - | - | 53.19 us | - | 45.28 us | 21.24 us | 1.6x faster (node:crypto) |
+| mlkem768-decaps | 14.19 us | - | - | - | - | 66.78 us | - | 35.08 us | 32.14 us | 2.3x faster (node:crypto) |
+| mldsa65-keygen | 43.50 us | - | - | - | - | 188.40 us | - | - | 101.01 us | 2.3x faster (node:crypto) |
+| mldsa65-sign 64 B | 92.88 us | - | - | - | - | 486.65 us | - | - | 439.75 us | 4.7x faster (node:crypto) |
+| mldsa65-verify 64 B | 38.18 us | - | - | - | - | 166.22 us | - | - | 85.63 us | 2.2x faster (node:crypto) |
+| hybrid-kem-x25519-mlkem768 | 108.26 us | - | - | - | - | 2.74 ms | - | 283.36 us | - | - |
+| bls12381-sign 64 B | 261.49 us | - | - | 13.80 ms | - | - | - | - | - | 52.8x faster (@noble/curves) |
+| bls12381-verify 64 B | 907.87 us | - | - | 19.62 ms | - | - | - | - | - | 21.6x faster (@noble/curves) |
+| argon2id 32 B | 74.84 ms | - | - | - | 339.80 ms | - | 122.35 ms | - | 98.02 ms | 1.3x faster (node:crypto) |
 
 - @noble/ciphers (chacha20poly1305-ietf, xchacha20poly1305, aes256gcm, aes256gcm-open): pure JavaScript; a cipher object made per call: the API allows one encrypt per key and nonce
 - @noble/curves (ed25519-keygen, ed25519-sign, ed25519-verify, x25519, p256-verify): pure JavaScript
@@ -501,41 +623,41 @@ same harness for that row.
 
 | Operation | cipherbird 2.0.0 | PyNaCl 1.6.2 | argon2-cffi 25.1.0 | blake3 1.0.12 | cryptography 51.0.1 | hashlib 3.12.1 | hmac 3.12.1 | CipherBird vs fastest other |
 |---|---|---|---|---|---|---|---|---|
-| sha256 64 B | 2.90 us | 2.71 us | - | - | 753 ns | 332 ns | - | 8.74x slower (hashlib) |
-| sha256 1 KiB | 188 MB/s | 55 MB/s | - | - | 946 MB/s | 1489 MB/s | - | 7.91x slower (hashlib) |
-| sha256 1 MiB | 408 MB/s | 62 MB/s | - | - | 2638 MB/s | 2641 MB/s | - | 6.47x slower (hashlib) |
-| sha512 1 KiB | - | 78 MB/s | - | - | 729 MB/s | 987 MB/s | - | - |
-| sha512 1 MiB | - | 89 MB/s | - | - | 1563 MB/s | 1558 MB/s | - | - |
-| blake2b-256 1 KiB | - | 92 MB/s | - | - | - | 1065 MB/s | - | - |
-| blake2b-256 1 MiB | - | 121 MB/s | - | - | - | 1257 MB/s | - | - |
-| blake3-256 1 KiB | - | - | - | 818 MB/s | - | - | - | - |
-| blake3-256 1 MiB | - | - | - | 1926 MB/s | - | - | - | - |
-| hmac-sha256 1 KiB | - | - | - | - | 708 MB/s | - | 652 MB/s | - |
-| chacha20poly1305-ietf 64 B | - | 3.91 us | - | - | 486 ns | - | - | - |
-| chacha20poly1305-ietf 1 KiB | - | 48 MB/s | - | - | 1077 MB/s | - | - | - |
-| chacha20poly1305-ietf 1 MiB | - | 57 MB/s | - | - | 1966 MB/s | - | - | - |
-| xchacha20poly1305 64 B | 7.98 us | 4.75 us | - | - | - | - | - | 1.68x slower (PyNaCl) |
-| xchacha20poly1305 1 KiB | 106 MB/s | 46 MB/s | - | - | - | - | - | 2.29x faster (PyNaCl) |
-| xchacha20poly1305 1 MiB | 543 MB/s | 57 MB/s | - | - | - | - | - | 9.51x faster (PyNaCl) |
-| aes256gcm 64 B | 7.60 us | - | - | - | 340 ns | - | - | 22.33x slower (cryptography) |
-| aes256gcm 1 KiB | 128 MB/s | - | - | - | 2111 MB/s | - | - | 16.56x slower (cryptography) |
-| aes256gcm 1 MiB | 2488 MB/s | - | - | - | 7918 MB/s | - | - | 3.18x slower (cryptography) |
-| aes256gcm-open 1 MiB | 2492 MB/s | - | - | - | 7998 MB/s | - | - | 3.21x slower (cryptography) |
-| ed25519-keygen | 13.02 us | 160.81 us | - | - | 24.94 us | - | - | 1.92x faster (cryptography) |
-| ed25519-sign 64 B | 15.76 us | 163.27 us | - | - | 25.01 us | - | - | 1.59x faster (cryptography) |
-| ed25519-verify 64 B | 37.91 us | 533.88 us | - | - | 74.78 us | - | - | 1.97x faster (cryptography) |
-| x25519 | - | 475.50 us | - | - | 24.62 us | - | - | - |
-| p256-sign 64 B | - | - | - | - | 16.43 us | - | - | - |
-| p256-verify 64 B | - | - | - | - | 43.47 us | - | - | - |
-| secp256k1-sign 32 B | - | - | - | - | 183.50 us | - | - | - |
-| mlkem768-keygen | - | - | - | - | 49.51 us | - | - | - |
-| mlkem768-encaps | - | - | - | - | 11.71 us | - | - | - |
-| mlkem768-decaps | - | - | - | - | 17.52 us | - | - | - |
-| mldsa65-keygen | - | - | - | - | 79.77 us | - | - | - |
-| mldsa65-sign 64 B | - | - | - | - | 273.32 us | - | - | - |
-| mldsa65-verify 64 B | - | - | - | - | 59.98 us | - | - | - |
-| hybrid-kem-x25519-mlkem768 | 119.78 us | - | - | - | - | - | - | - |
-| argon2id 32 B | 76.35 ms | 625.16 ms | 86.37 ms | - | 80.17 ms | - | - | 1.05x faster (cryptography) |
+| sha256 64 B | 2.81 us | 2.99 us | - | - | 818 ns | 370 ns | - | 7.6x slower (hashlib) |
+| sha256 1 KiB | 3.37 us | 18.59 us | - | - | 1.20 us | 759 ns | - | 4.4x slower (hashlib) |
+| sha256 1 MiB | 549.10 us (1910 MB/s) | 18.46 ms (57 MB/s) | - | - | 381.98 us (2745 MB/s) | 429.93 us (2439 MB/s) | - | 1.4x slower (cryptography) |
+| sha512 1 KiB | - | 14.96 us | - | - | 1.53 us | 1.12 us | - | - |
+| sha512 1 MiB | - | 12.91 ms (81 MB/s) | - | - | 730.82 us (1435 MB/s) | 729.60 us (1437 MB/s) | - | - |
+| blake2b-256 1 KiB | - | 11.88 us | - | - | - | 1.04 us | - | - |
+| blake2b-256 1 MiB | - | 9.10 ms (115 MB/s) | - | - | - | 911.89 us (1150 MB/s) | - | - |
+| blake3-256 1 KiB | - | - | - | 1.33 us | - | - | - | - |
+| blake3-256 1 MiB | - | - | - | 570.34 us (1838 MB/s) | - | - | - | - |
+| hmac-sha256 1 KiB | - | - | - | - | 1.66 us | - | 1.69 us | - |
+| chacha20poly1305-ietf 64 B | - | 4.21 us | - | - | 535 ns | - | - | - |
+| chacha20poly1305-ietf 1 KiB | - | 22.64 us | - | - | 1.05 us | - | - | - |
+| chacha20poly1305-ietf 1 MiB | - | 19.96 ms (52 MB/s) | - | - | 588.21 us (1783 MB/s) | - | - | - |
+| xchacha20poly1305 64 B | 8.54 us | 5.04 us | - | - | - | - | - | 1.7x slower (PyNaCl) |
+| xchacha20poly1305 1 KiB | 10.30 us | 23.78 us | - | - | - | - | - | 2.3x faster (PyNaCl) |
+| xchacha20poly1305 1 MiB | 2.07 ms (506 MB/s) | 20.03 ms (52 MB/s) | - | - | - | - | - | 9.7x faster (PyNaCl) |
+| aes256gcm 64 B | 8.15 us | - | - | - | 366 ns | - | - | 22.3x slower (cryptography) |
+| aes256gcm 1 KiB | 8.69 us | - | - | - | 519 ns | - | - | 16.7x slower (cryptography) |
+| aes256gcm 1 MiB | 508.23 us (2063 MB/s) | - | - | - | 144.91 us (7236 MB/s) | - | - | 3.5x slower (cryptography) |
+| aes256gcm-open 1 MiB | 467.76 us (2242 MB/s) | - | - | - | 140.31 us (7473 MB/s) | - | - | 3.3x slower (cryptography) |
+| ed25519-keygen | 14.24 us | 174.03 us | - | - | 26.94 us | - | - | 1.9x faster (cryptography) |
+| ed25519-sign 64 B | 16.22 us | 174.83 us | - | - | 26.36 us | - | - | 1.6x faster (cryptography) |
+| ed25519-verify 64 B | 40.48 us | 576.54 us | - | - | 81.89 us | - | - | 2.0x faster (cryptography) |
+| x25519 | - | 505.94 us | - | - | 27.54 us | - | - | - |
+| p256-sign 64 B | - | - | - | - | 18.12 us | - | - | - |
+| p256-verify 64 B | - | - | - | - | 48.02 us | - | - | - |
+| secp256k1-sign 32 B | - | - | - | - | 199.10 us | - | - | - |
+| mlkem768-keygen | - | - | - | - | 53.93 us | - | - | - |
+| mlkem768-encaps | - | - | - | - | 13.05 us | - | - | - |
+| mlkem768-decaps | - | - | - | - | 18.99 us | - | - | - |
+| mldsa65-keygen | - | - | - | - | 85.86 us | - | - | - |
+| mldsa65-sign 64 B | - | - | - | - | 310.94 us | - | - | - |
+| mldsa65-verify 64 B | - | - | - | - | 65.30 us | - | - | - |
+| hybrid-kem-x25519-mlkem768 | 123.55 us | - | - | - | - | - | - | - |
+| argon2id 32 B | 78.89 ms | 654.74 ms | 87.98 ms | - | 86.80 ms | - | - | about the same (cryptography) |
 
 - PyNaCl (sha256, sha512, blake2b-256, chacha20poly1305-ietf, xchacha20poly1305, ed25519-keygen, x25519, argon2id): bundled libsodium through cffi; the universal2 wheel's arm64 libsodium is unoptimised (-O0 code under otool)
 - PyNaCl (ed25519-sign, ed25519-verify): bundled libsodium through cffi; the universal2 wheel's arm64 libsodium is unoptimised (-O0 code under otool); PyNaCl signs and verifies in combined mode (signature||message)
@@ -559,41 +681,41 @@ same harness for that row.
 
 | Operation | cipherbird engine 4.0.0 | RustCrypto | aws-lc-rs 1.20.0 (aws-lc-sys 0.48.0) | blake3 1.8.9 | dalek | ring 0.17.14 | CipherBird vs fastest other |
 |---|---|---|---|---|---|---|---|
-| sha256 64 B | 369 ns | 47 ns | 46 ns | - | - | 55 ns | 8.00x slower (aws-lc-rs) |
-| sha256 1 KiB | 387 MB/s | 2309 MB/s | 2567 MB/s | - | - | 2455 MB/s | 6.63x slower (aws-lc-rs) |
-| sha256 1 MiB | 421 MB/s | 2291 MB/s | 2658 MB/s | - | - | 2644 MB/s | 6.31x slower (aws-lc-rs) |
-| sha512 1 KiB | - | 1411 MB/s | 1395 MB/s | - | - | 1432 MB/s | - |
-| sha512 1 MiB | - | 1552 MB/s | 1556 MB/s | - | - | 1598 MB/s | - |
-| blake2b-256 1 KiB | - | 1287 MB/s | - | - | - | - | - |
-| blake2b-256 1 MiB | - | 1317 MB/s | - | - | - | - | - |
-| blake3-256 1 KiB | - | - | - | 1064 MB/s | - | - | - |
-| blake3-256 1 MiB | - | - | - | 1936 MB/s | - | - | - |
-| hmac-sha256 1 KiB | - | 1816 MB/s | 1717 MB/s | - | - | 2050 MB/s | - |
-| chacha20poly1305-ietf 64 B | - | 746 ns | 2.53 us | - | - | 1.26 us | - |
-| chacha20poly1305-ietf 1 KiB | - | 572 MB/s | 331 MB/s | - | - | 570 MB/s | - |
-| chacha20poly1305-ietf 1 MiB | - | 812 MB/s | 1751 MB/s | - | - | 1704 MB/s | - |
-| xchacha20poly1305 64 B | 1.67 us | 770 ns | - | - | - | - | 2.18x slower (RustCrypto) |
-| xchacha20poly1305 1 KiB | 324 MB/s | 559 MB/s | - | - | - | - | 1.73x slower (RustCrypto) |
-| xchacha20poly1305 1 MiB | 605 MB/s | 820 MB/s | - | - | - | - | 1.35x slower (RustCrypto) |
-| aes256gcm 64 B | 1.43 us | 300 ns | 2.33 us | - | - | 1.10 us | 4.76x slower (RustCrypto) |
-| aes256gcm 1 KiB | 638 MB/s | 2128 MB/s | 411 MB/s | - | - | 826 MB/s | 3.33x slower (RustCrypto) |
-| aes256gcm 1 MiB | 5473 MB/s | 4916 MB/s | 7522 MB/s | - | - | 6207 MB/s | 1.37x slower (aws-lc-rs) |
-| aes256gcm-open 1 MiB | 4034 MB/s | 5043 MB/s | 7515 MB/s | - | - | 6343 MB/s | 1.86x slower (aws-lc-rs) |
-| ed25519-keygen | 11.95 us | - | 7.34 us | - | 10.24 us | 10.44 us | 1.63x slower (aws-lc-rs) |
-| ed25519-sign 64 B | 11.53 us | - | 5.59 us | - | 10.54 us | 9.84 us | 2.06x slower (aws-lc-rs) |
-| ed25519-verify 64 B | 31.73 us | - | 24.52 us | - | 25.67 us | 30.67 us | 1.29x slower (aws-lc-rs) |
-| x25519 | - | - | 16.56 us | - | 29.13 us | - | - |
-| p256-sign 64 B | - | 45.40 us | 14.49 us | - | - | 13.63 us | - |
-| p256-verify 64 B | - | 196.18 us | 34.09 us | - | - | 36.51 us | - |
-| secp256k1-sign 32 B | - | 22.37 us | - | - | - | - | - |
-| mlkem768-keygen | - | 9.20 us | 9.74 us | - | - | - | - |
-| mlkem768-encaps | - | 3.62 us | 10.08 us | - | - | - | - |
-| mlkem768-decaps | - | 5.67 us | 9.38 us | - | - | - | - |
-| mldsa65-keygen | - | 95.75 us | 27.10 us | - | - | - | - |
-| mldsa65-sign 64 B | - | 297.76 us | 66.98 us | - | - | - | - |
-| mldsa65-verify 64 B | - | 27.80 us | 24.07 us | - | - | - | - |
-| hybrid-kem-x25519-mlkem768 | 110.09 us | - | - | - | - | - | - |
-| argon2id 32 B | 73.34 ms | 73.76 ms | - | - | - | - | 1.01x faster (RustCrypto) |
+| sha256 64 B | 89 ns | 47 ns | 47 ns | - | - | 56 ns | 1.9x slower (RustCrypto) |
+| sha256 1 KiB | 453 ns | 463 ns | 408 ns | - | - | 416 ns | about the same (aws-lc-rs) |
+| sha256 1 MiB | 404.07 us (2595 MB/s) | 456.23 us (2298 MB/s) | 397.35 us (2639 MB/s) | - | - | 397.36 us (2639 MB/s) | about the same (aws-lc-rs) |
+| sha512 1 KiB | - | 732 ns | 723 ns | - | - | 727 ns | - |
+| sha512 1 MiB | - | 672.13 us (1560 MB/s) | 683.09 us (1535 MB/s) | - | - | 670.69 us (1563 MB/s) | - |
+| blake2b-256 1 KiB | - | 777 ns | - | - | - | - | - |
+| blake2b-256 1 MiB | - | 781.55 us (1342 MB/s) | - | - | - | - | - |
+| blake3-256 1 KiB | - | - | - | 919 ns | - | - | - |
+| blake3-256 1 MiB | - | - | - | 534.88 us (1960 MB/s) | - | - | - |
+| hmac-sha256 1 KiB | - | 570 ns | 593 ns | - | - | 497 ns | - |
+| chacha20poly1305-ietf 64 B | - | 739 ns | 2.35 us | - | - | 1.24 us | - |
+| chacha20poly1305-ietf 1 KiB | - | 1.80 us | 3.04 us | - | - | 1.82 us | - |
+| chacha20poly1305-ietf 1 MiB | - | 1.29 ms (812 MB/s) | 610.52 us (1718 MB/s) | - | - | 606.69 us (1728 MB/s) | - |
+| xchacha20poly1305 64 B | 1.63 us | 799 ns | - | - | - | - | 2.0x slower (RustCrypto) |
+| xchacha20poly1305 1 KiB | 3.18 us | 1.87 us | - | - | - | - | 1.7x slower (RustCrypto) |
+| xchacha20poly1305 1 MiB | 1.72 ms (608 MB/s) | 1.30 ms (810 MB/s) | - | - | - | - | 1.3x slower (RustCrypto) |
+| aes256gcm 64 B | 1.43 us | 296 ns | 2.36 us | - | - | 1.09 us | 4.8x slower (RustCrypto) |
+| aes256gcm 1 KiB | 1.58 us | 484 ns | 2.48 us | - | - | 1.23 us | 3.3x slower (RustCrypto) |
+| aes256gcm 1 MiB | 184.04 us (5697 MB/s) | 211.79 us (4951 MB/s) | 142.23 us (7372 MB/s) | - | - | 164.65 us (6368 MB/s) | 1.3x slower (aws-lc-rs) |
+| aes256gcm-open 1 MiB | 258.82 us (4051 MB/s) | 200.99 us (5217 MB/s) | 137.53 us (7624 MB/s) | - | - | 160.77 us (6522 MB/s) | 1.9x slower (aws-lc-rs) |
+| ed25519-keygen | 11.88 us | - | 7.27 us | - | 10.27 us | 10.56 us | 1.6x slower (aws-lc-rs) |
+| ed25519-sign 64 B | 11.40 us | - | 5.67 us | - | 10.44 us | 9.91 us | 2.0x slower (aws-lc-rs) |
+| ed25519-verify 64 B | 32.83 us | - | 24.55 us | - | 26.47 us | 30.04 us | 1.3x slower (aws-lc-rs) |
+| x25519 | - | - | 16.99 us | - | 28.65 us | - | - |
+| p256-sign 64 B | - | 46.40 us | 14.33 us | - | - | 14.08 us | - |
+| p256-verify 64 B | - | 197.84 us | 34.23 us | - | - | 37.37 us | - |
+| secp256k1-sign 32 B | - | 22.50 us | - | - | - | - | - |
+| mlkem768-keygen | - | 9.21 us | 9.74 us | - | - | - | - |
+| mlkem768-encaps | - | 3.61 us | 9.48 us | - | - | - | - |
+| mlkem768-decaps | - | 5.85 us | 9.17 us | - | - | - | - |
+| mldsa65-keygen | - | 97.74 us | 26.83 us | - | - | - | - |
+| mldsa65-sign 64 B | - | 282.25 us | 68.21 us | - | - | - | - |
+| mldsa65-verify 64 B | - | 28.13 us | 24.59 us | - | - | - | - |
+| hybrid-kem-x25519-mlkem768 | 103.42 us | - | - | - | - | - | - |
+| argon2id 32 B | 76.11 ms | 73.69 ms | - | - | - | - | about the same (RustCrypto) |
 
 - RustCrypto versions: aes-gcm 0.11.1, argon2 0.6.0, blake2 0.11.0, chacha20poly1305 0.11.0, hmac 0.13.0, k256 0.14.0, ml-dsa 0.1.3, ml-kem 0.3.8, p256 0.14.0, sha2 0.11.3
 - dalek versions: ed25519-dalek 3.0.0, x25519-dalek 3.0.0
@@ -621,10 +743,10 @@ same harness for that row.
 - blake3 (blake3-256): NEON C intrinsics, single-threaded
 - cipherbird (ed25519-keygen): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer
 - cipherbird (aes256gcm-open): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; ARMv8 AES instructions (libsodium); input is nonce||ciphertext||tag
+- cipherbird (sha256): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; OpenSSL's SHA-256 with the CPU's SHA instructions
 - cipherbird (ed25519-sign, ed25519-verify): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; keys cross as bytes and are parsed on every call
 - cipherbird (hybrid-kem-x25519-mlkem768): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; keys cross as bytes and are parsed on every call; CipherBird's own HKDF-SHA256 combiner, not X-Wing
 - cipherbird (argon2id): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; libsodium's portable C on arm64
-- cipherbird (sha256): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; libsodium's portable C on arm64, no ARMv8 SHA-2 instructions
 - cipherbird (aes256gcm): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; the engine draws a random nonce per call (libsodium randombytes_buf, about 1.5 us per call on the measuring machine, which dominates small messages) and returns nonce||ciphertext||tag; ARMv8 AES instructions (libsodium)
 - cipherbird (xchacha20poly1305): Rust binding over FFI; every call returns a fresh Vec copied out of the engine's buffer; the engine draws a random nonce per call (libsodium randombytes_buf, about 1.5 us per call on the measuring machine, which dominates small messages) and returns nonce||ciphertext||tag; ChaCha20 in libsodium's portable C on arm64
 - dalek (ed25519-keygen): pure Rust; a random seed and its public key
@@ -642,43 +764,43 @@ same harness for that row.
 
 | Operation | cipherbird C ABI 4.0 (engine 4.0.0) | CryptoKit macOS 27.2.1 | CipherBird vs fastest other |
 |---|---|---|---|
-| sha256 64 B | 374 ns | 319 ns | 1.18x slower (CryptoKit) |
-| sha256 1 KiB | 404 MB/s | 1557 MB/s | 3.86x slower (CryptoKit) |
-| sha256 1 MiB | 434 MB/s | 2814 MB/s | 6.48x slower (CryptoKit) |
-| sha512 1 KiB | 582 MB/s | 918 MB/s | 1.58x slower (CryptoKit) |
-| sha512 1 MiB | 700 MB/s | 1543 MB/s | 2.20x slower (CryptoKit) |
-| blake2b-256 1 KiB | 1189 MB/s | - | - |
-| blake2b-256 1 MiB | 1328 MB/s | - | - |
-| blake3-256 1 KiB | 1011 MB/s | - | - |
-| blake3-256 1 MiB | 2112 MB/s | - | - |
-| hmac-sha256 1 KiB | 335 MB/s | 585 MB/s | 1.75x slower (CryptoKit) |
-| chacha20poly1305-ietf 64 B | - | 1.69 us | - |
-| chacha20poly1305-ietf 1 KiB | - | 341 MB/s | - |
-| chacha20poly1305-ietf 1 MiB | - | 722 MB/s | - |
-| xchacha20poly1305 64 B | 1.60 us | - | - |
-| xchacha20poly1305 1 KiB | 341 MB/s | - | - |
-| xchacha20poly1305 1 MiB | 634 MB/s | - | - |
-| aes256gcm 64 B | 1.39 us | 1.42 us | 1.02x faster (CryptoKit) |
-| aes256gcm 1 KiB | 680 MB/s | 657 MB/s | 1.03x faster (CryptoKit) |
-| aes256gcm 1 MiB | 5599 MB/s | 7457 MB/s | 1.33x slower (CryptoKit) |
-| aes256gcm-open 1 MiB | 3984 MB/s | 7640 MB/s | 1.92x slower (CryptoKit) |
-| ed25519-keygen | 11.70 us | 26.98 us | 2.31x faster (CryptoKit) |
-| ed25519-sign 64 B | 11.13 us | 82.73 us | 7.44x faster (CryptoKit) |
-| ed25519-verify 64 B | 30.88 us | 60.36 us | 1.95x faster (CryptoKit) |
-| x25519 | 25.83 us | 28.68 us | 1.11x faster (CryptoKit) |
-| p256-sign 64 B | 22.46 us | 102.48 us | 4.56x faster (CryptoKit) |
-| p256-verify 64 B | 52.35 us | 97.15 us | 1.86x faster (CryptoKit) |
-| secp256k1-sign 32 B | 16.40 us | - | - |
-| mlkem768-keygen | 10.57 us | 123.41 us | 11.67x faster (CryptoKit) |
-| mlkem768-encaps | 11.56 us | 53.83 us | 4.66x faster (CryptoKit) |
-| mlkem768-decaps | 12.79 us | 58.39 us | 4.57x faster (CryptoKit) |
-| mldsa65-keygen | 40.59 us | 1.38 ms | 34.07x faster (CryptoKit) |
-| mldsa65-sign 64 B | 86.98 us | 1.04 ms | 12.00x faster (CryptoKit) |
-| mldsa65-verify 64 B | 36.73 us | 565.58 us | 15.40x faster (CryptoKit) |
-| hybrid-kem-x25519-mlkem768 | 106.63 us | 119.99 us | - |
-| bls12381-sign 64 B | 245.46 us | - | - |
-| bls12381-verify 64 B | 894.50 us | - | - |
-| argon2id 32 B | 81.58 ms | - | - |
+| sha256 64 B | 116 ns | 319 ns | 2.7x faster (CryptoKit) |
+| sha256 1 KiB | 479 ns | 699 ns | 1.5x faster (CryptoKit) |
+| sha256 1 MiB | 393.39 us (2665 MB/s) | 401.94 us (2609 MB/s) | about the same (CryptoKit) |
+| sha512 1 KiB | 809 ns | 1.16 us | 1.4x faster (CryptoKit) |
+| sha512 1 MiB | 676.76 us (1549 MB/s) | 684.14 us (1533 MB/s) | about the same (CryptoKit) |
+| blake2b-256 1 KiB | 851 ns | - | - |
+| blake2b-256 1 MiB | 836.99 us (1253 MB/s) | - | - |
+| blake3-256 1 KiB | 1.06 us | - | - |
+| blake3-256 1 MiB | 531.51 us (1973 MB/s) | - | - |
+| hmac-sha256 1 KiB | 629 ns | 1.79 us | 2.8x faster (CryptoKit) |
+| chacha20poly1305-ietf 64 B | - | 1.68 us | - |
+| chacha20poly1305-ietf 1 KiB | - | 2.98 us | - |
+| chacha20poly1305-ietf 1 MiB | - | 1.46 ms (719 MB/s) | - |
+| xchacha20poly1305 64 B | 1.69 us | - | - |
+| xchacha20poly1305 1 KiB | 3.21 us | - | - |
+| xchacha20poly1305 1 MiB | 1.70 ms (616 MB/s) | - | - |
+| aes256gcm 64 B | 1.40 us | 1.40 us | about the same (CryptoKit) |
+| aes256gcm 1 KiB | 1.62 us | 1.54 us | about the same (CryptoKit) |
+| aes256gcm 1 MiB | 194.10 us (5402 MB/s) | 141.14 us (7429 MB/s) | 1.4x slower (CryptoKit) |
+| aes256gcm-open 1 MiB | 272.66 us (3846 MB/s) | 136.38 us (7688 MB/s) | 2.0x slower (CryptoKit) |
+| ed25519-keygen | 11.33 us | 27.01 us | 2.4x faster (CryptoKit) |
+| ed25519-sign 64 B | 11.39 us | 78.16 us | 6.9x faster (CryptoKit) |
+| ed25519-verify 64 B | 32.89 us | 63.29 us | 1.9x faster (CryptoKit) |
+| x25519 | 26.90 us | 28.85 us | about the same (CryptoKit) |
+| p256-sign 64 B | 23.85 us | 103.93 us | 4.4x faster (CryptoKit) |
+| p256-verify 64 B | 53.49 us | 96.73 us | 1.8x faster (CryptoKit) |
+| secp256k1-sign 32 B | 16.61 us | - | - |
+| mlkem768-keygen | 10.86 us | 122.73 us | 11.3x faster (CryptoKit) |
+| mlkem768-encaps | 11.40 us | 52.78 us | 4.6x faster (CryptoKit) |
+| mlkem768-decaps | 13.07 us | 57.12 us | 4.4x faster (CryptoKit) |
+| mldsa65-keygen | 42.24 us | 1.35 ms | 32.0x faster (CryptoKit) |
+| mldsa65-sign 64 B | 92.02 us | 716.55 us | 7.8x faster (CryptoKit) |
+| mldsa65-verify 64 B | 39.17 us | 258.12 us | 6.6x faster (CryptoKit) |
+| hybrid-kem-x25519-mlkem768 | 103.95 us | 118.72 us | - |
+| bls12381-sign 64 B | 260.68 us | - | - |
+| bls12381-verify 64 B | 893.29 us | - | - |
+| argon2id 32 B | 75.77 ms | - | - |
 
 - CryptoKit (hybrid-kem-x25519-mlkem768): X-Wing combiner (XWingMLKEM768X25519)
 - CryptoKit (ed25519-keygen, ed25519-verify, x25519, p256-verify): corecrypto
@@ -697,6 +819,45 @@ same harness for that row.
 - cipherbird (p256-verify): raw r||s; OpenSSL
 - cipherbird (xchacha20poly1305): the engine draws a random nonce per call and returns nonce||ciphertext||tag; result copied into a Swift array
 - cipherbird (aes256gcm): the engine draws a random nonce per call and returns nonce||ciphertext||tag; result copied into a Swift array; hardware AES
+
+## CipherBird through each layer
+
+| Operation | c-abi | core | dart | dotnet | go | java | node | python | rust | swift |
+|---|---|---|---|---|---|---|---|---|---|---|
+| sha256 64 B | 77 ns | 70 ns | 298 ns | 99 ns | 172 ns | 426 ns | 861 ns | 2.81 us | 89 ns | 116 ns |
+| sha256 1 KiB | 434 ns | 462 ns | 687 ns | 485 ns | 527 ns | 949 ns | 1.25 us | 3.37 us | 453 ns | 479 ns |
+| sha256 1 MiB | 400.64 us (2617 MB/s) | 436.38 us (2403 MB/s) | 429.26 us (2443 MB/s) | 438.51 us (2391 MB/s) | 371.91 us (2820 MB/s) | 467.92 us (2241 MB/s) | 397.45 us (2638 MB/s) | 549.10 us (1910 MB/s) | 404.07 us (2595 MB/s) | 393.39 us (2665 MB/s) |
+| sha512 1 KiB | 766 ns | 825 ns | 1.02 us | 789 ns | 830 ns | 1.45 us | 1.56 us | - | - | 809 ns |
+| sha512 1 MiB | 676.49 us (1550 MB/s) | 732.51 us (1432 MB/s) | 671.71 us (1561 MB/s) | 697.66 us (1503 MB/s) | 642.54 us (1632 MB/s) | 783.67 us (1338 MB/s) | 671.16 us (1562 MB/s) | - | - | 676.76 us (1549 MB/s) |
+| blake2b-256 1 KiB | 868 ns | 1.20 us | 1.14 us | - | 914 ns | 1.63 us | 1.69 us | - | - | 851 ns |
+| blake2b-256 1 MiB | 833.96 us (1257 MB/s) | 1.08 ms (972 MB/s) | 837.30 us (1252 MB/s) | - | 771.41 us (1359 MB/s) | 883.15 us (1187 MB/s) | 843.79 us (1243 MB/s) | - | - | 836.99 us (1253 MB/s) |
+| blake3-256 1 KiB | 1.00 us | 1.35 us | - | 1.10 us | 1.04 us | 1.69 us | 1.77 us | - | - | 1.06 us |
+| blake3-256 1 MiB | 513.84 us (2041 MB/s) | 585.89 us (1790 MB/s) | 569.79 us (1840 MB/s) | 578.64 us (1812 MB/s) | 503.98 us (2081 MB/s) | 619.90 us (1692 MB/s) | 510.80 us (2053 MB/s) | - | - | 531.51 us (1973 MB/s) |
+| hmac-sha256 1 KiB | 571 ns | 569 ns | 945 ns | 589 ns | 630 ns | 1.23 us | 1.41 us | - | - | 629 ns |
+| xchacha20poly1305 64 B | 1.56 us | 1.78 us | 1.94 us | 1.78 us | 1.60 us | 2.31 us | 2.61 us | 8.54 us | 1.63 us | 1.69 us |
+| xchacha20poly1305 1 KiB | 3.08 us | 3.78 us | 3.54 us | 3.53 us | 3.10 us | 4.22 us | 4.21 us | 10.30 us | 3.18 us | 3.21 us |
+| xchacha20poly1305 1 MiB | 1.65 ms (637 MB/s) | 2.10 ms (499 MB/s) | 2.03 ms (516 MB/s) | 2.00 ms (525 MB/s) | 1.60 ms (657 MB/s) | 1.90 ms (553 MB/s) | 1.80 ms (584 MB/s) | 2.07 ms (506 MB/s) | 1.72 ms (608 MB/s) | 1.70 ms (616 MB/s) |
+| aes256gcm 64 B | 1.34 us | 1.49 us | 1.71 us | 1.54 us | 1.42 us | 1.93 us | 3.06 us | 8.15 us | 1.43 us | 1.40 us |
+| aes256gcm 1 KiB | 1.47 us | 1.92 us | 2.02 us | 1.55 us | 1.63 us | 2.55 us | 3.22 us | 8.69 us | 1.58 us | 1.62 us |
+| aes256gcm 1 MiB | 165.75 us (6326 MB/s) | 594.40 us (1764 MB/s) | 472.62 us (2219 MB/s) | 381.71 us (2747 MB/s) | 184.53 us (5682 MB/s) | 266.71 us (3931 MB/s) | 257.26 us (4076 MB/s) | 508.23 us (2063 MB/s) | 184.04 us (5697 MB/s) | 194.10 us (5402 MB/s) |
+| aes256gcm-open 1 MiB | 233.61 us (4489 MB/s) | 554.98 us (1889 MB/s) | 456.42 us (2297 MB/s) | 442.06 us (2372 MB/s) | 241.39 us (4344 MB/s) | 345.81 us (3032 MB/s) | 331.51 us (3163 MB/s) | 467.76 us (2242 MB/s) | 258.82 us (4051 MB/s) | 272.66 us (3846 MB/s) |
+| ed25519-keygen | 11.56 us | 14.14 us | 11.61 us | 13.11 us | 11.22 us | 13.48 us | 13.92 us | 14.24 us | 11.88 us | 11.33 us |
+| ed25519-sign 64 B | 10.92 us | 13.41 us | 11.16 us | 12.33 us | 10.82 us | 12.68 us | 12.21 us | 16.22 us | 11.40 us | 11.39 us |
+| ed25519-verify 64 B | 32.13 us | 38.71 us | 31.29 us | 34.97 us | 36.54 us | 35.57 us | 32.49 us | 40.48 us | 32.83 us | 32.89 us |
+| x25519 | 26.08 us | 31.18 us | 27.25 us | 29.58 us | 25.88 us | 30.21 us | 28.27 us | - | - | 26.90 us |
+| p256-sign 64 B | 22.56 us | 25.84 us | 23.13 us | 25.43 us | 22.32 us | 26.00 us | 25.17 us | - | - | 23.85 us |
+| p256-verify 64 B | 51.62 us | 56.52 us | 50.97 us | 57.50 us | 55.05 us | 58.86 us | 51.01 us | - | - | 53.49 us |
+| secp256k1-sign 32 B | 16.14 us | 16.15 us | 16.51 us | - | 15.76 us | 18.67 us | 17.76 us | - | - | 16.61 us |
+| mlkem768-keygen | 10.65 us | 13.17 us | - | 11.93 us | 10.59 us | 12.36 us | 12.65 us | - | - | 10.86 us |
+| mlkem768-encaps | 10.74 us | 14.41 us | - | 12.40 us | 10.74 us | 13.94 us | 13.19 us | - | - | 11.40 us |
+| mlkem768-decaps | 12.68 us | 16.77 us | - | 14.09 us | 12.68 us | 15.76 us | 14.19 us | - | - | 13.07 us |
+| mldsa65-keygen | 39.90 us | 49.64 us | - | 45.00 us | 40.89 us | 45.37 us | 43.50 us | - | - | 42.24 us |
+| mldsa65-sign 64 B | 89.18 us | 112.65 us | - | 97.30 us | 85.61 us | 99.87 us | 92.88 us | - | - | 92.02 us |
+| mldsa65-verify 64 B | 36.71 us | 47.78 us | - | 41.09 us | 42.37 us | 41.92 us | 38.18 us | - | - | 39.17 us |
+| hybrid-kem-x25519-mlkem768 | 99.86 us | 115.30 us | - | 111.15 us | 100.87 us | 114.85 us | 108.26 us | 123.55 us | 103.42 us | 103.95 us |
+| bls12381-sign 64 B | 251.06 us | 258.43 us | - | 290.88 us | 248.89 us | 246.93 us | 261.49 us | - | - | 260.68 us |
+| bls12381-verify 64 B | 944.79 us | 884.46 us | - | 978.45 us | 871.08 us | 876.82 us | 907.87 us | - | - | 893.29 us |
+| argon2id 32 B | 75.04 ms | 75.05 ms | 83.12 ms | 84.58 ms | 73.30 ms | 78.27 ms | 74.84 ms | 78.89 ms | 76.11 ms | 75.77 ms |
 
 ## What each library can do
 
@@ -803,10 +964,10 @@ what is missing or partial. The sources list where each answer was checked.
 
 | Feature | cipherbird 2.0.0 | System.Security.Cryptography 8.0.7 | BouncyCastle.Cryptography 2.7.0 |
 |---|---|---|---|
-| SHA-256 and SHA-512 | yes, SHA-256 only; SHA-512 not wrapped | yes | yes |
+| SHA-256 and SHA-512 | yes | yes | yes |
 | SHA-3, SHAKE or Keccak-256 | no: not wrapped | no: on macOS; Windows 11 and Linux with OpenSSL only | yes, SHA-3, SHAKE and Keccak |
-| BLAKE2b | no: not wrapped | no | yes |
-| BLAKE3 | no: not wrapped | no | yes |
+| BLAKE2b | yes, 64-byte digests only | no | yes |
+| BLAKE3 | yes | no | yes |
 | HKDF | yes | yes | yes |
 | Argon2id password hashing | yes | no | yes, managed C# |
 | ChaCha20-Poly1305 (IETF) | no: XChaCha20-Poly1305 only | yes, needs platform support (CryptoKit on macOS) | yes |
@@ -815,12 +976,12 @@ what is missing or partial. The sources list where each answer was checked.
 | AES-256-GCM-SIV | no: only inside the molecular vault cascade | no | yes |
 | Streaming AEAD for large data | no: not wrapped | no | no |
 | Ed25519 | yes | no: not in .NET 8 | yes |
-| ECDSA P-256 | no: not wrapped | yes | yes |
+| ECDSA P-256 | yes | yes | yes |
 | secp256k1 ECDSA with recovery | no: not wrapped | no: on Apple platforms only NIST curves | yes, ECDSA; no public-key recovery helper |
-| BLS12-381 signatures and aggregation | no: not wrapped | no | no |
-| X25519 | no: only inside the hybrid KEM | no: not in .NET 8 | yes |
-| ML-KEM (FIPS 203) | no: only inside the hybrid KEM | no: .NET 10 and later, not on Apple platforms | yes |
-| ML-DSA (FIPS 204) | no: only inside the hybrid signature | no: .NET 10 and later, not on Apple platforms | yes |
+| BLS12-381 signatures and aggregation | yes | no | no |
+| X25519 | yes | no: not in .NET 8 | yes |
+| ML-KEM (FIPS 203) | yes | no: .NET 10 and later, not on Apple platforms | yes |
+| ML-DSA (FIPS 204) | yes | no: .NET 10 and later, not on Apple platforms | yes |
 | SLH-DSA (FIPS 205) | no: not wrapped | no: .NET 10 and later, Linux only | yes |
 | Hybrid KEM (X25519 with ML-KEM, X-Wing) | yes, X25519 with ML-KEM-768 (CipherBird combiner, not X-Wing) | no | no |
 | Hybrid signature (Ed25519 with ML-DSA) | yes, Ed25519 with ML-DSA-65 | no | no |
@@ -841,7 +1002,7 @@ what is missing or partial. The sources list where each answer was checked.
 | Runs in the browser | no | yes, SHA-1, SHA-2 and HMAC only, in managed code | no |
 | iOS and Android packages | no: desktop runtimes only (osx-arm64, linux-x64, linux-arm64, win-x64) | yes, iOS and Android through the OS libraries | no |
 
-- cipherbird: bridge/bindings/cipherbird-dotnet/CipherBird/CipherBird.cs
+- cipherbird: bridge/bindings/cipherbird-dotnet/CipherBird/*.cs
 - System.Security.Cryptography: https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography
 - BouncyCastle.Cryptography: BouncyCastle.Cryptography 2.7.0 assembly types (NuGet) and https://www.bouncycastle.org/download/bouncy-castle-c/
 
@@ -898,10 +1059,10 @@ what is missing or partial. The sources list where each answer was checked.
 
 | Feature | cipherbird 2.0.0 | jdk 24.0.2 | bouncycastle 1.87 |
 |---|---|---|---|
-| SHA-256 and SHA-512 | yes, SHA-256 only; SHA-512 not wrapped | yes | yes |
+| SHA-256 and SHA-512 | yes | yes | yes |
 | SHA-3, SHAKE or Keccak-256 | no: not wrapped | yes, SHA3-224 to SHA3-512 (no SHAKE or Keccak-256 digest) | yes, SHA-3, SHAKE and Keccak |
-| BLAKE2b | no: not wrapped | no | yes |
-| BLAKE3 | no: not wrapped | no | yes |
+| BLAKE2b | yes | no | yes |
+| BLAKE3 | yes | no | yes |
 | HKDF | yes | no: the KDF API (HKDF-SHA256/384/512) is a preview in JDK 24, final in JDK 25 | yes |
 | Argon2id password hashing | yes | no | yes, pure Java |
 | ChaCha20-Poly1305 (IETF) | no: XChaCha20-Poly1305 only | yes | yes |
@@ -910,12 +1071,12 @@ what is missing or partial. The sources list where each answer was checked.
 | AES-256-GCM-SIV | no: only inside the molecular vault cascade | no | yes |
 | Streaming AEAD for large data | no: not wrapped | no | no |
 | Ed25519 | yes | yes | yes |
-| ECDSA P-256 | no: not wrapped | yes | yes |
-| secp256k1 ECDSA with recovery | no: not wrapped | no: removed from SunEC in JDK 16 | yes, ECDSA; no public-key recovery helper |
-| BLS12-381 signatures and aggregation | no: not wrapped | no | yes, BLSSigner and BLS12_381Aggregation |
-| X25519 | no: only inside the hybrid KEM | yes | yes |
-| ML-KEM (FIPS 203) | no: only inside the hybrid KEM | yes, ML-KEM-512/768/1024 (JDK 24) | yes |
-| ML-DSA (FIPS 204) | no: only inside the hybrid signature | yes, ML-DSA-44/65/87 (JDK 24) | yes |
+| ECDSA P-256 | yes | yes | yes |
+| secp256k1 ECDSA with recovery | yes | no: removed from SunEC in JDK 16 | yes, ECDSA; no public-key recovery helper |
+| BLS12-381 signatures and aggregation | yes, signing and verifying; aggregation is not wrapped | no | yes, BLSSigner and BLS12_381Aggregation |
+| X25519 | yes | yes | yes |
+| ML-KEM (FIPS 203) | yes | yes, ML-KEM-512/768/1024 (JDK 24) | yes |
+| ML-DSA (FIPS 204) | yes | yes, ML-DSA-44/65/87 (JDK 24) | yes |
 | SLH-DSA (FIPS 205) | no: not wrapped | no | yes |
 | Hybrid KEM (X25519 with ML-KEM, X-Wing) | yes, X25519 with ML-KEM-768 (CipherBird combiner, not X-Wing) | no | yes, X-Wing and composite KEMs |
 | Hybrid signature (Ed25519 with ML-DSA) | yes, Ed25519 with ML-DSA-65 | no | yes, composite ML-DSA-65 with Ed25519 |

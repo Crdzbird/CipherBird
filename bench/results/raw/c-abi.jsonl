@@ -1,34 +1,41 @@
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha256","size":64,"iters":304705,"ns_per_op":336.0,"mb_per_s":190.5,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha256","size":1024,"iters":39100,"ns_per_op":2497.0,"mb_per_s":410.1,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha256","size":1048576,"iters":41,"ns_per_op":2414932.9,"mb_per_s":434.2,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha512","size":1024,"iters":56185,"ns_per_op":1668.2,"mb_per_s":613.8,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha512","size":1048576,"iters":68,"ns_per_op":1465657.2,"mb_per_s":715.4,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake2b-256","size":1024,"iters":117397,"ns_per_op":838.7,"mb_per_s":1220.9,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake2b-256","size":1048576,"iters":124,"ns_per_op":825761.9,"mb_per_s":1269.8,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake3-256","size":1024,"iters":101483,"ns_per_op":976.5,"mb_per_s":1048.6,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake3-256","size":1048576,"iters":195,"ns_per_op":516123.3,"mb_per_s":2031.6,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"hmac-sha256","size":1024,"iters":31865,"ns_per_op":3093.4,"mb_per_s":331.0,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"xchacha20poly1305","size":64,"iters":64787,"ns_per_op":1592.7,"mb_per_s":40.2,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"xchacha20poly1305","size":1024,"iters":33181,"ns_per_op":3061.6,"mb_per_s":334.5,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"xchacha20poly1305","size":1048576,"iters":62,"ns_per_op":1598739.9,"mb_per_s":655.9,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm","size":64,"iters":74457,"ns_per_op":1327.5,"mb_per_s":48.2,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm","size":1024,"iters":69495,"ns_per_op":1513.3,"mb_per_s":676.7,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm","size":1048576,"iters":581,"ns_per_op":168803.6,"mb_per_s":6211.8,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm-open","size":1048576,"iters":468,"ns_per_op":219545.8,"mb_per_s":4776.1,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"argon2id","size":32,"iters":1,"ns_per_op":70748375.0,"mb_per_s":0.0,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"ed25519-keygen","size":0,"iters":8736,"ns_per_op":11384.5,"mb_per_s":null,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"ed25519-sign","size":64,"iters":9015,"ns_per_op":10830.4,"mb_per_s":5.9,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"ed25519-verify","size":64,"iters":3161,"ns_per_op":31583.0,"mb_per_s":2.0,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"x25519","size":0,"iters":3730,"ns_per_op":25838.8,"mb_per_s":null,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"p256-sign","size":64,"iters":4286,"ns_per_op":22423.9,"mb_per_s":2.9,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"p256-verify","size":64,"iters":1915,"ns_per_op":50337.1,"mb_per_s":1.3,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"secp256k1-sign","size":32,"iters":6490,"ns_per_op":16191.8,"mb_per_s":2.0,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"bls12381-sign","size":64,"iters":399,"ns_per_op":249472.8,"mb_per_s":0.3,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"bls12381-verify","size":64,"iters":107,"ns_per_op":956031.2,"mb_per_s":0.1,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mlkem768-keygen","size":0,"iters":9738,"ns_per_op":10211.5,"mb_per_s":null,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mlkem768-encaps","size":0,"iters":9346,"ns_per_op":10958.3,"mb_per_s":null,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mlkem768-decaps","size":0,"iters":8009,"ns_per_op":12244.7,"mb_per_s":null,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mldsa65-keygen","size":0,"iters":2563,"ns_per_op":39197.9,"mb_per_s":null,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mldsa65-sign","size":64,"iters":1185,"ns_per_op":86627.3,"mb_per_s":0.7,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mldsa65-verify","size":64,"iters":2721,"ns_per_op":36877.9,"mb_per_s":1.7,"notes":""}
-{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"hybrid-kem-x25519-mlkem768","size":0,"iters":948,"ns_per_op":106521.3,"mb_per_s":null,"notes":"X25519 and ML-KEM-768 joined by HKDF-SHA256 (library-native combiner)"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha256","size":64,"iters":1223864,"ns_per_op":77.1,"mb_per_s":830.1,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha256","size":1024,"iters":239452,"ns_per_op":433.6,"mb_per_s":2361.4,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha256","size":1048576,"iters":253,"ns_per_op":400639.7,"mb_per_s":2617.3,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha512","size":1024,"iters":141301,"ns_per_op":765.5,"mb_per_s":1337.6,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"sha512","size":1048576,"iters":148,"ns_per_op":676491.0,"mb_per_s":1550.0,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake2b-256","size":1024,"iters":119087,"ns_per_op":868.0,"mb_per_s":1179.7,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake2b-256","size":1048576,"iters":122,"ns_per_op":833956.8,"mb_per_s":1257.4,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake3-256","size":1024,"iters":96208,"ns_per_op":1004.4,"mb_per_s":1019.5,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"blake3-256","size":1048576,"iters":199,"ns_per_op":513840.2,"mb_per_s":2040.7,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"hmac-sha256","size":1024,"iters":180602,"ns_per_op":571.2,"mb_per_s":1792.9,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"xchacha20poly1305","size":64,"iters":67570,"ns_per_op":1564.5,"mb_per_s":40.9,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"xchacha20poly1305","size":1024,"iters":32223,"ns_per_op":3084.4,"mb_per_s":332.0,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"xchacha20poly1305","size":1048576,"iters":62,"ns_per_op":1646017.8,"mb_per_s":637.0,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm","size":64,"iters":74273,"ns_per_op":1343.6,"mb_per_s":47.6,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm","size":1024,"iters":65814,"ns_per_op":1468.8,"mb_per_s":697.2,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm","size":1048576,"iters":611,"ns_per_op":165753.0,"mb_per_s":6326.1,"notes":"the engine draws the nonce; nonce||ciphertext||tag comes back in a new CryptoBuffer"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"aes256gcm-open","size":1048576,"iters":459,"ns_per_op":233607.1,"mb_per_s":4488.6,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"argon2id","size":32,"iters":1,"ns_per_op":75042271.0,"mb_per_s":0.0,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"ed25519-keygen","size":0,"iters":8417,"ns_per_op":11556.4,"mb_per_s":null,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"ed25519-sign","size":64,"iters":9158,"ns_per_op":10924.8,"mb_per_s":5.9,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"ed25519-verify","size":64,"iters":3103,"ns_per_op":32134.3,"mb_per_s":2.0,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"x25519","size":0,"iters":3738,"ns_per_op":26077.1,"mb_per_s":null,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"p256-sign","size":64,"iters":4622,"ns_per_op":22560.0,"mb_per_s":2.8,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"p256-verify","size":64,"iters":1953,"ns_per_op":51615.2,"mb_per_s":1.2,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"secp256k1-sign","size":32,"iters":6124,"ns_per_op":16143.1,"mb_per_s":2.0,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"bls12381-sign","size":64,"iters":392,"ns_per_op":251059.1,"mb_per_s":0.3,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"bls12381-verify","size":64,"iters":104,"ns_per_op":944788.9,"mb_per_s":0.1,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mlkem768-keygen","size":0,"iters":9808,"ns_per_op":10653.6,"mb_per_s":null,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mlkem768-encaps","size":0,"iters":9239,"ns_per_op":10743.5,"mb_per_s":null,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mlkem768-decaps","size":0,"iters":8064,"ns_per_op":12675.0,"mb_per_s":null,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mldsa65-keygen","size":0,"iters":2527,"ns_per_op":39897.9,"mb_per_s":null,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mldsa65-sign","size":64,"iters":1138,"ns_per_op":89181.8,"mb_per_s":0.7,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"mldsa65-verify","size":64,"iters":2726,"ns_per_op":36713.8,"mb_per_s":1.7,"notes":""}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"hybrid-kem-x25519-mlkem768","size":0,"iters":997,"ns_per_op":99858.0,"mb_per_s":null,"notes":"X25519 and ML-KEM-768 joined by HKDF-SHA256 (library-native combiner)"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-signed-message","size":1024,"iters":1972,"ns_per_op":49637.8,"mb_per_s":20.6,"notes":"every result is a new CryptoBuffer, freed after use"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-pq-message","size":1024,"iters":692,"ns_per_op":148401.8,"mb_per_s":6.9,"notes":"every result is a new CryptoBuffer, freed after use"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-token-es256","size":256,"iters":1346,"ns_per_op":75686.8,"mb_per_s":3.4,"notes":"every result is a new CryptoBuffer, freed after use"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-password-file","size":1048576,"iters":1,"ns_per_op":146417792.0,"mb_per_s":7.2,"notes":"every result is a new CryptoBuffer, freed after use"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-encrypted-backup","size":16777216,"iters":4,"ns_per_op":22935281.2,"mb_per_s":731.5,"notes":"every result is a new CryptoBuffer, freed after use"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-merkle-tree","size":65536,"iters":683,"ns_per_op":144542.3,"mb_per_s":453.4,"notes":"every result is a new CryptoBuffer, freed after use"}
+{"harness":"c-abi","lang":"c","lib":"cipherbird","lib_version":"4.0.0","op":"flow-parallel-api","size":1024,"iters":39773,"ns_per_op":3024.2,"mb_per_s":338.6,"notes":"every result is a new CryptoBuffer, freed after use"}
