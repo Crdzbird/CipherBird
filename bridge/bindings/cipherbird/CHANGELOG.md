@@ -1,7 +1,8 @@
 ## 2.0.3
 
-- No changes in the API. The engine is rebuilt from the same source, and the
-  Linux and Windows engines come from release 2.0.3.
+- No changes in the API or in what the engine does. The Windows engine is a
+  new build; the others are the same files as before.
+  The app build downloads the Linux and Windows engines from release 2.0.3.
 
 ## 2.0.2
 

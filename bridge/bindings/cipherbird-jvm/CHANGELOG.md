@@ -7,7 +7,8 @@ for this release) and C ABI version (v4).
 ## 2.0.3
 
 - The README states the current platforms, sizes and language coverage.
-- No changes in the API. The engine is rebuilt from the same source.
+- No changes in the API or in what the engine does. The Windows engine is a
+  new build; the others are the same files as before.
 
 ## 2.0.1
 

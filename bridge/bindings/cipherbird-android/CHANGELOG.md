@@ -7,7 +7,7 @@ follow the CipherBird package version; the engine inside has its own version
 ## 2.0.3
 
 - The README states the current platforms, sizes and language coverage.
-- No changes in the API. The engine is rebuilt from the same source.
+- No changes in the API or the engine.
 
 ## 2.0.1
 
