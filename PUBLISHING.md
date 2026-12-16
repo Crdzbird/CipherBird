@@ -35,6 +35,14 @@ python3 scripts/release/versions.py set 1.8.0
 (`release_hygiene`) runs `check` on every push, and the release refuses a
 tag that is not `v` followed by `VERSION`.
 
+The Flutter plugin alone may be a later patch than `VERSION`, for a change to
+the package itself, such as its README. Set the version in its `pubspec.yaml`
+and `android/build.gradle.kts`, add the changelog entry, and publish only the
+plugin: no tag, no release and no Engines run. Its
+`desktop_engines.release` keeps naming `VERSION`, the release its Linux and
+Windows engines are downloaded from. The next version of all packages has to
+be later than the plugin's, and `set` refuses one that is not.
+
 ## Cutting a release
 
 1. **Engines.** Run the Engines workflow on the commit to release

@@ -6,6 +6,10 @@ packages, npm, NuGet, the Android AAR, the JVM jar and the Swift tag carry.
 It is not the engine version: that is CIPHERBIRD_VERSION_* in
 bridge/cipherbird_c.h, which changes with the C ABI.
 
+The Flutter plugin alone may be a later patch of the same X.Y, for a change
+to the package that needs no new engines or release; its
+desktop_engines.release still names VERSION, whose release holds its engines.
+
   versions.py check        fail if any package states another version
   versions.py set X.Y.Z    write X.Y.Z into VERSION and every package
 """
@@ -17,8 +21,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 B = 'bridge/bindings'
 
+PLUGIN_PUBSPEC = f'{B}/cipherbird/pubspec.yaml'
+PLUGIN_PLACES = (PLUGIN_PUBSPEC, f'{B}/cipherbird/android/build.gradle.kts', f'{B}/cipherbird/CHANGELOG.md')
+
 PATTERNS = [
-    (f'{B}/cipherbird/pubspec.yaml', r'^version: *(\S+)$'),
+    (PLUGIN_PUBSPEC, r'^version: *(\S+)$'),
+    (f'{B}/cipherbird/desktop_engines.release', r'^(\S+)$'),
     (f'{B}/cipherbird_dart/pubspec.yaml', r'^version: *(\S+)$'),
     (f'{B}/cipherbird-android/gradle.properties', r'^cipherbird\.version=(\S+)$'),
     (f'{B}/cipherbird-jvm/gradle.properties', r'^cipherbird\.version=(\S+)$'),
@@ -56,6 +64,22 @@ def wanted():
     return (ROOT / 'VERSION').read_text().strip()
 
 
+def numbers(version):
+    return tuple(int(n) for n in version.split('-')[0].split('.'))
+
+
+def plugin_version():
+    return re.search(r'^version: *(\S+)$', (ROOT / PLUGIN_PUBSPEC).read_text(), re.M).group(1)
+
+
+def plugin_is_ahead(want):
+    """Whether the plugin states a later patch of the same X.Y as want."""
+    plugin = plugin_version()
+    if not SEMVER.match(plugin) or '-' in plugin + want:
+        return False
+    return numbers(plugin)[:2] == numbers(want)[:2] and numbers(plugin) > numbers(want)
+
+
 def stated():
     """Yields (place, version) for every version statement that exists."""
     for rel, pattern in PATTERNS:
@@ -79,17 +103,26 @@ def check():
     if not SEMVER.match(want):
         print(f'VERSION is not a version: {want!r}')
         return 1
-    bad = [(place, v) for place, v in stated() if v != want]
-    for place, v in bad:
-        print(f'drift  {place} says {v}, VERSION says {want}')
-    if not bad:
+    plugin = plugin_version() if plugin_is_ahead(want) else want
+    bad = []
+    for place, v in stated():
+        expected = plugin if place.split(':')[0] in PLUGIN_PLACES else want
+        if v != expected:
+            bad.append(place)
+            print(f'drift  {place} says {v}, expected {expected}')
+    if not bad and plugin == want:
         print(f'every package is at {want}')
+    if not bad and plugin != want:
+        print(f'every package is at {want}, the Flutter plugin at {plugin}')
     return 1 if bad else 0
 
 
 def set_version(new):
     if not SEMVER.match(new):
         print(f'not a version: {new!r}')
+        return 1
+    if plugin_is_ahead(wanted()) and numbers(new) <= numbers(plugin_version()):
+        print(f'the Flutter plugin is already at {plugin_version()}; choose a later version')
         return 1
     (ROOT / 'VERSION').write_text(new + '\n')
     for rel, pattern in PATTERNS:

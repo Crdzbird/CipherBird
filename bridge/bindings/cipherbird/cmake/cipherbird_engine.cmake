@@ -4,8 +4,8 @@
 # tree (a path or git dependency on the repository), the engine is built from
 # those sources during the Flutter build by the repository's own scripts;
 # otherwise (a pub.dev dependency) the engine is the CI-built, attested
-# release asset of the tag v<package version>, downloaded once into the build
-# directory and accepted only when its SHA-256 equals the one pinned in
+# asset of the release that desktop_engines.release names, downloaded once
+# into the build directory and accepted only when its SHA-256 equals the one pinned in
 # desktop_engines.sha256 of this package. Any other content stops the build.
 #
 # CIPHERBIRD_ENGINE (CMake variable or environment variable) chooses
@@ -19,13 +19,12 @@ include_guard(GLOBAL)
 file(REAL_PATH "${CMAKE_CURRENT_LIST_DIR}/.." CIPHERBIRD_PLUGIN_ROOT)
 set(CIPHERBIRD_REPOSITORY_URL "https://github.com/Crdzbird/CipherBird")
 
-# The package version from pubspec.yaml, which names the release tag.
-function(cipherbird_package_version out)
-  file(STRINGS "${CIPHERBIRD_PLUGIN_ROOT}/pubspec.yaml" lines REGEX "^version:")
-  list(GET lines 0 line)
-  string(REGEX REPLACE "^version:[ \t]*([^ \t#]+).*$" "\\1" version "${line}")
-  if(version STREQUAL "" OR version STREQUAL line)
-    message(FATAL_ERROR "cipherbird: no version in ${CIPHERBIRD_PLUGIN_ROOT}/pubspec.yaml")
+# The release the pinned engines were published with. The package version can
+# be a later patch, when only the package itself changed.
+function(cipherbird_engine_release out)
+  file(STRINGS "${CIPHERBIRD_PLUGIN_ROOT}/desktop_engines.release" version LIMIT_COUNT 1)
+  if(NOT version MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$")
+    message(FATAL_ERROR "cipherbird: no release in ${CIPHERBIRD_PLUGIN_ROOT}/desktop_engines.release")
   endif()
   set(${out} "${version}" PARENT_SCOPE)
 endfunction()
@@ -123,7 +122,7 @@ function(cipherbird_resolve_engine platform asset file_name out)
   set(engine "${dir}/${file_name}")
 
   if(mode STREQUAL "download")
-    cipherbird_package_version(version)
+    cipherbird_engine_release(version)
     set(base_url "${CIPHERBIRD_ENGINE_BASE_URL}")
     if(base_url STREQUAL "" AND DEFINED ENV{CIPHERBIRD_ENGINE_BASE_URL})
       set(base_url "$ENV{CIPHERBIRD_ENGINE_BASE_URL}")

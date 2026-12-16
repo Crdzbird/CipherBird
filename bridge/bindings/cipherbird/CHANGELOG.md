@@ -1,3 +1,12 @@
+## 2.0.2
+
+- The README lists Linux and Windows among the supported platforms, as they
+  have been since 2.0.0, and states the current sizes, function count and
+  language coverage.
+- No changes in the Dart API or the engine. The Linux and Windows engines are
+  those of release 2.0.1, which the package now names in
+  `desktop_engines.release` apart from its own version.
+
 ## 2.0.1
 
 - macOS: a release app built with this package now passes

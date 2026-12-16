@@ -153,7 +153,7 @@ One rule, decided by what the package directory is:
   the blst commit pinned in `scripts/lib/`, each checked against its SHA-256.
   The first build compiles them (about 10 minutes); later builds reuse them.
 - **From pub.dev** (no sources beside the package): the engine is the
-  release asset of tag `v<package version>` on GitHub
+  asset of the GitHub release that `desktop_engines.release` names
   (`libcipherbird-linux-x64.so`, `libcipherbird-linux-arm64.so`,
   `cipherbird-windows-x64.dll`), downloaded once into the app's build
   directory. It is used only when its SHA-256 equals the one this package

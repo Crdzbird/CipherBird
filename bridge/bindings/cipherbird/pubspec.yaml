@@ -1,6 +1,6 @@
 name: cipherbird
 description: "Native cryptography for Flutter over dart:ffi: hashing, AEAD, post-quantum, hybrid KEM, sealed messaging, Noise, tokens, recipes and easy-mode keys, engine bundled."
-version: 2.0.1
+version: 2.0.2
 homepage: https://github.com/Crdzbird/CipherBird
 repository: https://github.com/Crdzbird/CipherBird
 documentation: https://github.com/Crdzbird/CipherBird/blob/main/bridge/bindings/cipherbird/README.md
@@ -43,8 +43,8 @@ flutter:
   plugin:
     # ffiPlugin: native code is bundled and loaded via dart:ffi (no method
     # channel / plugin class). The prebuilt native engine is vendored per
-    # platform (iOS/macOS via the vendored xcframework, Android via jniLibs,
-    # Linux and Windows via the libraries listed in linux/ and windows/), so
+    # platform (iOS/macOS via the vendored xcframework, Android via jniLibs) or
+    # fetched by the build and checked by SHA-256 (Linux and Windows), so
     # consuming apps need no manual setup or library path.
     platforms:
       android:
@@ -66,14 +66,14 @@ flutter:
       macos:
         ffiPlugin: true
       linux:
-        # FFI plugin. linux/CMakeLists.txt hands the prebuilt engine
-        # (linux/<x64|arm64>/libcipherbird.so) to the Flutter tool, which
+        # FFI plugin. linux/CMakeLists.txt hands the engine
+        # (libcipherbird.so, x64 or arm64) to the Flutter tool, which
         # copies it into the app bundle's lib/ directory, where Dart opens it
         # by name.
         ffiPlugin: true
       windows:
-        # FFI plugin. windows/CMakeLists.txt hands the prebuilt engine
-        # (windows/x64/cipherbird.dll) to the Flutter tool, which copies it
+        # FFI plugin. windows/CMakeLists.txt hands the engine
+        # (cipherbird.dll, x64) to the Flutter tool, which copies it
         # next to the app's executable, where Dart opens it by name.
         ffiPlugin: true
       web:
