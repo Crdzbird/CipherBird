@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// RFC 9381 Appendix B.3 — ECVRF-EDWARDS25519-SHA512-TAI.
+// RFC 9381 Appendix B.3 - ECVRF-EDWARDS25519-SHA512-TAI.
 func TestEcvrfRFC9381(t *testing.T) {
 	if err := Init(); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestEcvrfEndToEnd(t *testing.T) {
 	if err != nil || len(beta) != 64 {
 		t.Fatalf("verify failed: %v", err)
 	}
-	// Deterministic: same input → same proof.
+	// Deterministic: same input, same proof.
 	pi2, _ := EcvrfProve(kp.Secret, alpha)
 	if !bytes.Equal(pi, pi2) {
 		t.Fatal("VRF not deterministic")

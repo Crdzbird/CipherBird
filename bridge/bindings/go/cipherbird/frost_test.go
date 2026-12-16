@@ -15,7 +15,7 @@ func mustHex(t *testing.T, h string) []byte {
 	return b
 }
 
-// RFC 9591 §C.1 — FROST(Ed25519, SHA-512) official test vectors.
+// RFC 9591 section C.1 - FROST(Ed25519, SHA-512) official test vectors.
 func TestFrostRFC9591(t *testing.T) {
 	if err := Init(); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestFrostEndToEnd(t *testing.T) {
 	}
 	msg := []byte("threshold-signed payload")
 
-	// Signers 1, 2, 4  → 0-based share indices 0, 1, 3.
+	// Signers 1, 2, 4 , 0-based share indices 0, 1, 3.
 	idx := []int{0, 1, 3}
 	var cs []FrostCommitment
 	var nonces []FrostNonces

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// RFC 9180 §A.2 — DHKEM(X25519,HKDF-SHA256), HKDF-SHA256, ChaCha20Poly1305.
+// RFC 9180 section A.2 - DHKEM(X25519,HKDF-SHA256), HKDF-SHA256, ChaCha20Poly1305.
 func TestHpkeRFC9180Base(t *testing.T) {
 	if err := Init(); err != nil {
 		t.Fatal(err)

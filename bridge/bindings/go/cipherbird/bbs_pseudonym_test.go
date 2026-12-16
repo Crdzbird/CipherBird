@@ -58,7 +58,7 @@ func TestBbsPseudonymRoundTrip(t *testing.T) {
 	}
 }
 
-// Standalone blind issuance (no pseudonyms): commit → blind_sign → verify.
+// Standalone blind issuance (no pseudonyms): commit, blind_sign, verify.
 func TestBbsBlindIssuanceRoundTrip(t *testing.T) {
 	sk := mustHex(t, "60e55110f76883a13d030b2f6bd11883422d5abde717569fc0731f51237169fc")
 	pk, err := BbsSkToPk(sk)
@@ -92,7 +92,7 @@ func TestBbsBlindIssuanceRoundTrip(t *testing.T) {
 }
 
 // Canonical-scalar helpers (issue #5): hash_to_scalar byte-exact vs base draft
-// §D.2.3, deterministic; random_scalar distinct + usable as a nym seed.
+// section D.2.3, deterministic; random_scalar distinct + usable as a nym seed.
 func TestBbsCanonicalScalar(t *testing.T) {
 	msg := mustHex(t, "9872ad089e452c7b6e283dfac2a80d58e8d0ff71cc4d5e310a1debdda4a45f02")
 	dst := mustHex(t, "4242535f424c53313233383147315f584d443a5348412d3235365f535357555f524f5f4832475f484d32535f4832535f")

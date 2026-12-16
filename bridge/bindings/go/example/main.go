@@ -33,15 +33,15 @@ func must[T any](v T, err error) T {
 }
 
 func main() {
-	// ── Initialise ────────────────────────────────────────────────────────
+	// Initialise
 	if err := cipherbird.Init(); err != nil {
 		fmt.Fprintf(os.Stderr, "Init failed: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("CipherBird %s — Go example\n\n", cipherbird.Version())
+	fmt.Printf("CipherBird %s - Go example\n\n", cipherbird.Version())
 
-	// ── 1. Hashing ────────────────────────────────────────────────────────
-	fmt.Println("═══ Hashing ═══")
+	// 1. Hashing
+	fmt.Println("== Hashing ==")
 	msg := []byte("The quick brown fox jumps over the lazy dog")
 
 	hash := must(cipherbird.Blake2b(msg, nil))
@@ -50,8 +50,8 @@ func main() {
 	sha := must(cipherbird.SHA256(msg))
 	show("SHA-256", sha)
 
-	// ── 2. Symmetric encryption ──────────────────────────────────────────
-	fmt.Println("\n═══ Symmetric Encryption ═══")
+	// 2. Symmetric encryption
+	fmt.Println("\n== Symmetric Encryption ==")
 	key := must(cipherbird.SymKeygen())
 	show("Key", key)
 
@@ -61,8 +61,8 @@ func main() {
 	pt := must(cipherbird.XChaCha20Decrypt(ct, key, nil))
 	fmt.Printf("  %-24s %s\n", "Decrypted:", string(pt))
 
-	// ── 3. Ed25519 signing ───────────────────────────────────────────────
-	fmt.Println("\n═══ Ed25519 Signing ═══")
+	// 3. Ed25519 signing
+	fmt.Println("\n== Ed25519 Signing ==")
 	kp := cipherbird.Ed25519Keygen()
 	show("Public key", kp.Public)
 
@@ -71,13 +71,13 @@ func main() {
 	show("Signature", sig)
 
 	if cipherbird.Ed25519Verify(document, sig, kp.Public) {
-		fmt.Println("  ✓ Signature verified")
+		fmt.Println("  ok   Signature verified")
 	} else {
-		fmt.Println("  ✗ Signature FAILED")
+		fmt.Println("  FAIL Signature FAILED")
 	}
 
-	// ── 4. Box encryption (Alice → Bob) ──────────────────────────────────
-	fmt.Println("\n═══ Box Encryption (Alice → Bob) ═══")
+	// 4. Box encryption (Alice to Bob)
+	fmt.Println("\n== Box Encryption (Alice to Bob) ==")
 	alice := cipherbird.BoxKeygen()
 	bob := cipherbird.BoxKeygen()
 	show("Alice public", alice.Public)
@@ -87,8 +87,8 @@ func main() {
 	boxPt := must(cipherbird.BoxDecrypt(boxCt, alice.Public, bob.Secret))
 	fmt.Printf("  %-24s %s\n", "Bob received:", string(boxPt))
 
-	// ── 5. Media Entropy (LavaRand) ──────────────────────────────────────
-	fmt.Println("\n═══ Media Entropy — Your Files Are Your Keys ═══")
+	// 5. Media Entropy (LavaRand)
+	fmt.Println("\n== Media Entropy - Your Files Are Your Keys ==")
 
 	// Use a file provided as argv[1], or explain how
 	var entropyFile string
@@ -110,7 +110,7 @@ func main() {
 		show("signing_seed", keys.SigningSeed)
 		show("box_seed", keys.BoxSeed)
 		show("stream_key", keys.StreamKey)
-		fmt.Println("  ✓ 6 domain-separated keys derived from one file")
+		fmt.Println("  ok   6 domain-separated keys derived from one file")
 
 		// 5b. Encrypt with the file-derived key
 		fileKey := must(me.SymmetricKey())
@@ -118,40 +118,40 @@ func main() {
 		fileCt := must(cipherbird.XChaCha20Encrypt(secret, fileKey, nil))
 		filePt := must(cipherbird.XChaCha20Decrypt(fileCt, fileKey, nil))
 		fmt.Printf("  %-24s %s\n", "Decrypted:", string(filePt))
-		fmt.Println("  ✓ Encrypted/decrypted using file-derived key")
+		fmt.Println("  ok   Encrypted/decrypted using file-derived key")
 
 		// 5c. One-liner: seal_from_file / open_from_file
-		fmt.Println("\n  ── Convenience one-liner ──")
+		fmt.Println("\n  -- Convenience one-liner --")
 		pkt := must(cipherbird.SealFromFile(entropyFile, "Sealed by my photo!", "go-demo"))
 		opened := must(cipherbird.OpenFromFile(entropyFile, pkt, "go-demo"))
 		fmt.Printf("  %-24s %s\n", "Opened:", string(opened))
-		fmt.Println("  ✓ seal_from_file / open_from_file round-trip")
+		fmt.Println("  ok   seal_from_file / open_from_file round-trip")
 
 		// 5d. Build a full vault from the file
-		fmt.Println("\n  ── Vault from entropy ──")
+		fmt.Println("\n  -- Vault from entropy --")
 		vault := must(cipherbird.VaultFromEntropy(me, cipherbird.KdfInteractive))
 		defer vault.Close()
 
 		vaultPkt := must(vault.Seal([]byte("Vault-encrypted with file entropy"), "go:vault"))
 		vaultPt := must(vault.Open(vaultPkt, "go:vault"))
 		fmt.Printf("  %-24s %s\n", "Vault decrypted:", string(vaultPt))
-		fmt.Println("  ✓ Full 4-layer vault pipeline from file entropy")
+		fmt.Println("  ok   Full 4-layer vault pipeline from file entropy")
 
 		// 5e. Deterministic identity
-		fmt.Println("\n  ── Deterministic identity ──")
+		fmt.Println("\n  -- Deterministic identity --")
 		me2 := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
 		defer me2.Close()
 		keys2 := me2.DeriveAll()
 		if cipherbird.SecureEqual(keys.SymmetricKey, keys2.SymmetricKey) {
-			fmt.Println("  ✓ Same file → same keys (deterministic, cross-process)")
+			fmt.Println("  ok   Same file, same keys (deterministic, cross-process)")
 		} else {
-			fmt.Println("  ✗ Keys differ (unexpected)")
+			fmt.Println("  FAIL Keys differ (unexpected)")
 		}
-		// ── 5f. File as Credential — Enrollment & Verification ──────────
-		fmt.Println("\n═══ File as Credential — Enrollment & Verification ═══")
+		// 5f. File as Credential - Enrollment & Verification
+		fmt.Println("\n== File as Credential - Enrollment & Verification ==")
 
-		// ── Pattern 1: Fingerprint comparison ──
-		fmt.Println("\n  ── Pattern 1: Fingerprint comparison ──")
+		// Pattern 1: Fingerprint comparison
+		fmt.Println("\n  -- Pattern 1: Fingerprint comparison --")
 
 		// Enrollment: derive Ed25519 public key from the file (deterministic)
 		enrollMe := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
@@ -161,27 +161,27 @@ func main() {
 		storedFingerprint := enrollKp.Public
 		show("Enrolled fingerprint", storedFingerprint)
 
-		// Verification: re-derive from the same file → compare
+		// Verification: re-derive from the same file, compare
 		verifyMe := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
 		defer verifyMe.Close()
 		verifyKeys := verifyMe.DeriveAll()
 		verifyKp := cipherbird.Ed25519KeygenFromSeed(verifyKeys.SigningSeed)
 		if cipherbird.SecureEqual(storedFingerprint, verifyKp.Public) {
-			fmt.Println("  ✓ Same file → fingerprint matches (authentic)")
+			fmt.Println("  ok   Same file, fingerprint matches (authentic)")
 		} else {
-			fmt.Println("  ✗ Fingerprint mismatch (unexpected)")
+			fmt.Println("  FAIL Fingerprint mismatch (unexpected)")
 		}
 
-		// Wrong file: use a different generated key → compare
+		// Wrong file: use a different generated key, compare
 		wrongKp := cipherbird.Ed25519Keygen()
 		if cipherbird.SecureEqual(storedFingerprint, wrongKp.Public) {
-			fmt.Println("  ✗ Wrong key accepted (unexpected)")
+			fmt.Println("  FAIL Wrong key accepted (unexpected)")
 		} else {
-			fmt.Println("  ✓ Wrong key → fingerprint does NOT match (impostor rejected)")
+			fmt.Println("  ok   Wrong key, fingerprint does NOT match (impostor rejected)")
 		}
 
-		// ── Pattern 2: Challenge-response (zero-knowledge) ──
-		fmt.Println("\n  ── Pattern 2: Challenge-response (zero-knowledge) ──")
+		// Pattern 2: Challenge-response (zero-knowledge)
+		fmt.Println("\n  -- Pattern 2: Challenge-response (zero-knowledge) --")
 
 		// Server sends a random 32-byte challenge
 		challenge := must(cipherbird.RandomBytes(32))
@@ -193,46 +193,46 @@ func main() {
 
 		// Server verifies signature against stored public key
 		if cipherbird.Ed25519Verify(challenge, clientSig, storedFingerprint) {
-			fmt.Println("  ✓ Challenge-response passed (authentic client)")
+			fmt.Println("  ok   Challenge-response passed (authentic client)")
 		} else {
-			fmt.Println("  ✗ Challenge-response failed (unexpected)")
+			fmt.Println("  FAIL Challenge-response failed (unexpected)")
 		}
 
 		// Attacker generates a random keypair and signs the same challenge
 		attackerKp := cipherbird.Ed25519Keygen()
 		attackerSig := must(cipherbird.Ed25519Sign(challenge, attackerKp.Secret))
 		if cipherbird.Ed25519Verify(challenge, attackerSig, storedFingerprint) {
-			fmt.Println("  ✗ Attacker's response accepted (unexpected)")
+			fmt.Println("  FAIL Attacker's response accepted (unexpected)")
 		} else {
-			fmt.Println("  ✓ Attacker's response rejected (zero-knowledge holds)")
+			fmt.Println("  ok   Attacker's response rejected (zero-knowledge holds)")
 		}
 
-		// ── Pattern 3: Credential hash ──
-		fmt.Println("\n  ── Pattern 3: Credential hash ──")
+		// Pattern 3: Credential hash
+		fmt.Println("\n  -- Pattern 3: Credential hash --")
 
-		// Derive symmetric key from file → BLAKE2b hash → store as credential
+		// Derive symmetric key from file, BLAKE2b hash, store as credential
 		credKey := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
 		defer credKey.Close()
 		credSymKey := must(credKey.SymmetricKey())
 		credHash := must(cipherbird.Blake2b(credSymKey, nil))
 		show("Credential hash", credHash)
 
-		// Re-derive from same file → hash → compare
+		// Re-derive from same file, hash, compare
 		credKey2 := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
 		defer credKey2.Close()
 		credSymKey2 := must(credKey2.SymmetricKey())
 		credHash2 := must(cipherbird.Blake2b(credSymKey2, nil))
 		if cipherbird.SecureEqual(credHash, credHash2) {
-			fmt.Println("  ✓ Same file → credential hash matches")
+			fmt.Println("  ok   Same file, credential hash matches")
 		} else {
-			fmt.Println("  ✗ Credential hash mismatch (unexpected)")
+			fmt.Println("  FAIL Credential hash mismatch (unexpected)")
 		}
 
-		// ── 14. Advanced Scenarios ──────────────────────────────────────────
-		fmt.Println("\n═══ Advanced Scenarios — Real-World Compositions ═══")
+		// 14. Advanced Scenarios
+		fmt.Println("\n== Advanced Scenarios - Real-World Compositions ==")
 
-		// ── 14a. LavaRand Fingerprint Registry ──────────────────────────────
-		fmt.Println("\n  ── 14a. LavaRand Fingerprint Registry ──")
+		// 14a. LavaRand Fingerprint Registry
+		fmt.Println("\n  -- 14a. LavaRand Fingerprint Registry --")
 
 		// Generate 3 different entropy sources from the SAME file (LavaRand mode)
 		lava1 := must(cipherbird.EntropyFromFile(entropyFile))
@@ -255,21 +255,21 @@ func main() {
 			!cipherbird.SecureEqual(lavaKey2, lavaKey3) &&
 			!cipherbird.SecureEqual(lavaKey1, lavaKey3)
 		if allDifferent {
-			fmt.Println("  ✓ All 3 keys are different (LavaRand mixes fresh system entropy)")
+			fmt.Println("  ok   All 3 keys are different (LavaRand mixes fresh system entropy)")
 		} else {
-			fmt.Println("  ✗ Some keys matched (unexpected for LavaRand mode)")
+			fmt.Println("  FAIL Some keys matched (unexpected for LavaRand mode)")
 		}
 
-		// Deterministic fingerprint: same file → same key, always
+		// Deterministic fingerprint: same file, same key, always
 		fpMe := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
 		defer fpMe.Close()
 		fpKey := must(fpMe.SymmetricKey())
 		fingerprint := must(cipherbird.Blake2b(fpKey, nil))
 		show("Device fingerprint", fingerprint)
-		fmt.Println("  This fingerprint is your file's identity — same on any machine, any OS, forever.")
+		fmt.Println("  This fingerprint is your file's identity - same on any machine, any OS, forever.")
 
-		// ── 14b. Multi-Layer Secure Messaging ───────────────────────────────
-		fmt.Println("\n  ── 14b. Multi-Layer Secure Messaging (Hash + Encrypt + Sign + Stego) ──")
+		// 14b. Multi-Layer Secure Messaging
+		fmt.Println("\n  -- 14b. Multi-Layer Secure Messaging (Hash + Encrypt + Sign + Stego) --")
 
 		// Derive keys from the entropy file (deterministic)
 		mlMe := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
@@ -280,21 +280,21 @@ func main() {
 
 		originalMsg := []byte("TOP SECRET: The eagle has landed.")
 
-		// Step 1: Hash the message with BLAKE2b → integrity digest
+		// Step 1: Hash the message with BLAKE2b, integrity digest
 		digest := must(cipherbird.Blake2b(originalMsg, nil))
 		show("Step 1 digest", digest[:16])
-		fmt.Println("  ✓ Step 1: BLAKE2b integrity digest computed")
+		fmt.Println("  ok   Step 1: BLAKE2b integrity digest computed")
 
 		// Step 2: Encrypt message+digest with XChaCha20
 		combined := append(originalMsg, digest...)
 		mlCiphertext := must(cipherbird.XChaCha20Encrypt(combined, mlSymKey, nil))
 		show("Step 2 ciphertext", mlCiphertext[:16])
-		fmt.Println("  ✓ Step 2: Message+digest encrypted with XChaCha20")
+		fmt.Println("  ok   Step 2: Message+digest encrypted with XChaCha20")
 
 		// Step 3: Sign the ciphertext with file-derived Ed25519 key
 		mlSignature := must(cipherbird.Ed25519Sign(mlCiphertext, mlSignKp.Secret))
 		show("Step 3 signature", mlSignature[:16])
-		fmt.Println("  ✓ Step 3: Ciphertext signed with Ed25519")
+		fmt.Println("  ok   Step 3: Ciphertext signed with Ed25519")
 
 		// Step 4: If capacity allows, embed (signature + ciphertext) into stego
 		stegoPayload := append(mlSignature, mlCiphertext...)
@@ -303,19 +303,19 @@ func main() {
 			mlStegoOut := entropyFile + ".multilayer" + filepath.Ext(entropyFile)
 			err := cipherbird.StegoEmbed(entropyFile, stegoPayload, mlStegoOut)
 			if err != nil {
-				fmt.Printf("  ⚠ Step 4: Stego embed failed: %v\n", err)
+				fmt.Printf("  note: Step 4: Stego embed failed: %v\n", err)
 			} else {
-				fmt.Println("  ✓ Step 4: Signature+ciphertext embedded into stego cover")
+				fmt.Println("  ok   Step 4: Signature+ciphertext embedded into stego cover")
 
-				// Step 5: Extract → verify signature → decrypt → verify hash
+				// Step 5: Extract, verify signature, decrypt, verify hash
 				extracted := must(cipherbird.StegoExtract(mlStegoOut))
 				exSig := extracted[:64] // Ed25519 signature is 64 bytes
 				exCt := extracted[64:]
 
 				if cipherbird.Ed25519Verify(exCt, exSig, mlSignKp.Public) {
-					fmt.Println("  ✓ Step 5a: Signature verified on extracted ciphertext")
+					fmt.Println("  ok   Step 5a: Signature verified on extracted ciphertext")
 				} else {
-					fmt.Println("  ✗ Step 5a: Signature verification FAILED")
+					fmt.Println("  FAIL Step 5a: Signature verification FAILED")
 				}
 
 				exPlain := must(cipherbird.XChaCha20Decrypt(exCt, mlSymKey, nil))
@@ -324,21 +324,21 @@ func main() {
 				reDigest := must(cipherbird.Blake2b(exMsg, nil))
 
 				if cipherbird.SecureEqual(exDigest, reDigest) {
-					fmt.Printf("  ✓ Step 5b: Decrypted & hash verified: %s\n", string(exMsg))
+					fmt.Printf("  ok   Step 5b: Decrypted & hash verified: %s\n", string(exMsg))
 				} else {
-					fmt.Println("  ✗ Step 5b: Hash mismatch after decryption")
+					fmt.Println("  FAIL Step 5b: Hash mismatch after decryption")
 				}
 
 				os.Remove(mlStegoOut)
 			}
 		} else {
-			fmt.Printf("  ⚠ Step 4: Stego capacity (%d) too small for payload (%d bytes), skipping embed\n", mlCapacity, len(stegoPayload))
+			fmt.Printf("  note: Step 4: Stego capacity (%d) too small for payload (%d bytes), skipping embed\n", mlCapacity, len(stegoPayload))
 
-			// Still verify steps 5 without stego: verify signature → decrypt → verify hash
+			// Still verify steps 5 without stego: verify signature, decrypt, verify hash
 			if cipherbird.Ed25519Verify(mlCiphertext, mlSignature, mlSignKp.Public) {
-				fmt.Println("  ✓ Step 5a: Signature verified on ciphertext")
+				fmt.Println("  ok   Step 5a: Signature verified on ciphertext")
 			} else {
-				fmt.Println("  ✗ Step 5a: Signature verification FAILED")
+				fmt.Println("  FAIL Step 5a: Signature verification FAILED")
 			}
 
 			mlPlain := must(cipherbird.XChaCha20Decrypt(mlCiphertext, mlSymKey, nil))
@@ -347,14 +347,14 @@ func main() {
 			reDigest := must(cipherbird.Blake2b(mlMsg, nil))
 
 			if cipherbird.SecureEqual(mlDigest, reDigest) {
-				fmt.Printf("  ✓ Step 5b: Decrypted & hash verified: %s\n", string(mlMsg))
+				fmt.Printf("  ok   Step 5b: Decrypted & hash verified: %s\n", string(mlMsg))
 			} else {
-				fmt.Println("  ✗ Step 5b: Hash mismatch after decryption")
+				fmt.Println("  FAIL Step 5b: Hash mismatch after decryption")
 			}
 		}
 
-		// ── 14c. Asymmetric Key Exchange via Shared Photo ───────────────────
-		fmt.Println("\n  ── 14c. Asymmetric Key Exchange via Shared Photo ──")
+		// 14c. Asymmetric Key Exchange via Shared Photo
+		fmt.Println("\n  -- 14c. Asymmetric Key Exchange via Shared Photo --")
 		fmt.Println("  Scenario: Alice and Bob both have the same photo")
 
 		// Both derive keys from the photo (deterministic)
@@ -368,18 +368,18 @@ func main() {
 
 		// Show both get the same keys (same file = same keys)
 		if cipherbird.SecureEqual(aliceKeys.SymmetricKey, bobKeys.SymmetricKey) {
-			fmt.Println("  ✓ Alice and Bob derived identical symmetric keys from the same photo")
+			fmt.Println("  ok   Alice and Bob derived identical symmetric keys from the same photo")
 		} else {
-			fmt.Println("  ✗ Keys differ (unexpected)")
+			fmt.Println("  FAIL Keys differ (unexpected)")
 		}
 
 		// Both derive Ed25519 signing keypairs from the same seed
 		aliceSignKp := cipherbird.Ed25519KeygenFromSeed(aliceKeys.SigningSeed)
 		bobSignKp := cipherbird.Ed25519KeygenFromSeed(bobKeys.SigningSeed)
 		if cipherbird.SecureEqual(aliceSignKp.Public, bobSignKp.Public) {
-			fmt.Println("  ✓ Both derived identical Ed25519 public keys")
+			fmt.Println("  ok   Both derived identical Ed25519 public keys")
 		} else {
-			fmt.Println("  ✗ Ed25519 keys differ (unexpected)")
+			fmt.Println("  FAIL Ed25519 keys differ (unexpected)")
 		}
 
 		// Alice encrypts a message with the shared symmetric key
@@ -391,10 +391,10 @@ func main() {
 		// Bob decrypts using his derived symmetric key (identical)
 		bobDecrypted := must(cipherbird.XChaCha20Decrypt(sharedCt, bobKeys.SymmetricKey, []byte("alice-to-bob")))
 		fmt.Printf("  %-24s %s\n", "Bob decrypted:", string(bobDecrypted))
-		fmt.Println("  No key exchange protocol needed — the shared photo IS the shared secret")
+		fmt.Println("  No key exchange protocol needed - the shared photo IS the shared secret")
 
-		// ── 14d. Time-Locked Vault (Argon2id + Entropy + Vault) ─────────────
-		fmt.Println("\n  ── 14d. Time-Locked Vault (Argon2id + Entropy + Vault) ──")
+		// 14d. Time-Locked Vault (Argon2id + Entropy + Vault)
+		fmt.Println("\n  -- 14d. Time-Locked Vault (Argon2id + Entropy + Vault) --")
 
 		// Derive master key from file
 		tlMe := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
@@ -404,7 +404,7 @@ func main() {
 		// Create a vault with KdfSensitive (slower, more secure)
 		tlVault := must(cipherbird.VaultFromEntropy(tlMe, cipherbird.KdfSensitive))
 		defer tlVault.Close()
-		fmt.Println("  ✓ Vault created with KdfSensitive (slower, more secure)")
+		fmt.Println("  ok   Vault created with KdfSensitive (slower, more secure)")
 
 		// Hash master key with Argon2id (expensive) to simulate time-locked access
 		argonSalt := must(cipherbird.RandomBytes(16))
@@ -412,7 +412,7 @@ func main() {
 		timeLockKey := must(cipherbird.Argon2idDerive(
 			cipherbird.Hex(tlMasterKey), argonSalt, 32, 4, 268435456))
 		show("Time-lock key", timeLockKey)
-		fmt.Println("  ✓ Argon2id derivation complete (expensive parameters add time-lock protection)")
+		fmt.Println("  ok   Argon2id derivation complete (expensive parameters add time-lock protection)")
 
 		// Seal a message through the vault
 		tlSecret := []byte("This message is protected by entropy + Argon2id + 4-layer vault")
@@ -422,17 +422,17 @@ func main() {
 		// Open it, verifying the slow derivation adds protection
 		tlOpened := must(tlVault.Open(tlPkt, "time-locked"))
 		fmt.Printf("  %-24s %s\n", "Vault opened:", string(tlOpened))
-		fmt.Println("  ✓ Pattern: file entropy → Argon2id slow-hash → vault seal = time-locked access")
+		fmt.Println("  ok   Pattern: file entropy, Argon2id slow-hash, vault seal = time-locked access")
 
-		// ── 14e. Entropy-Based Access Control List ──────────────────────────
-		fmt.Println("\n  ── 14e. Entropy-Based Access Control List ──")
+		// 14e. Entropy-Based Access Control List
+		fmt.Println("\n  -- 14e. Entropy-Based Access Control List --")
 		fmt.Println("  Deriving independent access contexts from the same file...")
 
 		// Derive identities from the file for 3 "users" by using different AAD contexts
 		pktAlice := must(cipherbird.SealFromFile(entropyFile, "message for A", "user:alice"))
 		pktBob := must(cipherbird.SealFromFile(entropyFile, "message for B", "user:bob"))
 		pktCharlie := must(cipherbird.SealFromFile(entropyFile, "message for C", "user:charlie"))
-		fmt.Println("  ✓ Sealed 3 messages with contexts: user:alice, user:bob, user:charlie")
+		fmt.Println("  ok   Sealed 3 messages with contexts: user:alice, user:bob, user:charlie")
 
 		// Each user's packet can only be opened with the matching AAD
 		openedA := must(cipherbird.OpenFromFile(entropyFile, pktAlice, "user:alice"))
@@ -444,30 +444,28 @@ func main() {
 		openedC := must(cipherbird.OpenFromFile(entropyFile, pktCharlie, "user:charlie"))
 		fmt.Printf("  %-24s %s\n", "Charlie opened:", string(openedC))
 
-		// Try opening Alice's packet with Bob's context → should fail
+		// Try opening Alice's packet with Bob's context, should fail
 		_, aclErr := cipherbird.OpenFromFile(entropyFile, pktAlice, "user:bob")
 		if aclErr != nil {
-			fmt.Println("  ✓ Alice's packet rejected with 'user:bob' context (access denied)")
+			fmt.Println("  ok   Alice's packet rejected with 'user:bob' context (access denied)")
 		} else {
-			fmt.Println("  ✗ Alice's packet opened with wrong context (unexpected)")
+			fmt.Println("  FAIL Alice's packet opened with wrong context (unexpected)")
 		}
 
-		// Try opening Bob's packet with Charlie's context → should fail
+		// Try opening Bob's packet with Charlie's context, should fail
 		_, aclErr2 := cipherbird.OpenFromFile(entropyFile, pktBob, "user:charlie")
 		if aclErr2 != nil {
-			fmt.Println("  ✓ Bob's packet rejected with 'user:charlie' context (access denied)")
+			fmt.Println("  ok   Bob's packet rejected with 'user:charlie' context (access denied)")
 		} else {
-			fmt.Println("  ✗ Bob's packet opened with wrong context (unexpected)")
+			fmt.Println("  FAIL Bob's packet opened with wrong context (unexpected)")
 		}
 
-		fmt.Println("  Same file, different contexts → independent access control")
+		fmt.Println("  Same file, different contexts, independent access control")
 
-		// ═══════════════════════════════════════════════════════════════════
-		// ═══ Real-World LavaRand Patterns ═══
-		// ═══════════════════════════════════════════════════════════════════
+		// Real-World LavaRand Patterns
 
-		// ── 15a. Multi-Source Entropy Pool (defence-in-depth) ────────────
-		fmt.Println("\n  ── 15a. Multi-Source Entropy Pool (defence-in-depth) ──")
+		// 15a. Multi-Source Entropy Pool (defence-in-depth)
+		fmt.Println("\n  -- 15a. Multi-Source Entropy Pool (defence-in-depth) --")
 
 		// Generate 3 different source files in /tmp filled with random data
 		src1Path := filepath.Join(os.TempDir(), "cipherbird_entropy_src1.ppm")
@@ -518,9 +516,9 @@ func main() {
 			!cipherbird.SecureEqual(poolKeys.SymmetricKey, indKey2) &&
 			!cipherbird.SecureEqual(poolKeys.SymmetricKey, indKey3)
 		if combinedDiffers {
-			fmt.Println("  ✓ Combined key differs from all individual keys")
+			fmt.Println("  ok   Combined key differs from all individual keys")
 		} else {
-			fmt.Println("  ✗ Combined key matched an individual key (unexpected)")
+			fmt.Println("  FAIL Combined key matched an individual key (unexpected)")
 		}
 
 		// Encrypt/decrypt with the combined pool key
@@ -528,15 +526,15 @@ func main() {
 		poolCt := must(cipherbird.XChaCha20Encrypt(poolPlaintext, poolKeys.SymmetricKey, nil))
 		poolPt := must(cipherbird.XChaCha20Decrypt(poolCt, poolKeys.SymmetricKey, nil))
 		fmt.Printf("  %-24s %s\n", "Decrypted:", string(poolPt))
-		fmt.Println("  ✓ Encrypt/decrypt round-trip with combined pool key")
+		fmt.Println("  ok   Encrypt/decrypt round-trip with combined pool key")
 
 		// Clean up generated files
 		os.Remove(src1Path)
 		os.Remove(src2Path)
 		fmt.Println("  If any one source is compromised, the others still protect the key.")
 
-		// ── 15b. Deterministic Test Vectors (reproducible CI keys) ───────
-		fmt.Println("\n  ── 15b. Deterministic Test Vectors (reproducible CI keys) ──")
+		// 15b. Deterministic Test Vectors (reproducible CI keys)
+		fmt.Println("\n  -- 15b. Deterministic Test Vectors (reproducible CI keys) --")
 
 		// First derivation
 		tvMe1 := must(cipherbird.EntropyFromFileDeterministic(entropyFile))
@@ -552,21 +550,21 @@ func main() {
 
 		// Constant-time comparison: both must be identical
 		if cipherbird.SecureEqual(tvSymKey1, tvSymKey2) {
-			fmt.Println("  ✓ Both derivations produce identical keys (constant-time verified)")
+			fmt.Println("  ok   Both derivations produce identical keys (constant-time verified)")
 		} else {
-			fmt.Println("  ✗ Keys differ between derivations (unexpected)")
+			fmt.Println("  FAIL Keys differ between derivations (unexpected)")
 		}
 
 		// Encrypt a known plaintext with the first derivation's key
-		tvPlaintext := []byte("CI test vector plaintext — deterministic")
+		tvPlaintext := []byte("CI test vector plaintext - deterministic")
 		tvCiphertext := must(cipherbird.XChaCha20Encrypt(tvPlaintext, tvSymKey1, nil))
 
-		// Decrypt with the second derivation's key — must succeed
+		// Decrypt with the second derivation's key - must succeed
 		tvDecrypted := must(cipherbird.XChaCha20Decrypt(tvCiphertext, tvSymKey2, nil))
 		if string(tvDecrypted) == string(tvPlaintext) {
-			fmt.Println("  ✓ Cross-derivation encrypt/decrypt succeeded")
+			fmt.Println("  ok   Cross-derivation encrypt/decrypt succeeded")
 		} else {
-			fmt.Println("  ✗ Cross-derivation decrypt produced wrong plaintext")
+			fmt.Println("  FAIL Cross-derivation decrypt produced wrong plaintext")
 		}
 
 		// Print the test vector
@@ -576,8 +574,8 @@ func main() {
 		fmt.Printf("  %-24s %s...\n", "Ciphertext prefix:", cipherbird.Hex(tvCiphertext[:16]))
 		fmt.Println("  Check this file into your repo. Every CI run produces identical keys.")
 
-		// ── 15c. Multi-Party Key Ceremony (N-of-N threshold) ────────────
-		fmt.Println("\n  ── 15c. Multi-Party Key Ceremony (N-of-N threshold) ──")
+		// 15c. Multi-Party Key Ceremony (N-of-N threshold)
+		fmt.Println("\n  -- 15c. Multi-Party Key Ceremony (N-of-N threshold) --")
 
 		// Generate 3 party entropy files in /tmp
 		aliceFile := filepath.Join(os.TempDir(), "cipherbird_ceremony_alice.bin")
@@ -619,7 +617,7 @@ func main() {
 		charliePartyKey := must(charliePartyMe.SymmetricKey())
 		show("Charlie individual key", charliePartyKey)
 
-		// Combined ceremony key: concatenate all 3 raw entropy buffers → BLAKE2b
+		// Combined ceremony key: concatenate all 3 raw entropy buffers, BLAKE2b
 		ceremonyInput := append(append(alicePartyRaw, bobPartyRaw...), charliePartyRaw...)
 		ceremonyHash := must(cipherbird.Blake2b(ceremonyInput, nil))
 		ceremonyKey := ceremonyHash[:32] // use first 32 bytes as symmetric key
@@ -633,24 +631,24 @@ func main() {
 		// Show that no individual party's key can decrypt it
 		_, errAlice := cipherbird.XChaCha20Decrypt(ceremonyCt, alicePartyKey, nil)
 		if errAlice != nil {
-			fmt.Println("  ✓ Alice's individual key cannot decrypt the master secret")
+			fmt.Println("  ok   Alice's individual key cannot decrypt the master secret")
 		} else {
-			fmt.Println("  ✗ Alice's key decrypted the master secret (unexpected)")
+			fmt.Println("  FAIL Alice's key decrypted the master secret (unexpected)")
 		}
 		_, errBob := cipherbird.XChaCha20Decrypt(ceremonyCt, bobPartyKey, nil)
 		if errBob != nil {
-			fmt.Println("  ✓ Bob's individual key cannot decrypt the master secret")
+			fmt.Println("  ok   Bob's individual key cannot decrypt the master secret")
 		} else {
-			fmt.Println("  ✗ Bob's key decrypted the master secret (unexpected)")
+			fmt.Println("  FAIL Bob's key decrypted the master secret (unexpected)")
 		}
 		_, errCharlie := cipherbird.XChaCha20Decrypt(ceremonyCt, charliePartyKey, nil)
 		if errCharlie != nil {
-			fmt.Println("  ✓ Charlie's individual key cannot decrypt the master secret")
+			fmt.Println("  ok   Charlie's individual key cannot decrypt the master secret")
 		} else {
-			fmt.Println("  ✗ Charlie's key decrypted the master secret (unexpected)")
+			fmt.Println("  FAIL Charlie's key decrypted the master secret (unexpected)")
 		}
 
-		// Re-derive the ceremony key from all 3 files → decrypt succeeds
+		// Re-derive the ceremony key from all 3 files, decrypt succeeds
 		reAliceMe := must(cipherbird.EntropyFromFile(aliceFile))
 		defer reAliceMe.Close()
 		reAliceRaw := must(reAliceMe.Raw())
@@ -672,9 +670,9 @@ func main() {
 		reCeremonyCt := must(cipherbird.XChaCha20Encrypt(masterSecret, reCeremonyKey, nil))
 		reCeremonyPt := must(cipherbird.XChaCha20Decrypt(reCeremonyCt, reCeremonyKey, nil))
 		fmt.Printf("  %-24s %s\n", "Re-derived decrypt:", string(reCeremonyPt))
-		fmt.Println("  ✓ Full ceremony key successfully encrypts/decrypts the master secret")
+		fmt.Println("  ok   Full ceremony key successfully encrypts/decrypts the master secret")
 
-		// Remove one party's file → re-derive without it → different key
+		// Remove one party's file, re-derive without it, different key
 		os.Remove(charlieFile)
 		twoPartyInput := append(reAliceRaw, reBobRaw...)
 		twoPartyHash := must(cipherbird.Blake2b(twoPartyInput, nil))
@@ -683,9 +681,9 @@ func main() {
 
 		_, errTwoParty := cipherbird.XChaCha20Decrypt(reCeremonyCt, twoPartyKey, nil)
 		if errTwoParty != nil {
-			fmt.Println("  ✓ 2-of-3 key cannot decrypt the master secret (Charlie is missing)")
+			fmt.Println("  ok   2-of-3 key cannot decrypt the master secret (Charlie is missing)")
 		} else {
-			fmt.Println("  ✗ 2-of-3 key decrypted the master secret (unexpected)")
+			fmt.Println("  FAIL 2-of-3 key decrypted the master secret (unexpected)")
 		}
 
 		// Clean up remaining temp files
@@ -701,8 +699,8 @@ func main() {
 		fmt.Println("    go run main.go ~/Music/voice-memo.wav")
 	}
 
-	// ── 6. AES-256-GCM ──────────────────────────────────────────────────
-	fmt.Println("\n═══ AES-256-GCM ═══")
+	// 6. AES-256-GCM
+	fmt.Println("\n== AES-256-GCM ==")
 	if cipherbird.AES256GCMAvailable() {
 		aesKey := must(cipherbird.SymKeygen())
 		show("Key", aesKey)
@@ -713,13 +711,13 @@ func main() {
 
 		aesPt := must(cipherbird.AES256GCMDecrypt(aesCt, aesKey, aesAad))
 		fmt.Printf("  %-24s %s\n", "Decrypted:", string(aesPt))
-		fmt.Println("  ✓ AES-256-GCM round-trip")
+		fmt.Println("  ok   AES-256-GCM round-trip")
 	} else {
 		fmt.Println("  AES-256-GCM not available on this CPU (no AES-NI).")
 	}
 
-	// ── 7. SealedBox ────────────────────────────────────────────────────
-	fmt.Println("\n═══ SealedBox (Anonymous Sender) ═══")
+	// 7. SealedBox
+	fmt.Println("\n== SealedBox (Anonymous Sender) ==")
 	sbKp := cipherbird.BoxKeygen()
 	show("Recipient public", sbKp.Public)
 
@@ -728,10 +726,10 @@ func main() {
 
 	sbPt := must(cipherbird.SealedBoxDecrypt(sbCt, sbKp.Public, sbKp.Secret))
 	fmt.Printf("  %-24s %s\n", "Decrypted:", string(sbPt))
-	fmt.Println("  ✓ SealedBox round-trip (anonymous sender)")
+	fmt.Println("  ok   SealedBox round-trip (anonymous sender)")
 
-	// ── 8. X25519 Key Agreement ─────────────────────────────────────────
-	fmt.Println("\n═══ X25519 Key Agreement ═══")
+	// 8. X25519 Key Agreement
+	fmt.Println("\n== X25519 Key Agreement ==")
 	partyA := cipherbird.X25519Keygen()
 	partyB := cipherbird.X25519Keygen()
 	show("Party A public", partyA.Public)
@@ -743,13 +741,13 @@ func main() {
 	show("Shared (B side)", sharedB)
 
 	if cipherbird.SecureEqual(sharedA, sharedB) {
-		fmt.Println("  ✓ Both parties derived the same shared secret")
+		fmt.Println("  ok   Both parties derived the same shared secret")
 	} else {
-		fmt.Println("  ✗ Shared secrets differ (unexpected)")
+		fmt.Println("  FAIL Shared secrets differ (unexpected)")
 	}
 
-	// ── 9. SecretStream ─────────────────────────────────────────────────
-	fmt.Println("\n═══ SecretStream (Chunked AEAD) ═══")
+	// 9. SecretStream
+	fmt.Println("\n== SecretStream (Chunked AEAD) ==")
 	streamKey := must(cipherbird.SymKeygen())
 	show("Stream key", streamKey)
 
@@ -773,7 +771,7 @@ func main() {
 	dec := cipherbird.NewStreamDecryptor(streamKey, header)
 	defer dec.Close()
 
-	fmt.Println("  ── Decrypting ──")
+	fmt.Println("  -- Decrypting --")
 	for i, ec := range encChunks {
 		decPt, decTag, err := dec.Pull(ec)
 		if err != nil {
@@ -786,10 +784,10 @@ func main() {
 		}
 		fmt.Printf("  Chunk %d [%s]:          %s\n", i+1, tagName, string(decPt))
 	}
-	fmt.Println("  ✓ SecretStream 3-chunk round-trip")
+	fmt.Println("  ok   SecretStream 3-chunk round-trip")
 
-	// ── 10. Asymmetric Vault (Alice → Bob) ──────────────────────────────
-	fmt.Println("\n═══ Asymmetric Vault (Alice → Bob) ═══")
+	// 10. Asymmetric Vault (Alice to Bob)
+	fmt.Println("\n== Asymmetric Vault (Alice to Bob) ==")
 	aliceBundle := cipherbird.AsymBundleGenerate()
 	bobBundle := cipherbird.AsymBundleGenerate()
 	show("Alice box public", aliceBundle.BoxPublic)
@@ -803,28 +801,28 @@ func main() {
 
 	avPt := must(cipherbird.AsymVaultOpen(avPkt, &bobBundle, aliceBundle.SignPublic, "go:asym-vault"))
 	fmt.Printf("  %-24s %s\n", "Bob received:", string(avPt))
-	fmt.Println("  ✓ Asymmetric vault round-trip with signature verification")
+	fmt.Println("  ok   Asymmetric vault round-trip with signature verification")
 
-	// ── 11. Argon2id ────────────────────────────────────────────────────
-	fmt.Println("\n═══ Argon2id Password Hashing ═══")
+	// 11. Argon2id
+	fmt.Println("\n== Argon2id Password Hashing ==")
 	password := "correct horse battery staple"
 	phc := must(cipherbird.Argon2idHashStr(password, 2, 67108864))
 	fmt.Printf("  %-24s %s\n", "PHC string:", phc)
 
 	if cipherbird.Argon2idVerifyStr(password, phc) {
-		fmt.Println("  ✓ Correct password verified")
+		fmt.Println("  ok   Correct password verified")
 	} else {
-		fmt.Println("  ✗ Correct password rejected (unexpected)")
+		fmt.Println("  FAIL Correct password rejected (unexpected)")
 	}
 
 	if cipherbird.Argon2idVerifyStr("wrong password", phc) {
-		fmt.Println("  ✗ Wrong password accepted (unexpected)")
+		fmt.Println("  FAIL Wrong password accepted (unexpected)")
 	} else {
-		fmt.Println("  ✓ Wrong password correctly rejected")
+		fmt.Println("  ok   Wrong password correctly rejected")
 	}
 
-	// ── 12. HMAC-SHA512 ─────────────────────────────────────────────────
-	fmt.Println("\n═══ HMAC-SHA512 ═══")
+	// 12. HMAC-SHA512
+	fmt.Println("\n== HMAC-SHA512 ==")
 	hmacKey := must(cipherbird.SymKeygen())
 	hmacMsg := []byte("Message to authenticate")
 	show("HMAC key", hmacKey)
@@ -833,22 +831,22 @@ func main() {
 	show("MAC", mac)
 
 	if cipherbird.HmacSHA512Verify(hmacMsg, mac, hmacKey) {
-		fmt.Println("  ✓ HMAC verified (untampered)")
+		fmt.Println("  ok   HMAC verified (untampered)")
 	} else {
-		fmt.Println("  ✗ HMAC verification failed (unexpected)")
+		fmt.Println("  FAIL HMAC verification failed (unexpected)")
 	}
 
 	tampered := make([]byte, len(hmacMsg))
 	copy(tampered, hmacMsg)
 	tampered[0] ^= 0xFF
 	if cipherbird.HmacSHA512Verify(tampered, mac, hmacKey) {
-		fmt.Println("  ✗ Tampered message accepted (unexpected)")
+		fmt.Println("  FAIL Tampered message accepted (unexpected)")
 	} else {
-		fmt.Println("  ✓ Tampered message correctly rejected")
+		fmt.Println("  ok   Tampered message correctly rejected")
 	}
 
-	// ── 13. Steganography ──────────────────────────────────────────────
-	fmt.Println("\n═══ Steganography — Hide Data in Media Files ═══")
+	// 13. Steganography
+	fmt.Println("\n== Steganography - Hide Data in Media Files ==")
 	fmt.Println("  Supported formats:")
 	fmt.Println("    Images: PPM, BMP, PNG, GIF, JPEG")
 	fmt.Println("    Audio:  WAV, FLAC, MP3")
@@ -861,7 +859,7 @@ func main() {
 		fmt.Printf("  %-24s %d bytes\n", "Stego capacity:", capacity)
 
 		if capacity > 0 {
-			// ── 13a. Text payload demo (original) ─────────────────────────
+			// 13a. Text payload demo (original)
 			payload := []byte("Hidden by CipherBird Go steganography demo!")
 			fmt.Printf("  %-24s %s (%d bytes)\n", "Payload:", string(payload), len(payload))
 
@@ -875,17 +873,17 @@ func main() {
 				fmt.Printf("  %-24s %s\n", "Extracted:", string(extracted))
 
 				if string(extracted) == string(payload) {
-					fmt.Println("  ✓ Steganography round-trip: payload matches")
+					fmt.Println("  ok   Steganography round-trip: payload matches")
 				} else {
-					fmt.Println("  ✗ Steganography round-trip: payload mismatch (unexpected)")
+					fmt.Println("  FAIL Steganography round-trip: payload mismatch (unexpected)")
 				}
 
 				// Clean up temp stego file
 				os.Remove(outputPath)
 			}
 
-			// ── 13b. File-in-file steganography ───────────────────────────
-			fmt.Println("\n  ── File-in-file steganography ──")
+			// 13b. File-in-file steganography
+			fmt.Println("\n  -- File-in-file steganography --")
 
 			if len(os.Args) > 2 {
 				// Embed an external file provided as argv[2]
@@ -906,19 +904,19 @@ func main() {
 							extractedFile := must(cipherbird.StegoExtract(fileOutputPath))
 
 							if bytes.Equal(extractedFile, fileData) {
-								fmt.Printf("  ✓ File-in-file steganography: embedded %d bytes, extracted and verified\n", len(fileData))
+								fmt.Printf("  ok   File-in-file steganography: embedded %d bytes, extracted and verified\n", len(fileData))
 							} else {
-								fmt.Println("  ✗ File-in-file steganography: extracted bytes do not match (unexpected)")
+								fmt.Println("  FAIL File-in-file steganography: extracted bytes do not match (unexpected)")
 							}
 
 							os.Remove(fileOutputPath)
 						}
 					} else {
-						fmt.Printf("  ⚠ File too large: %d bytes > capacity %d bytes\n", len(fileData), capacity)
+						fmt.Printf("  note: File too large: %d bytes > capacity %d bytes\n", len(fileData), capacity)
 					}
 				}
 			} else {
-				// No external file — create a temp file with sample binary content
+				// No external file - create a temp file with sample binary content
 				tempContent := []byte(`{"demo":"CipherBird file-in-file steganography","version":"3.0.0","data":[1,2,3,4,5]}`)
 				tempPath := filepath.Join(os.TempDir(), "cipherbird_stego_demo.json")
 
@@ -936,22 +934,22 @@ func main() {
 							extractedFile := must(cipherbird.StegoExtract(fileOutputPath))
 
 							if bytes.Equal(extractedFile, tempContent) {
-								fmt.Printf("  ✓ File-in-file steganography: embedded %d bytes, extracted and verified\n", len(tempContent))
+								fmt.Printf("  ok   File-in-file steganography: embedded %d bytes, extracted and verified\n", len(tempContent))
 							} else {
-								fmt.Println("  ✗ File-in-file steganography: extracted bytes do not match (unexpected)")
+								fmt.Println("  FAIL File-in-file steganography: extracted bytes do not match (unexpected)")
 							}
 
 							os.Remove(fileOutputPath)
 						}
 					} else {
-						fmt.Printf("  ⚠ Temp file too large: %d bytes > capacity %d bytes\n", len(tempContent), capacity)
+						fmt.Printf("  note: Temp file too large: %d bytes > capacity %d bytes\n", len(tempContent), capacity)
 					}
 
 					os.Remove(tempPath)
 				}
 			}
 		} else {
-			fmt.Println("  ⚠ File has zero stego capacity (format may not be supported)")
+			fmt.Println("  note: File has zero stego capacity (format may not be supported)")
 		}
 	} else {
 		fmt.Println("\n  Provide a media file to test steganography:")
@@ -960,8 +958,8 @@ func main() {
 		fmt.Println("  Supported: PPM, BMP, PNG, GIF, JPEG, WAV, FLAC, MP3, CRVF, AVI, MP4")
 	}
 
-	// ── Keyring: default device slot + opt-in passphrase slot (cross-device) ──
-	fmt.Println("\n═══ Keyring (envelope / key-slots) ═══")
+	// Keyring: default device slot + opt-in passphrase slot (cross-device)
+	fmt.Println("\n== Keyring (envelope / key-slots) ==")
 	factor := must(cipherbird.RandomBytes(32)) // stands in for a hardware factor key
 	kr := cipherbird.NewKeyring()
 	kr.AddDeviceSlot(factor)
@@ -978,8 +976,8 @@ func main() {
 	}
 	kr.Close()
 
-	// ── Newly exposed feature functions ──
-	fmt.Println("\n═══ Committing AEAD / HKDF / HMAC-256 / Hybrid sig / BLS-from-IKM ═══")
+	// Newly exposed feature functions
+	fmt.Println("\n== Committing AEAD / HKDF / HMAC-256 / Hybrid sig / BLS-from-IKM ==")
 	caKey := must(cipherbird.RandomBytes(32))
 	caCt := must(cipherbird.CommittingEncrypt([]byte("commit me"), caKey, []byte("ctx")))
 	caPt := must(cipherbird.CommittingDecrypt(caCt, caKey, []byte("ctx")))
@@ -991,7 +989,7 @@ func main() {
 	fOkm := must(cipherbird.HkdfExpand(fPrk, []byte("app"), 42))
 	fOkm1 := must(cipherbird.HkdfDerive(fIkm, []byte("salt"), []byte("app"), 42))
 	fMac := must(cipherbird.HmacSHA256([]byte("mac me"), fIkm))
-	fmt.Printf("  hkdf len=%d consistent=%v · hmac256 verify=%v reject=%v\n",
+	fmt.Printf("  hkdf len=%d consistent=%v, hmac256 verify=%v reject=%v\n",
 		len(fOkm), bytes.Equal(fOkm, fOkm1),
 		cipherbird.HmacSHA256Verify([]byte("mac me"), fMac, fIkm),
 		!cipherbird.HmacSHA256Verify([]byte("mac me"), fMac, must(cipherbird.RandomBytes(32))))
@@ -1028,18 +1026,18 @@ func main() {
 	// EVM / Bitcoin interop: Keccak-256, RIPEMD-160, secp256k1 ECDSA
 	keccak := hex.EncodeToString(must(cipherbird.Keccak256([]byte("abc"))))
 	ripemd := hex.EncodeToString(must(cipherbird.Ripemd160([]byte("abc"))))
-	fmt.Printf("  keccak256(\"abc\")=%s… kat-ok=%v\n", keccak[:16],
+	fmt.Printf("  keccak256(\"abc\")=%s... kat-ok=%v\n", keccak[:16],
 		keccak == "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45")
 	fmt.Printf("  ripemd160(\"abc\")=%s kat-ok=%v\n", ripemd,
 		ripemd == "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc")
 
 	ecKp := cipherbird.Secp256k1Keygen()
 	digest := must(cipherbird.Keccak256([]byte("transfer 1 ETH")))
-	ecSig := must(cipherbird.Secp256k1Sign(digest, ecKp.Secret)) // 65: r‖s‖v
+	ecSig := must(cipherbird.Secp256k1Sign(digest, ecKp.Secret)) // 65: r||s||v
 	recovered := must(cipherbird.Secp256k1Recover(digest, ecSig))
 	fmt.Printf("  secp256k1: sig=%dB verify=%v ecrecover-matches-signer=%v compressed-pk=%dB\n",
 		len(ecSig),
-		cipherbird.Secp256k1Verify(digest, ecSig[:64], ecKp.Public), // verify wants 64B r‖s
+		cipherbird.Secp256k1Verify(digest, ecSig[:64], ecKp.Public), // verify wants 64B r||s
 		bytes.Equal(recovered, ecKp.Public),
 		len(must(cipherbird.Secp256k1Pubkey(ecKp.Secret, true))))
 

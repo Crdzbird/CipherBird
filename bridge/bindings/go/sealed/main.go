@@ -1,6 +1,6 @@
-// CipherBird for Go — Flagship / Fortress: state-of-the-art sealed messaging.
+// CipherBird for Go - Flagship / Fortress: state-of-the-art sealed messaging.
 //
-// Two assurance tiers of one construction: encapsulate → sign-then-encrypt inside
+// Two assurance tiers of one construction: encapsulate, sign-then-encrypt inside
 // a key-committing cascade, recipient-bound, auth-first.
 // Run:  DYLD_LIBRARY_PATH=../../../build/release go run ./sealed   (macOS)
 //
@@ -18,9 +18,9 @@ import (
 var pass, fail int
 
 func ck(name string, ok bool) {
-	mark := "✓"
+	mark := "ok  "
 	if !ok {
-		mark = "✗"
+		mark = "FAIL"
 		fail++
 	} else {
 		pass++
@@ -29,7 +29,7 @@ func ck(name string, ok bool) {
 }
 
 func demo(tier cl.SealedTier, name, blurb string) {
-	fmt.Printf("\n── %s ──  %s\n", name, blurb)
+	fmt.Printf("\n-- %s --  %s\n", name, blurb)
 
 	// Each party is an Identity: a recipient (KEM) keypair to RECEIVE and a sender
 	// (signature) keypair to SIGN. Publish the publics, keep the secrets.
@@ -47,7 +47,7 @@ func demo(tier cl.SealedTier, name, blurb string) {
 		panic(err)
 	}
 	pt, err := alice.Open(env, bob.SenderPublic, opts)
-	ck("one-shot seal → open round-trips", err == nil && string(pt) == "the eagle lands at dawn")
+	ck("one-shot seal, open round-trips", err == nil && string(pt) == "the eagle lands at dawn")
 
 	// Auth-first: a forged sender is rejected, no plaintext leaks.
 	mallory, _ := cl.NewIdentity(tier)
@@ -61,7 +61,7 @@ func demo(tier cl.SealedTier, name, blurb string) {
 	ck("addressed to Alice, not Mallory",
 		cl.SealedAddressedTo(env, alice.RecipientPublic) && !cl.SealedAddressedTo(env, mallory.RecipientPublic))
 
-	// Streaming: preamble → chunks → signed trailer. Chunks are authenticated
+	// Streaming: preamble, chunks, signed trailer. Chunks are authenticated
 	// immediately; the sender signature is verified at Finalize.
 	sealer, err := bob.NewStreamSealer(alice.RecipientPublic, opts)
 	if err != nil {
@@ -98,11 +98,11 @@ func main() {
 	if err := cl.Init(); err != nil {
 		panic(err)
 	}
-	fmt.Printf("CipherBird %s — Flagship / Fortress (Go)\n", cl.Version())
-	demo(cl.Flagship, "Flagship", "X25519+sntrup761 KEM · Ed25519+ML-DSA-65 sig")
-	demo(cl.Fortress, "Fortress", "triple KEM (+ML-KEM-768) · triple sig (+SLH-DSA)")
+	fmt.Printf("CipherBird %s - Flagship / Fortress (Go)\n", cl.Version())
+	demo(cl.Flagship, "Flagship", "X25519+sntrup761 KEM, Ed25519+ML-DSA-65 sig")
+	demo(cl.Fortress, "Fortress", "triple KEM (+ML-KEM-768), triple sig (+SLH-DSA)")
 
-	fmt.Printf("\n%d passed, %d failed — sealed %s\n", pass, fail,
+	fmt.Printf("\n%d passed, %d failed - sealed %s\n", pass, fail,
 		map[bool]string{true: "OK", false: "FAILED"}[fail == 0])
 	if fail != 0 {
 		os.Exit(1)

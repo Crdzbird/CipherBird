@@ -60,7 +60,7 @@ func TestOpaqueEndToEnd(t *testing.T) {
 		t.Fatal("export key differs from registration")
 	}
 
-	// Login (wrong password) → client cannot authenticate.
+	// Login (wrong password), client cannot authenticate.
 	ke1b, _ := OpaqueClientInit([]byte("wrongpw"))
 	ke2b, _ := OpaqueServerRespond(ctx, server.Secret, server.Public, rec.Record, credID, oprfSeed, ke1b.Ke1, nil, nil)
 	if _, err := OpaqueClientFinish(ke1b.ClientState, ke2b.Ke2, ctx, nil, nil); err == nil {
