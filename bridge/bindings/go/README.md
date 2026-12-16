@@ -47,10 +47,12 @@ gh attestation verify "$dir/libcipherbird_c_linux_amd64.a" --repo Crdzbird/Ciphe
 ```
 
 Only the archive of the target platform goes into your program. The module
-download is about 20 MB, because it holds all of them. The first `go get` also
+download is about 21 MB, because it holds all of them.
+
+With `GOPROXY=direct`, which bypasses the public Go proxy, `go get` also
 fetches the whole repository once (about 160 MB) to check whether the import
-path belongs to it; later builds do not. To skip that, name the module in
-`go.mod` yourself, after writing the import:
+path belongs to it. To skip that, name the module in `go.mod` yourself, after
+writing the import:
 
 ```sh
 go mod edit -require=github.com/Crdzbird/CipherBird/bridge/bindings/go/v2@v2.0.1
