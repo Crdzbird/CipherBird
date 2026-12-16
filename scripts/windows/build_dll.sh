@@ -103,12 +103,17 @@ set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH $(winpath "$PREFIX"))
 EOF
 
+# memset_explicit (C23) is in the C runtime of a current mingw-w64 only. With
+# it, the static archive would not link with an older toolchain, so configure
+# is told it is missing. sodium_memzero then wipes with libsodium's volatile
+# byte loop: libsodium takes SecureZeroMemory only where __CRT_INLINE is
+# undefined, and the mingw-w64 headers define it.
 if [[ ! -f "$PREFIX/lib/libsodium.a" ]]; then
     log "libsodium $LIBSODIUM_VERSION"
     A="$(fetch_tarball "https://download.libsodium.org/libsodium/releases/libsodium-${LIBSODIUM_VERSION}.tar.gz" "libsodium-${LIBSODIUM_VERSION}.tar.gz")"
     W="$BUILD_ROOT/libsodium"; unpack "$A" "$W"
     (cd "$W/src" && CFLAGS="-O2 $SECTION_CFLAGS" ./configure --host="$HOST" --prefix="$PREFIX" --disable-shared --enable-static \
-        --disable-ssp > "$W/configure.log" 2>&1 \
+        --disable-ssp ac_cv_func_memset_explicit=no > "$W/configure.log" 2>&1 \
         && make -j"$JOBS" > "$W/make.log" 2>&1 && make install > "$W/install.log" 2>&1) || { tail -40 "$W"/*.log; die "libsodium failed"; }
 fi
 
@@ -234,6 +239,9 @@ rm -rf "$OUT/obj-static"
 "$STRIP" --strip-debug "$ARCHIVE"
 ASYMS="$("$(tool nm)" --defined-only "$ARCHIVE" 2>/dev/null | grep -c ' T cipherbird_' || true)"
 [[ "$ASYMS" == "$HDR" ]] || die "archive defines $ASYMS C ABI functions, header has $HDR"
+UNDEFINED="$("$(tool nm)" --undefined-only "$ARCHIVE")" || die "could not list the undefined symbols of $ARCHIVE"
+! grep -qwE '(__imp_)?memset_explicit' <<< "$UNDEFINED" \
+    || die "$ARCHIVE needs memset_explicit, which older mingw-w64 runtimes lack; if $PREFIX/lib/libsodium.a predates this check, remove it and build again"
 bash "$REPO_ROOT/scripts/windows/check_exports.sh" "$DLL" "$ARCHIVE" "$OBJDUMP"
 CHECK="$OUT/static_link_check.exe"
 "$CC" -O2 -DCIPHERBIRD_STATIC -I "$REPO_ROOT/bridge" "$REPO_ROOT/tests/static/static_link_check.c" "$ARCHIVE" \
