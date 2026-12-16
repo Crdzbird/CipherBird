@@ -52,7 +52,9 @@ can differ.
 | Swift | [this repository](Sources/CipherBirdKit/README.md) | Swift Package Manager | iOS 15, macOS 12 and later, Apple silicon |
 | .NET | [CipherBird](https://www.nuget.org/packages/CipherBird) | `dotnet add package CipherBird` | macOS, Linux, Windows |
 | Go | [cipherbird](https://pkg.go.dev/github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird) | `go get github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird` | macOS, Linux, Windows |
-| Python, Ruby, Rust | [Python](bridge/bindings/cipherbird-python/README.md), [Ruby](bridge/bindings/cipherbird-ruby/README.md), [Rust](bridge/bindings/cipherbird-rust/README.md) | from this repository, not on a registry yet | macOS, Linux |
+| Python | [cipherbird](https://pypi.org/project/cipherbird/) | `pip install cipherbird` | macOS, Linux, Windows |
+| Ruby | [cipherbird](https://rubygems.org/gems/cipherbird) | `gem install cipherbird` | macOS, Linux, Windows |
+| Rust | [cipherbird](https://crates.io/crates/cipherbird) | `cargo add cipherbird` | macOS, Linux, Windows |
 
 On the desktop the engines cover macOS on Apple silicon and Intel (Flutter and
 Swift: Apple silicon only), Linux x64 and arm64 with glibc 2.35 or later, and
@@ -613,9 +615,23 @@ The module ships the engine as a static archive per platform, so Go
 
 ### Python, Ruby and Rust
 
-These bindings wrap the recipes and the primitives they are built from. They
-are not on PyPI, RubyGems or crates.io yet; each README shows how to install
-from this repository: [Python](bridge/bindings/cipherbird-python/README.md),
+These bindings wrap the recipes and the primitives they are built from. Each
+package carries its engine, so there is nothing to build or configure:
+
+```bash
+pip install cipherbird
+```
+
+```bash
+gem install cipherbird
+```
+
+```bash
+cargo add cipherbird
+```
+
+A quick start and the full list of functions are in each README:
+[Python](bridge/bindings/cipherbird-python/README.md),
 [Ruby](bridge/bindings/cipherbird-ruby/README.md),
 [Rust](bridge/bindings/cipherbird-rust/README.md).
 

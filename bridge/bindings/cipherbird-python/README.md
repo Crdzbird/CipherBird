@@ -7,8 +7,6 @@ key derivation, authenticated encryption and signatures that the
 cross-language recipe envelope is built from, plus the hybrid post-quantum
 KEM.
 
-This package is not on PyPI yet. Install it from the repository, as below.
-
 ## What it wraps
 
 | Area | Functions |
@@ -27,14 +25,24 @@ messaging, sessions, Noise, HPKE, OPAQUE, BBS, FROST, BLS, vaults, keyring,
 tokens or P-256. The Dart, Flutter, Node and Go bindings wrap all of those;
 the Swift, .NET and JVM bindings wrap some, as their READMEs list.
 
-## Install from the repository
-
-Requires Python 3.10 or later on macOS or Linux.
+## Install
 
 ```bash
-git clone https://github.com/Crdzbird/CipherBird.git
-pip install ./CipherBird/bridge/bindings/cipherbird-python
+pip install cipherbird
 ```
+
+Python 3.10 or later. The engine is inside the wheel:
+
+| System | Needs |
+|---|---|
+| macOS, Apple silicon and Intel | macOS 12 or later |
+| Linux x64 and arm64 | glibc 2.34 or later, so not Alpine |
+| Windows x64 | Windows 10 or later |
+
+The engine in each package is built and attested by the Engines workflow of
+the repository; nothing is compiled or downloaded when you install.
+On another system pip finds no matching version; build the engine from the
+repository and install the package from source, as below.
 
 ## How the engine is found
 
@@ -42,25 +50,15 @@ The package loads the engine with `ctypes` when it is imported, from the
 first of:
 
 1. the path in `CIPHERBIRD_LIBRARY`;
-2. `cipherbird/_native/<os>-<arch>/libcipherbird.<ext>` inside the
-   package, where `<os>` is `darwin`, `linux` or `win32`, `<arch>` is
-   `arm64` or `x64` and `<ext>` is `dylib`, `so` or `dll`.
+2. the engine in the installed package,
+   `cipherbird/_native/<os>-<arch>/libcipherbird.<ext>`.
 
-No engine is committed in this directory. Get one in any of these ways:
-
-| Platform | Engine |
-|---|---|
-| macOS, Apple silicon | the attested engine committed in the repository: `bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib` |
-| Linux x64 and arm64, Windows x64, Intel macOS | the release assets `libcipherbird-linux-x64.so`, `libcipherbird-linux-arm64.so`, `cipherbird-windows-x64.dll` and `libcipherbird-darwin-x64.dylib` of the CipherBird GitHub release, checked against `bridge/bindings/cipherbird/desktop_engines.sha256` |
-| any | build it: `make bundle` at the repository root builds the engine and copies it into `_native/` of this package |
-
-Then either point `CIPHERBIRD_LIBRARY` at the file, or copy it to
-`cipherbird/_native/<os>-<arch>/libcipherbird.<ext>` before `pip install`,
-which bundles it in the installed package.
-
-```bash
-export CIPHERBIRD_LIBRARY=$PWD/CipherBird/bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib
-```
+The repository carries no engine in this folder. To install from a checkout,
+`make bundle` at the repository root builds the engine and copies it into
+`_native/`; then `pip install ./bridge/bindings/cipherbird-python`. Or install
+it without one and point `CIPHERBIRD_LIBRARY` at an engine file, such as the
+ones attached to the
+[GitHub releases](https://github.com/Crdzbird/CipherBird/releases).
 
 ## Quick start
 

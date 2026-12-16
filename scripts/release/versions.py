@@ -37,7 +37,10 @@ PATTERNS = [
     (f'{B}/cipherbird-python/pyproject.toml', r'^version = "([^"]+)"$'),
     (f'{B}/cipherbird-python/cipherbird/__init__.py', r'^__version__ = "([^"]+)"$'),
     (f'{B}/cipherbird-rust/Cargo.toml', r'^version = "([^"]+)"$'),
-    (f'{B}/cipherbird-rust/Cargo.lock', r'^name = "cipherbird"\nversion = "([^"]+)"$'),
+    (f'{B}/cipherbird-rust/Cargo.toml', r'^cipherbird-engine-\S+ = \{ version = "=([^"]+)"'),
+    *((f'{B}/cipherbird-rust/engines/{platform}/Cargo.toml', r'^version = "([^"]+)"$')
+      for platform in ('macos-arm64', 'macos-x64', 'linux-x64', 'linux-arm64', 'windows-x64')),
+    (f'{B}/cipherbird-rust/Cargo.lock', r'^name = "cipherbird(?:-engine-\S+)?"\nversion = "([^"]+)"$'),
     (f'{B}/cipherbird-ruby/cipherbird.gemspec', r"^  s\.version += '([^']+)'$"),
     (f'{B}/cipherbird-ruby/lib/cipherbird.rb', r"^  VERSION = '([^']+)'$"),
 ]

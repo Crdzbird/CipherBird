@@ -16,12 +16,16 @@ workstation is committed or published.
 | JVM `bridge/bindings/cipherbird-jvm` | Maven `io.github.crdzbird:cipherbird-jvm` | `/native/<os>-<arch>/` in the jar for darwin-arm64, darwin-x64, linux-x64, linux-arm64, windows-x64 (staged before the build) | CI `bindings` (jar test), Engines `desktop-check` |
 | Android `bridge/bindings/cipherbird-android` | Maven `io.github.crdzbird:cipherbird-android` | AAR with arm64-v8a, armeabi-v7a and x86_64 engines and the JNI glue | Engines `aar` (lint, unit tests, emulator suite) |
 | Swift (`CipherBirdKit`), the repository root `Package.swift` | SwiftPM, this repository | `CipherBird.xcframework.zip` attached to the release, pinned by SHA-256 in the manifest | CI `bindings` (package test, `swift test`, typecheck) |
+| Python `bridge/bindings/cipherbird-python` | PyPI `cipherbird` | one wheel per platform (macOS arm64 and x64, Linux x64 and arm64, Windows x64), each with its engine under `_native/` (staged before packing) | CI `bindings` (wheel test), Engines `desktop-check` |
+| Ruby `bridge/bindings/cipherbird-ruby` | RubyGems `cipherbird` | one gem per platform, the same five, each with its engine under `lib/cipherbird/native/` (staged before packing) | CI `bindings` (gem test), Engines `desktop-check` |
+| Rust `bridge/bindings/cipherbird-rust` | crates.io `cipherbird` and five `cipherbird-engine-<platform>` | static archives for macOS and Linux and the Windows DLL, one per engine crate (staged before packing) | CI `bindings` (crate test), Engines `desktop-check` |
 | Go `bridge/bindings/go` | Go module `github.com/Crdzbird/CipherBird/bridge/bindings/go/v2` | static archives for macOS arm64 and amd64, Linux amd64 and arm64, and Windows amd64, committed | CI `bindings` and `go_module`, Engines `desktop-check` |
 
 ## One version
 
 `VERSION` holds the package version every package states: both pubspecs,
 `package.json` and its lockfile, the .NET project, both Gradle builds, the
+Python project, the gemspec, the six Rust crates and their lockfile, the
 Flutter plugin's Android module, `Package.swift`, the Go README and the newest
 changelog entries. The engine has its own version, the `CIPHERBIRD_VERSION_*`
 macros in `bridge/cipherbird_c.h`, which moves with the C ABI.
@@ -65,11 +69,12 @@ be later than the plugin's, and `set` refuses one that is not.
    SLSA provenance for the checksums. The run's artifacts expire after 90
    days, so tag within that window.
 5. **Registries.** The steps below, with the owner's accounts.
-   Then set the Maven versions in the main `README.md` and in the JVM and
+   A package with no change for its users since the version on its registry
+   can skip one. Then set the Maven versions in the main `README.md` and in the JVM and
    Android READMEs to the ones on Maven Central: they name published versions,
    so `versions.py` leaves them alone.
 
-`scripts/release/stage_desktop.sh <node|dotnet|jvm> <package-dir>` puts the
+`scripts/release/stage_desktop.sh <node|dotnet|jvm|python|ruby|rust> <package-dir>` puts the
 five desktop engines into a package under the names its loader expects:
 
 | Platform | npm `prebuilds/` | NuGet `runtimes/` | jar `native/` |
@@ -79,6 +84,13 @@ five desktop engines into a package under the names its loader expects:
 | linux-x64 | `linux-x64/libcipherbird.so` | `linux-x64/native/libcipherbird.so` | `linux-x64/libcipherbird.so` |
 | linux-arm64 | `linux-arm64/libcipherbird.so` | `linux-arm64/native/libcipherbird.so` | `linux-arm64/libcipherbird.so` |
 | windows-x64 | `win32-x64/libcipherbird.dll` | `win-x64/native/cipherbird.dll` | `windows-x64/libcipherbird.dll` |
+
+Python (`cipherbird/_native/`) and Ruby (`lib/cipherbird/native/`) use the
+npm names. Rust has a crate per platform under `engines/`: the macOS and Linux
+ones get the static archives of the Go module, the Windows one the DLL. They
+are separate crates because crates.io takes at most 10 MB per crate.
+`scripts/release/pack_wheels.sh`, `pack_gems.sh` and `pack_crates.sh` then
+write the packages to a folder of your choice.
 
 The Apple silicon macOS engine is the committed one; the others are the pinned run's,
 checked against their pins and attestations (`gh` with access to the
@@ -92,8 +104,8 @@ an engine listed in `scripts/release/shipped_blobs.txt`.
 ## Per-registry publish steps (the owner's accounts)
 
 Publishing is irreversible and needs credentials this repository does not
-hold, so these are run by hand after the release exists. NuGet is started by
-hand too, but runs in GitHub Actions.
+hold, so these are run by hand after the release exists. NuGet, PyPI, RubyGems
+and crates.io are started by hand too, but run in GitHub Actions.
 
 - **pub.dev, `cipherbird`:** `cd bridge/bindings/cipherbird && flutter pub
   publish --dry-run`, then without `--dry-run`. `make flutter-consumer
@@ -133,6 +145,52 @@ hand too, but runs in GitHub Actions.
   Once a version is on nuget.org, set `<PackageValidationBaselineVersion>`
   in CipherBird.csproj to it, so the next pack fails on an unintended
   breaking change.
+- **PyPI, `cipherbird`:** the `PyPI` workflow (`.github/workflows/pypi.yml`)
+  publishes the five wheels of a released tag with Trusted Publishing, so no
+  token is stored. Once per account, before the first version: at
+  https://pypi.org/manage/account/publishing/ add a pending publisher for
+  GitHub with project name `cipherbird`, owner `Crdzbird`, repository
+  `CipherBird`, workflow `pypi.yml` and no environment. The first run creates
+  the project; a pending publisher does not reserve the name until then.
+  ```bash
+  gh workflow run pypi.yml --ref main -f tag=v<version> -f publish=true
+  ```
+  Without `publish=true` it only builds and tests the wheels; the same holds
+  for the two below.
+- **RubyGems, `cipherbird`:** the `RubyGems` workflow
+  (`.github/workflows/rubygems.yml`) publishes the five gems the same way.
+  Once per account, before the first version: at
+  https://rubygems.org/profile/oidc/pending_trusted_publishers add a publisher
+  for GitHub Actions with gem name `cipherbird`, repository owner `Crdzbird`,
+  repository `CipherBird`, workflow `rubygems.yml` and no environment. That
+  page shows the account ID; store it as the repository variable
+  `RUBYGEMS_OWNER`, which the first push needs. A run that stopped halfway can
+  be started again: it skips the gems that are already there.
+  ```bash
+  gh workflow run rubygems.yml --ref main -f tag=v<version> -f publish=true
+  ```
+- **crates.io, `cipherbird` and the five engine crates:** crates.io takes the
+  first version of a crate only with an API token, so that one is published
+  by hand, from a clean checkout of the release tag. `cargo login` asks for a
+  token from https://crates.io/settings/tokens with the scopes `publish-new`
+  and `publish-update`:
+  ```bash
+  bash scripts/release/stage_desktop.sh rust bridge/bindings/cipherbird-rust
+  bash scripts/release/pack_crates.sh build/crates
+  cargo login
+  (cd build/crates && cargo publish --workspace)
+  ```
+  crates.io takes five new crates at once and then one every ten minutes, and
+  these are six. If it refuses `cipherbird`, wait and publish that one alone:
+  `(cd build/crates && cargo publish -p cipherbird)`. Then run `cargo logout`
+  and delete the token.
+
+  For later versions, add a Trusted Publisher in the settings of each of the
+  six crates, with repository owner `Crdzbird`, repository `CipherBird`,
+  workflow `crates.yml` and no environment, and run the `crates.io` workflow:
+  ```bash
+  gh workflow run crates.yml --ref main -f tag=v<version> -f publish=true
+  ```
 - **Maven Central, JVM and Android:** one command signs, checks and uploads
   both packages. Once per machine, store a Central Portal user token in the
   macOS Keychain; each command asks for its value, so the token stays out of

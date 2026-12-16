@@ -5,6 +5,13 @@ All notable changes to the Go module
 CipherBird package version; the engine inside has its own version (4.0.0 for
 this release) and C ABI version (v4).
 
+## 2.0.3
+
+- Windows: the engine archive itself links with older MinGW-w64 toolchains. It
+  no longer needs `memset_explicit`, which 2.0.1 supplied from a C file in the
+  package; that file is gone.
+- No changes in the API.
+
 ## 2.0.1
 
 The first tagged release.

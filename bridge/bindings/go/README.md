@@ -55,7 +55,7 @@ path belongs to it. To skip that, name the module in `go.mod` yourself, after
 writing the import:
 
 ```sh
-go mod edit -require=github.com/Crdzbird/CipherBird/bridge/bindings/go/v2@v2.0.1
+go mod edit -require=github.com/Crdzbird/CipherBird/bridge/bindings/go/v2@v2.0.3
 go mod tidy
 ```
 

@@ -1,3 +1,11 @@
+## 2.0.3
+
+- First release on RubyGems. Each gem carries the engine of its system, for
+  macOS (Apple silicon and Intel), Linux (x64 and arm64, glibc 2.34 or later)
+  and Windows x64, so no environment variable and no engine build is needed.
+- An installation with no engine says so when the package is required, in
+  place of the error of the system's library loader.
+
 ## 2.0.1
 
 - No changes in this package. The version follows the Flutter plugin, whose

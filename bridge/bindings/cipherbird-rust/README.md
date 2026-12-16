@@ -5,8 +5,6 @@ This crate wraps a focused part of the engine: the hashing, key derivation,
 authenticated encryption and signatures that the cross-language recipe
 envelope is built from, plus the hybrid post-quantum KEM.
 
-This crate is not on crates.io yet. Use it from the repository, as below.
-
 ## What it wraps
 
 | Area | Functions |
@@ -26,50 +24,54 @@ messaging, sessions, Noise, HPKE, OPAQUE, BBS, FROST, BLS, vaults, keyring,
 tokens or P-256. The Dart, Flutter, Node and Go bindings wrap all of those;
 the Swift, .NET and JVM bindings wrap some, as their READMEs list.
 
-## Install from the repository
+## Install
 
-Requires Rust 1.70 or later on macOS or Linux.
+```bash
+cargo add cipherbird
+```
+
+Rust 1.70 or later. The engine comes with the crate:
+
+| System | Needs |
+|---|---|
+| macOS, Apple silicon and Intel | macOS 12 or later |
+| Linux x64 and arm64 | glibc 2.35 or later, so not Alpine |
+| Windows x64 | Windows 10 or later |
+
+The engine of each system is a crate of its own, `cipherbird-engine-<system>`,
+and Cargo builds only the one you compile for. The engines are built and
+attested by the Engines workflow of the repository; nothing is compiled from
+C++ or downloaded by the build script.
+
+On macOS and Linux the engine is linked into your program, which then needs no
+CipherBird file. Linux needs the C++ runtime to link, which the `g++` package
+installs, and `libstdc++` to run. On Windows the program loads
+`cipherbird.dll`: `cargo run` and `cargo test` find it, and to ship the program
+copy the DLL next to the executable, from
+`target/<profile>/build/cipherbird-*/out/`.
+
+To use the repository instead of crates.io, which has the engines for macOS
+and Linux:
 
 ```toml
 [dependencies]
 cipherbird = { git = "https://github.com/Crdzbird/CipherBird" }
 ```
 
-or, with the repository checked out next to your project:
+## Using your own engine
 
-```toml
-[dependencies]
-cipherbird = { path = "../CipherBird/bridge/bindings/cipherbird-rust" }
-```
+The build script links the first of:
 
-## How the engine is found
-
-The crate links the engine dynamically. `build.rs` takes the first of:
-
-1. the file `CIPHERBIRD_LIBRARY` names;
+1. the shared library `CIPHERBIRD_LIBRARY` names;
 2. `libcipherbird.<ext>` or `libcipherbird_c.<ext>` in the directory
    `CIPHERBIRD_LIB_DIR` names, for example `build/release` after a local
    engine build;
-3. `native/<os>-<arch>/libcipherbird.<ext>` in this crate, where `<os>` is
-   `darwin` or `linux` and `<arch>` is `arm64` or `x64`; `make bundle` at
-   the repository root fills it.
+3. the engine that comes with the crate.
 
-If none exists, the build stops and names the path it tried. The build adds
-an rpath to its output directory, so `cargo run` and `cargo test` load the
-engine with no library path set. A program you ship elsewhere carries the
-engine beside it and sets its own rpath.
-
-Where to get an engine:
-
-| Platform | Engine |
-|---|---|
-| macOS, Apple silicon | the attested engine committed in the repository: `bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib` |
-| Linux x64 and arm64, Intel macOS | the release assets `libcipherbird-linux-x64.so`, `libcipherbird-linux-arm64.so` and `libcipherbird-darwin-x64.dylib` of the CipherBird GitHub release, checked against `bridge/bindings/cipherbird/desktop_engines.sha256` |
-| any | build it: `make bundle` at the repository root |
-
-```bash
-export CIPHERBIRD_LIBRARY=$PWD/CipherBird/bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib
-```
+With 1 and 2 the engine is linked dynamically, and the build adds an rpath to
+its output directory, so `cargo run` and `cargo test` find it. A program you
+ship elsewhere carries the engine beside it and sets its own rpath. On a
+system with no engine in the crate the build stops and says so.
 
 ## Quick start
 
@@ -141,7 +143,6 @@ them. Keep keys in `Secret`, which wipes its bytes when dropped, or call
 ## Tests
 
 ```bash
-export CIPHERBIRD_LIBRARY=/path/to/libcipherbird.dylib
 cargo test
 cargo run --example smoke
 cargo run --example recipe

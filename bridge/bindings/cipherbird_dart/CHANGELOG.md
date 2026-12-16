@@ -1,3 +1,8 @@
+## 2.0.3
+
+- The README states the current platforms, sizes and language coverage.
+- No changes in the API. The engine is rebuilt from the same source.
+
 ## 2.0.1
 
 - No changes in this package. The version follows the Flutter plugin, whose

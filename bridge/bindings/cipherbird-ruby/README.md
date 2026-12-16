@@ -6,8 +6,6 @@ hashing, key derivation, authenticated encryption and signatures that the
 cross-language recipe envelope is built from, plus the hybrid post-quantum
 KEM.
 
-This gem is not on RubyGems yet. Install it from the repository, as below.
-
 ## What it wraps
 
 | Area | Methods |
@@ -27,47 +25,46 @@ messaging, sessions, Noise, HPKE, OPAQUE, BBS, FROST, BLS, vaults, keyring,
 tokens or P-256. The Dart, Flutter, Node and Go bindings wrap all of those;
 the Swift, .NET and JVM bindings wrap some, as their READMEs list.
 
-## Install from the repository
-
-Requires Ruby 3.0 or later and the `ffi` gem, on macOS or Linux.
+## Install
 
 ```bash
-git clone https://github.com/Crdzbird/CipherBird.git
-cd CipherBird/bridge/bindings/cipherbird-ruby
-gem build cipherbird.gemspec
-gem install ./cipherbird-*.gem
+gem install cipherbird
 ```
 
-With Bundler, point at the repository instead:
+or in a Gemfile:
 
 ```ruby
-gem 'cipherbird', git: 'https://github.com/Crdzbird/CipherBird.git', glob: 'bridge/bindings/cipherbird-ruby/*.gemspec'
+gem 'cipherbird'
 ```
+
+Ruby 3.0 or later (3.1 on Windows) and the `ffi` gem, which is installed with
+it. The engine is inside the gem:
+
+| System | Needs |
+|---|---|
+| macOS, Apple silicon and Intel | macOS 12 or later |
+| Linux x64 and arm64 | glibc 2.34 or later, so not Alpine |
+| Windows x64 | Windows 10 or later, with RubyInstaller (UCRT) |
+
+The engine in each package is built and attested by the Engines workflow of
+the repository; nothing is compiled or downloaded when you install.
+On Linux the gem needs RubyGems 3.3.22 or later, the first that tells glibc
+from musl; `gem update --system` updates an older one. With Bundler, add the
+platforms you deploy to: `bundle lock --add-platform x86_64-linux-gnu`.
 
 ## How the engine is found
 
 The gem loads the engine when it is required, from the first of:
 
 1. the path in `CIPHERBIRD_LIBRARY`;
-2. `lib/cipherbird/native/<os>-<arch>/libcipherbird.<ext>` inside the gem,
-   where `<os>` is `darwin`, `linux` or `win32`, `<arch>` is `arm64` or
-   `x64` and `<ext>` is `dylib`, `so` or `dll`.
+2. the engine in the installed gem,
+   `lib/cipherbird/native/<os>-<arch>/libcipherbird.<ext>`.
 
-No engine is committed in this directory. Get one in any of these ways:
-
-| Platform | Engine |
-|---|---|
-| macOS, Apple silicon | the attested engine committed in the repository: `bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib` |
-| Linux x64 and arm64, Intel macOS | the release assets `libcipherbird-linux-x64.so`, `libcipherbird-linux-arm64.so` and `libcipherbird-darwin-x64.dylib` of the CipherBird GitHub release, checked against `bridge/bindings/cipherbird/desktop_engines.sha256` |
-| any | build it: `make bundle` at the repository root builds the engine and copies it into `lib/cipherbird/native/` |
-
-Then either point `CIPHERBIRD_LIBRARY` at the file, or copy it into
-`lib/cipherbird/native/<os>-<arch>/` before `gem build`, which packs it
-into the gem.
-
-```bash
-export CIPHERBIRD_LIBRARY=$PWD/CipherBird/bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib
-```
+The repository carries no engine in this folder. To build the gem from a
+checkout, `make bundle` at the repository root builds the engine and copies it
+into `lib/cipherbird/native/`; then `gem build cipherbird.gemspec`. Or point
+`CIPHERBIRD_LIBRARY` at an engine file, such as the ones attached to the
+[GitHub releases](https://github.com/Crdzbird/CipherBird/releases).
 
 ## Quick start
 

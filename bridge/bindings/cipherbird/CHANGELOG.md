@@ -1,3 +1,8 @@
+## 2.0.3
+
+- No changes in the API. The engine is rebuilt from the same source, and the
+  Linux and Windows engines come from release 2.0.3.
+
 ## 2.0.2
 
 - The README lists Linux and Windows among the supported platforms, as they

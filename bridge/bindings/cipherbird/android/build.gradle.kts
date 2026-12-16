@@ -12,7 +12,7 @@
 // See https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin
 
 group = "dev.cipherbird.cipherbird"
-version = "2.0.2"
+version = "2.0.3"
 
 plugins {
     id("com.android.library")
