@@ -17,7 +17,7 @@ Gradle (Kotlin DSL):
 
 ```kotlin
 dependencies {
-    implementation("io.github.crdzbird:cipherbird-jvm:2.0.1")
+    implementation("io.github.crdzbird:cipherbird-jvm:2.0.0")
 }
 ```
 
@@ -27,7 +27,7 @@ Maven:
 <dependency>
   <groupId>io.github.crdzbird</groupId>
   <artifactId>cipherbird-jvm</artifactId>
-  <version>2.0.1</version>
+  <version>2.0.0</version>
 </dependency>
 ```
 

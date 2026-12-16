@@ -22,10 +22,9 @@ workstation is committed or published.
 
 `VERSION` holds the package version every package states: both pubspecs,
 `package.json` and its lockfile, the .NET project, both Gradle builds, the
-Flutter plugin's Android module, `Package.swift`, the install lines in the
-package READMEs and the newest changelog entries. The engine has its own
-version, the `CIPHERBIRD_VERSION_*` macros in `bridge/cipherbird_c.h`, which
-moves with the C ABI.
+Flutter plugin's Android module, `Package.swift`, the Go README and the newest
+changelog entries. The engine has its own version, the `CIPHERBIRD_VERSION_*`
+macros in `bridge/cipherbird_c.h`, which moves with the C ABI.
 
 ```bash
 python3 scripts/release/versions.py check
@@ -58,8 +57,9 @@ tag that is not `v` followed by `VERSION`.
    SLSA provenance for the checksums. The run's artifacts expire after 90
    days, so tag within that window.
 5. **Registries.** The steps below, with the owner's accounts.
-   Then set the two Maven versions in the main `README.md` to the ones on Maven
-   Central: they name published versions, so `versions.py` leaves them alone.
+   Then set the Maven versions in the main `README.md` and in the JVM and
+   Android READMEs to the ones on Maven Central: they name published versions,
+   so `versions.py` leaves them alone.
 
 `scripts/release/stage_desktop.sh <node|dotnet|jvm> <package-dir>` puts the
 five desktop engines into a package under the names its loader expects:
