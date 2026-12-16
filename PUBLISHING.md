@@ -123,39 +123,47 @@ hand too, but runs in GitHub Actions.
   Once a version is on nuget.org, set `<PackageValidationBaselineVersion>`
   in CipherBird.csproj to it, so the next pack fails on an unintended
   breaking change.
-- **Maven Central, JVM:** `bash scripts/release/stage_desktop.sh jvm
-  bridge/bindings/cipherbird-jvm`, then in that directory, with the
-  ASCII-armoured PGP key of the `io.github.crdzbird` namespace in the
-  environment:
+- **Maven Central, JVM and Android:** one command signs, checks and uploads
+  both packages. Once per machine, store a Central Portal user token in the
+  macOS Keychain; each command asks for its value, so the token stays out of
+  the shell history:
   ```bash
-  ORG_GRADLE_PROJECT_signingInMemoryKey="$(cat key.asc)" \
-  ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=<passphrase> \
-  ./gradlew -Pcipherbird.release publishAllPublicationsToLocalRepository
+  security add-generic-password -U -s cipherbird-central-user -a cipherbird -w
+  security add-generic-password -U -s cipherbird-central-token -a cipherbird -w
   ```
-  It writes the jar, sources, javadoc, POM and Gradle module with their
-  `.asc` signatures and checksums under `build/maven`. `-Pcipherbird.release`
-  makes the `signing` block required, so a missing key fails the build
-  instead of producing unsigned files. `bash
-  scripts/release/maven_central_bundle.sh bridge/bindings/cipherbird-jvm
-  cipherbird-jvm.zip` checks every signature, checksum and required POM
-  field and zips the upload bundle. Upload it with a Central Portal user
-  token:
+  The signing key is gpg's default key, or the one `CIPHERBIRD_SIGNING_KEY`
+  names. Its public half must be on a key server Central reads
+  (keyserver.ubuntu.com or keys.openpgp.org).
+
+  From a clean checkout of the release tag, build the JVM files with the
+  desktop engines in the jar, and take the Android files from the pinned
+  Engines run, so the AAR is the attested one:
   ```bash
-  curl --fail -X POST \
-    -H "Authorization: Bearer $(printf '%s:%s' "$CENTRAL_USER" "$CENTRAL_TOKEN" | base64)" \
-    -F bundle=@cipherbird-jvm.zip \
-    "https://central.sonatype.com/api/v1/publisher/upload?publishingType=USER_MANAGED"
+  bash scripts/release/stage_desktop.sh jvm bridge/bindings/cipherbird-jvm
+  (cd bridge/bindings/cipherbird-jvm && ./gradlew publishAllPublicationsToLocalRepository)
+  gh run download "$(cat bridge/bindings/cipherbird/desktop_engines.run)" \
+    --repo Crdzbird/CipherBird --name aar-android --dir build/central/android/build/maven
+  gh attestation verify --repo Crdzbird/CipherBird \
+    build/central/android/build/maven/io/github/crdzbird/cipherbird-android/*/*.aar
   ```
-  then publish the validated deployment from the Portal. Publish the key's
-  public half to a key server Central reads (keys.openpgp.org) once.
-- **Maven Central, Android:** `scripts/android/build_aar.sh` builds the AAR
-  and publishes it to the module's `build/maven` with the same `signing`
-  block; run it with the same two environment variables and
-  `CIPHERBIRD_RELEASE=1` (which passes `-Pcipherbird.release`), then `bash
-  scripts/release/maven_central_bundle.sh bridge/bindings/cipherbird-android
-  cipherbird-android.zip` and the same upload. The release's attested AAR
-  (the `aar-android` artifact of the pinned run) is the reference build to
-  compare it against.
+  Then sign and upload. gpg asks for the key's passphrase:
+  ```bash
+  bash scripts/release/maven_central_publish.sh \
+    bridge/bindings/cipherbird-jvm build/central/android
+  ```
+  `CIPHERBIRD_SIGN_ONLY=1` in front of it signs and packs without uploading.
+  The script runs `scripts/release/maven_central_bundle.sh`, which checks
+  every signature, checksum and required POM field. The Portal only validates
+  the upload: press Publish on both deployments at
+  https://central.sonatype.com/publishing/deployments. To publish one
+  package, pass only its folder.
+
+  Off macOS, Gradle can sign instead: pass the ASCII-armoured key in
+  `ORG_GRADLE_PROJECT_signingInMemoryKey` and its passphrase in
+  `ORG_GRADLE_PROJECT_signingInMemoryKeyPassword` with
+  `-Pcipherbird.release`, which fails the build when the key is missing, then
+  pack with `maven_central_bundle.sh <module-dir> <bundle.zip>` and upload
+  the bundle on the Portal's deployments page.
 - **SwiftPM:** nothing to upload. The tag and the attached
   `CipherBird.xcframework.zip` are the package.
 - **Go:** tag the module (`git tag bridge/bindings/go/vX.Y.Z`); see "Go note".
