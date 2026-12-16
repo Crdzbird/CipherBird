@@ -16,7 +16,7 @@ unset CIPHERBIRD_LIBRARY CIPHERBIRD_LIB_DIR DYLD_LIBRARY_PATH LD_LIBRARY_PATH
 if command -v cygpath > /dev/null 2>&1; then WORK="$(cygpath -m "$WORK")"; fi
 bash "$ROOT/scripts/release/pack_crates.sh" "$WORK/packed"
 mkdir -p "$WORK/crates" "$WORK/app/src"
-for crate in "$WORK"/packed/target/package/*.crate; do tar -xzf "$crate" -C "$WORK/crates"; done
+for crate in "$WORK"/packed/target/package/*.crate; do (cd "$WORK/crates" && tar -xzf - < "$crate"); done
 
 cat > "$WORK/app/Cargo.toml" <<TOML
 [package]
