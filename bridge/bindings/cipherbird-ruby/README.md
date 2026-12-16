@@ -35,7 +35,7 @@ Requires Ruby 3.0 or later and the `ffi` gem, on macOS or Linux.
 git clone https://github.com/Crdzbird/CipherBird.git
 cd CipherBird/bridge/bindings/cipherbird-ruby
 gem build cipherbird.gemspec
-gem install ./cipherbird-2.0.0.gem
+gem install ./cipherbird-*.gem
 ```
 
 With Bundler, point at the repository instead:
