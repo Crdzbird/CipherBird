@@ -21,7 +21,7 @@
 require 'ffi'
 
 module CipherBird
-  VERSION = '2.0.1'
+  VERSION = '2.0.3'
 
   module Native
     extend FFI::Library
@@ -45,7 +45,10 @@ module CipherBird
             when 'win32'  then 'dll'
             else 'so'
             end
-      File.join(__dir__, 'cipherbird', 'native', "#{os}-#{arch}", "libcipherbird.#{ext}")
+      path = File.join(__dir__, 'cipherbird', 'native', "#{os}-#{arch}", "libcipherbird.#{ext}")
+      return path if File.file?(path)
+      raise LoadError, "cipherbird: this installation has no engine for #{os}-#{arch}. Install the gem " \
+                       'from RubyGems, or set CIPHERBIRD_LIBRARY to the engine file (see the README).'
     end
 
     ffi_lib _lib_path

@@ -1,20 +1,21 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "cipherbird"
-version = "2.0.1"
+version = "2.0.3"
 description = "CipherBird for Python over ctypes: SHA-256, Argon2id, HKDF, AEAD (XChaCha20-Poly1305, AES-256-GCM, key-committing), Ed25519, the hybrid KEM and signature, MolecularVault and composable recipes."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE*", "NOTICE*"]
 authors = [{ name = "Crdzbird" }]
 keywords = ["cryptography", "post-quantum", "ml-kem", "ml-dsa", "aead", "argon2", "ed25519", "ctypes"]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -25,6 +26,7 @@ classifiers = [
 Homepage = "https://github.com/Crdzbird/CipherBird"
 Repository = "https://github.com/Crdzbird/CipherBird/tree/main/bridge/bindings/cipherbird-python"
 Issues = "https://github.com/Crdzbird/CipherBird/issues"
+Changelog = "https://github.com/Crdzbird/CipherBird/blob/main/bridge/bindings/cipherbird-python/CHANGELOG.md"
 
 [tool.setuptools]
 include-package-data = true

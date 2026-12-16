@@ -1,6 +1,6 @@
 [package]
 name = "cipherbird"
-version = "2.0.1"
+version = "2.0.3"
 edition = "2021"
 rust-version = "1.70"
 description = "CipherBird for Rust over its C ABI: SHA-256, Argon2id, HKDF, AEAD (XChaCha20-Poly1305, AES-256-GCM, key-committing), Ed25519, the hybrid post-quantum KEM and signature, MolecularVault and composable recipes."
@@ -12,9 +12,7 @@ repository = "https://github.com/Crdzbird/CipherBird"
 keywords = ["cryptography", "post-quantum", "ml-kem", "aead", "argon2"]
 categories = ["cryptography", "api-bindings"]
 links = "cipherbird"
-# native/ is ignored by git (make bundle fills it); include lists it so a
-# packaged crate carries the engine.
-include = ["src/**/*", "build.rs", "examples/**/*", "native/**/*", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["src/**/*", "build.rs", "examples/**/*", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"]
 
 [lib]
 name = "cipherbird"
@@ -23,3 +21,20 @@ path = "src/lib.rs"
 [[example]]
 name = "smoke"
 path = "examples/smoke.rs"
+
+# The engine of each platform is a crate of its own, because crates.io takes
+# at most 10 MB per crate. Cargo downloads only the one of the target.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+cipherbird-engine-macos-arm64 = { version = "=2.0.3", path = "engines/macos-arm64" }
+
+[target.'cfg(all(target_os = "macos", target_arch = "x86_64"))'.dependencies]
+cipherbird-engine-macos-x64 = { version = "=2.0.3", path = "engines/macos-x64" }
+
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64", target_env = "gnu"))'.dependencies]
+cipherbird-engine-linux-x64 = { version = "=2.0.3", path = "engines/linux-x64" }
+
+[target.'cfg(all(target_os = "linux", target_arch = "aarch64", target_env = "gnu"))'.dependencies]
+cipherbird-engine-linux-arm64 = { version = "=2.0.3", path = "engines/linux-arm64" }
+
+[target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
+cipherbird-engine-windows-x64 = { version = "=2.0.3", path = "engines/windows-x64" }

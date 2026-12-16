@@ -275,7 +275,7 @@ ruby-security: lib
 rust-security: lib
 	$(call hdr,Rust security profiles + recipes)
 	@if command -v cargo >/dev/null 2>&1; then \
-		cd bridge/bindings/cipherbird-rust && DYLD_LIBRARY_PATH=$(LIBDIR) cargo run --quiet --example recipe | tail -3; \
+		cd bridge/bindings/cipherbird-rust && CIPHERBIRD_LIBRARY=$(DYLIB) cargo run --quiet --example recipe | tail -3; \
 	else echo "cargo not found, skipping"; fi
 
 .PHONY: dotnet-security

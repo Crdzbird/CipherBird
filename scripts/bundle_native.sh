@@ -43,22 +43,9 @@ echo "== refreshing bundled dylibs ($OS-$ARCH) =="
 copy "$ROOT/$B/cipherbird-node/prebuilds/$OS-$ARCH/libcipherbird.$EXT"            "$DYLIB"
 copy "$ROOT/$B/cipherbird-python/cipherbird/_native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
 copy "$ROOT/$B/cipherbird-ruby/lib/cipherbird/native/$OS-$ARCH/libcipherbird.$EXT" "$DYLIB"
-copy "$ROOT/$B/cipherbird-rust/native/$OS-$ARCH/libcipherbird.$EXT"             "$DYLIB"
 copy "$ROOT/$B/cipherbird-jvm/native/$OS-$ARCH/libcipherbird.$EXT"              "$DYLIB"
 copy "$ROOT/$B/cipherbird-dotnet/CipherBird/runtimes/$RID/native/libcipherbird.$EXT"       "$DYLIB"
 copy "$ROOT/$B/cipherbird_dart/native/$OS-$ARCH/libcipherbird.$EXT"                       "$DYLIB"  # standalone Dart
-
-# Rust links the bundled library by name at build time, so the copy must carry
-# its own file name as its install name (macOS) or soname (Linux).
-RUST_LIB="$B/cipherbird-rust/native/$OS-$ARCH/libcipherbird.$EXT"
-if [ "$OS" = darwin ]; then
-  install_name_tool -id "@rpath/libcipherbird.dylib" "$RUST_LIB"
-  codesign --force --sign - "$RUST_LIB" >/dev/null 2>&1
-elif command -v patchelf >/dev/null 2>&1; then
-  patchelf --set-soname libcipherbird.so "$RUST_LIB"
-else
-  echo "   patchelf not found: $RUST_LIB keeps the soname libcipherbird_c.so" >&2
-fi
 
 # Refresh the macOS slice of any xcframework (Swift SPM / Flutter macOS). iOS and
 # Android slices are rebuilt by `make ios` / `make android` (need those SDKs).

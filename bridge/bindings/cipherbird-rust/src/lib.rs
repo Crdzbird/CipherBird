@@ -99,6 +99,7 @@ struct CryptoKemEncapsResult { ciphertext: CryptoBuffer, shared_secret: CryptoBu
 type Status = i32;
 type Buf = *mut CryptoBuffer;
 
+#[cfg_attr(windows, link(name = "cipherbird", kind = "raw-dylib"))]
 extern "C" {
     fn cipherbird_init() -> Status;
     fn cipherbird_version() -> *const c_char;

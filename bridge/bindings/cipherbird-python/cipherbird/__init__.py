@@ -29,7 +29,7 @@ from ctypes import (
     POINTER, Structure, c_char_p, c_int, c_int32, c_size_t, c_uint8, c_uint32, c_void_p,
 )
 
-__version__ = "2.0.1"
+__version__ = "2.0.3"
 
 
 def _resolve_lib_path() -> str:
@@ -43,7 +43,13 @@ def _resolve_lib_path() -> str:
     arch = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}.get(arch, arch)
     ext = {"darwin": "dylib", "win32": "dll"}.get(sysname, "so")
     here = _os.path.dirname(_os.path.abspath(__file__))
-    return _os.path.join(here, "_native", f"{sysname}-{arch}", f"libcipherbird.{ext}")
+    path = _os.path.join(here, "_native", f"{sysname}-{arch}", f"libcipherbird.{ext}")
+    if not _os.path.isfile(path):
+        raise ImportError(
+            f"cipherbird: this installation has no engine for {sysname}-{arch}. Install the "
+            "package from PyPI, or set CIPHERBIRD_LIBRARY to the engine file (see the README)."
+        )
+    return path
 
 
 _lib = _C.CDLL(_resolve_lib_path())

@@ -1,0 +1,16 @@
+[package]
+name = "cipherbird-engine-windows-x64"
+version = "2.0.3"
+edition = "2021"
+rust-version = "1.70"
+description = "The compiled CipherBird engine for Windows x64, used by the cipherbird crate. Depend on cipherbird instead."
+license = "MIT"
+authors = ["Crdzbird"]
+readme = "README.md"
+homepage = "https://github.com/Crdzbird/CipherBird"
+repository = "https://github.com/Crdzbird/CipherBird"
+categories = ["cryptography", "external-ffi-bindings"]
+links = "cipherbird_engine_windows_x64"
+# native/ is ignored by git; scripts/release/stage_desktop.sh fills it before
+# the crate is packed.
+include = ["src/**/*", "build.rs", "native/**/*", "Cargo.toml", "README.md", "LICENSE", "NOTICE"]
