@@ -10,3 +10,8 @@ bridge/bindings/cipherbird_dart/lib/assets/cipherbird.wasm
 bridge/bindings/cipherbird_dart/lib/assets/cipherbird.js
 bridge/bindings/cipherbird_dart/native/darwin-arm64/libcipherbird.dylib
 bridge/bindings/cipherbird-node/prebuilds/darwin-arm64/libcipherbird.dylib
+bridge/bindings/go/cipherbird/libcipherbird_c_darwin_arm64.a
+bridge/bindings/go/cipherbird/libcipherbird_c_darwin_amd64.a
+bridge/bindings/go/cipherbird/libcipherbird_c_linux_arm64.a
+bridge/bindings/go/cipherbird/libcipherbird_c_linux_amd64.a
+bridge/bindings/go/cipherbird/libcipherbird_c_windows_amd64.a

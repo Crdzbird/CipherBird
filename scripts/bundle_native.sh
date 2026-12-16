@@ -60,10 +60,6 @@ else
   echo "   patchelf not found: $RUST_LIB keeps the soname libcipherbird_c.so" >&2
 fi
 
-echo "== vendoring Go static archive + header (self-contained go get) =="
-copy "$ROOT/$B/go/cipherbird/native/libcipherbird.a" "$STATIC"
-copy "$ROOT/$B/go/cipherbird/native/cipherbird_c.h"    "$HDR"
-
 # Refresh the macOS slice of any xcframework (Swift SPM / Flutter macOS). iOS and
 # Android slices are rebuilt by `make ios` / `make android` (need those SDKs).
 if [ "$OS" = darwin ]; then

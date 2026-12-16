@@ -35,7 +35,7 @@ o="$(./build/release/cipherbird_poc 2>&1)"; echo "$o" | grep -qiF "All tests pas
 
 echo "== Go =="
 if command -v go >/dev/null 2>&1; then
-  o="$(cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run ./example 2>&1)"
+  o="$(cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run -tags cipherbird_shared ./example 2>&1)"
   # The Go example hashes its own message (not "abc"); assert completion + keyring.
   echo "$o" | grep -qF "Done." && echo "$o" | grep -qE "$KR.*true" && ok "go" || no "go" "$o"
 else sk go; fi

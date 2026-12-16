@@ -180,7 +180,7 @@ jobs:
         run: |
           brew install go
           cd bridge/bindings/go && CGO_LDFLAGS="-L$GITHUB_WORKSPACE/build/bank -Wl,-rpath,$GITHUB_WORKSPACE/build/bank" \
-            go test -count=1 -tags cipherbird_bank ./cipherbird/
+            go test -count=1 -tags cipherbird_bank,cipherbird_shared ./cipherbird/
 
   core_profile:
     runs-on: macos-15
@@ -268,9 +268,13 @@ jobs:
         run: |
           dart pub get
           CIPHERBIRD_LIBRARY="$GITHUB_WORKSPACE/build/release/libcipherbird_c.dylib" dart test
-      - name: Go binding
+      - name: Go binding against the engine just built
         working-directory: bridge/bindings/go
-        run: DYLD_LIBRARY_PATH="$GITHUB_WORKSPACE/build/release" go test ./cipherbird/
+        run: DYLD_LIBRARY_PATH="$GITHUB_WORKSPACE/build/release" go test -tags cipherbird_shared ./cipherbird/
+      - name: Go module with the engine it ships
+        run: |
+          (cd bridge/bindings/go && go vet ./... && go test -count=1 ./cipherbird/)
+          bash scripts/ci/go_module_test.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
@@ -335,6 +339,38 @@ jobs:
           dart test -p chrome
           dart test -p chrome -c dart2wasm
 
+  # The Go module as a consumer gets it, on the platforms the bindings job does
+  # not cover: the engine archives it ships, with each system's own toolchain.
+  go_module:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            go: '1.24'
+          - runner: ubuntu-22.04-arm
+            go: stable
+          - runner: windows-2025
+            go: stable
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Go suite with the engine the module ships
+        working-directory: bridge/bindings/go
+        run: |
+          go version && gcc --version | head -1
+          go vet ./...
+          go test -count=1 ./cipherbird/
+      - name: The module installs and runs in a new project
+        run: bash scripts/ci/go_module_test.sh
+
   release_hygiene:
     runs-on: ubuntu-24.04
     steps:
@@ -349,6 +385,8 @@ jobs:
             test -s "$blob" || { echo "missing $blob" >&2; status=1; }
           done < scripts/release/shipped_blobs.txt
           exit $status
+      - name: The Go module ships the current header and complete engines
+        run: python3 scripts/release/go_engines.py check
       - name: cipherbird_dart pins the same desktop engines as the plugin
         run: cmp bridge/bindings/cipherbird/desktop_engines.sha256 bridge/bindings/cipherbird_dart/desktop_engines.sha256
       # Both are looked up by name in the app's process, where the Swift one

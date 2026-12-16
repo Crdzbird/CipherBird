@@ -27,7 +27,7 @@ ln -sf "$engine" "$libdir/libcipherbird_c.dylib"
 cd "$here"
 CGO_ENABLED=1 \
 CGO_LDFLAGS="-L$libdir -Wl,-rpath,$libdir" \
-  go build -trimpath -o build/bench-go .
+  go build -trimpath -tags cipherbird_shared -o build/bench-go .
 
 export DYLD_LIBRARY_PATH="$libdir"
 export CIPHERBIRD_LIBRARY="$engine"
