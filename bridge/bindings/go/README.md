@@ -1,6 +1,6 @@
 # CipherBird for Go
 
-Idiomatic Go bindings for **CipherBird**, a header-only C++20 cryptography
+Idiomatic Go bindings for **CipherBird**, a C++20 cryptography
 library exposed through a stable C ABI (`libcipherbird_c`). One import gives you
 authenticated encryption, signatures, key exchange, **post-quantum** KEMs and
 signatures, sealed messaging, a forward-secret session ratchet, HPKE, Noise,

@@ -91,9 +91,7 @@ let agreed = try CipherBird.secureEqual(received, sent.sharedSecret)
 ```
 
 A runnable version is `Sources/CipherBirdKitExample/main.swift`; from a
-clone of the repository: `swift run CipherBirdKitExample` (until the 2.0.0
-release exists, prefix it with the `CIPHERBIRD_XCFRAMEWORK` setting shown in
-[Developing the package](#developing-the-package)).
+clone of the repository: `swift run CipherBirdKitExample`.
 
 Every function is a static member of `CipherBird`. Byte arguments accept any
 `ContiguousBytes`: `Data`, `[UInt8]`, a slice, or a `SecretBytes`. The engine
@@ -253,8 +251,9 @@ let allValid = try CipherBird.blsAggregateVerify(messages: ballots, publicKeys: 
 
 A recipe stacks protections (a key source, a cascade of AEADs, an optional
 signature, optional error correction) and writes one self-describing
-envelope that every CipherBird binding opens: an envelope sealed here opens
-in Dart, Node or Go, and the other way round.
+envelope that every CipherBird binding with recipes opens: an envelope sealed
+here opens in Dart, Node or Go, and the other way round. Android is the one
+binding without them.
 
 ```swift
 let rootKey = try CipherBird.symKeygen()

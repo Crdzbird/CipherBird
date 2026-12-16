@@ -31,15 +31,16 @@ API, with `CipherBird` as the entry point.
 engine bundled for the host machine, found through the program's package
 configuration. For a Flutter app use
 [cipherbird](https://pub.dev/packages/cipherbird) instead; it carries the
-engine for Android, iOS and macOS and plugs it into Flutter's build. The two
+engine for Android, iOS, macOS, Linux, Windows and the web and plugs it into
+Flutter's build. The two
 expose the same classes and methods and run the same test suite.
 
 | | cipherbird_dart | cipherbird |
 |---|---|---|
 | Depends on | `ffi`, `crypto` and `meta` | Flutter SDK, `ffi` and `meta` |
-| Engine binaries | host slot under `native/<os>-<arch>/`, macOS on Apple silicon in this release, and WebAssembly for the web | Android arm64-v8a and x86_64, iOS device and simulator, macOS, and WebAssembly for the web |
-| How the engine is found | the package's `native/` directory via `.dart_tool/package_config.json`, the current directory or the script location; the package asset on the web | the process image on iOS and macOS, `jniLibs` on Android, the package asset on the web |
-| Download size | about 7 MB | about 17 MB |
+| Engine binaries | bundled for macOS on Apple silicon and, as WebAssembly, the web; `install_engine` downloads it for Linux, Windows and Intel macOS | bundled for Android arm64-v8a and x86_64, iOS device and simulator, macOS and the web; downloaded and checked by the app's build for Linux and Windows |
+| How the engine is found | the package's `native/` directory via `.dart_tool/package_config.json`, the current directory or the script location; the package asset on the web | the process image on iOS and macOS, `jniLibs` on Android, the app's own folder on Linux and Windows, the package asset on the web |
+| Download size | about 3 MB | about 20 MB |
 | API, wire formats, tests | identical | identical |
 
 ## Install
@@ -89,7 +90,7 @@ integration (`HardwareKey`) ships only in the Flutter plugin.
 
 The package also runs in the browser, compiled with either `dart compile js`
 or `dart compile wasm`. The engine ships inside the package as
-`lib/assets/cipherbird.js` and `lib/assets/cipherbird.wasm` (about 4 MB),
+`lib/assets/cipherbird.js` and `lib/assets/cipherbird.wasm` (about 3 MB),
 served by `webdev` and `dart test -p chrome` under
 `packages/cipherbird_dart/assets/`. Browsers compile a module of that size
 asynchronously, so await `CipherBird.preload()` once before the first use
@@ -402,17 +403,17 @@ mismatched implementation fails the authentication tag.
 
 ## How it compares
 
-| | cipherbird_dart | pointycastle 3.9 | cryptography 2.7 | crypto 3.0 |
+| | cipherbird_dart | pointycastle 4.0 | cryptography 2.9 | crypto 3.0 |
 |---|---|---|---|---|
 | Implementation | C++ engine over `dart:ffi` | pure Dart | pure Dart | pure Dart |
 | Hashing | SHA-2, BLAKE2b, BLAKE3, Keccak, HMAC, HKDF | SHA-2, SHA-3, BLAKE2b, HMAC, HKDF | SHA-2, BLAKE2, HMAC, HKDF | SHA-2, HMAC |
-| AEAD | XChaCha20-Poly1305, AES-256-GCM, key-committing, streaming | ChaCha20-Poly1305, AES-GCM | ChaCha20-Poly1305, AES-GCM | none |
+| AEAD | XChaCha20-Poly1305, AES-256-GCM, key-committing, streaming | ChaCha20-Poly1305, AES-GCM | ChaCha20-Poly1305, XChaCha20-Poly1305, AES-GCM | none |
 | Password hashing | Argon2id | Argon2 | Argon2id | none |
 | Post-quantum | ML-KEM, ML-DSA, SLH-DSA, sntrup761, hybrids | none | none | none |
-| Signatures | Ed25519, hybrid, BLS, secp256k1 | ECDSA, RSA | Ed25519, ECDSA | none |
+| Signatures | Ed25519, hybrid, BLS, secp256k1, P-256 | ECDSA, RSA | Ed25519; ECDSA in browsers only | none |
 | Protocols | sealed messaging, Noise XX, HPKE, OPAQUE, OPRF, BBS, FROST, VRF, ratchet | none | none | none |
 | Safe-default layer | easy mode, profiles, recipes | no | partial | no |
-| Same wire format in other languages | ten bindings, verified | no | no | no |
+| Same wire format in other languages | nine other languages, verified | no | no | no |
 | Web | yes, the same engine as WebAssembly | yes | yes | yes |
 
 ### Measured
@@ -557,8 +558,8 @@ published package.
 
 ## Engine
 
-The engine is a header-only C++20 core with a
-pure C ABI of 357 functions, bindings for ten languages, known-answer tests
+The engine is a C++20 core with a
+pure C ABI of 389 functions, bindings for ten languages, known-answer tests
 from the official sources, and a cross-language conformance harness. Its
 repository holds the build, the tests, the benchmark and the design notes.
 Everything is MIT licensed; the vendored dependencies are BSD, MIT, Apache
@@ -684,8 +685,7 @@ verifying, for choosing a key; nothing they return is trusted until
 `pasetoV4LocalDecrypt`, `cb1LocalEncrypt`, `cb1LocalDecrypt`,
 `cb1PublicSign` and `cb1PublicVerify` remain as the same calls with the
 format fixed; all of them live on `lib.tokens` too, and the same tokens are
-read and written by every other binding of the engine, the `cipherbird`
-package on npm among them.
+read and written by the Go binding and by the `cipherbird` package on npm.
 
 ```dart
 final token = lib.cb1LocalEncrypt(key, claims, footer: kid, implicit: audience);
@@ -734,7 +734,7 @@ allows: a signature is malleable and must not serve as an identifier.
 `p256Verify` is false for anything but a 64-byte signature with both halves
 in range under a 65-byte point on the curve.
 
-The bundled desktop engine carries the curve, and so does an engine built
+The desktop engines carry the curve, and so does an engine built
 against a stock OpenSSL. The web engine is built with a libcrypto trimmed
 of elliptic curves, so `p256Available()` is false in the browser and the
 other calls throw.

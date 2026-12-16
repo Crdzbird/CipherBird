@@ -250,9 +250,9 @@ try (CipherBird.KeyPair author = cb.ed25519Keygen()) {
 ```
 
 A recipe derives a separate key for every layer, authenticates its own
-description in every layer, and writes an envelope that opens in every
-CipherBird binding (Dart, Go, Node, Swift, .NET). `recipe.describe()` prints
-what it does. See the `Recipe` and `SecurityProfile` Javadoc.
+description in every layer, and writes an envelope that opens in the Dart,
+Flutter, Go, Node, Swift, .NET, Python, Ruby and Rust bindings too.
+`recipe.describe()` prints what it does. See the `Recipe` and `SecurityProfile` Javadoc.
 
 ## Errors
 

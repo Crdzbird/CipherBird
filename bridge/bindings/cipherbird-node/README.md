@@ -103,7 +103,7 @@ cipherbird.rng.live().feed(cameraFrame);
 | `fips` | the FIPS profile surface; `fips.available()` is false in this build |
 
 Recipes compose the protections into one envelope that opens in every
-CipherBird binding:
+CipherBird binding with recipes, which is all of them except Android:
 
 ```js
 const recipe = cipherbird.recipe('maximum')
@@ -177,8 +177,8 @@ another curve or algorithm, an encrypted key and a public key that does not
 belong to the scalar. Nonces are deterministic (RFC 6979), which
 `p256DeterministicNonces()` reports. Signatures are not normalised to low
 `s`, as JWS allows, so a signature must not serve as an identifier. The
-bundled darwin-arm64 engine carries the curve; `p256Available()` says
-whether a custom engine does. The decisions are in the repository's
+bundled engines carry the curve; `p256Available()` says whether a custom
+engine does. The decisions are in the repository's
 `docs/P256.md`.
 
 Since 1.5.0 every call that reaches OpenSSL is safe from many threads with

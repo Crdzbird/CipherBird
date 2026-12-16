@@ -9,5 +9,6 @@ with the hybrid KEM, Argon2id password hashing, and a sealed recipe envelope.
 dart run example/cipherbird_dart_example.dart
 ```
 
-The bundled engine is found automatically; nothing has to be built or
-configured first.
+On Apple silicon the bundled engine is found automatically. On Linux, Windows
+and Intel Macs, run `dart run cipherbird_dart:install_engine` once first; it
+downloads the engine and checks its SHA-256.

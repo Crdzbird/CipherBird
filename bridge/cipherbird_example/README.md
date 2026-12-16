@@ -1,7 +1,7 @@
 # cipherbird_example
 
 The smallest Flutter app that calls the CipherBird C ABI directly. Its binding,
-[`lib/cipherbird_ffi.dart`](lib/cipherbird_ffi.dart), looks up nine functions by
+[`lib/cipherbird_ffi.dart`](lib/cipherbird_ffi.dart), looks up ten functions by
 hand with `dart:ffi`, and the single screen runs two checks: a BLAKE2b hash and
 an XChaCha20-Poly1305 encrypt and decrypt round trip.
 

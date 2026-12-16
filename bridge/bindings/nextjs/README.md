@@ -27,7 +27,7 @@ The example depends on the npm package `cipherbird` as
 installs a copy of the package exactly as the registry would (its published
 files, its bundled engine and koffi) rather than a link. To use the
 registry release instead, change the dependency to a version such as
-`^1.7.1`. `CIPHERBIRD_LIBRARY=/abs/path` points the package at another engine
+`^2.0.0`. `CIPHERBIRD_LIBRARY=/abs/path` points the package at another engine
 build.
 
 ## Endpoints (`POST /api/crypto`)

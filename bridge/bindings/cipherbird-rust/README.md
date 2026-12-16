@@ -23,8 +23,8 @@ This crate is not on crates.io yet. Use it from the repository, as below.
 It does not wrap the rest of the engine: no BLAKE2b, BLAKE3 or SHA-512, no
 X25519 or boxes, no standalone ML-KEM, ML-DSA or SLH-DSA, no sealed
 messaging, sessions, Noise, HPKE, OPAQUE, BBS, FROST, BLS, vaults, keyring,
-tokens or P-256. For those, use the Node, Go, Dart, Swift, .NET or JVM
-binding, which wrap the whole C ABI.
+tokens or P-256. The Dart, Flutter, Node and Go bindings wrap all of those;
+the Swift, .NET and JVM bindings wrap some, as their READMEs list.
 
 ## Install from the repository
 

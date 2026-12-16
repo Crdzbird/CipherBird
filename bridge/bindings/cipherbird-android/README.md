@@ -331,7 +331,8 @@ release engines can also be taken from the Engines workflow's
 and CMake 3.22.1, and JDK 17 or later. Outputs:
 
 - `build/outputs/aar/cipherbird-android-release.aar`
-- `build/maven/io/github/crdzbird/cipherbird-android/2.0.0/`
+- `build/maven/io/github/crdzbird/cipherbird-android/<version>/`, with the
+  version in `gradle.properties`
 
 To try a local build in an app, add
 `maven { url = uri("/path/to/cipherbird-android/build/maven") }` to the app's

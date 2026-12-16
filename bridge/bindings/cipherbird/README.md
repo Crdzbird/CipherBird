@@ -1,9 +1,10 @@
 # cipherbird
 
-Native cryptography for Flutter on Android, iOS, macOS and the web.
+Native cryptography for Flutter on Android, iOS, macOS, Linux, Windows and
+the web.
 CipherBird binds its native C++ engine through `dart:ffi`, or through a
 WebAssembly build of the same engine in the browser, and ships the compiled
-library for every platform inside the package, so an app gets hashing, authenticated encryption, public-key cryptography,
+library with the package, so an app gets hashing, authenticated encryption, public-key cryptography,
 post-quantum algorithms, hybrid key agreement, sealed messaging, a secure
 channel, password hashing, vaults, a keyring, anonymous credentials,
 threshold signatures, steganography and tokens from one dependency, with no
@@ -22,8 +23,8 @@ platform channels and no setup. The Dart API carries the package name: `CipherBi
 | Tokens | PASETO v4.local, cb1.local, cb1.public | v4.local byte for byte the specification; cb1 is CipherBird's own: BLAKE3 and the hybrid signature |
 | Media | media entropy with a live stream source, DRBG, Fortuna, steganography, forward error correction | |
 
-Supported platforms: Android, iOS, macOS and the web, with the same API and
-byte-compatible output on all four. The same code is published for plain
+Supported platforms: Android, iOS, macOS, Linux, Windows and the web, with
+the same API and byte-compatible output on all of them. The same code is published for plain
 Dart as [cipherbird_dart](https://pub.dev/packages/cipherbird_dart) for
 servers, command-line tools, desktop programs and browser apps built with
 `dart compile`; both packages are generated from one source tree and expose
@@ -31,8 +32,8 @@ the same API.
 
 ## Flutter or Dart?
 
-`cipherbird` is the Flutter package. Use it in a Flutter app: it carries the
-compiled engine for every mobile and desktop target the app can run on and
+`cipherbird` is the Flutter package. Use it in a Flutter app: it brings the
+compiled engine for every target the app can run on and
 plugs it into Flutter's build through Swift Package Manager, `jniLibs` and
 the plugin's Linux and Windows CMake files.
 It is optional everywhere else. A server, a command-line tool or a plain Dart
@@ -45,11 +46,11 @@ program.
 | | cipherbird | cipherbird_dart |
 |---|---|---|
 | Depends on | Flutter SDK, `ffi` and `meta` | `ffi`, `crypto` and `meta` |
-| Engine binaries | bundled per platform: Android arm64-v8a and x86_64, iOS device and simulator, macOS, Linux x64 and arm64, Windows x64, and WebAssembly for the web | bundled for the host under `native/<os>-<arch>/`, macOS on Apple silicon in this release, and WebAssembly for the web |
+| Engine binaries | bundled for Android arm64-v8a and x86_64, iOS device and simulator, macOS and, as WebAssembly, the web; downloaded and checked by the app's build for Linux x64 and arm64 and Windows x64 | bundled for macOS on Apple silicon and, as WebAssembly, the web; one command downloads it for Linux, Windows and Intel macOS |
 | How the engine is found | the process image on iOS and macOS, `libcipherbird.so` from `jniLibs` on Android and from the app bundle's `lib/` on Linux, `cipherbird.dll` beside the executable on Windows, the package asset on the web | the package's `native/` directory, located through the program's package configuration; the package asset on the web |
 | Startup | none; lazy on first use, and on the web the engine starts loading at plugin registration, gate the first use on `CipherBird.ready` | none; lazy on first use, on the web await `CipherBird.ready` once |
 | Build integration | Flutter's plugin tooling, nothing to configure | none needed; `dart run`, `dart test` and `dart compile exe` (pass the library path) |
-| Download size | about 17 MB | about 7 MB |
+| Download size | about 20 MB | about 3 MB |
 | API, wire formats, tests | identical | identical |
 
 ## Install
@@ -405,7 +406,7 @@ Strings and bytes convert in place:
 
 ## Full API
 
-All 357 native operations are reachable on `CipherBird`, flat or through
+All of the engine's operations are reachable on `CipherBird`, flat or through
 grouped views that keep autocomplete usable. Every operation takes and
 returns `Uint8List`, throws on failure and never returns partial data.
 
@@ -655,7 +656,7 @@ is false.
 
 The same package runs in the browser. The engine is compiled to WebAssembly
 with Emscripten and ships inside the package as `assets/cipherbird.js` and
-`assets/cipherbird.wasm`, about 4 MB, fetched once when the app starts. The
+`assets/cipherbird.wasm`, about 3 MB, fetched once when the app starts. The
 Dart API is identical. Browsers only compile a module of that size
 asynchronously, so there are two ways to run:
 
@@ -745,23 +746,23 @@ engine; they will select a threaded engine when one ships.
 The pub.dev packages below each cover part of the same job. The first table
 is about scope; the second is measured.
 
-| | cipherbird | pointycastle 3.9 | cryptography 2.7 | crypto 3.0 | sodium 3.x |
+| | cipherbird | pointycastle 4.0 | cryptography 2.9 | crypto 3.0 | sodium 3.x |
 |---|---|---|---|---|---|
 | Implementation | C++ engine over `dart:ffi` | pure Dart | pure Dart, native through a companion package on some platforms | pure Dart | libsodium over `dart:ffi` |
 | Hashing | SHA-2, BLAKE2b, BLAKE3, Keccak, HMAC, HKDF | SHA-2, SHA-3, BLAKE2b, HMAC, HKDF | SHA-2, BLAKE2, HMAC, HKDF | SHA-2, HMAC | SHA-2, BLAKE2b |
-| AEAD | XChaCha20-Poly1305, AES-256-GCM, key-committing, streaming | ChaCha20-Poly1305, AES-GCM | ChaCha20-Poly1305, AES-GCM | none | XChaCha20-Poly1305, AES-GCM, streaming |
+| AEAD | XChaCha20-Poly1305, AES-256-GCM, key-committing, streaming | ChaCha20-Poly1305, AES-GCM | ChaCha20-Poly1305, XChaCha20-Poly1305, AES-GCM | none | XChaCha20-Poly1305, AES-GCM, streaming |
 | Password hashing | Argon2id | Argon2 | Argon2id | none | Argon2id |
 | Post-quantum | ML-KEM, ML-DSA, SLH-DSA, sntrup761, hybrids | none | none | none | none |
-| Signatures | Ed25519, hybrid, BLS, secp256k1 | ECDSA, RSA | Ed25519, ECDSA | none | Ed25519 |
+| Signatures | Ed25519, hybrid, BLS, secp256k1, P-256 | ECDSA, RSA | Ed25519; ECDSA in browsers only | none | Ed25519 |
 | Protocols | sealed messaging, Noise XX, HPKE, OPAQUE, OPRF, BBS, FROST, VRF, ratchet | none | none | none | sealed boxes |
 | Vaults, keyring, steganography, media entropy | yes | no | no | no | no |
 | Safe-default layer | easy mode, profiles, recipes | no | partial | no | partial |
-| Same wire format in other languages | ten bindings, verified | no | no | no | libsodium compatible |
+| Same wire format in other languages | nine other languages, verified | no | no | no | libsodium compatible |
 | Web | yes, the same engine as WebAssembly | yes | yes | yes | yes |
 | License | MIT | MIT | MIT | BSD-3-Clause | LGPL-3.0 |
 
-Choose a pure-Dart package for the web or when a few kilobytes of download
-matter more than throughput. Choose cipherbird when speed, post-quantum
+Choose a pure-Dart package when a few kilobytes of download matter more than
+throughput. Choose cipherbird when speed, post-quantum
 readiness, higher-level protocols or cross-language compatibility matter.
 
 ### Measured
@@ -895,15 +896,20 @@ Every cipherbird call copies its input into native memory and the result
 - There is no pure-Dart ML-KEM in these packages, so the post-quantum rows
   show what the native engine delivers on its own.
 
-Release bundle size, measured as the whole app against an empty Flutter app
-built the same way:
+Size of the engine in an app, per platform (version 2.0.1):
 
-| Build | Empty Flutter app | With cipherbird | Added |
-|---|---|---|---|
-| macOS release `.app`, Apple silicon | 37 MB | 46 MB | 9 MB (the `CipherBird` framework is 8 MB) |
-| Android release APK, arm64 only | 14.8 MB | 30.1 MB | 15.3 MB |
+| Platform | Engine |
+|---|---|
+| Android arm64-v8a | 4.2 MB |
+| Android x86_64 | 5.5 MB |
+| iOS arm64 | 3.3 MB |
+| macOS arm64 | 4.1 MB |
+| Linux x64 | 6.7 MB |
+| Linux arm64 | 5.2 MB |
+| Windows x64 | 8.0 MB |
+| Web | 3.0 MB, about 0.9 MB on the wire with Brotli |
 
-The added size is the native library: libsodium, liboqs with every parameter
+That is the native library: libsodium, liboqs with every parameter
 set the package exposes, OpenSSL libcrypto, blst, secp256k1 and BLAKE3
 linked into one binary per platform.
 
@@ -991,7 +997,7 @@ allows: a signature is malleable and must not serve as an identifier.
 `p256Verify` is false for anything but a 64-byte signature with both halves
 in range under a 65-byte point on the curve.
 
-The macOS engine carries the curve. The Android, iOS and web engines are
+The macOS, Linux and Windows engines carry the curve. The Android, iOS and web engines are
 built with a libcrypto trimmed of elliptic curves, so `p256Available()` is
 false there and the other calls throw; on those devices the platform's own
 P-256 is reached through `DeviceFips` (see [Validated modules](#validated-modules)).
@@ -1002,12 +1008,13 @@ The decisions behind this are in `docs/P256.md` of the repository.
 
 Every binding of the same engine (Go, Node, Swift, Java, Kotlin, Python, Ruby, Rust,
 .NET and the two Dart packages) wraps the same C ABI and uses the library's
-own wire formats. Vaults, sealed envelopes, recipes and keyrings move between
-languages unchanged, and so do PASETO v4.local and cb1 tokens, whose pinned
-vectors every binding verifies. The repository seals five recipe configurations in each
-language and opens them in every other one, 72 pairs, on every change. The
-Node binding is the `cipherbird` package on npm, released at the same
-version as the two Dart packages.
+own wire formats, so what one seals another opens. The two Dart packages, Node
+and Go wrap nearly the whole engine: vaults, sealed envelopes, keyrings, and
+PASETO v4.local and cb1 tokens move between them unchanged. The others wrap
+less, as their READMEs list, and all of them have recipes except the Android
+library. `make recipe-interop` in the repository seals five recipe
+configurations in each language and opens them in every other one, 72 pairs.
+The Node binding is the `cipherbird` package on npm.
 
 ## Example and playground
 
@@ -1042,8 +1049,9 @@ once.
 
 ## Maintaining the binaries
 
-The prebuilt binaries are committed and published with the package. They go
-stale after any C ABI change because the Dart side resolves every symbol, so
+The Android, Apple and web engines are committed and published with the
+package; the Linux and Windows ones are release assets pinned in
+`desktop_engines.sha256`. They go stale after any C ABI change because the Dart side resolves every symbol, so
 a stale binary fails at load. Rebuild from the repository root:
 
 ```bash
@@ -1062,13 +1070,12 @@ cross-compiled with mingw-w64 from macOS or Linux
 (`brew install mingw-w64` or `apt-get install mingw-w64`, POSIX thread
 model). Both use the same hash-pinned sources as the other engines and
 check that exactly the C ABI is exported and that no non-system library is
-needed:
+needed. They are not copied into the package; point `CIPHERBIRD_LIBRARY` at
+one to test it:
 
 ```bash
 bash scripts/linux/build_so.sh
-cp build/linux/x64/libcipherbird.so linux/x64/libcipherbird.so
 bash scripts/windows/build_dll.sh
-cp build/windows/x64/cipherbird.dll windows/x64/cipherbird.dll
 ```
 
 The release imports all of them, attested, from an Engines workflow run
@@ -1079,7 +1086,7 @@ which installs the exact archive as a hosted package in a fresh app and runs
 this package's tests on a device:
 
 ```bash
-grep -c '^CRYPTO_API' bridge/cipherbird_c.h
+grep '^CRYPTO_API' bridge/cipherbird_c.h | grep -vc _for_testing
 nm -gU ios/cipherbird/CipherBird.xcframework/ios-arm64/CipherBird.framework/CipherBird | grep -c ' T _cipherbird_'
 make flutter-consumer DEVICE=macos
 ```
@@ -1099,8 +1106,8 @@ architecture for the simulator in the consuming app or add a universal slice.
 
 ## Engine
 
-The engine is a header-only C++20 core with a
-pure C ABI of 357 functions, bindings for ten languages, a custom test runner
+The engine is a C++20 core with a
+pure C ABI of 389 functions, bindings for ten languages, a custom test runner
 with known-answer tests from the official sources, and a cross-language
 conformance harness. Its repository holds the build, the tests, the
 benchmark and the design notes. Everything is MIT licensed; the vendored
