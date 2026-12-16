@@ -2,3 +2,6 @@
 # (MSYS2), where a CRLF checkout breaks them; keep them LF everywhere.
 *.sh text eol=lf
 scripts/** text eol=lf
+# Tests pin the SHA-256 of official vector files, so every checkout must hold
+# their exact bytes.
+tests/vectors/** -text
