@@ -13,8 +13,8 @@ keyring, steganography, media-derived entropy, and **EVM/Bitcoin** primitives
 import "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 ```
 
-> Uses **cgo**. You need `CGO_ENABLED=1` (the default) and a built copy of the
-> native library `libcipherbird_c` at link and run time.
+> Uses **cgo**. You need a C compiler and nothing else: the engine ships inside
+> the module and is linked into your program.
 
 ---
 
@@ -24,116 +24,76 @@ import "github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 go get github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird
 ```
 
-## Prerequisites: build the native library
+That is all. The module carries the engine as a static archive for each
+platform below, so `go build` links it in and your program needs no CipherBird
+library at run time. There is nothing to build, install or configure, and
+`go mod vendor` works.
 
-The Go package links against `libcipherbird_c`, which bundles libsodium, liboqs,
-blst, OpenSSL libcrypto and libsecp256k1. Build it once from the CipherBird repo:
+| Platform | C compiler | Runs on |
+| --- | --- | --- |
+| macOS arm64 and amd64 | the Xcode command line tools | macOS 12 and later |
+| Linux amd64 and arm64 | GCC with `libstdc++` (`build-essential` on Debian and Ubuntu) | glibc 2.35 and later, such as Ubuntu 22.04 and Debian 12 |
+| Windows amd64 | MinGW-w64 GCC with the UCRT runtime (MSYS2 UCRT64, WinLibs) | Windows 10 and later |
+
+Go 1.24 or later is required. Alpine and other musl systems, and any platform
+not in the table, need their own engine build; see [Linking](#linking).
+
+The archives are the builds of this repository's Engines workflow, with build
+provenance you can check:
 
 ```sh
-cmake -B build/release -DCMAKE_BUILD_TYPE=Release
-cmake --build build/release --target cipherbird_c
+dir=$(go list -f '{{.Dir}}' github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird)
+gh attestation verify "$dir/libcipherbird_c_linux_amd64.a" --repo Crdzbird/CipherBird
 ```
 
-This produces `build/release/libcipherbird_c.{dylib,so}`.
+Only the archive of the target platform goes into your program. The module
+download is about 20 MB, because it holds all of them. The first `go get` also
+fetches the whole repository once (about 160 MB) to check whether the import
+path belongs to it; later builds do not. To skip that, name the module in
+`go.mod` yourself, after writing the import:
+
+```sh
+go mod edit -require=github.com/Crdzbird/CipherBird/bridge/bindings/go/v2@v2.0.1
+go mod tidy
+```
 
 ## Linking
 
-The package links in one of five ways, chosen by build tag.
+Without a build tag the package links the engine it ships. Three tags link
+another build of the engine instead:
 
-### 1. Default: in-repo paths (no tags)
+| Tag | Links |
+| --- | --- |
+| none | the static archive in the module |
+| `cipherbird_shared` | the shared library `libcipherbird_c`, from `build/release` of a repository checkout or from the folder `CGO_LDFLAGS` names |
+| `cipherbird_static` | `build/static/libcipherbird_c.a` of a repository checkout, built by `scripts/build_static_archive.sh` |
+| `cipherbird_pkgconfig` | an installed shared library, through `pkg-config` ([`cipherbird_c.pc.in`](cipherbird/cipherbird_c.pc.in) is the template) |
 
-Inside the CipherBird repository it works out of the box: the header is found at
-`bridge/cipherbird_c.h` and the library at `build/release/`. The build also
-records an rpath to `build/release`, so a binary built here runs with no loader
-path set:
+To work on the engine itself, build it in the repository and use the first tag:
 
 ```sh
+make lib
 cd bridge/bindings/go
-go run ./example
+go run -tags cipherbird_shared ./example
 ```
 
-The same holds for a project that reaches this module through a `replace`
-directive pointing at a checkout: build the library there (`make lib`) and the
-project links and runs against it.
-
-### 2. External module: point cgo at your build
-
-When you `go get` this package into another project, neither the C header nor
-the library is part of the Go module: the module is `bridge/bindings/go`, and
-the header lives one level up, in `bridge/cipherbird_c.h`. Give the toolchain
-both, from a checkout or a release (the header is the release asset
-`cipherbird_c.h`):
+To link a shared library from another folder:
 
 ```sh
-export CGO_CFLAGS="-I/opt/cipherbird/include"   # the directory holding cipherbird_c.h
 export CGO_LDFLAGS="-L/opt/cipherbird/lib -Wl,-rpath,/opt/cipherbird/lib"
-go build ./...
+go build -tags cipherbird_shared ./...
 ```
 
-The rpath lets the binary find `libcipherbird_c` at run time; without it, set
-`DYLD_LIBRARY_PATH` (macOS) or `LD_LIBRARY_PATH` (Linux) to the same
-directory. The `cipherbird_static` and `cipherbird_pkgconfig` tags below need
-the header the same way.
-
-`go get` resolves the module to a pseudo-version of the default branch (no
-`bridge/bindings/go/v*` tags are published), so pin a commit with
-`go get github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird@<commit>`
-for a reproducible build.
-
-### 3. pkg-config (system install)
-
-If the library is installed system-wide with a `cipherbird_c.pc` on your
-`PKG_CONFIG_PATH` (a template ships as
-[`cipherbird/cipherbird_c.pc.in`](cipherbird/cipherbird_c.pc.in)), build with the tag:
-
-```sh
-go build -tags cipherbird_pkgconfig ./...
-```
-
-### 4. Fully static: no runtime library (recommended for deployment)
-
-The most convenient option: link everything (the C ABI **and** libsodium,
-liboqs, blst, libcrypto, libsecp256k1) into the binary. The result has **no
-`libcipherbird_c` dependency at all**: nothing to ship alongside it, no rpath, no
-`DYLD_LIBRARY_PATH`/`LD_LIBRARY_PATH`. It just runs, anywhere.
-
-```sh
-scripts/build_static_archive.sh           # builds build/static/libcipherbird_c.a
-go build -tags cipherbird_static ./...
-# or, in one step:  make go-static
-```
-
-Verify it carries nothing extra:
-
-```sh
-otool -L your-binary   # macOS: only /usr/lib/* system libs
-ldd    your-binary     # Linux: no libcipherbird_c
-```
-
-Only the C++ runtime (`libc++`/`libstdc++`) stays dynamic; it is present on
-every macOS and Linux system.
-
-### 5. Vendored archive inside the module
-
-`make bundle` copies the same static archive and the header into
-`cipherbird/native/`, and the `cipherbird_vendored` tag links them from there, so
-the build needs nothing outside the module directory:
-
-```sh
-make bundle
-go build -tags cipherbird_vendored ./...
-```
-
-The archive is for the host platform and is not committed on `main`;
-[`PUBLISHING.md`](../../../PUBLISHING.md) describes how a release tag carries
-it.
+The engine must have the same C ABI version as the module's
+`cipherbird_c.h`.
 
 ### The bank profile
 
 When the linked library was built with `CIPHERBIRD_PROFILE=bank`, add
-`-tags cipherbird_bank` to any of the configurations above. The tag leaves out
-the calls that profile does not export (media entropy, steganography, the DRBGs
-and sntrup761).
+`cipherbird_bank` to the tag that links it, for example
+`-tags cipherbird_shared,cipherbird_bank`. The tag leaves out the calls that
+profile does not export (media entropy, steganography, the DRBGs and
+sntrup761).
 
 > **cgo is required.** Building with `CGO_ENABLED=0` fails fast with a clear
 > message (`cipherbird_requires_cgo__rebuild_with_CGO_ENABLED_1`) rather than a
@@ -274,8 +234,8 @@ wakeup, and the Go runtime signals its threads constantly, so the first
 concurrent `P256Sign` calls of a server (and the AES-GCM, GCM-SIV, HPKE, X-Wing
 and post-quantum calls) stopped forever. The engine now does OpenSSL's
 first-use work once in `Init`, holds signals back while a thread is inside
-OpenSSL and shields a thread's exit. Rebuild the native library (`make lib`)
-after updating this module; `docs/P256.md` has the details under "Threads".
+OpenSSL and shields a thread's exit. The engine this module ships has the fix;
+`docs/P256.md` has the details under "Threads".
 
 **ES256 for a JWT.** `P256Sign` hashes the message with SHA-256 and returns the
 raw 64-byte `r || s` a JWS carries; load an Apple `.p8` key with
@@ -290,8 +250,7 @@ jwt := header + "." + claims + "." + base64.RawURLEncoding.EncodeToString(sig)
 ```
 
 `P256Available()` is false when the linked library was built without OpenSSL's
-elliptic curves; the default `build/release` library and the sealed static
-archive both have them.
+elliptic curves; the engine this module ships has them.
 
 **secp256k1 signature lengths.** `Secp256k1Sign` returns a 65-byte recoverable
 signature (`r || s || v`). `Secp256k1Verify` expects the 64-byte compact form, so drop
@@ -306,19 +265,16 @@ double-free on `Close`, handle data races, empty-input safety) plus
 output-verified examples:
 
 ```sh
-# macOS
-DYLD_LIBRARY_PATH=../../../build/release go test -race ./cipherbird
-# Linux
-LD_LIBRARY_PATH=../../../build/release  go test -race ./cipherbird
+go test -race ./cipherbird
 ```
 
-To test against an engine built elsewhere (another build directory), put its
-directory first on the linker and loader paths; flags from `CGO_LDFLAGS` come
-before the package's own, so they win:
+That tests the engine in the module. To test one you built, use a tag from
+[Linking](#linking). Flags from `CGO_LDFLAGS` come before the package's own,
+so another build directory wins over `build/release`:
 
 ```sh
 LIB=$PWD/../../../build/v4
-CGO_LDFLAGS="-L$LIB -Wl,-rpath,$LIB" DYLD_LIBRARY_PATH=$LIB go test ./...
+CGO_LDFLAGS="-L$LIB -Wl,-rpath,$LIB" go test -tags cipherbird_shared ./cipherbird
 ```
 
 ## License

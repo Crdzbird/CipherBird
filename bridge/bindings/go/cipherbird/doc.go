@@ -11,51 +11,24 @@
 //
 // # Requirements
 //
-// This package uses cgo and links against the native shared library
-// libcipherbird_c (which itself bundles libsodium, liboqs, blst, OpenSSL
-// libcrypto and libsecp256k1). You must build that library once and make it
-// discoverable at both link time and run time. CGO_ENABLED=1 is required (it is
-// the default unless cross-compiling).
+// The package uses cgo, so it needs a C compiler and CGO_ENABLED=1 (the
+// default unless cross-compiling). The engine, which bundles libsodium, liboqs,
+// blst, OpenSSL libcrypto and libsecp256k1, ships in the module as a static
+// archive for macOS (arm64, amd64), Linux with glibc 2.35 or later (amd64,
+// arm64) and Windows (amd64, MinGW-w64). go build links it into the program:
+// there is no library to build, install or ship.
 //
-// # Building and linking
+// # Linking another engine
 //
-// In the CipherBird repository the default build "just works": the header is
-// found at bridge/cipherbird_c.h and the library at build/release. Build it with:
+// Three build tags replace the engine in the module:
 //
-//	cmake -B build/release -DCMAKE_BUILD_TYPE=Release
-//	cmake --build build/release --target cipherbird_c
+//	cipherbird_shared      the shared library in build/release of a repository
+//	                       checkout, or in the folder CGO_LDFLAGS names
+//	cipherbird_static      build/static/libcipherbird_c.a of a checkout
+//	cipherbird_pkgconfig   an installed library, through pkg-config
 //
-// Then set the loader path at run time:
-//
-//	export DYLD_LIBRARY_PATH=$PWD/build/release   # macOS
-//	export LD_LIBRARY_PATH=$PWD/build/release     # Linux
-//
-// When importing this package from another module via `go get`, the prebuilt
-// library is not part of the Go module. Provide your own build of
-// libcipherbird_c and point the toolchain at it with environment variables:
-//
-//	export CGO_LDFLAGS="-L/opt/cipherbird/lib"
-//	export CGO_CFLAGS="-I/opt/cipherbird/include"   # if the header is elsewhere
-//	export DYLD_LIBRARY_PATH=/opt/cipherbird/lib    # macOS, run time
-//	export LD_LIBRARY_PATH=/opt/cipherbird/lib      # Linux, run time
-//
-// Or, if the library is installed system-wide with a pkg-config file (a
-// template ships as cipherbird_c.pc.in), build with the pkg-config tag:
-//
-//	go build -tags cipherbird_pkgconfig ./...
-//
-// # Fully static linking (no runtime library)
-//
-// For the most convenient deployment, link everything - the C ABI and all its
-// dependencies - into the binary so there is NO shared library to ship or locate
-// at run time:
-//
-//	scripts/build_static_archive.sh        # builds build/static/libcipherbird_c.a
-//	go build -tags cipherbird_static ./...   # or: make go-static
-//
-// The resulting binary depends only on system libraries (the C++ runtime stays
-// dynamic). Building with CGO_ENABLED=0 is unsupported and fails fast with a
-// descriptive message rather than a confusing wall of linker errors.
+// Building with CGO_ENABLED=0, or for a platform the module has no engine for,
+// fails with a name that says so.
 //
 // # Quick start
 //

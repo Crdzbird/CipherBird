@@ -16,7 +16,7 @@ workstation is committed or published.
 | JVM `bridge/bindings/cipherbird-jvm` | Maven `io.github.crdzbird:cipherbird-jvm` | `/native/<os>-<arch>/` in the jar for darwin-arm64, darwin-x64, linux-x64, linux-arm64, windows-x64 (staged before the build) | CI `bindings` (jar test), Engines `desktop-check` |
 | Android `bridge/bindings/cipherbird-android` | Maven `io.github.crdzbird:cipherbird-android` | AAR with arm64-v8a, armeabi-v7a and x86_64 engines and the JNI glue | Engines `aar` (lint, unit tests, emulator suite) |
 | Swift (`CipherBirdKit`), the repository root `Package.swift` | SwiftPM, this repository | `CipherBird.xcframework.zip` attached to the release, pinned by SHA-256 in the manifest | CI `bindings` (package test, `swift test`, typecheck) |
-| Go `bridge/bindings/go` | Go module | links the engine at the consumer's build; see "Go note" | CI `bindings`, Engines `desktop-check` |
+| Go `bridge/bindings/go` | Go module `github.com/Crdzbird/CipherBird/bridge/bindings/go/v2` | static archives for macOS arm64 and amd64, Linux amd64 and arm64, and Windows amd64, committed | CI `bindings` and `go_module`, Engines `desktop-check` |
 
 ## One version
 
@@ -45,8 +45,8 @@ tag that is not `v` followed by `VERSION`.
    integrity table, checks every committed engine's attestation, pins the
    run's Linux and Windows engines and static archives
    (`desktop_engines.sha256`, `desktop_engines.run`), pins the Swift
-   package's zip (`Package.swift`) and syncs the Dart package. Commit the
-   result. After a C ABI change, regenerate the Dart web registry first
+   package's zip (`Package.swift`), syncs the Dart package and updates the Go
+   module's archives if their code changed. Commit the result. After a C ABI change, regenerate the Dart web registry first
    (`python3 scripts/web/gen_dart.py build/web/gen bridge/bindings/cipherbird`).
 3. **Version.** `python3 scripts/release/versions.py set X.Y.Z` and the
    changelog entries; merge to `main` once CI is green.
@@ -158,7 +158,15 @@ hand too, but runs in GitHub Actions.
   compare it against.
 - **SwiftPM:** nothing to upload. The tag and the attached
   `CipherBird.xcframework.zip` are the package.
-- **Go:** tag the module (`git tag bridge/bindings/go/vX.Y.Z`); see "Go note".
+- **Go:** tag the module on a commit of `main` with green CI:
+  ```bash
+  git tag -s -m "CipherBird for Go X.Y.Z" bridge/bindings/go/vX.Y.Z <commit>
+  git push origin refs/tags/bridge/bindings/go/vX.Y.Z
+  go list -m github.com/Crdzbird/CipherBird/bridge/bindings/go/v2@vX.Y.Z
+  ```
+  The last command, run outside the repository, makes the Go module proxy
+  fetch the version. The proxy keeps it for good: a tag can't be moved or
+  reused afterwards. See "Go note".
 
 ## Supply-chain integrity
 
@@ -223,33 +231,23 @@ as the destination) before shipping a change to the engine.
 
 ## Go note
 
-Go's cgo links the native code at the **consumer's** `go build`, so a published
-module must carry what the build needs. Two options:
+cgo links the native code at the **consumer's** `go build`, so the module
+carries it: one static archive per platform and the C header, in
+`bridge/bindings/go/cipherbird`. They sit next to the Go files because `go mod
+vendor` copies only the folders of packages. `cgo_embedded.go` links the one
+for the target platform, with no build tag.
 
-1. **Vendor a self-contained static archive + header per platform** and select
-   it with cgo build tags:
-   ```go
-   /*
-   #cgo CFLAGS: -I${SRCDIR}/include
-   #cgo darwin,arm64 LDFLAGS: ${SRCDIR}/lib/darwin_arm64/libcipherbird_c_merged.a -lc++ -framework Security
-   #cgo linux,amd64  LDFLAGS: ${SRCDIR}/lib/linux_amd64/libcipherbird_c.a
-   #include "cipherbird_c.h"
-   */
-   import "C"
-   ```
-   The Engines workflow already produces these inputs: every release attaches
-   the self-contained static archives `libcipherbird_c-darwin-arm64.a`,
-   `libcipherbird_c-darwin-x64.a`, `libcipherbird_c-linux-x64.a`,
-   `libcipherbird_c-linux-arm64.a` and `libcipherbird_c-windows-x64-mingw.a`,
-   pinned in `desktop_engines.sha256` like the shared engines.
-2. **Require a system install** of `libcipherbird_c` + headers (Homebrew/apt) and
-   link via `pkg-config`. Simpler module, heavier consumer setup.
+`scripts/release/go_engines.py import <dir>` copies them from a run's
+artifacts; `import_engines.sh` runs it. It keeps an archive whose code is the
+same, because two builds of one source differ only in OpenSSL's build date and
+the five archives add about 21 MB to the repository each time they change.
+`go_engines.py check` (CI `release_hygiene`) fails when the header is stale or
+an archive lacks one of its functions, and the release requires an
+attestation on each archive like on every other committed engine.
 
-The current `bridge/bindings/go` binding uses a local build path (option for
-development); switch it to vendored static archives (option 1) before tagging a
-public module. Until then a consumer sets `CGO_CFLAGS` to the repository's
-`bridge` directory, because `cipherbird_c.h` sits outside the module
-(`bridge/bindings/go/README.md`).
+`scripts/ci/go_module_test.sh` installs the module of the current commit into
+a new project the way `go get` does, then builds and runs it, with and without
+a vendor folder. CI runs it on macOS arm64, Linux x64 and arm64, and Windows.
 
 The module path is `github.com/Crdzbird/CipherBird/bridge/bindings/go/v2`: Go
 accepts tags of major version 2 only for a path that ends in `/v2`. The folder

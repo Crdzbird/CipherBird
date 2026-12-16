@@ -560,13 +560,15 @@ watchOS slices.
 
 ### Go (cgo)
 
-Go links the native code at the consumer's build time. The current binding
-links against a locally-built dylib; for portable distribution, use the
-vendored merged static archive (see `PUBLISHING.md`).
+The module ships the engine as a static archive per platform, so a C compiler
+is all it needs. Platforms and build tags are in the
+[Go README](bridge/bindings/go/README.md).
 
-1. **Build the native library** (one-time): `make lib` (produces
-   `build/release/libcipherbird_c.dylib`).
-2. **Run the example:**
+1. **Install:**
+   ```bash
+   go get github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird
+   ```
+2. **Run the showcase from a checkout:**
    ```bash
    cd bridge/bindings/go
    go run ./showcase

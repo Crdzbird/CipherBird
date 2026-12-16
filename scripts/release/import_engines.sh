@@ -23,6 +23,7 @@ cp "$WORK/engine-web/cipherbird.js" "$WORK/engine-web/cipherbird.wasm" "$P/asset
 cp "$WORK/engine-web/cipherbird.js" "$WORK/engine-web/cipherbird.wasm" "$D/lib/assets/"
 cp "$WORK/engine-desktop/libcipherbird_c.dylib" "$D/native/darwin-arm64/libcipherbird.dylib"
 cp "$WORK/engine-desktop/libcipherbird_c.dylib" "$ROOT/bridge/bindings/cipherbird-node/prebuilds/darwin-arm64/libcipherbird.dylib"
+python3 "$ROOT/scripts/release/go_engines.py" import "$WORK"
 python3 "$ROOT/scripts/web/gen_integrity.py" "$P"
 bash "$ROOT/scripts/release/verify_attestations.sh"
 bash "$ROOT/scripts/release/desktop_engines.sh" pin "$RUN"

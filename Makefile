@@ -78,7 +78,7 @@ recipes:
 go-recipes: lib
 	$(call hdr,Go recipes)
 	@if command -v go >/dev/null 2>&1; then \
-		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) LD_LIBRARY_PATH=$(LIBDIR) go run ./recipes | tail -2; \
+		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) LD_LIBRARY_PATH=$(LIBDIR) go run -tags cipherbird_shared ./recipes | tail -2; \
 	else echo "go not found, skipping"; fi
 
 .PHONY: node-recipes
@@ -119,7 +119,7 @@ node-sealed: lib
 go-sealed: lib
 	$(call hdr,Go Flagship/Fortress sealed messaging)
 	@if command -v go >/dev/null 2>&1; then \
-		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) LD_LIBRARY_PATH=$(LIBDIR) go run ./sealed | tail -2; \
+		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) LD_LIBRARY_PATH=$(LIBDIR) go run -tags cipherbird_shared ./sealed | tail -2; \
 	else echo "go not found, skipping"; fi
 
 .PHONY: dart-sealed
@@ -376,7 +376,7 @@ flutter-web-test:
 go: lib
 	$(call hdr,Go demo)
 	@if command -v go >/dev/null 2>&1; then \
-		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) go run ./example | tail -3; \
+		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) go run -tags cipherbird_shared ./example | tail -3; \
 	else echo "go not found, skipping"; fi
 
 # Self-contained static archive (every dependency baked in).
@@ -488,7 +488,7 @@ cpp-showcase: lib
 go-showcase: lib
 	$(call hdr,Go full showcase)
 	@if command -v go >/dev/null 2>&1; then \
-		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) go run ./showcase | tail -3; \
+		cd bridge/bindings/go && DYLD_LIBRARY_PATH=$(LIBDIR) go run -tags cipherbird_shared ./showcase | tail -3; \
 	else echo "go not found, skipping"; fi
 
 .PHONY: swift-showcase

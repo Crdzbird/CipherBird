@@ -20,7 +20,7 @@ run() { # $1 = language, then write <file> <chunks> | read <file>
   local lang="$1"; shift
   case "$lang" in
     dart) (cd bridge/bindings/cipherbird_dart && dart run bin/stream_interop.dart "$@" "$DY") ;;
-    go)   (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" LD_LIBRARY_PATH="$ROOT/build/release" go run ./streaminterop "$@") ;;
+    go)   (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" LD_LIBRARY_PATH="$ROOT/build/release" go run -tags cipherbird_shared ./streaminterop "$@") ;;
   esac
 }
 ok()  { echo "  ✓ $1"; PASS=$((PASS+1)); }

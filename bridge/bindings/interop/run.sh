@@ -28,7 +28,7 @@ export DYLD_LIBRARY_PATH="$LIBDIR" LD_LIBRARY_PATH="$LIBDIR"
 # Compile the Go party once (fast repeated calls); resolve Dart deps quietly.
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 GOBIN="$TMP/go-party"
-( cd "$GO_DIR" && go build -o "$GOBIN" ./interop )
+( cd "$GO_DIR" && go build -tags cipherbird_shared -o "$GOBIN" ./interop )
 ( cd "$DART_DIR" && dart pub get >/dev/null 2>&1 || true )
 
 go_party()   { "$GOBIN" "$@"; }

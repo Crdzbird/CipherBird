@@ -13,7 +13,7 @@ PASS=0; FAIL=0
 seal() { # $1 = language, $2 = dir
   case "$1" in
     dart)  (cd bridge/bindings/cipherbird_dart && dart run bin/recipe_interop.dart seal "$2" "$DY") ;;
-    go)    (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run ./recipeinterop seal "$2") ;;
+    go)    (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run -tags cipherbird_shared ./recipeinterop seal "$2") ;;
     node)  (cd bridge/bindings/cipherbird-node && CIPHERBIRD_LIBRARY="$DY" node recipe_interop.js seal "$2") ;;
     swift) DYLD_LIBRARY_PATH="$ROOT/build/release" ./build/swift_security seal "$2" ;;
     java)  (cd bridge/bindings/cipherbird-jvm && CIPHERBIRD_LIBRARY="$DY" ./gradlew --no-daemon -q recipes -PdemoArgs="seal $2") ;;
@@ -26,7 +26,7 @@ seal() { # $1 = language, $2 = dir
 open_() {
   case "$1" in
     dart)  (cd bridge/bindings/cipherbird_dart && dart run bin/recipe_interop.dart open "$2" "$DY") ;;
-    go)    (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run ./recipeinterop open "$2") ;;
+    go)    (cd bridge/bindings/go && DYLD_LIBRARY_PATH="$ROOT/build/release" go run -tags cipherbird_shared ./recipeinterop open "$2") ;;
     node)  (cd bridge/bindings/cipherbird-node && CIPHERBIRD_LIBRARY="$DY" node recipe_interop.js open "$2") ;;
     swift) DYLD_LIBRARY_PATH="$ROOT/build/release" ./build/swift_security open "$2" ;;
     java)  (cd bridge/bindings/cipherbird-jvm && CIPHERBIRD_LIBRARY="$DY" ./gradlew --no-daemon -q recipes -PdemoArgs="open $2") ;;
