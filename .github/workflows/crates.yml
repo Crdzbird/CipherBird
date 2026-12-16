@@ -1,0 +1,98 @@
+name: crates.io
+
+# Publishes the Rust crates of a released tag to crates.io with Trusted
+# Publishing: crates.io trusts this repository and this file name for each of
+# the six crates, and trades the job's GitHub identity token for one that
+# lasts 30 minutes. No token is stored anywhere. Started by hand, after the
+# GitHub release exists. crates.io takes the first version of a crate only
+# with an API token, so the owner publishes that one by hand
+# (PUBLISHING.md). The crates are built and tested in a job that cannot
+# publish; the job that can publish uploads the folder the first one made
+# without building it.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The released v* tag to publish"
+        required: true
+        type: string
+      publish:
+        description: "Upload to crates.io (off: build and test only)"
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: crates
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Require a published release that names the package version
+        run: |
+          test "${RELEASE_TAG#v}" = "$(cat VERSION)" \
+            || { echo "tag $RELEASE_TAG does not match VERSION $(cat VERSION)" >&2; exit 1; }
+          python3 scripts/release/versions.py check
+          draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          test "$draft" = false
+      - name: Stage the pinned, attested engines
+        run: |
+          rustup toolchain install stable --profile minimal
+          bash scripts/release/stage_desktop.sh rust bridge/bindings/cipherbird-rust
+      - name: The crates link the engine they carry
+        run: bash scripts/ci/rust_package_test.sh
+      - name: Lay out and pack the crates
+        run: bash scripts/release/pack_crates.sh "$RUNNER_TEMP/crates"
+      - name: Require the six crates, each with its engine
+        working-directory: ${{ runner.temp }}/crates
+        run: |
+          version="$(cat "$GITHUB_WORKSPACE/VERSION")"
+          for platform in macos-arm64 macos-x64 linux-x64 linux-arm64 windows-x64; do
+            tar -tzf "target/package/cipherbird-engine-$platform-$version.crate" > "$RUNNER_TEMP/files.txt"
+            grep -qE '/native/(libcipherbird_c.a|cipherbird.dll)$' "$RUNNER_TEMP/files.txt" \
+              || { echo "no engine for $platform" >&2; exit 1; }
+          done
+          sha256sum target/package/*.crate
+          rm -r target
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: crates
+          path: ${{ runner.temp }}/crates/
+          if-no-files-found: error
+
+  push:
+    if: ${{ inputs.publish }}
+    needs: [pack]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: crates
+          path: crates
+      - name: Trade the GitHub identity for a short-lived token
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9
+      - name: Publish the engines, then cipherbird
+        working-directory: crates
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo publish --workspace --no-verify

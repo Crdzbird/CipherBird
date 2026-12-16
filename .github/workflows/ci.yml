@@ -316,6 +316,24 @@ jobs:
         run: |
           CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh jvm bridge/bindings/cipherbird-jvm
           bash scripts/ci/jvm_package_test.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: cipherbird (Python) wheel installs and loads its engine
+        run: |
+          CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh python bridge/bindings/cipherbird-python
+          bash scripts/ci/python_package_test.sh
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '3.4'
+      - name: cipherbird (Ruby) gem installs and loads its engine
+        run: |
+          CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh ruby bridge/bindings/cipherbird-ruby
+          bash scripts/ci/ruby_package_test.sh
+      - name: cipherbird (Rust) crates link the engine they carry
+        run: |
+          CIPHERBIRD_STAGE_HOST_ONLY=1 bash scripts/release/stage_desktop.sh rust bridge/bindings/cipherbird-rust
+          bash scripts/ci/rust_package_test.sh
 
   web:
     runs-on: ubuntu-latest

@@ -582,6 +582,45 @@ jobs:
           mkdir -p "$jvm/$(dirname "$native")"
           cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "$jvm/$native"
           bash scripts/ci/jvm_package_test.sh
+      # The wheel, the gem and the crates as they are published, on the
+      # oldest Python the package supports. Rust links the static archive on
+      # Linux and the DLL on Windows.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.10'
+      - name: The Python wheel loads the engine it carries
+        working-directory: ${{ github.workspace }}
+        run: |
+          slot="$(sed 's/^engine-//; s/^windows/win32/' <<< "${{ matrix.engine }}")"
+          ext=so; [ "$RUNNER_OS" = Windows ] && ext=dll
+          native="bridge/bindings/cipherbird-python/cipherbird/_native/$slot"
+          mkdir -p "$native"
+          cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "$native/libcipherbird.$ext"
+          PYTHON=python bash scripts/ci/python_package_test.sh
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '3.3'
+      - name: The gem loads the engine it carries
+        working-directory: ${{ github.workspace }}
+        run: |
+          slot="$(sed 's/^engine-//; s/^windows/win32/' <<< "${{ matrix.engine }}")"
+          ext=so; [ "$RUNNER_OS" = Windows ] && ext=dll
+          native="bridge/bindings/cipherbird-ruby/lib/cipherbird/native/$slot"
+          mkdir -p "$native"
+          cp "$RUNNER_TEMP/engine/${{ matrix.file }}" "$native/libcipherbird.$ext"
+          bash scripts/ci/ruby_package_test.sh
+      - name: The crates link the engine they carry
+        working-directory: ${{ github.workspace }}
+        run: |
+          native="bridge/bindings/cipherbird-rust/engines/$(sed 's/^engine-//' <<< "${{ matrix.engine }}")/native"
+          mkdir -p "$native"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp "$RUNNER_TEMP/engine/cipherbird.dll" "$native/"
+          else
+            cp build/static/libcipherbird_c.a "$native/"
+          fi
+          rustup toolchain install stable --profile minimal
+          bash scripts/ci/rust_package_test.sh
 
   # The example app as a user builds it: flutter build linux or flutter build
   # windows with nothing prepared by hand. It depends on the plugin by path,

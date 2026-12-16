@@ -1,0 +1,85 @@
+name: PyPI
+
+# Publishes the Python wheels of a released tag to PyPI with Trusted
+# Publishing: PyPI trusts this repository and this file name, and trades the
+# job's GitHub identity token for a short-lived one. No token is stored
+# anywhere. Started by hand, after the GitHub release exists. The wheels are
+# built and tested in a job that cannot publish; the job that can publish only
+# uploads the files the first one made.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The released v* tag to publish"
+        required: true
+        type: string
+      publish:
+        description: "Upload to PyPI (off: build and test only)"
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: pypi
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Require a published release that names the package version
+        run: |
+          test "${RELEASE_TAG#v}" = "$(cat VERSION)" \
+            || { echo "tag $RELEASE_TAG does not match VERSION $(cat VERSION)" >&2; exit 1; }
+          python3 scripts/release/versions.py check
+          draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          test "$draft" = false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Stage the pinned, attested engines
+        run: bash scripts/release/stage_desktop.sh python bridge/bindings/cipherbird-python
+      - name: The wheel installs and loads its engine
+        run: bash scripts/ci/python_package_test.sh
+      - name: Pack one wheel per platform
+        run: bash scripts/release/pack_wheels.sh "$RUNNER_TEMP/wheels"
+      - name: Require the five wheels
+        run: |
+          version="$(cat VERSION)"
+          for tag in macosx_12_0_arm64 macosx_12_0_x86_64 manylinux_2_34_x86_64 manylinux_2_34_aarch64 win_amd64; do
+            test -s "$RUNNER_TEMP/wheels/cipherbird-$version-py3-none-$tag.whl" || { echo "missing $tag" >&2; exit 1; }
+          done
+          test "$(find "$RUNNER_TEMP/wheels" -type f | wc -l)" = 5
+          sha256sum "$RUNNER_TEMP"/wheels/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: python-wheels
+          path: ${{ runner.temp }}/wheels/
+          if-no-files-found: error
+
+  push:
+    if: ${{ inputs.publish }}
+    needs: [pack]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: python-wheels
+          path: dist
+      - name: Upload the wheels with their attestations
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086

@@ -1,0 +1,101 @@
+name: RubyGems
+
+# Publishes the gems of a released tag to rubygems.org with Trusted
+# Publishing: rubygems.org trusts this repository and this file name, and
+# trades the job's GitHub identity token for a short-lived key. No key is
+# stored anywhere. Started by hand, after the GitHub release exists. The gems
+# are built and tested in a job that cannot publish; the job that can publish
+# only uploads the files the first one made. The first push of the gem also
+# needs the repository variable RUBYGEMS_OWNER, the account ID that the
+# Pending Trusted Publishers page of rubygems.org shows.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The released v* tag to publish"
+        required: true
+        type: string
+      publish:
+        description: "Upload to rubygems.org (off: build and test only)"
+        required: true
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: rubygems
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Require a published release that names the package version
+        run: |
+          test "${RELEASE_TAG#v}" = "$(cat VERSION)" \
+            || { echo "tag $RELEASE_TAG does not match VERSION $(cat VERSION)" >&2; exit 1; }
+          python3 scripts/release/versions.py check
+          draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          test "$draft" = false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '3.4'
+      - name: Stage the pinned, attested engines
+        run: bash scripts/release/stage_desktop.sh ruby bridge/bindings/cipherbird-ruby
+      - name: The gem installs and loads its engine
+        run: bash scripts/ci/ruby_package_test.sh
+      - name: Pack one gem per platform
+        run: bash scripts/release/pack_gems.sh "$RUNNER_TEMP/gems"
+      - name: Require the five gems
+        run: |
+          version="$(cat VERSION)"
+          for platform in arm64-darwin x86_64-darwin x86_64-linux-gnu aarch64-linux-gnu x64-mingw-ucrt; do
+            test -s "$RUNNER_TEMP/gems/cipherbird-$version-$platform.gem" || { echo "missing $platform" >&2; exit 1; }
+          done
+          test "$(find "$RUNNER_TEMP/gems" -type f | wc -l)" = 5
+          sha256sum "$RUNNER_TEMP"/gems/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gems
+          path: ${{ runner.temp }}/gems/
+          if-no-files-found: error
+
+  push:
+    if: ${{ inputs.publish }}
+    needs: [pack]
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: gems
+          path: gems
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
+        with:
+          ruby-version: '3.4'
+      - name: Trade the GitHub identity for a short-lived key
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f
+        with:
+          owner: ${{ vars.RUBYGEMS_OWNER }}
+      - name: Push the gems that are not there yet
+        run: |
+          for gem in gems/*.gem; do
+            if curl -sfIL -o /dev/null "https://rubygems.org/downloads/$(basename "$gem")"; then
+              echo "already published: $(basename "$gem")"
+              continue
+            fi
+            gem push "$gem"
+          done
