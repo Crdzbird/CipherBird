@@ -487,7 +487,7 @@ arm64, and Windows x64 under `native/`, and extracts the one for the machine at 
 
 1. **Add the dependency** from Maven Central:
    ```kotlin
-   implementation("io.github.crdzbird:cipherbird-jvm:2.0.0")
+   implementation("io.github.crdzbird:cipherbird-jvm:2.0.3")
    ```
 2. **Call it:**
    ```java
@@ -512,7 +512,7 @@ arm64-v8a, armeabi-v7a and x86_64; the API mirrors the JVM binding's names.
 
 1. **Add the dependency** from Maven Central:
    ```kotlin
-   implementation("io.github.crdzbird:cipherbird-android:2.0.0")
+   implementation("io.github.crdzbird:cipherbird-android:2.0.3")
    ```
 2. **Call it:**
    ```kotlin
