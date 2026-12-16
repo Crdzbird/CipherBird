@@ -8,34 +8,32 @@ import (
 	"sync"
 )
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Security profiles and composable recipes.
 //
 // Two things live here:
 //
-//   - SecurityProfile — one choice that sets every algorithm parameter
+//   - SecurityProfile - one choice that sets every algorithm parameter
 //     consistently, so "use the strongest thing available" is a single word
 //     rather than a dozen correct-but-easily-mismatched constants.
 //
-//   - Recipe — a declarative way to stack the library's protections in
+//   - Recipe - a declarative way to stack the library's protections in
 //     combination: derive a key, cascade several AEADs, sign, add error
 //     correction, hide the result in a carrier.
 //
-// Composition only — every step is an existing, vetted operation. What the
+// Composition only - every step is an existing, vetted operation. What the
 // recipe adds is the plumbing that is easy to get wrong by hand:
 //
 //   - Every layer gets its OWN key, via HKDF with a distinct info string.
 //     A key is never reused across two layers.
 //   - The header describing the recipe is authenticated as AAD by EVERY layer,
 //     so the descriptor cannot be altered without every layer failing.
-//   - Order is fixed and not caller-selectable: sign → encrypt (inner to outer)
-//     → error-correct → conceal. Opening reverses it exactly.
+//   - Order is fixed and not caller-selectable: sign, encrypt (inner to outer)
+//    , error-correct, conceal. Opening reverses it exactly.
 //   - Everything fails closed.
 //
 // The envelope is a library-native format (like MolecularVault's "MVLT"), not a
 // standard. It IS identical across every CipherBird binding: an envelope sealed
 // here opens in Dart, Node or Swift and vice versa.
-// ═══════════════════════════════════════════════════════════════════════════════
 
 // SecurityProfile is a coherent set of algorithm parameters, from ordinary to
 // maximal. Every field moves together, so you cannot accidentally pair a
@@ -192,13 +190,12 @@ func (p SecurityProfile) String() string {
 	}
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Extension points.
 //
 // Three interfaces can be implemented and plugged into a Recipe:
-//   - ProtectionLayer  — one authenticated-encryption layer in the cascade.
-//   - KeySource        — where the 32-byte root key comes from.
-//   - SignatureScheme  — how the plaintext is signed and verified.
+//   - ProtectionLayer  - one authenticated-encryption layer in the cascade.
+//   - KeySource        - where the 32-byte root key comes from.
+//   - SignatureScheme  - how the plaintext is signed and verified.
 // The library's own implementations satisfy the same interfaces, so a custom
 // one is a first-class citizen. To compose several ciphers into ONE layer, embed
 // CascadeLayer.
@@ -206,15 +203,14 @@ func (p SecurityProfile) String() string {
 // What the recipe keeps for itself, whatever you plug in: a layer never chooses
 // its key (it receives a fresh 32-byte key per layer per envelope, HKDF-derived
 // under salt + WireName); a layer cannot opt out of the AAD; the order is fixed
-// (sign → encrypt → correct → conceal); a KeySource must return exactly 32
-// bytes; identifiers 0–127 are reserved — custom parts must use 128–255, and
+// (sign, encrypt, correct, conceal); a KeySource must return exactly 32
+// bytes; identifiers 0-127 are reserved - custom parts must use 128-255, and
 // that is enforced so a custom part can never shadow a built-in.
 //
 // Cross-language: built-in ids open in every CipherBird binding. A custom part
-// opens only where the same id + WireName + algorithm is registered — and since
+// opens only where the same id + WireName + algorithm is registered - and since
 // WireName feeds the key derivation, a mismatched implementation fails the AEAD
 // tag rather than yielding garbage.
-// ═══════════════════════════════════════════════════════════════════════════════
 
 // builtinMarker has an unexported method, so only this package can satisfy it:
 // a custom type cannot claim a reserved identifier by pretending to be built in.
@@ -230,7 +226,7 @@ func requireValidID(part any, id uint8, what string) error {
 		return nil
 	}
 	if id < customIDMin { // uint8 cannot exceed 255
-		return fmt.Errorf("cipherbird: custom %s ids must be in %d..%d (0–127 are reserved), got %d",
+		return fmt.Errorf("cipherbird: custom %s ids must be in %d..%d (0-127 are reserved), got %d",
 			what, customIDMin, customIDMax, id)
 	}
 	return nil
@@ -239,11 +235,11 @@ func requireValidID(part any, id uint8, what string) error {
 // ProtectionLayer is one authenticated-encryption layer in a Recipe cascade.
 //
 // Implement it to add your own layer, then RegisterLayer it (on the opening
-// side too — the envelope stores only the ID). Contract: Seal must be
+// side too - the envelope stores only the ID). Contract: Seal must be
 // authenticated encryption that binds aad, and Open must fail closed on any
-// modification. The key is fresh per layer per envelope — never reuse it.
+// modification. The key is fresh per layer per envelope - never reuse it.
 type ProtectionLayer interface {
-	// ID is recorded in the envelope header. Built-ins use 1–4; custom 128–255.
+	// ID is recorded in the envelope header. Built-ins use 1-4; custom 128-255.
 	ID() uint8
 	// WireName feeds this layer's HKDF info string. Part of the wire format.
 	WireName() string
@@ -322,10 +318,10 @@ func resolveLayer(id uint8) (ProtectionLayer, error) {
 	if l, ok := layerRegistry[id]; ok {
 		return l, nil
 	}
-	return nil, fmt.Errorf("cipherbird: unknown protection layer id %d — RegisterLayer it before opening", id)
+	return nil, fmt.Errorf("cipherbird: unknown protection layer id %d - RegisterLayer it before opening", id)
 }
 
-// CascadeLayer is a layer that is itself a mixture of layers — the way to
+// CascadeLayer is a layer that is itself a mixture of layers - the way to
 // compose several encryptions into one custom type. Embed it:
 //
 //	type BeltAndBraces struct{ cipherbird.CascadeLayer }
@@ -385,10 +381,10 @@ func (c CascadeLayer) Open(key, aad, ciphertext []byte) ([]byte, error) {
 }
 
 // KeySource is where a Recipe's 32-byte root key comes from. Implement it for
-// a hardware token, a KMS, a keyring unlock — anything that can produce the
+// a hardware token, a KMS, a keyring unlock - anything that can produce the
 // same 32 bytes again when opening. The recipe refuses any other length.
 type KeySource interface {
-	// ID is recorded in the envelope header. Built-ins use 0–2; custom 128–255.
+	// ID is recorded in the envelope header. Built-ins use 0-2; custom 128-255.
 	ID() uint8
 	Label() string
 	// DeriveRoot produces the root key. salt is fresh per envelope; ops/memory
@@ -451,7 +447,7 @@ func (k KeyFileSource) DeriveRoot([]byte, uint64, uint64) ([]byte, error) {
 // it for another algorithm; a scheme holding only a public key should return
 // an error from Sign. The signature is applied before encryption.
 type SignatureScheme interface {
-	// ID is recorded in the envelope header. Built-ins use 1–2; custom 128–255.
+	// ID is recorded in the envelope header. Built-ins use 1-2; custom 128-255.
 	ID() uint8
 	Label() string
 	Sign(message []byte) ([]byte, error)
@@ -518,14 +514,14 @@ var (
 //
 // Describe what you want once, then Seal and Open with the same recipe. The
 // envelope carries its own descriptor, so opening does not depend on
-// remembering which layers were used — only on holding the key.
+// remembering which layers were used - only on holding the key.
 //
 //	r := cipherbird.NewRecipe(cipherbird.ProfileMaximum).
 //	    WithPassphrase("correct horse battery staple").
 //	    SignedBy(id.Secret, cipherbird.SigHybrid).
 //	    VerifiedBy(id.Public)
 //
-// Every part is replaceable with your own implementation — see
+// Every part is replaceable with your own implementation - see
 // ProtectionLayer, KeySource and SignatureScheme. Builder methods chain and
 // defer errors to Seal/Open.
 type Recipe struct {
@@ -542,7 +538,7 @@ type Recipe struct {
 }
 
 // NewRecipe starts a Recipe at the given profile's settings. The profile only
-// sets defaults — every part stays overridable.
+// sets defaults - every part stays overridable.
 func NewRecipe(profile SecurityProfile) *Recipe {
 	return &Recipe{
 		profile:  profile,
@@ -563,7 +559,7 @@ func (r *Recipe) fail(err error) *Recipe {
 	return r
 }
 
-// WithKeySource uses any KeySource — a built-in or your own implementation.
+// WithKeySource uses any KeySource - a built-in or your own implementation.
 func (r *Recipe) WithKeySource(src KeySource) *Recipe {
 	if err := requireValidID(src, src.ID(), "key source"); err != nil {
 		return r.fail(err)
@@ -615,7 +611,7 @@ func (r *Recipe) Argon2Cost(ops, memoryBytes uint64) *Recipe {
 	return r
 }
 
-// SignedWith signs with any SignatureScheme — a built-in or your own.
+// SignedWith signs with any SignatureScheme - a built-in or your own.
 func (r *Recipe) SignedWith(s SignatureScheme) *Recipe {
 	if err := requireValidID(s, s.ID(), "signature scheme"); err != nil {
 		return r.fail(err)
@@ -647,7 +643,7 @@ func (r *Recipe) SignedBy(secretKey []byte, algo SignatureAlgorithm) *Recipe {
 }
 
 // VerifiedBy sets the public key Open must verify against. Works for either
-// built-in scheme — the envelope records which one — so you need only the
+// built-in scheme - the envelope records which one - so you need only the
 // key. A custom SignatureScheme must be supplied through VerifiedWith.
 func (r *Recipe) VerifiedBy(publicKey []byte) *Recipe {
 	r.verifier, r.verifierKey = nil, append([]byte(nil), publicKey...)
@@ -657,7 +653,7 @@ func (r *Recipe) VerifiedBy(publicKey []byte) *Recipe {
 // WithFec applies forward error correction to the finished envelope.
 func (r *Recipe) WithFec(scheme FecScheme) *Recipe { r.fec = scheme; return r }
 
-// Describe renders a human-readable summary — handy in logs and code review.
+// Describe renders a human-readable summary - handy in logs and code review.
 func (r *Recipe) Describe() string {
 	names := make([]string, len(r.layers))
 	for i, l := range r.layers {
@@ -672,7 +668,7 @@ func (r *Recipe) Describe() string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Recipe(%s)\n  key      : %s\n  layers   : %s\n  signature: %s\n  fec      : %d\n",
-		r.profile, src, strings.Join(names, " → "), sig, int(r.fec))
+		r.profile, src, strings.Join(names, ", "), sig, int(r.fec))
 	if _, ok := r.source.(PassphraseKeySource); ok {
 		fmt.Fprintf(&b, "  argon2id : ops=%d, mem=%dMiB\n", r.argonOps, r.argonMem/(1024*1024))
 	}
@@ -684,7 +680,7 @@ func (r *Recipe) requireSource() (KeySource, error) {
 		return nil, r.err
 	}
 	if r.source == nil {
-		return nil, errors.New("cipherbird: no key set — call WithKey/WithPassphrase/WithKeyFile/WithKeySource")
+		return nil, errors.New("cipherbird: no key set - call WithKey/WithPassphrase/WithKeyFile/WithKeySource")
 	}
 	return r.source, nil
 }
@@ -764,9 +760,9 @@ func (r *Recipe) Open(envelope []byte) ([]byte, error) {
 	}
 	if verifier == nil {
 		if r.verifierKey != nil {
-			return nil, fmt.Errorf("cipherbird: envelope was signed with scheme id %d, which is not a built-in — supply that SignatureScheme with VerifiedWith", h.signatureID)
+			return nil, fmt.Errorf("cipherbird: envelope was signed with scheme id %d, which is not a built-in - supply that SignatureScheme with VerifiedWith", h.signatureID)
 		}
-		return nil, errors.New("cipherbird: envelope is signed but no verifier was supplied — call VerifiedBy/VerifiedWith so the signature is actually checked")
+		return nil, errors.New("cipherbird: envelope is signed but no verifier was supplied - call VerifiedBy/VerifiedWith so the signature is actually checked")
 	}
 	if verifier.ID() != h.signatureID {
 		return nil, fmt.Errorf("cipherbird: envelope was signed with scheme id %d, but the verifier is %q (id %d)",
@@ -796,7 +792,7 @@ func (r *Recipe) OpenFromCarrier(stegoPath string) ([]byte, error) {
 	return r.Open(env)
 }
 
-// ── internals ────────────────────────────────────────────────────────────────
+// internals
 
 func (r *Recipe) builtinVerifier(id uint8) SignatureScheme {
 	if r.verifierKey == nil {

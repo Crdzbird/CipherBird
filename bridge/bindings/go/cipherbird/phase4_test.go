@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// writeNoisePPM writes a valid P6 PPM full of deterministic high-entropy noise —
+// writeNoisePPM writes a valid P6 PPM full of deterministic high-entropy noise -
 // a valid stego carrier and (deterministic) MediaEntropy source.
 func writeNoisePPM(t *testing.T, path string, w, h int, seed uint32) {
 	t.Helper()
@@ -171,7 +171,7 @@ func TestImageFactorSeal(t *testing.T) {
 	if err != nil || !bytes.Equal(got, msg) {
 		t.Fatalf("open mismatch: %v %q", err, got)
 	}
-	// Wrong reference image → fail.
+	// Wrong reference image, fail.
 	other := filepath.Join(dir, "other.ppm")
 	writeNoisePPM(t, other, 64, 64, 0xBEEF)
 	if _, err := ImageFactorOpen(seed, other, nil, out); err == nil {
@@ -196,7 +196,7 @@ func TestHpkeStegoSeal(t *testing.T) {
 	if err != nil || !bytes.Equal(got, msg) {
 		t.Fatalf("open mismatch: %v %q", err, got)
 	}
-	// Wrong recipient secret → fail.
+	// Wrong recipient secret, fail.
 	mallory := HpkeKeygen()
 	if _, err := HpkeStegoOpen(mallory.Secret, enc, nil, info, out); err == nil {
 		t.Fatal("expected wrong-recipient open to fail")
@@ -205,7 +205,7 @@ func TestHpkeStegoSeal(t *testing.T) {
 
 func TestAssessFileHealth(t *testing.T) {
 	dir := t.TempDir()
-	// High-entropy noise carrier → healthy.
+	// High-entropy noise carrier, healthy.
 	good := filepath.Join(dir, "good.ppm")
 	writeNoisePPM(t, good, 128, 128, 0x1357)
 	h, err := AssessFileHealth(good, 0)
@@ -215,7 +215,7 @@ func TestAssessFileHealth(t *testing.T) {
 	if h.MinEntropyPerByte <= 1.0 || !h.RctPassed || !h.AptPassed || !h.Healthy(1.0) {
 		t.Fatalf("noise carrier should be healthy: %+v", h)
 	}
-	// A near-constant PPM body → low min-entropy, not healthy.
+	// A near-constant PPM body, low min-entropy, not healthy.
 	flat := filepath.Join(dir, "flat.ppm")
 	body := append([]byte("P6\n64 64\n255\n"), make([]byte, 64*64*3)...) // zero-filled pixels
 	if err := os.WriteFile(flat, body, 0o600); err != nil {
@@ -246,7 +246,7 @@ func TestFecRoundTripWithErrors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("encode scheme %d: %v", s, err)
 		}
-		// Flip one bit in the first Hamming/repetition block — must be corrected.
+		// Flip one bit in the first Hamming/repetition block - must be corrected.
 		enc[0] ^= 0x40
 		dec, err := FecDecode(enc, s, len(data))
 		if err != nil {

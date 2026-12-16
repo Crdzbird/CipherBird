@@ -19,7 +19,7 @@ import (
 func init() { _ = Init() }
 
 // TestEmptyInputsNeverPanic feeds empty/edge slices to every boundary helper
-// that previously indexed &x[0]. A robust binding returns a value or an error —
+// that previously indexed &x[0]. A robust binding returns a value or an error -
 // it must never panic the whole process on attacker-controlled empty input.
 func TestEmptyInputsNeverPanic(t *testing.T) {
 	defer func() {
@@ -124,7 +124,7 @@ func TestHandleFinalizerUAF(t *testing.T) {
 }
 
 // TestConcurrentCloseAndFinalizer calls Close explicitly while the GC finalizer
-// may also fire — a double-free here would abort the process. Close must be
+// may also fire - a double-free here would abort the process. Close must be
 // idempotent and must cancel the finalizer.
 func TestConcurrentCloseAndFinalizer(t *testing.T) {
 	var wg sync.WaitGroup

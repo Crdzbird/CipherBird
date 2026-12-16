@@ -63,8 +63,8 @@ func ExampleEd25519Sign() {
 	// Output: true
 }
 
-// secp256k1 ECDSA with public-key recovery — the EVM "ecrecover" flow. Sign
-// produces a 65-byte recoverable signature (r‖s‖v); Recover returns the signer's
+// secp256k1 ECDSA with public-key recovery - the EVM "ecrecover" flow. Sign
+// produces a 65-byte recoverable signature (r||s||v); Recover returns the signer's
 // uncompressed public key.
 func ExampleSecp256k1Sign() {
 	_ = cipherbird.Init()
@@ -76,7 +76,7 @@ func ExampleSecp256k1Sign() {
 	// Output: 65 recovered==signer
 }
 
-// The 4-layer vault: KDF → integrity → AEAD → signature, behind seal/open.
+// The 4-layer vault: KDF, integrity, AEAD, signature, behind seal/open.
 // Always Close the handle (defer) to release native memory deterministically.
 func ExampleVault() {
 	_ = cipherbird.Init()

@@ -1,13 +1,13 @@
-// LavaRand CLI Client — interacts with the CipherBird LavaRand HTTP server.
+// LavaRand CLI Client - interacts with the CipherBird LavaRand HTTP server.
 //
 // The client and server use DIFFERENT files for DIFFERENT purposes:
 //
-//	Server file: LavaRand entropy source (any file — webcam, mic, lava lamp photo).
+//	Server file: LavaRand entropy source (any file - webcam, mic, lava lamp photo).
 //	             Mixed with system entropy. Different keys every call. Seeds the PRNG.
 //
 //	Client file: Your private identity file (your personal photo, voice memo, etc.).
-//	             Deterministic mode. Same file → same Ed25519 keypair every time.
-//	             The file IS your credential — like a hardware security key.
+//	             Deterministic mode. Same file, same Ed25519 keypair every time.
+//	             The file IS your credential - like a hardware security key.
 //
 // The files do NOT need to match. The server never sees the client's file.
 //
@@ -39,9 +39,7 @@ import (
 	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Helpers
-// ═══════════════════════════════════════════════════════════════════════════════
 
 var serverURL = "http://localhost:8443"
 
@@ -115,9 +113,7 @@ func deriveEd25519(entropyFile string) cipherbird.KeyPair {
 	return cipherbird.Ed25519KeygenFromSeed(keys.SigningSeed)
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Commands
-// ═══════════════════════════════════════════════════════════════════════════════
 
 func cmdStatus() {
 	fmt.Println("\n--- Server Status ---")
@@ -214,7 +210,7 @@ func cmdDemo(entropyFile string) {
 	fmt.Println()
 	fmt.Println("  Your file is your IDENTITY (deterministic Ed25519).")
 	fmt.Println("  The server's file is its ENTROPY SOURCE (LavaRand PRNG).")
-	fmt.Println("  They are independent — the server never sees your file.")
+	fmt.Println("  They are independent - the server never sees your file.")
 
 	// Step 1: Enroll.
 	fmt.Println("\n[1/5] Enroll")
@@ -300,9 +296,7 @@ func cmdDemo(entropyFile string) {
 	fmt.Println()
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Main
-// ═══════════════════════════════════════════════════════════════════════════════
 
 func usage() {
 	fmt.Fprintln(os.Stderr, "Usage: go run ./client/ [--server URL] <command> [args...]")

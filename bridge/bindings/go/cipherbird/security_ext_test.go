@@ -119,7 +119,7 @@ func TestExtGuardrails(t *testing.T) {
 	if err := RegisterLayer(CascadeLayer{Id: 200, Name: "other", Layers: []ProtectionLayer{LayerXChaCha20Poly1305}}); err == nil {
 		t.Fatal("re-registering an id under another name must be refused")
 	}
-	// wireName feeds the key derivation: same algorithm, different name → different bytes.
+	// wireName feeds the key derivation: same algorithm, different name, different bytes.
 	e1, _ := NewRecipe(ProfileBalanced).WithKey(key).WithLayers([]ProtectionLayer{myLayer{}}).Seal(secret)
 	e2, _ := NewRecipe(ProfileBalanced).WithKey(key).WithLayers([]ProtectionLayer{CascadeLayer{Id: 203, Name: "renamed", Layers: []ProtectionLayer{LayerXChaCha20Poly1305}}}).Seal(secret)
 	if len(e1) != len(e2) || bytes.Equal(e1, e2) {

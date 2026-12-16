@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// RFC 9497 Appendix A.1.1 — OPRF(ristretto255, SHA-512), base mode.
+// RFC 9497 Appendix A.1.1 - OPRF(ristretto255, SHA-512), base mode.
 func TestOprfRFC9497(t *testing.T) {
 	if err := Init(); err != nil {
 		t.Fatal(err)

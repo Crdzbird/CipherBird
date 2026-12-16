@@ -1,4 +1,4 @@
-// LavaRand HTTP Server — demonstrates real-world LavaRand entropy usage
+// LavaRand HTTP Server - demonstrates real-world LavaRand entropy usage
 // with the CipherBird Go bindings.
 //
 // Usage:
@@ -22,9 +22,7 @@ import (
 	"github.com/Crdzbird/CipherBird/bridge/bindings/go/v2/cipherbird"
 )
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Server state
-// ═══════════════════════════════════════════════════════════════════════════════
 
 type serverState struct {
 	mu                sync.Mutex
@@ -57,9 +55,7 @@ func generateUUID() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Middleware
-// ═══════════════════════════════════════════════════════════════════════════════
 
 func corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -78,9 +74,7 @@ func logRequest(r *http.Request) {
 	fmt.Printf("[%s] %s %s\n", time.Now().Format("2006-01-02 15:04:05"), r.Method, r.URL.Path)
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // JSON helpers
-// ═══════════════════════════════════════════════════════════════════════════════
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -92,9 +86,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Handlers
-// ═══════════════════════════════════════════════════════════════════════════════
 
 // GET /status
 func (s *serverState) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -334,7 +326,7 @@ func (s *serverState) handleDecrypt(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	key, exists := s.sessionKeys[req.KeyID]
 	if exists {
-		delete(s.sessionKeys, req.KeyID) // ephemeral — forward secrecy
+		delete(s.sessionKeys, req.KeyID) // ephemeral - forward secrecy
 	}
 	s.mu.Unlock()
 
@@ -379,9 +371,7 @@ func (s *serverState) handleRotate(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 // Main
-// ═══════════════════════════════════════════════════════════════════════════════
 
 func main() {
 	entropyFile := flag.String("entropy-file", "", "Path to LavaRand media file (required)")
@@ -406,25 +396,25 @@ func main() {
 	info := ent.Info()
 
 	// Startup banner.
-	fmt.Println("╔══════════════════════════════════════════════════════════════╗")
-	fmt.Println("║            CipherBird LavaRand HTTP Server                   ║")
-	fmt.Println("╠══════════════════════════════════════════════════════════════╣")
-	fmt.Printf("║  Library version : %-40s ║\n", cipherbird.Version())
-	fmt.Printf("║  Entropy file    : %-40s ║\n", filepath.Base(*entropyFile))
-	fmt.Printf("║  File size       : %-40s ║\n", fmt.Sprintf("%d bytes", info.FileSize))
-	fmt.Printf("║  Chunks read     : %-40d ║\n", info.ChunksRead)
-	fmt.Printf("║  Entropy bits    : %-40.0f ║\n", info.EntropyBits)
-	fmt.Printf("║  Listening on    : %-40s ║\n", "http://localhost:8443")
-	fmt.Println("╠══════════════════════════════════════════════════════════════╣")
-	fmt.Println("║  Endpoints:                                                 ║")
-	fmt.Println("║    GET  /status    — server status and entropy info          ║")
-	fmt.Println("║    POST /enroll    — enroll a client public key              ║")
-	fmt.Println("║    POST /challenge — get a random 32-byte challenge          ║")
-	fmt.Println("║    POST /verify    — verify Ed25519 signature on challenge   ║")
-	fmt.Println("║    POST /encrypt   — encrypt with fresh LavaRand key         ║")
-	fmt.Println("║    POST /decrypt   — decrypt with ephemeral key (one-use)    ║")
-	fmt.Println("║    GET  /rotate    — refresh entropy pool                    ║")
-	fmt.Println("╚══════════════════════════════════════════════════════════════╝")
+	fmt.Println("--------------------------------------------------------------")
+	fmt.Println("            CipherBird LavaRand HTTP Server")
+	fmt.Println("--------------------------------------------------------------")
+	fmt.Printf("  Library version : %-40s\n", cipherbird.Version())
+	fmt.Printf("  Entropy file    : %-40s\n", filepath.Base(*entropyFile))
+	fmt.Printf("  File size       : %-40s\n", fmt.Sprintf("%d bytes", info.FileSize))
+	fmt.Printf("  Chunks read     : %-40d\n", info.ChunksRead)
+	fmt.Printf("  Entropy bits    : %-40.0f\n", info.EntropyBits)
+	fmt.Printf("  Listening on    : %-40s\n", "http://localhost:8443")
+	fmt.Println("--------------------------------------------------------------")
+	fmt.Println("  Endpoints:")
+	fmt.Println("    GET  /status    - server status and entropy info")
+	fmt.Println("    POST /enroll    - enroll a client public key")
+	fmt.Println("    POST /challenge - get a random 32-byte challenge")
+	fmt.Println("    POST /verify    - verify Ed25519 signature on challenge")
+	fmt.Println("    POST /encrypt   - encrypt with fresh LavaRand key")
+	fmt.Println("    POST /decrypt   - decrypt with ephemeral key (one-use)")
+	fmt.Println("    GET  /rotate    - refresh entropy pool")
+	fmt.Println("--------------------------------------------------------------")
 
 	state := newServerState(*entropyFile, ent)
 

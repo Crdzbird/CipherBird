@@ -103,7 +103,7 @@ func TestNoiseDecryptAtIsReentrantAndOrderIndependent(t *testing.T) {
 	for i, s := range texts {
 		records[i], _ = ini.Encrypt([]byte(s), nil)
 	}
-	// Open concurrently, out of order, on ONE handle — the re-entrancy claim.
+	// Open concurrently, out of order, on ONE handle - the re-entrancy claim.
 	var wg sync.WaitGroup
 	got := make([][]byte, len(texts))
 	errs := make([]error, len(texts))
@@ -124,7 +124,7 @@ func TestNoiseDecryptAtIsReentrantAndOrderIndependent(t *testing.T) {
 	if pt, err := res.Decrypt(records[0], nil); err != nil || string(pt) != "r0" {
 		t.Fatalf("sequential path disturbed: %v", err)
 	}
-	// Wrong counter is rejected — the tag binds it.
+	// Wrong counter is rejected - the tag binds it.
 	if _, err := res.DecryptAt(1, records[0], nil); err == nil {
 		t.Fatal("wrong counter must be rejected")
 	}

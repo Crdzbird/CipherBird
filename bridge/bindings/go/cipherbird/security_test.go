@@ -70,7 +70,7 @@ func TestRecipeFailsClosed(t *testing.T) {
 	hdr := append([]byte(nil), env...)
 	hdr[7] = 1 // claim one layer instead of two
 	if _, err := r.Open(hdr); err == nil {
-		t.Fatal("a tampered header must be rejected — the descriptor is AAD")
+		t.Fatal("a tampered header must be rejected - the descriptor is AAD")
 	}
 
 	salted := append([]byte(nil), env...)

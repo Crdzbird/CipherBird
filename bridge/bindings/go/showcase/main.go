@@ -1,4 +1,4 @@
-// CipherBird Go — FULL showcase of every capability family via the cgo bindings.
+// CipherBird Go - FULL showcase of every capability family via the cgo bindings.
 //
 //	DYLD_LIBRARY_PATH=../../../build/release go run ./showcase
 package main
@@ -14,9 +14,9 @@ import (
 var pass, fail int
 
 func ck(label string, ok bool) {
-	mark := "✓"
+	mark := "ok  "
 	if !ok {
-		mark = "✗"
+		mark = "FAIL"
 		fail++
 	} else {
 		pass++
@@ -35,7 +35,7 @@ func main() {
 	if err := cipherbird.Init(); err != nil {
 		panic(err)
 	}
-	fmt.Printf("CipherBird %s — Go full showcase\n\n", cipherbird.Version())
+	fmt.Printf("CipherBird %s - Go full showcase\n\n", cipherbird.Version())
 	abc := []byte("abc")
 	msg := []byte("secret payload")
 
