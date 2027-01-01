@@ -218,7 +218,7 @@ std::string nonce_of(const std::string& tok) {
     return std::string(raw.begin(), raw.begin() + 32);
 }
 
-TEST("paseto_v4/nonces-unique-across-batch-refills-and-threads") {
+TEST("paseto_v4/nonces-unique-across-threads") {
     std::set<std::string> seen;
     for (int i = 0; i < 1000; ++i) {
         const auto t = enc(kKey, {}, {}, {});
@@ -636,7 +636,7 @@ void run_tests_paseto_v4() {
     RUN("paseto_v4/large-message-crosses-encoder-chunks");
     RUN("paseto_v4/independent-reference-interoperates-both-ways");
     RUN("paseto_v4/nonce-is-fresh");
-    RUN("paseto_v4/nonces-unique-across-batch-refills-and-threads");
+    RUN("paseto_v4/nonces-unique-across-threads");
     RUN("paseto_v4/fork-child-never-repeats-parent-nonce");
     RUN("paseto_v4/every-token-byte-tampered-fails");
     RUN("paseto_v4/every-decoded-byte-tampered-fails");

@@ -27,22 +27,19 @@
  * The PAE header, the nonce and the ciphertext length are fed to BLAKE2b as
  * one block of 73 bytes instead of six updates.
  *
- * Nonces come from the batched CSPRNG source in detail::NonceSource, shared
- * with the cb1 tokens.
+ * Nonces come from detail::NonceSource, shared with the cb1 tokens: fresh
+ * bytes from the system for every token.
  */
 
 #include "detail/ct.hpp"
+#include "detail/nonce.hpp"
 #include <sodium.h>
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <span>
 #include <string_view>
-#if defined(__unix__) || defined(__APPLE__)
-#include <pthread.h>
-#endif
 
 namespace crypto::paseto {
 
@@ -152,56 +149,16 @@ inline bool overlaps(std::span<const uint8_t> a, std::span<const uint8_t> b) noe
     return a0 < b0 + b.size() && b0 < a0 + a.size();
 }
 
-/// Nonces come from libsodium's CSPRNG (randombytes_buf), drawn 1 KiB at a
-/// time into a per-thread batch because each operating-system call costs
-/// microseconds and is serialised across threads. A nonce is public and only
-/// has to be unique, so the batch is not secret; each nonce is zeroed in the
-/// batch as it is taken, and a fork handler discards every batch in the child
-/// so a parent and child never emit the same nonce.
+/// The nonce of a local token: fresh bytes from the system on every call,
+/// through detail::fresh_nonce. Nothing is drawn ahead and kept, so a process
+/// image that is copied while it runs (a virtual machine snapshot restored
+/// more than once) holds no nonce that two copies would both use. A repeated
+/// nonce under one key repeats the keystream of a local token.
 class NonceSource {
 public:
-    static constexpr std::size_t BATCH_BYTES = 1024;
-
-    /// Writes len fresh bytes (at most BATCH_BYTES) to n.
+    /// Writes len fresh bytes to n.
     static void fresh(uint8_t* n, std::size_t len) noexcept {
-        struct Batch {
-            uint8_t buf[BATCH_BYTES];
-            std::size_t pos = sizeof buf;
-            unsigned gen = 0;
-        };
-        static const bool hooked = fork_hook();
-        static thread_local Batch batch;
-        const unsigned g = fork_generation().load(std::memory_order_relaxed);
-        if (!hooked || len > sizeof batch.buf) {
-            randombytes_buf(n, len);
-            return;
-        }
-        if (batch.pos + len > sizeof batch.buf || batch.gen != g) {
-            randombytes_buf(batch.buf, sizeof batch.buf);
-            batch.pos = 0;
-            batch.gen = g;
-        }
-        std::memcpy(n, batch.buf + batch.pos, len);
-        sodium_memzero(batch.buf + batch.pos, len);
-        batch.pos += len;
-    }
-
-private:
-    static std::atomic<unsigned>& fork_generation() noexcept {
-        static std::atomic<unsigned> g{0};
-        return g;
-    }
-
-    static void on_fork_child() noexcept {
-        fork_generation().fetch_add(1, std::memory_order_relaxed);
-    }
-
-    static bool fork_hook() noexcept {
-#if defined(__unix__) || defined(__APPLE__)
-        return pthread_atfork(nullptr, nullptr, &NonceSource::on_fork_child) == 0;
-#else
-        return true;
-#endif
+        ::crypto::detail::fresh_nonce(n, len);
     }
 };
 
