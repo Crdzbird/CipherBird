@@ -11,17 +11,21 @@ using namespace test;
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
 
+using crypto::entropy::CpuRng;
 using crypto::entropy::JitterSource;
 using crypto::entropy::NoiseSource;
+using crypto::entropy::ToeplitzExtractor;
 using crypto::entropy::TrueRandom;
 using crypto::entropy::TrueRandomPolicy;
 using crypto::entropy::assess_health;
+using crypto::entropy::lag_prediction_bits_per_byte;
 
 namespace {
 
@@ -86,6 +90,29 @@ private:
     std::size_t level_ = 0;
 };
 
+/// A hundred random values played over and over: every value as common as
+/// the next, and nothing new after the first pass.
+class ReplaySource final : public NoiseSource {
+public:
+    ReplaySource() { randombytes_buf(tape_, sizeof tape_); }
+    std::uint64_t sample() noexcept override { return tape_[n_++ % sizeof tape_]; }
+    const char* name() const noexcept override { return "replay"; }
+
+private:
+    std::uint8_t  tape_[100];
+    std::uint64_t n_ = 0;
+};
+
+std::vector<std::uint8_t> ramp(std::size_t n) {
+    std::vector<std::uint8_t> v(n);
+    for (std::size_t i = 0; i < n; ++i) v[i] = static_cast<std::uint8_t>(i * 7 + 3);
+    return v;
+}
+
+std::string hex(const std::array<std::uint8_t, 32>& a) {
+    return crypto::hex_encode(std::vector<std::uint8_t>(a.begin(), a.end()));
+}
+
 bool mentions(const std::string& text, const char* what) {
     return text.find(what) != std::string::npos;
 }
@@ -135,6 +162,9 @@ TEST("true_random/generates-from-the-processor") {
     CHECK(s.samples >= TrueRandom::CALIBRATION_SAMPLES + 5 * TrueRandom::CHUNK_SAMPLES);
     CHECK(s.last_health.min_entropy_per_byte >= t.policy().min_bits_per_sample);
     CHECK(s.last_reason.empty());
+    CHECK(s.last_lag_bits >= t.policy().min_bits_per_sample);
+    CHECK_EQ(s.chunk_samples, TrueRandom::CHUNK_SAMPLES);
+    CHECK_EQ(s.cpu_rng.empty(), !CpuRng::available());
 }
 
 TEST("true_random/output-looks-uniform") {
@@ -200,13 +230,111 @@ TEST("true_random/a-short-source-is-lengthened") {
     CHECK_OK(made.value().generate(32));
 }
 
-TEST("true_random/a-lower-credit-harvests-more") {
+TEST("true_random/a-lower-credit-makes-chunks-longer") {
     TrueRandomPolicy p;
     p.credited_bits_per_sample = 0.05;
     auto made = TrueRandom::with_source(std::make_unique<ScriptedSource>(), p);
     REQUIRE(made.is_ok());
-    CHECK_OK(made.value().generate(32));
-    CHECK_EQ(made.value().status().chunks_accepted, std::uint64_t{4});
+    CHECK_OK(made.value().generate(64));
+    const auto s = made.value().status();
+    CHECK_EQ(s.chunk_samples, std::size_t{10240});
+    CHECK_EQ(s.chunks_accepted, std::uint64_t{2});
+    CHECK_EQ(s.samples, std::uint64_t{TrueRandom::CALIBRATION_SAMPLES + 2 * 10240});
+    CHECK(s.credited_bits_total >= 2 * TrueRandom::BLOCK_CREDIT_BITS);
+    CHECK_EQ(TrueRandom::with_source(std::make_unique<ScriptedSource>()).value().status().chunk_samples,
+             TrueRandom::CHUNK_SAMPLES);
+}
+
+TEST("true_random/a-replayed-tape-is-refused") {
+    auto made = TrueRandom::with_source(std::make_unique<ReplaySource>());
+    REQUIRE(made.is_err());
+    CHECK(mentions(made.error().message, "\"replay\" is not usable"));
+    CHECK(mentions(made.error().message, "lag prediction 0."));
+}
+
+TEST("lag_prediction/sees-a-period-the-other-estimates-miss") {
+    std::vector<std::uint8_t> tape(100), played(4096), fresh(4096);
+    randombytes_buf(tape.data(), tape.size());
+    for (std::size_t i = 0; i < played.size(); ++i) played[i] = tape[i % tape.size()];
+    randombytes_buf(fresh.data(), fresh.size());
+    const auto h = assess_health({ played.data(), played.size() }, 2.0);
+    CHECK(h.min_entropy_per_byte > 4.0);
+    CHECK(lag_prediction_bits_per_byte({ played.data(), played.size() }) < 0.1);
+    CHECK(lag_prediction_bits_per_byte({ fresh.data(), fresh.size() }) > 6.0);
+    CHECK(lag_prediction_bits_per_byte(std::vector<std::uint8_t>(4096, 9)) < 0.01);
+    CHECK_EQ(lag_prediction_bits_per_byte({}), 0.0);
+}
+
+TEST("toeplitz/matches-the-reference-vectors") {
+    const auto small = ramp(64);
+    const auto chunk = ramp(2048);
+    auto a = ToeplitzExtractor(64).extract({ small.data(), small.size() });
+    auto b = ToeplitzExtractor(2048).extract({ chunk.data(), chunk.size() });
+    REQUIRE(a.is_ok());
+    REQUIRE(b.is_ok());
+    CHECK(hex(a.value()) == "5a414411f5a1296ee262ab850376e91afe938348b13265c1824f00d9109dd120");
+    CHECK(hex(b.value()) == "0652891d8a72c32612bd98ae460b67dceabace436cd86fe26c83cee0c3a8cd14");
+    std::vector<std::uint8_t> one(64, 0);
+    one[0] = 1;
+    auto c = ToeplitzExtractor(64).extract({ one.data(), one.size() });
+    REQUIRE(c.is_ok());
+    CHECK(hex(c.value()) == "5a276fe4c5cd9caadb4092639ce29ab2b332507ffe4a2f87e1e5753e2e21098e");
+}
+
+TEST("toeplitz/is-linear-and-checks-its-input") {
+    const ToeplitzExtractor t(2048);
+    std::vector<std::uint8_t> x(2048), y(2048), both(2048);
+    randombytes_buf(x.data(), x.size());
+    randombytes_buf(y.data(), y.size());
+    for (std::size_t i = 0; i < both.size(); ++i) both[i] = x[i] ^ y[i];
+    const auto ex = t.extract({ x.data(), x.size() }).value();
+    const auto ey = t.extract({ y.data(), y.size() }).value();
+    const auto eb = t.extract({ both.data(), both.size() }).value();
+    for (std::size_t i = 0; i < ex.size(); ++i) CHECK_EQ(eb[i], static_cast<std::uint8_t>(ex[i] ^ ey[i]));
+    const std::vector<std::uint8_t> zeros(2048, 0);
+    CHECK(hex(t.extract({ zeros.data(), zeros.size() }).value()) == std::string(64, '0'));
+    CHECK_EQ(t.input_bytes(), std::size_t{2048});
+    CHECK_ERR(t.extract({ x.data(), 2040 }));
+    CHECK_ERR(ToeplitzExtractor(0).extract({}));
+}
+
+TEST("toeplitz/extracted-jitter-alone-looks-uniform") {
+    if (!JitterSource::supported()) return;
+    JitterSource j;
+    REQUIRE(j.ready());
+    const ToeplitzExtractor t(TrueRandom::CHUNK_SAMPLES);
+    std::vector<std::uint8_t> chunk(TrueRandom::CHUNK_SAMPLES), out;
+    for (int block = 0; block < 256; ++block) {
+        REQUIRE(j.begin());
+        for (auto& b : chunk) b = static_cast<std::uint8_t>(j.sample());
+        j.end();
+        const auto e = t.extract({ chunk.data(), chunk.size() });
+        REQUIRE(e.is_ok());
+        out.insert(out.end(), e.value().begin(), e.value().end());
+    }
+    std::size_t ones = 0;
+    for (std::uint8_t b : out) ones += static_cast<std::size_t>(__builtin_popcount(b));
+    const double share = static_cast<double>(ones) / static_cast<double>(8 * out.size());
+    CHECK(share > 0.49 && share < 0.51);
+    const auto h = assess_health({ out.data(), out.size() }, 4.0);
+    CHECK(h.min_entropy_per_byte >= 6.0);
+    CHECK(h.rct_passed);
+    CHECK(h.apt_passed);
+    CHECK(lag_prediction_bits_per_byte({ out.data(), out.size() }) >= 6.0);
+}
+
+TEST("cpu_rng/fills-or-reports-that-it-cannot") {
+    std::uint8_t a[61], b[61];
+    std::memset(a, 0xAA, sizeof a);
+    const bool ok = CpuRng::fill(a, sizeof a);
+    CHECK_EQ(ok, CpuRng::available());
+    CHECK_EQ(std::string(CpuRng::name()).empty(), !CpuRng::available());
+    if (!ok) {
+        for (std::uint8_t v : a) CHECK_EQ(v, std::uint8_t{0});
+        return;
+    }
+    REQUIRE(CpuRng::fill(b, sizeof b));
+    CHECK(std::memcmp(a, b, sizeof a) != 0);
 }
 
 TEST("true_random/policy-and-sizes-are-checked") {
@@ -278,7 +406,13 @@ void run_tests_entropy_true() {
     RUN("true_random/clock-quantisation-alone-is-refused");
     RUN("true_random/a-source-that-dies-fails-closed");
     RUN("true_random/a-short-source-is-lengthened");
-    RUN("true_random/a-lower-credit-harvests-more");
+    RUN("true_random/a-lower-credit-makes-chunks-longer");
+    RUN("true_random/a-replayed-tape-is-refused");
+    RUN("lag_prediction/sees-a-period-the-other-estimates-miss");
+    RUN("toeplitz/matches-the-reference-vectors");
+    RUN("toeplitz/is-linear-and-checks-its-input");
+    RUN("toeplitz/extracted-jitter-alone-looks-uniform");
+    RUN("cpu_rng/fills-or-reports-that-it-cannot");
     RUN("true_random/policy-and-sizes-are-checked");
     RUN("true_random/a-forked-child-never-repeats-its-parent");
 }

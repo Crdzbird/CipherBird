@@ -22,10 +22,12 @@
 
 #include "types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace crypto::entropy {
 
@@ -178,6 +180,40 @@ private:
     for (double c : candidates) best = std::max(best, c);
     if (best <= -1e8) return 0.0;
     return std::min(1.0, -best / 128.0);
+}
+
+/// SP 800-90B 6.3.8, the lag prediction estimate, with its global bound.
+/// One predictor per lag from 1 to `depth` guesses that a sample repeats
+/// the one that many places back; before each sample the predictor with
+/// the best record so far makes the guess that counts. The share of right
+/// guesses, with its 99 percent upper bound, is the chance of guessing the
+/// source, and its negative logarithm the min-entropy per byte. It sees
+/// what the most-common-value and Markov estimates cannot: a sequence that
+/// repeats with a period, or leans on its own past, however evenly its
+/// values are spread. The local bound of 6.3.8, from the longest run of
+/// right guesses, is not computed.
+[[nodiscard]] inline double lag_prediction_bits_per_byte(std::span<const uint8_t> data,
+                                                         std::size_t depth = 128) {
+    const std::size_t n = data.size();
+    if (n < 3 || depth == 0) return 0.0;
+    std::vector<std::uint32_t> score(depth, 0);
+    std::size_t winner = 0;
+    std::uint64_t correct = 0;
+    for (std::size_t i = 1; i < n; ++i) {
+        if (winner < i && data[i - 1 - winner] == data[i]) ++correct;
+        const std::size_t lags = std::min(depth, i);
+        for (std::size_t d = 0; d < lags; ++d) {
+            if (data[i - 1 - d] != data[i]) continue;
+            ++score[d];
+            if (score[d] >= score[winner]) winner = d;
+        }
+    }
+    const double guesses = static_cast<double>(n - 1);
+    const double p = static_cast<double>(correct) / guesses;
+    const double bound = correct == 0
+        ? 1.0 - std::pow(0.01, 1.0 / guesses)
+        : std::min(1.0, p + 2.576 * std::sqrt(p * (1.0 - p) / (guesses - 1.0)));
+    return -std::log2(std::max(bound, 1.0 / 256.0));
 }
 
 /// Assess a byte buffer against the SP 800-90B tests. `floor_bits_per_byte`

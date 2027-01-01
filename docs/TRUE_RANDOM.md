@@ -19,6 +19,25 @@ auto seed = made.value().generate(32);
 if (seed.is_err()) return fail(seed.error().message);
 ```
 
+## What "true" means here
+
+No program can turn a computation into randomness. What a program can do is
+measure something physical, show how much of the measurement is
+unpredictable, and then remove the bias without adding anything. TrueRandom
+does those three things and keeps them apart, so each can be checked:
+
+1. **Measure.** Raw samples of a physical process.
+2. **Assess.** Statistical estimates of how much entropy the samples hold,
+   and a credit far below the estimate.
+3. **Extract.** A Toeplitz matrix, the method used behind quantum random
+   number generators. If the credit is right, the output is uniform by a
+   mathematical proof that assumes nothing about hash functions or about the
+   computing power of an observer.
+
+The weak link is step 2, and it cannot be removed: no test proves that a
+physical process is unpredictable. Everything else in the design exists to
+make a wrong estimate harmless.
+
 ## Where the noise comes from
 
 The default source is the processor's timing (`JitterSource`, in
@@ -36,32 +55,86 @@ generator refused the source in 33 of 60 attempts. Measured against the
 counter, which resolves about a third of a nanosecond, the same machine passed
 300 of 300.
 
-Any other source can be used instead by implementing `NoiseSource` and passing
-it to `TrueRandom::with_source`: a hardware generator on a serial port, a
-sensor, a radio.
+On Intel and AMD processors the chip's own hardware generator (RDSEED, a
+thermal-noise circuit) is read as well. It cannot be inspected from outside,
+so it is mixed in and credited nothing.
+
+Any other source can be used by implementing `NoiseSource` and passing it to
+`TrueRandom::with_source`: a hardware generator on a serial port, a sensor, a
+radio.
 
 ## How a block is made
 
-1. Harvest 2048 samples.
-2. Assess their low bytes with the SP 800-90B tests in `entropy_health.hpp`:
-   the most-common-value and Markov estimates, the repetition-count test and
-   the adaptive-proportion test. A chunk that measures under 2 bits of
-   min-entropy per sample, or fails either test, earns nothing and another is
-   harvested.
-3. Credit a chunk that passed a quarter of a bit per sample, an eighth of what
-   it had to measure. Harvest until 320 bits are credited: the 256 the block
-   carries and 64 more.
-4. Hash every sample of every chunk with BLAKE2b-512, reseed an SP 800-90A
-   HMAC-DRBG (SHA-512) with the digest and with 32 bytes from the operating
-   system, and take the 32 bytes from it.
+1. Harvest one chunk of 2048 samples.
+2. Assess their low bytes with three SP 800-90B estimators in
+   `entropy_health.hpp` and take the lowest: most-common-value (how often the
+   likeliest value comes up), Markov (how much a bit depends on the one
+   before), and lag prediction (whether a sample repeats one from up to 128
+   places back, which catches a sequence that replays or leans on its past).
+   The repetition-count and adaptive-proportion tests run as well. A chunk
+   that measures under 2 bits of min-entropy per sample, or fails a test, is
+   dropped and another is harvested.
+3. Credit the chunk a quarter of a bit per sample, an eighth of what it had to
+   measure: 512 bits, twice what the block carries.
+4. Extract 256 bits with the Toeplitz matrix (`entropy_extract.hpp`). By the
+   leftover hash lemma they are within 2^-129 of perfectly uniform if the
+   chunk holds the 512 bits it was credited with.
+5. XOR them with 32 bytes from an SP 800-90A HMAC-DRBG (SHA-512) that has not
+   seen this chunk. It holds every earlier chunk, and it is given 32 fresh
+   bytes from the operating system and 32 from the processor's hardware
+   generator where there is one.
+6. Afterwards, hash every sample of the chunk, and of the chunks that were
+   dropped, with BLAKE2b-512 and reseed the DRBG for later blocks.
 
-The system's bytes are in every block and are credited nothing. The output is
-therefore never weaker than the system generator, and it stays unpredictable
-if either source is sound.
+Two independent arguments cover each block:
+
+- **If the noise is as good as credited,** step 4 alone makes the block
+  uniform. No hash function, no operating system and no hardware generator
+  has to be trusted.
+- **If it is not,** step 5 alone makes the block as unpredictable as the
+  system generator, the hardware generator and all the noise gathered before
+  it, whichever of those is sound.
+
+An attacker has to defeat both. Because the DRBG output in step 5 does not
+depend on the chunk being extracted, the XOR cannot cancel anything.
 
 When the generator is created it measures the source first and makes each
 sample longer until the source clears the floor with a quarter to spare. A
 source that cannot is refused with the measurement in the error.
+
+## Evidence
+
+The system generator hides the quality of the noise, so these runs leave it
+out: processor noise through the extractor and nothing else, on an M3 Max.
+
+| Test over 1 MiB of extracted output | Result | Expected of a uniform source |
+|---|---|---|
+| Share of one bits | 0.50018 (z = +1.03) | 0.5 |
+| Byte chi-square, 255 degrees of freedom | 266.5 (z = +0.51) | 255 |
+| Shannon entropy | 7.999817 bits per byte | 7.9998 for this size |
+| Serial correlation of bytes | -0.00034 | 0 |
+| Runs test | z = -1.15 | within 3 |
+| Worst bit autocorrelation, 72 lags including the block length | z = -2.47 at lag 58 | about 2.5 for 72 lags |
+| zlib, bzip2, xz | each made it larger | no compression |
+
+The raw samples the megabyte was made from do not look like that, which is
+the point of extracting: serial correlation +0.117, chi-square 88337, and xz
+shrinks them. Across the 32768 chunks in that run none was rejected; the
+lowest estimate of any chunk was 2.79 bits per sample, against a credit of
+0.25.
+
+What the generator refuses, each covered by a test:
+
+| Source | Why it is refused |
+|---|---|
+| A counter that stopped | 0 bits measured |
+| A fixed duration read on a coarse clock, 16 or 17 ticks | 0.03 bits: it varies and carries no entropy |
+| A hundred random values played in a loop | every value equally common, caught by lag prediction |
+| A source that dies after start-up | eight chunks fail, `generate` returns an error and no bytes |
+
+These tests show the output is statistically clean and the checks catch the
+failures they were built for. They do not prove the noise is unpredictable;
+nothing can.
 
 ## What it guarantees and what it does not
 
@@ -70,11 +143,15 @@ source that cannot is refused with the measurement in the error.
 - **A copy of the process cannot repeat a block.** After `fork`, or when a
   virtual machine snapshot is resumed twice, each copy harvests its own noise
   before it returns anything.
-- **The estimate is a measurement, not a proof.** Two of the SP 800-90B
+- **Never weaker than the system generator.** Its bytes are in every block.
+- **The estimate is a measurement, not a proof.** Three of the SP 800-90B
   estimators look at the low byte of each sample. Timing noise in a processor
   is partly physical and partly the result of state nobody can observe, and no
-  test separates the two. That is why the credit is an eighth of the floor and
-  why the system generator is always mixed in.
+  test separates the two. That is why the credit is an eighth of the floor.
+- **The extractor's proof has two conditions.** The chunk must hold the
+  entropy it is credited with, and the matrix must be independent of the
+  noise. The matrix is public and fixed, derived from a hash of a label before
+  any noise is measured.
 - **Not a validated entropy source.** It has not been through SP 800-90B
   validation and must not be described as one. The `fips` profile does not
   use it.
@@ -87,8 +164,8 @@ Measured on an Apple M3 Max, release build:
 | Step | Time |
 |---|---|
 | `create()` | about 2 ms |
-| 32 bytes | about 1 ms |
-| 1024 bytes | about 25 ms |
+| 32 bytes | about 1.1 ms |
+| 1024 bytes | about 30 ms |
 
 A second core is busy for that long and idle otherwise. On a machine with one
 core the two threads take turns, a sample spans a scheduler time slice, and a
@@ -96,23 +173,25 @@ block takes seconds. A request is limited to 65536 bytes.
 
 ## Platforms
 
-| Platform | Source |
+| Platform | Sources |
 |---|---|
-| macOS, iOS, Linux, Android, Windows | processor timing |
+| macOS, iOS, Android, Linux arm64 | processor timing |
+| Linux, Windows and macOS on Intel or AMD | processor timing, and RDSEED mixed in |
 | Web | none: browsers round their timers and add noise of their own, so `create()` fails and says why |
 
-Run so far: the test suite and the thread, address and undefined-behaviour
-sanitizers on macOS arm64, and the noise source alone on Linux arm64 and on
-x86-64 under Rosetta. For Windows it compiles with MinGW and has not been run.
-The processors' own hardware generators (RDSEED on Intel and AMD, RNDR on Arm)
-are not read yet; they can be added as further sources once they can be tested
-on real machines.
+`tests/noise_probe.cpp` is a standalone run for machines the test suite does
+not reach; CI runs it on Linux x86-64, where RDSEED must answer, and on Linux
+arm64. The test suite and the thread, address and undefined-behaviour
+sanitizers run on macOS arm64. For Windows the code compiles with MinGW and
+has not been run.
 
 ## Policy
 
-`TrueRandomPolicy` holds the three numbers above: the floor
-(`min_bits_per_sample`, 2), the credit (`credited_bits_per_sample`, 0.25) and
-how many chunks may fail in a row (`max_failed_chunks`, 8). The credit cannot
-be set above a quarter of the floor, and the floor cannot be set below one
-bit. `status()` reports the source, how long a sample was made, how many
-chunks passed and failed, and the last assessment in full.
+`TrueRandomPolicy` holds three numbers: the floor (`min_bits_per_sample`, 2),
+the credit (`credited_bits_per_sample`, 0.25) and how many chunks may fail in
+a row (`max_failed_chunks`, 8). The credit can be set from 0.01 to a quarter
+of the floor, and the floor from 1 to 8. A lower credit makes each chunk
+longer, so that one chunk still carries 512 credited bits: at 0.05 a chunk is
+10240 samples. `status()` reports the source, the hardware generator in use,
+how long a sample and a chunk are, how many chunks passed and failed, and the
+last assessment in full.

@@ -39,7 +39,73 @@
 #include <new>
 #include <thread>
 
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <cpuid.h>
+#include <immintrin.h>
+#endif
+
 namespace crypto::entropy {
+
+/// The processor's own hardware random generator, where it has one: RDSEED
+/// on Intel and AMD, which delivers conditioned output of a thermal-noise
+/// circuit inside the chip. It is a physical source the library cannot
+/// inspect, so TrueRandom mixes it in and credits it nothing.
+class CpuRng {
+public:
+    /// True when the processor reports the instruction.
+    [[nodiscard]] static bool available() noexcept {
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+        unsigned a = 0, b = 0, c = 0, d = 0;
+        return __get_cpuid_count(7, 0, &a, &b, &c, &d) != 0 && ((b >> 18) & 1u) != 0;
+#else
+        return false;
+#endif
+    }
+
+    /// "rdseed" where available() is true, and empty elsewhere.
+    [[nodiscard]] static const char* name() noexcept { return available() ? "rdseed" : ""; }
+
+    /// Fills `out` with `n` bytes. False, with `out` cleared, when there is
+    /// no generator, when it ran dry, or when it returned a word that is all
+    /// zeros, all ones or the word before it, which broken generators have
+    /// been seen to do while reporting success.
+    [[nodiscard]] static bool fill(std::uint8_t* out, std::size_t n) noexcept {
+        if (!available()) return clear(out, n);
+        std::uint64_t previous = 0;
+        for (std::size_t off = 0; off < n; off += 8) {
+            std::uint64_t word = 0;
+            if (!draw(&word) || word == 0 || word == ~std::uint64_t{0} || (off != 0 && word == previous))
+                return clear(out, n);
+            previous = word;
+            for (std::size_t b = 0; b < 8 && off + b < n; ++b)
+                out[off + b] = static_cast<std::uint8_t>(word >> (8 * b));
+        }
+        return true;
+    }
+
+private:
+    [[nodiscard]] static bool clear(std::uint8_t* out, std::size_t n) noexcept {
+        for (std::size_t i = 0; i < n; ++i) out[i] = 0;
+        return false;
+    }
+
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    __attribute__((target("rdseed")))
+    [[nodiscard]] static bool draw(std::uint64_t* word) noexcept {
+        unsigned long long v = 0;
+        for (int tries = 0; tries < 64; ++tries) {
+            if (_rdseed64_step(&v) == 1) {
+                *word = v;
+                return true;
+            }
+            _mm_pause();
+        }
+        return false;
+    }
+#else
+    [[nodiscard]] static bool draw(std::uint64_t*) noexcept { return false; }
+#endif
+};
 
 /// A physical process that can be measured on demand. TrueRandom accepts any
 /// implementation, so a hardware generator or a sensor can stand in for the
