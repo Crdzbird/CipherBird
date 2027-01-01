@@ -43,10 +43,10 @@ TEST("c-abi/version/matches-header") {
     CHECK(std::string(CIPHERBIRD_VERSION_STRING) ==
           std::to_string(CIPHERBIRD_VERSION_MAJOR) + "." + std::to_string(CIPHERBIRD_VERSION_MINOR) +
               "." + std::to_string(CIPHERBIRD_VERSION_PATCH));
-    CHECK(std::string(CIPHERBIRD_VERSION_STRING) == "4.0.0");
+    CHECK(std::string(CIPHERBIRD_VERSION_STRING) == "4.1.0");
     CHECK(cipherbird_abi_version() == CIPHERBIRD_ABI_VERSION);
-    CHECK(CIPHERBIRD_ABI_VERSION == 0x40000u);
-    CHECK(cipherbird_abi_version() == 0x40000u);
+    CHECK(CIPHERBIRD_ABI_VERSION == 0x40001u);
+    CHECK(cipherbird_abi_version() == 0x40001u);
     CHECK((cipherbird_abi_version() >> 16) == CIPHERBIRD_VERSION_MAJOR);
     CHECK((cipherbird_abi_version() & 0xFFFFu) == CIPHERBIRD_VERSION_MINOR);
 }

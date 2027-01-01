@@ -1,6 +1,6 @@
 [package]
 name = "cipherbird-engine-linux-x64"
-version = "2.0.3"
+version = "2.1.0"
 edition = "2021"
 rust-version = "1.70"
 description = "The compiled CipherBird engine for Linux x64 (glibc), used by the cipherbird crate. Depend on cipherbird instead."

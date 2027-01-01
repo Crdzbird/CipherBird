@@ -204,7 +204,7 @@ flowchart TB
     hl["Constructions<br/>Vault, MolecularVault, Flagship/Fortress sealed messaging<br/>Keyring, Noise XX, Shamir, media entropy"]
     safe["Result monad, SecureBuffer (mlock + zeroize), constant-time"]
   end
-  core --> abi["C ABI, bridge/cipherbird_c.h / .cpp<br/>libcipherbird_c, 389 functions, exception-isolated"]
+  core --> abi["C ABI, bridge/cipherbird_c.h / .cpp<br/>libcipherbird_c, 391 functions, exception-isolated"]
   abi --> ffi{{"FFI boundary (caller's concern)"}}
   ffi --> go["Go<br/>(cgo)"]
   ffi --> dart["Dart /<br/>Flutter"]
@@ -677,7 +677,7 @@ stb_image_write and dr_flac), which compile once, in `src/codecs.cpp`. The
 CMake target `crypto::cipherbird` adds that file to every target that links
 it; a build without CMake compiles `src/codecs.cpp` in the full profile.
 
-The engine has its own version, 4.0.0 today, apart from the package versions.
+The engine has its own version, 4.1.0 today, apart from the package versions.
 It is set in one place, `CIPHERBIRD_VERSION_MAJOR`, `MINOR`
 and `PATCH` in `bridge/cipherbird_c.h`. At run time `cipherbird_version()`,
 `cipherbird_abi_version()` and `cipherbird_features()` say which engine a

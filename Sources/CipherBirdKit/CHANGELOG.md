@@ -4,6 +4,21 @@ The Swift package: the `CipherBird` product of the `Package.swift` at the
 repository root, imported as `CipherBirdKit`. Versions follow the repository
 `VERSION`, shared by every CipherBird package.
 
+## 2.1.0
+
+- New: true random bytes. `CipherBird.trueRandomBytes(_:)` returns bytes made from
+  physical noise measured during the call: the processor's timing, checked
+  with health tests, extracted with a Toeplitz matrix and mixed with the
+  system generator, so the result is never weaker than the ordinary random
+  bytes. It takes about 2 ms plus 1 ms per 32 bytes, so use it for keys and
+  seeds. `CipherBird.trueRandomAvailable` says whether the platform can do it.
+  `docs/TRUE_RANDOM.md` explains what is measured and what is proven.
+- Faster encryption of small messages on Apple and Android, where the nonce
+  is now drawn without a kernel call: AES-256-GCM on 64 bytes takes 0.35 us
+  instead of 1.39 us on an M3 Max.
+- Engine 4.1.0: two new functions in the C ABI, none changed or removed.
+
+
 ## 2.0.3
 
 - The README states the current platforms, sizes and language coverage.

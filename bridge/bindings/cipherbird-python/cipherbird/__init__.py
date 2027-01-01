@@ -8,7 +8,7 @@ provide a path:
     >>> import cipherbird
     >>> cipherbird.init()
     >>> cipherbird.version()
-    '4.0.0'
+    '4.1.0'
     >>> cipherbird.sha256(b'abc').hex()
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
 
@@ -29,7 +29,7 @@ from ctypes import (
     POINTER, Structure, c_char_p, c_int, c_int32, c_size_t, c_uint8, c_uint32, c_void_p,
 )
 
-__version__ = "2.0.3"
+__version__ = "2.1.0"
 
 
 def _resolve_lib_path() -> str:

@@ -1,6 +1,6 @@
 [package]
 name = "cipherbird-engine-macos-arm64"
-version = "2.0.3"
+version = "2.1.0"
 edition = "2021"
 rust-version = "1.70"
 description = "The compiled CipherBird engine for macOS on Apple silicon, used by the cipherbird crate. Depend on cipherbird instead."

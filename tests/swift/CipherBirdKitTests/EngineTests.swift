@@ -31,6 +31,17 @@ final class EngineTests: XCTestCase {
         XCTAssertFalse(try CipherBird.secureEqual(a, a.prefix(31)))
     }
 
+    func testTrueRandomBytesComeFromMeasuredNoise() throws {
+        XCTAssertThrowsError(try CipherBird.trueRandomBytes(0))
+        guard CipherBird.trueRandomAvailable else {
+            XCTAssertThrowsError(try CipherBird.trueRandomBytes(32))
+            return
+        }
+        let a = try CipherBird.trueRandomBytes(32)
+        XCTAssertEqual(a.count, 32)
+        XCTAssertNotEqual(a, try CipherBird.trueRandomBytes(32))
+    }
+
     func testEngineErrorCarriesStatusAndMessage() {
         do {
             _ = try CipherBird.xchacha20Encrypt(Data("abc".utf8), key: Data(count: 5))

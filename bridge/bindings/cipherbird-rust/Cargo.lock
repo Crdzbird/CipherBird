@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "cipherbird"
-version = "2.0.3"
+version = "2.1.0"
 dependencies = [
  "cipherbird-engine-linux-arm64",
  "cipherbird-engine-linux-x64",
@@ -15,20 +15,20 @@ dependencies = [
 
 [[package]]
 name = "cipherbird-engine-linux-arm64"
-version = "2.0.3"
+version = "2.1.0"
 
 [[package]]
 name = "cipherbird-engine-linux-x64"
-version = "2.0.3"
+version = "2.1.0"
 
 [[package]]
 name = "cipherbird-engine-macos-arm64"
-version = "2.0.3"
+version = "2.1.0"
 
 [[package]]
 name = "cipherbird-engine-macos-x64"
-version = "2.0.3"
+version = "2.1.0"
 
 [[package]]
 name = "cipherbird-engine-windows-x64"
-version = "2.0.3"
+version = "2.1.0"

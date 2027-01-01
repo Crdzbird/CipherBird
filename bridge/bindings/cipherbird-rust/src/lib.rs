@@ -2,7 +2,7 @@
 //!
 //! ```no_run
 //! cipherbird::init();
-//! assert_eq!(cipherbird::version(), "4.0.0");
+//! assert_eq!(cipherbird::version(), "4.1.0");
 //! let (pub_, sec) = cipherbird::hybrid_kem_keygen();
 //! let (ct, ss)   = cipherbird::hybrid_kem_encapsulate(&pub_).unwrap();
 //! let ss2        = cipherbird::hybrid_kem_decapsulate(&ct, &sec).unwrap();
@@ -223,7 +223,7 @@ pub fn init() {
     }
 }
 
-/// The native library version string (e.g. `"4.0.0"`).
+/// The native library version string (e.g. `"4.1.0"`).
 pub fn version() -> &'static str {
     unsafe { CStr::from_ptr(cipherbird_version()).to_str().unwrap_or("?") }
 }

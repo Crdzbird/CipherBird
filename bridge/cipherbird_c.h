@@ -2931,7 +2931,7 @@ CRYPTO_API CryptoStatus cipherbird_fips_hpke_p256_open(
  *  version may change or remove them. CMake and the build scripts read these
  *  three numbers, so this is the one place the version is set. */
 #define CIPHERBIRD_VERSION_MAJOR 4
-#define CIPHERBIRD_VERSION_MINOR 0
+#define CIPHERBIRD_VERSION_MINOR 1
 #define CIPHERBIRD_VERSION_PATCH 0
 #define CIPHERBIRD_STRINGIFY_(x) #x
 #define CIPHERBIRD_STRINGIFY(x) CIPHERBIRD_STRINGIFY_(x)

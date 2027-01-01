@@ -1,7 +1,7 @@
 // swift-tools-version: 5.9
 import PackageDescription
 
-let version = "2.0.3"
+let version = "2.1.0"
 
 /// The engine: the attested CipherBird.xcframework of the release named by
 /// version. Set CIPHERBIRD_XCFRAMEWORK to an xcframework path relative to

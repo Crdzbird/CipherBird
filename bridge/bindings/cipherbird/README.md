@@ -1107,7 +1107,7 @@ architecture for the simulator in the consuming app or add a universal slice.
 ## Engine
 
 The engine is a C++20 core with a
-pure C ABI of 389 functions, bindings for ten languages, a custom test runner
+pure C ABI of 391 functions, bindings for ten languages, a custom test runner
 with known-answer tests from the official sources, and a cross-language
 conformance harness. Its repository holds the build, the tests, the
 benchmark and the design notes. Everything is MIT licensed; the vendored

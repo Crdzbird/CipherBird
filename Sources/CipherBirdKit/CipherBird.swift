@@ -50,6 +50,26 @@ public enum CipherBird {
         try Engine.data { cipherbird_random_bytes(count, $0) }
     }
 
+    /// Whether this platform can measure physical noise for
+    /// ``trueRandomBytes(_:)``.
+    public static var trueRandomAvailable: Bool {
+        cipherbird_true_random_available() == 1
+    }
+
+    /// Random bytes made from physical noise measured during the call: the
+    /// processor's timing, health-tested, extracted and mixed with the
+    /// system generator, so the result is never weaker than
+    /// ``randomBytes(_:)``. It takes about 2 ms plus 1 ms per 32 bytes and
+    /// keeps a second core busy meanwhile: use it for keys and seeds.
+    ///
+    /// - Parameter count: How many bytes, 1 to 65536.
+    /// - Returns: `count` bytes.
+    /// - Throws: ``CipherBirdError`` if `count` is out of range, the
+    ///   platform cannot measure noise, or the noise fails its tests.
+    public static func trueRandomBytes(_ count: Int) throws -> Data {
+        try Engine.data { cipherbird_true_random_bytes(count, $0) }
+    }
+
     /// Compares two byte strings in constant time, for MACs, tags and
     /// tokens.
     ///
