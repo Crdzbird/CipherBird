@@ -580,6 +580,14 @@ short run of padding passes and a blank image fails; a refusal from
 `entropyFromFile` or `entropyFromFileWithPolicy` names the figure, the
 cutoff and the setting that would relax it.
 
+`trueRandomBytes(n)` (also `lib.rng.trueBytes(n)`) returns bytes made from
+physical noise measured during the call: the processor's timing, checked with
+health tests, extracted with a Toeplitz matrix and mixed with the system
+generator, so the result is never weaker than `randomBytes`. It takes about
+2 ms plus 1 ms per 32 bytes, so it is for keys and seeds.
+`trueRandomAvailable` is false on the web, where browsers blur their timers,
+and the call then throws.
+
 `liveEntropy()` (also `lib.rng.live()`) is the continuous form. Feed it
 camera frames, audio buffers or any bytes as they arrive:
 

@@ -19,6 +19,29 @@ auto seed = made.value().generate(32);
 if (seed.is_err()) return fail(seed.error().message);
 ```
 
+## From other languages
+
+Every binding has the same two calls. The first returns 1 to 65536 bytes and
+fails, returning nothing, where the platform cannot measure noise or the noise
+does not pass its tests. The second says whether the platform can.
+
+| Language | Bytes | Available |
+|---|---|---|
+| C | `cipherbird_true_random_bytes(n, &out)` | `cipherbird_true_random_available()` |
+| Dart, Flutter | `lib.trueRandomBytes(n)`, `lib.rng.trueBytes(n)` | `lib.trueRandomAvailable` |
+| Node.js | `trueRandomBytes(n)`, `rng.trueBytes(n)` | `trueRandomAvailable()` |
+| Go | `cipherbird.TrueRandomBytes(n)` | `cipherbird.TrueRandomAvailable()` |
+| Python | `cipherbird.true_random_bytes(n)` | `cipherbird.true_random_available()` |
+| Ruby | `CipherBird.true_random_bytes(n)` | `CipherBird.true_random_available?` |
+| Rust | `cipherbird::true_random_bytes(n)` | `cipherbird::true_random_available()` |
+| Java, Kotlin, Android | `cb.trueRandomBytes(n)` | `cb.trueRandomAvailable()` |
+| .NET | `CipherBird.TrueRandomBytes(n)` | `CipherBird.TrueRandomAvailable` |
+| Swift | `CipherBird.trueRandomBytes(n)` | `CipherBird.trueRandomAvailable` |
+
+Each call measures the processor again from the start, which costs about
+2 ms before the first byte. The C++ class keeps its measurement between
+calls.
+
 ## What "true" means here
 
 No program can turn a computation into randomness. What a program can do is

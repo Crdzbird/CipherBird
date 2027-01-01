@@ -11,7 +11,7 @@ KEM.
 
 | Area | Functions |
 |---|---|
-| Engine | `init`, `version`, `abi_version`, `abi_major`, `status_name`, `random_bytes` |
+| Engine | `init`, `version`, `abi_version`, `abi_major`, `status_name`, `random_bytes`, `true_random_bytes`, `true_random_available` |
 | Hashing and keys | `sha256`, `hkdf_derive`, `argon2id_derive`, `argon2id_derive_bytes` |
 | AEAD | `xchacha20_encrypt`/`_decrypt`, `aes256gcm_encrypt`/`_decrypt`, `committing_encrypt`/`_decrypt`, `molecular_seal_with_key`/`molecular_open_with_key` |
 | Signatures | `ed25519_keygen`, `ed25519_keygen_from_seed`, `ed25519_sign`, `ed25519_verify`, `hybrid_sig_keygen`, `hybrid_sig_sign`, `hybrid_sig_verify` (Ed25519 plus ML-DSA-65) |
