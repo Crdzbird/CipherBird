@@ -103,7 +103,7 @@ public:
     static constexpr std::size_t BLOCK_BYTES           = ToeplitzExtractor::OUTPUT_BYTES;
     static constexpr std::size_t MAX_BYTES_PER_REQUEST = std::size_t{1} << 16;
     static constexpr double      BLOCK_CREDIT_BITS     = 16.0 * BLOCK_BYTES;
-    static constexpr double      CALIBRATION_MARGIN    = 1.25;
+    static constexpr double      CALIBRATION_MARGIN    = 1.5;
 
     /// A generator over the processor's timing jitter. Fails where the
     /// platform has no usable counter, or where the noise it measures stays
@@ -120,7 +120,8 @@ public:
 
     /// A generator over a noise source of the caller's. The source is
     /// measured first and lengthened until it clears the policy floor with
-    /// a quarter to spare.
+    /// half to spare. A chunk that later measures under the floor lengthens
+    /// it again.
     [[nodiscard]] static Result<TrueRandom> with_source(std::unique_ptr<NoiseSource> source,
                                                         TrueRandomPolicy policy = {}) {
         if (!source) return Result<TrueRandom>::err("TrueRandom: no noise source");
@@ -270,7 +271,7 @@ private:
             std::memset(extra + SYSTEM_BYTES, 0, SYSTEM_BYTES);
     }
 
-    /// Measures the source, lengthening it until it clears the floor with
+    /// Measures the source, lengthening it until it clears the floor by
     /// the calibration margin, then seeds the generator. The samples taken
     /// here are mixed in and credited nothing.
     [[nodiscard]] Result<void> calibrate() {
@@ -324,6 +325,7 @@ private:
                     "\" failed its health tests " + std::to_string(failed) +
                     " times in a row and nothing was generated; last, it " + last_reason_);
             }
+            (void)source_->lengthen();
         }
         auto extracted = extractor_.extract({ lows_.data(), chunk_samples_ });
         wipe();

@@ -91,6 +91,28 @@ private:
     std::size_t level_ = 0;
 };
 
+/// Full noise while it is being assessed at start-up, then one bit per
+/// sample until it is lengthened: a machine that got quieter.
+class FadingSource final : public NoiseSource {
+public:
+    std::uint64_t sample() noexcept override {
+        std::uint64_t v;
+        randombytes_buf(&v, sizeof v);
+        ++taken_;
+        return (taken_ <= TrueRandom::CALIBRATION_SAMPLES || level_ > 0) ? v : (v & 1);
+    }
+    const char* name() const noexcept override { return "fading"; }
+    bool lengthen() noexcept override {
+        ++level_;
+        return true;
+    }
+    std::size_t work() const noexcept override { return level_; }
+
+private:
+    std::uint64_t taken_ = 0;
+    std::size_t   level_ = 0;
+};
+
 /// A hundred random values played over and over: every value as common as
 /// the next, and nothing new after the first pass.
 class ReplaySource final : public NoiseSource {
@@ -229,6 +251,17 @@ TEST("true_random/a-short-source-is-lengthened") {
     REQUIRE(made.is_ok());
     CHECK_EQ(made.value().status().work, std::size_t{2});
     CHECK_OK(made.value().generate(32));
+}
+
+TEST("true_random/a-source-that-fades-is-lengthened-again") {
+    auto made = TrueRandom::with_source(std::make_unique<FadingSource>());
+    REQUIRE(made.is_ok());
+    CHECK_EQ(made.value().status().work, std::size_t{0});
+    CHECK_OK(made.value().generate(64));
+    const auto s = made.value().status();
+    CHECK_EQ(s.work, std::size_t{1});
+    CHECK_EQ(s.chunks_rejected, std::uint64_t{1});
+    CHECK_EQ(s.chunks_accepted, std::uint64_t{2});
 }
 
 TEST("true_random/a-lower-credit-makes-chunks-longer") {
@@ -430,6 +463,7 @@ void run_tests_entropy_true() {
     RUN("true_random/clock-quantisation-alone-is-refused");
     RUN("true_random/a-source-that-dies-fails-closed");
     RUN("true_random/a-short-source-is-lengthened");
+    RUN("true_random/a-source-that-fades-is-lengthened-again");
     RUN("true_random/a-lower-credit-makes-chunks-longer");
     RUN("true_random/a-replayed-tape-is-refused");
     RUN("lag_prediction/sees-a-period-the-other-estimates-miss");

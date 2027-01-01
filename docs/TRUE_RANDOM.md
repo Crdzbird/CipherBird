@@ -99,8 +99,9 @@ An attacker has to defeat both. Because the DRBG output in step 5 does not
 depend on the chunk being extracted, the XOR cannot cancel anything.
 
 When the generator is created it measures the source first and makes each
-sample longer until the source clears the floor with a quarter to spare. A
-source that cannot is refused with the measurement in the error.
+sample longer until the source clears the floor with half to spare. A source
+that cannot is refused with the measurement in the error. If a chunk later
+measures under the floor, it is dropped and samples are made longer again.
 
 ## Evidence
 
@@ -184,6 +185,20 @@ not reach; CI runs it on Linux x86-64, where RDSEED must answer, and on Linux
 arm64. The test suite and the thread, address and undefined-behaviour
 sanitizers run on macOS arm64. For Windows the code compiles with MinGW and
 has not been run.
+
+How much noise there is depends on the machine, which is why it is measured
+on every call instead of assumed:
+
+| Machine | Accesses per sample | Lowest estimate of a chunk | Chunks dropped |
+|---|---|---|---|
+| Apple M3 Max, macOS | 256 | 2.79 bits over 32768 chunks | 0 |
+| GitHub runner, Linux x86-64 (RDSEED answered) | 256 | 5.97 bits, last chunk | 0 of 66 |
+| GitHub runner, Linux arm64 | 2048 | 2.77 bits, last chunk | 15 of 81 |
+
+The arm64 runner is a virtual machine with little timing noise. The generator
+made its samples eight times longer there and still dropped one chunk in five,
+which is what the checks are for. That run used a start-up margin of a
+quarter; the margin is now half and a dropped chunk lengthens the samples.
 
 ## Policy
 
