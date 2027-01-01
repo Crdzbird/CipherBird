@@ -11,6 +11,7 @@
  */
 
 #include "types.hpp"
+#include "detail/nonce.hpp"
 #include <sodium.h>
 
 namespace crypto::asymmetric {
@@ -52,7 +53,7 @@ public:
         if (recipient_pub.size() != PUBLIC_KEY_BYTES || sender_sec.size() != SECRET_KEY_BYTES)
             return Result<PublicBuffer>::err("Box: invalid key length");
         PublicBuffer out(NONCE_BYTES + MAC_BYTES + plaintext.size());
-        randombytes_buf(out.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(out.data(), NONCE_BYTES);
         if (crypto_box_easy(out.data() + NONCE_BYTES,
                             plaintext.data(), plaintext.size(),
                             out.data(),

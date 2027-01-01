@@ -55,6 +55,7 @@
 
 #include "types.hpp"
 #include "packet.hpp"
+#include "detail/nonce.hpp"
 
 #include <sodium.h>
 
@@ -195,7 +196,7 @@ public:
 
         SecureBuffer ciphertext(NONCE_BYTES + inner.size() + AEAD_MAC_BYTES);
         uint8_t* nonce_ptr = ciphertext.data();
-        randombytes_buf(nonce_ptr, NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(nonce_ptr, NONCE_BYTES);
 
         unsigned long long ct_len = 0;
         if (crypto_aead_xchacha20poly1305_ietf_encrypt(
@@ -599,7 +600,7 @@ public:
 
         SecureBuffer ciphertext(BOX_NONCE_BYTES + BOX_MAC_BYTES + inner.size());
         uint8_t* nonce_ptr = ciphertext.data();
-        randombytes_buf(nonce_ptr, BOX_NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(nonce_ptr, BOX_NONCE_BYTES);
 
         if (crypto_box_easy(
                 ciphertext.data() + BOX_NONCE_BYTES,

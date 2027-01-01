@@ -13,6 +13,7 @@
 
 #include "types.hpp"
 #include "detail/ct.hpp"
+#include "detail/nonce.hpp"
 #include <sodium.h>
 #include <array>
 #include <cstring>
@@ -50,7 +51,7 @@ public:
         if (key.size() != KEY_BYTES)
             return Result<PublicBuffer>::err("XChaCha20: invalid key");
         PublicBuffer out(NONCE_BYTES + plaintext.size() + MAC_BYTES);
-        randombytes_buf(out.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(out.data(), NONCE_BYTES);
         unsigned long long ct_len = 0;
         if (crypto_aead_xchacha20poly1305_ietf_encrypt(
                 out.data() + NONCE_BYTES, &ct_len,
@@ -113,7 +114,7 @@ public:
             return Result<void>::err("XChaCha20: buffer too short");
         const std::size_t n = box.size() - NONCE_BYTES - MAC_BYTES;
         uint8_t* body = box.data() + NONCE_BYTES;
-        randombytes_buf(box.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(box.data(), NONCE_BYTES);
         if (crypto_aead_xchacha20poly1305_ietf_encrypt_detached(
                 body, body + n, nullptr, body, n,
                 aad.empty() ? nullptr : aad.data(), aad.size(),
@@ -194,7 +195,7 @@ public:
         if (key.size() != KEY_BYTES)
             return Result<PublicBuffer>::err("AES-256-GCM: invalid key");
         PublicBuffer out(NONCE_BYTES + plaintext.size() + MAC_BYTES);
-        randombytes_buf(out.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(out.data(), NONCE_BYTES);
         unsigned long long ct_len = 0;
         if (crypto_aead_aes256gcm_encrypt(
                 out.data() + NONCE_BYTES, &ct_len,
@@ -246,7 +247,7 @@ public:
         if (key.size() != KEY_BYTES)
             return Result<PublicBuffer>::err("AES-256-GCM: invalid key");
         PublicBuffer out(NONCE_BYTES + plaintext.size() + MAC_BYTES);
-        randombytes_buf(out.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(out.data(), NONCE_BYTES);
         std::array<uint8_t, NONCE_BYTES> nonce{};
         std::memcpy(nonce.data(), out.data(), NONCE_BYTES);
         return evp_gcm(true, key, std::span<const uint8_t>(nonce), aad, plaintext, std::move(out));

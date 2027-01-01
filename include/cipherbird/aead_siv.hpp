@@ -22,6 +22,7 @@
 #ifdef CIPHERBIRD_HAS_OPENSSL
 
 #include "types.hpp"
+#include "detail/nonce.hpp"
 #include "detail/openssl_threads.hpp"
 
 #include <openssl/evp.h>
@@ -64,7 +65,7 @@ public:
         if (!detail::fits_int(aad.size()) || !detail::fits_int(plaintext.size()))
             return Result<PublicBuffer>::err("AES-256-GCM-SIV: input too large");
         PublicBuffer out(NONCE_BYTES + plaintext.size() + TAG_BYTES);
-        randombytes_buf(out.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(out.data(), NONCE_BYTES);
         uint8_t* ct = out.data() + NONCE_BYTES;
         auto sealed = seal_core(key, aad, out.data(), plaintext.data(), ct, plaintext.size(), ct + plaintext.size());
         if (sealed.is_err()) return Result<PublicBuffer>::err(sealed.error().message);
@@ -102,7 +103,7 @@ public:
             return Result<void>::err("AES-256-GCM-SIV: buffer too short");
         const std::size_t n = box.size() - NONCE_BYTES - TAG_BYTES;
         uint8_t* body = box.data() + NONCE_BYTES;
-        randombytes_buf(box.data(), NONCE_BYTES);
+        ::crypto::detail::fresh_nonce(box.data(), NONCE_BYTES);
         return seal_core(key, aad, box.data(), body, body, n, body + n);
     }
 

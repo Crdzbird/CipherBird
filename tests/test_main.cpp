@@ -27,6 +27,7 @@ int openssl_threads_child(int argc, char** argv);
 void run_tests_committing();
 void run_tests_aead_siv();
 void run_tests_aead_in_place();
+void run_tests_nonce();
 void run_tests_asymmetric();
 void run_tests_vault();
 void run_tests_media_entropy();
@@ -136,6 +137,9 @@ int main(int argc, char** argv) {
 #endif
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
     run_suite("aead_in_place",  run_tests_aead_in_place);
+#endif
+#if defined(CIPHERBIRD_HAS_SODIUM_CRYPTO) && defined(CIPHERBIRD_HAS_OPENSSL)
+    run_suite("nonce",          run_tests_nonce);
 #endif
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
     run_suite("asymmetric",     run_tests_asymmetric);
