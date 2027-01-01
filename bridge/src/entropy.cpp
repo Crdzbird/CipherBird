@@ -6,6 +6,7 @@
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
 #include <cipherbird/entropy_drbg.hpp>
 #include <cipherbird/entropy_fortuna.hpp>
+#include <cipherbird/entropy_true.hpp>
 
 struct cipherbird_drbg_s { crypto::entropy::HmacDrbg d; };
 struct cipherbird_fortuna_s { crypto::entropy::FortunaPool p; };
@@ -90,6 +91,24 @@ CRYPTO_API uint64_t cipherbird_fortuna_reseed_count(CryptoFortunaHandle h) {
 CRYPTO_API void cipherbird_fortuna_free(CryptoFortunaHandle h) {
     delete h;
 }
+
+CRYPTO_API int cipherbird_true_random_available(void) {
+    return crypto::entropy::JitterSource::supported() ? 1 : 0;
+}
+
+CRYPTO_API CryptoStatus cipherbird_true_random_bytes(size_t n, CryptoBuffer* out) try {
+    CL_OUT(out);
+    if (n == 0 || n > crypto::entropy::TrueRandom::MAX_BYTES_PER_REQUEST)
+        return fail(CIPHERBIRD_E_ARGUMENT, "TrueRandom: a request is 1 to 65536 bytes");
+    if (!crypto::entropy::JitterSource::supported())
+        return fail(CIPHERBIRD_E_UNAVAILABLE,
+                    "TrueRandom: this platform has no counter fine enough to measure timing noise");
+    auto made = crypto::entropy::TrueRandom::create();
+    if (made.is_err()) return fail(CIPHERBIRD_E_FAILED, made.error().message);
+    auto r = made.value().generate(n);
+    if (r.is_err()) return fail(CIPHERBIRD_E_FAILED, r.error().message);
+    return put_result(out, r);
+} CL_STATUS
 
 #endif /* CIPHERBIRD_HAS_SODIUM_CRYPTO */
 

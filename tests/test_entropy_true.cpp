@@ -4,6 +4,7 @@
  * patterned, a dying and a too-short source are each handled as documented.
  */
 #include "test_framework.hpp"
+#include "../bridge/cipherbird_c.h"
 using namespace test;
 #include <sodium.h>
 #include <cmath>
@@ -397,6 +398,29 @@ TEST("true_random/a-forked-child-never-repeats-its-parent") {
 #endif
 }
 
+TEST("true_random/c-abi-returns-bytes-or-says-why") {
+    CHECK_EQ(cipherbird_init(), CIPHERBIRD_OK);
+    CHECK_EQ(cipherbird_true_random_available(), JitterSource::supported() ? 1 : 0);
+    CryptoBuffer none{ nullptr, 0 };
+    CHECK_EQ(cipherbird_true_random_bytes(0, &none), CIPHERBIRD_E_ARGUMENT);
+    CHECK_EQ(cipherbird_true_random_bytes(65537, &none), CIPHERBIRD_E_ARGUMENT);
+    CHECK_EQ(cipherbird_true_random_bytes(32, nullptr), CIPHERBIRD_E_ARGUMENT);
+    CHECK(none.data == nullptr);
+    CryptoBuffer a{ nullptr, 0 }, b{ nullptr, 0 };
+    if (!JitterSource::supported()) {
+        CHECK_EQ(cipherbird_true_random_bytes(32, &a), CIPHERBIRD_E_UNAVAILABLE);
+        return;
+    }
+    REQUIRE(cipherbird_true_random_bytes(32, &a) == CIPHERBIRD_OK);
+    REQUIRE(cipherbird_true_random_bytes(48, &b) == CIPHERBIRD_OK);
+    CHECK_EQ(a.len, std::size_t{32});
+    CHECK_EQ(b.len, std::size_t{48});
+    CHECK(std::memcmp(a.data, b.data, 32) != 0);
+    cipherbird_buffer_free(&a);
+    cipherbird_buffer_free(&b);
+    CHECK(a.data == nullptr);
+}
+
 void run_tests_entropy_true() {
     RUN("true_random/jitter-samples-vary");
     RUN("true_random/generates-from-the-processor");
@@ -413,6 +437,7 @@ void run_tests_entropy_true() {
     RUN("toeplitz/is-linear-and-checks-its-input");
     RUN("toeplitz/extracted-jitter-alone-looks-uniform");
     RUN("cpu_rng/fills-or-reports-that-it-cannot");
+    RUN("true_random/c-abi-returns-bytes-or-says-why");
     RUN("true_random/policy-and-sizes-are-checked");
     RUN("true_random/a-forked-child-never-repeats-its-parent");
 }
