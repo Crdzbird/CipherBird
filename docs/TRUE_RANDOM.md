@@ -123,7 +123,8 @@ depend on the chunk being extracted, the XOR cannot cancel anything.
 
 When the generator is created it measures the source first and makes each
 sample longer until the source clears the floor with half to spare. A source
-that cannot is refused with the measurement in the error. If a chunk later
+that cannot is tried against the patient policy described under Platforms,
+and refused with the measurement in the error if it fails that too. If a chunk later
 measures under the floor, it is dropped and samples are made longer again.
 
 ## Evidence
@@ -220,14 +221,25 @@ on every call instead of assumed:
 
 The arm64 runner is a virtual machine with little timing noise. The generator
 made its samples eight times longer there and still dropped one chunk in five,
-which is what the checks are for. That run used a start-up margin of a
-quarter; the margin is now half and a dropped chunk lengthens the samples.
+which is what the checks are for. In a later run the same kind of machine
+measured 1.90 bits with its samples as long as they go, under the standard
+floor, and the generator refused it.
+
+A machine like that now gets the patient policy: a floor of 1 bit per sample
+instead of 2, a credit of an eighth of a bit instead of a quarter, and a chunk
+of 4096 samples instead of 2048. The credit is still an eighth of the floor
+and a block still carries 512 credited bits, so the margin is the same and
+the price is time. A machine whose noise stays under 1.5 bits at start-up is
+refused, and `create` says what it measured.
 
 ## Policy
 
 `TrueRandomPolicy` holds three numbers: the floor (`min_bits_per_sample`, 2),
 the credit (`credited_bits_per_sample`, 0.25) and how many chunks may fail in
-a row (`max_failed_chunks`, 8). The credit can be set from 0.01 to a quarter
+a row (`max_failed_chunks`, 8). `TrueRandomPolicy::standard()` is those
+values and `TrueRandomPolicy::patient()` is a floor of 1 and a credit of
+0.125. `create()` and `with_source(source)` start with the standard policy
+and fall back to the patient one; given a policy, they use exactly that one. The credit can be set from 0.01 to a quarter
 of the floor, and the floor from 1 to 8. A lower credit makes each chunk
 longer, so that one chunk still carries 512 credited bits: at 0.05 a chunk is
 10240 samples. `status()` reports the source, the hardware generator in use,

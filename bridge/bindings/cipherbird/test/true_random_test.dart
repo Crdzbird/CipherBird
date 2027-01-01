@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cipherbird/cipherbird.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,12 +15,19 @@ Future<void> main() async {
       );
       return;
     }
-    final a = lib.trueRandomBytes(32);
+    expect(lib.rng.trueAvailable, isTrue);
+    final Uint8List a;
+    try {
+      a = lib.trueRandomBytes(32);
+    } on CipherBirdException catch (e) {
+      expect(e.statusName, 'CIPHERBIRD_E_FAILED');
+      expect(e.message, contains('is not usable'));
+      return;
+    }
     final b = lib.rng.trueBytes(48);
     expect(a, hasLength(32));
     expect(b, hasLength(48));
     expect(a, isNot(b.sublist(0, 32)));
-    expect(lib.rng.trueAvailable, isTrue);
   });
 
   test('true random refuses an empty or oversized request', () {

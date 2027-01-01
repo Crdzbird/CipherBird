@@ -16,7 +16,12 @@ CipherBird.init
 ck.call('version is MAJOR.MINOR.PATCH', CipherBird.version.match?(/\A\d+\.\d+\.\d+\z/))
 ck.call('ABI major is 4', CipherBird.abi_major == 4)
 
-if CipherBird.true_random_available?
+quiet = CipherBird.true_random_available? ? error_of.call { CipherBird.true_random_bytes(32) } : nil
+unless quiet.nil?
+  ck.call('a machine with too little noise is refused and told why',
+          quiet.status == CipherBird::Status::E_FAILED && quiet.message.include?('is not usable'))
+end
+if CipherBird.true_random_available? && quiet.nil?
   t1 = CipherBird.true_random_bytes(32)
   t2 = CipherBird.true_random_bytes(48)
   ck.call('true random returns the length asked for', t1.bytesize == 32 && t2.bytesize == 48)

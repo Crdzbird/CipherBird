@@ -7,10 +7,17 @@ fn main() -> Result<(), cipherbird::Error> {
     println!("engine {}", cipherbird::version());
 
     if cipherbird::true_random_available() {
-        let seed = cipherbird::true_random_bytes(32)?;
-        assert_eq!(seed.len(), 32);
-        assert_ne!(seed, cipherbird::true_random_bytes(32)?);
-        println!("true random seed: {} bytes", seed.len());
+        match cipherbird::true_random_bytes(32) {
+            Ok(seed) => {
+                assert_eq!(seed.len(), 32);
+                assert_ne!(seed, cipherbird::true_random_bytes(32)?);
+                println!("true random seed: {} bytes", seed.len());
+            }
+            Err(quiet) => {
+                assert!(quiet.message.contains("is not usable"));
+                println!("true random refused, too little timing noise here");
+            }
+        }
     }
     assert!(cipherbird::true_random_bytes(0).is_err());
 

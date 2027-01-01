@@ -20,6 +20,9 @@
  *      dropped and another is harvested.
  *   3. Credit the chunk a quarter of a bit per sample, an eighth of the
  *      floor it had to measure: 512 bits, twice what the block carries.
+ *      A machine whose noise stays under that floor is held to a floor of
+ *      1 bit instead and credited an eighth of a bit, over a chunk of 4096
+ *      samples: the same margin, at half the speed.
  *   4. Extract 256 bits from the chunk with a Toeplitz matrix
  *      (entropy_extract.hpp). By the leftover hash lemma those bits are
  *      within 2^-129 of perfectly uniform if the credit is right, whatever
@@ -79,6 +82,14 @@ struct TrueRandomPolicy {
 
     /// Chunks in a row that may fail before generate() gives up.
     std::size_t max_failed_chunks = 8;
+
+    /// The default: a floor of 2 bits per sample, a credit of a quarter.
+    [[nodiscard]] static constexpr TrueRandomPolicy standard() noexcept { return {}; }
+
+    /// For a machine with little noise: a floor of 1 bit per sample and a
+    /// credit of an eighth, so the credit is still an eighth of the floor
+    /// and a block takes twice the samples.
+    [[nodiscard]] static constexpr TrueRandomPolicy patient() noexcept { return {1.0, 0.125, 8}; }
 };
 
 struct TrueRandomStatus {
@@ -105,31 +116,37 @@ public:
     static constexpr double      BLOCK_CREDIT_BITS     = 16.0 * BLOCK_BYTES;
     static constexpr double      CALIBRATION_MARGIN    = 1.5;
 
-    /// A generator over the processor's timing jitter. Fails where the
-    /// platform has no usable counter, or where the noise it measures stays
-    /// below the policy however long a sample is made.
-    [[nodiscard]] static Result<TrueRandom> create(TrueRandomPolicy policy = {}) {
-        if (!JitterSource::supported())
-            return Result<TrueRandom>::err(
-                "TrueRandom: this platform has no counter fine enough to measure timing noise");
-        auto source = std::make_unique<JitterSource>();
-        if (!source->ready())
-            return Result<TrueRandom>::err("TrueRandom: out of memory for the noise source");
-        return with_source(std::move(source), policy);
+    /// A generator over the processor's timing jitter under the standard
+    /// policy, or under the patient one on a machine whose noise stays
+    /// below the standard floor. Fails where the platform has no usable
+    /// counter, or where the noise stays below the patient floor too.
+    [[nodiscard]] static Result<TrueRandom> create() {
+        auto source = jitter();
+        if (source.is_err()) return Result<TrueRandom>::err(source.error().message);
+        return with_source(std::move(source.value()));
     }
 
-    /// A generator over a noise source of the caller's. The source is
-    /// measured first and lengthened until it clears the policy floor with
-    /// half to spare. A chunk that later measures under the floor lengthens
-    /// it again.
+    /// A generator over the processor's timing jitter under exactly
+    /// `policy`.
+    [[nodiscard]] static Result<TrueRandom> create(TrueRandomPolicy policy) {
+        auto source = jitter();
+        if (source.is_err()) return Result<TrueRandom>::err(source.error().message);
+        return with_source(std::move(source.value()), policy);
+    }
+
+    /// A generator over a noise source of the caller's, under the standard
+    /// policy or, for a source that stays below its floor, the patient one.
+    [[nodiscard]] static Result<TrueRandom> with_source(std::unique_ptr<NoiseSource> source) {
+        return make(std::move(source), TrueRandomPolicy::standard(), true);
+    }
+
+    /// A generator over a noise source of the caller's under exactly
+    /// `policy`. The source is measured first and lengthened until it
+    /// clears the policy floor with half to spare. A chunk that later
+    /// measures under the floor lengthens it again.
     [[nodiscard]] static Result<TrueRandom> with_source(std::unique_ptr<NoiseSource> source,
-                                                        TrueRandomPolicy policy = {}) {
-        if (!source) return Result<TrueRandom>::err("TrueRandom: no noise source");
-        if (auto why = invalid(policy); !why.empty()) return Result<TrueRandom>::err(why);
-        TrueRandom t(std::move(source), policy);
-        if (auto seeded = t.calibrate(); seeded.is_err())
-            return Result<TrueRandom>::err(seeded.error().message);
-        return Result<TrueRandom>::ok(std::move(t));
+                                                        TrueRandomPolicy policy) {
+        return make(std::move(source), policy, false);
     }
 
     TrueRandom(const TrueRandom&)            = delete;
@@ -191,11 +208,42 @@ private:
         return std::max(CHUNK_SAMPLES, (needed + 63) / 64 * 64);
     }
 
-    TrueRandom(std::unique_ptr<NoiseSource> source, TrueRandomPolicy policy)
-        : policy_(policy), source_(std::move(source)), chunk_samples_(chunk_for(policy)),
-          extractor_(chunk_samples_),
+    TrueRandom(std::unique_ptr<NoiseSource> source, TrueRandomPolicy policy, bool may_be_patient)
+        : policy_(policy), may_be_patient_(may_be_patient), source_(std::move(source)),
+          chunk_samples_(chunk_for(policy)), extractor_(chunk_samples_),
           raw_(std::max(chunk_samples_, CALIBRATION_SAMPLES) * 8, 0),
           lows_(std::max(chunk_samples_, CALIBRATION_SAMPLES), 0) {}
+
+    [[nodiscard]] static Result<std::unique_ptr<NoiseSource>> jitter() {
+        using Source = std::unique_ptr<NoiseSource>;
+        if (!JitterSource::supported())
+            return Result<Source>::err(
+                "TrueRandom: this platform has no counter fine enough to measure timing noise");
+        auto source = std::make_unique<JitterSource>();
+        if (!source->ready())
+            return Result<Source>::err("TrueRandom: out of memory for the noise source");
+        return Result<Source>::ok(std::move(source));
+    }
+
+    [[nodiscard]] static Result<TrueRandom> make(std::unique_ptr<NoiseSource> source,
+                                                 TrueRandomPolicy policy, bool may_be_patient) {
+        if (!source) return Result<TrueRandom>::err("TrueRandom: no noise source");
+        if (auto why = invalid(policy); !why.empty()) return Result<TrueRandom>::err(why);
+        TrueRandom t(std::move(source), policy, may_be_patient);
+        if (auto seeded = t.calibrate(); seeded.is_err())
+            return Result<TrueRandom>::err(seeded.error().message);
+        return Result<TrueRandom>::ok(std::move(t));
+    }
+
+    /// Switches to the patient policy, with its longer chunk.
+    void become_patient() {
+        policy_ = TrueRandomPolicy::patient();
+        may_be_patient_ = false;
+        chunk_samples_ = chunk_for(policy_);
+        extractor_ = ToeplitzExtractor(chunk_samples_);
+        raw_.assign(std::max(chunk_samples_, CALIBRATION_SAMPLES) * 8, 0);
+        lows_.assign(std::max(chunk_samples_, CALIBRATION_SAMPLES), 0);
+    }
 
     [[nodiscard]] static std::string invalid(const TrueRandomPolicy& p) {
         if (!(p.min_bits_per_sample >= 1.0 && p.min_bits_per_sample <= 8.0))
@@ -271,24 +319,30 @@ private:
             std::memset(extra + SYSTEM_BYTES, 0, SYSTEM_BYTES);
     }
 
+    [[nodiscard]] static double target_of(const TrueRandomPolicy& p) noexcept {
+        return std::min(p.min_bits_per_sample * CALIBRATION_MARGIN, 8.0);
+    }
+
     /// Measures the source, lengthening it until it clears the floor by
-    /// the calibration margin, then seeds the generator. The samples taken
+    /// the calibration margin, then seeds the generator. A source that is
+    /// as long as it can be and clears only the patient floor is taken
+    /// under the patient policy where that is allowed. The samples taken
     /// here are mixed in and credited nothing.
     [[nodiscard]] Result<void> calibrate() {
         crypto_generichash_state hash;
         start_hash(hash, "cipherbird-true-random-calibrate-v2");
-        const double target = std::min(policy_.min_bits_per_sample * CALIBRATION_MARGIN, 8.0);
         for (;;) {
             if (!harvest(CALIBRATION_SAMPLES, hash)) return cannot_start(hash);
             wipe();
-            const std::string why = refusal(target);
+            if (refusal(target_of(policy_)).empty()) break;
+            if (source_->lengthen()) continue;
+            if (may_be_patient_) become_patient();
+            const std::string why = refusal(target_of(policy_));
             if (why.empty()) break;
-            if (!source_->lengthen()) {
-                sodium_memzero(&hash, sizeof hash);
-                last_reason_ = why;
-                return Result<void>::err(std::string("TrueRandom: the noise source \"") +
-                                         source_->name() + "\" is not usable, it " + why);
-            }
+            sodium_memzero(&hash, sizeof hash);
+            last_reason_ = why;
+            return Result<void>::err(std::string("TrueRandom: the noise source \"") +
+                                     source_->name() + "\" is not usable, it " + why);
         }
         std::uint8_t digest[DIGEST_BYTES];
         std::uint8_t extra[EXTRA_BYTES];
@@ -355,6 +409,7 @@ private:
     }
 
     TrueRandomPolicy             policy_;
+    bool                         may_be_patient_;
     std::unique_ptr<NoiseSource> source_;
     std::size_t                  chunk_samples_;
     ToeplitzExtractor            extractor_;

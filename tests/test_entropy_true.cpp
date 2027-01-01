@@ -113,6 +113,17 @@ private:
     std::size_t   level_ = 0;
 };
 
+/// One of six values per sample, about two and a half bits, and no way to
+/// make a sample longer: a machine with little noise.
+class ModestSource final : public NoiseSource {
+public:
+    std::uint64_t sample() noexcept override {
+        static constexpr std::uint8_t kValues[6] = { 0x1B, 0x6C, 0xA5, 0xD2, 0x39, 0xC7 };
+        return kValues[randombytes_uniform(6)];
+    }
+    const char* name() const noexcept override { return "modest"; }
+};
+
 /// A hundred random values played over and over: every value as common as
 /// the next, and nothing new after the first pass.
 class ReplaySource final : public NoiseSource {
@@ -262,6 +273,27 @@ TEST("true_random/a-source-that-fades-is-lengthened-again") {
     CHECK_EQ(s.work, std::size_t{1});
     CHECK_EQ(s.chunks_rejected, std::uint64_t{1});
     CHECK_EQ(s.chunks_accepted, std::uint64_t{2});
+}
+
+TEST("true_random/a-machine-with-little-noise-gets-the-patient-policy") {
+    auto made = TrueRandom::with_source(std::make_unique<ModestSource>());
+    REQUIRE(made.is_ok());
+    auto& t = made.value();
+    CHECK_EQ(t.policy().min_bits_per_sample, 1.0);
+    CHECK_EQ(t.policy().credited_bits_per_sample, 0.125);
+    CHECK_EQ(t.status().chunk_samples, std::size_t{4096});
+    auto a = t.generate(32);
+    auto b = t.generate(32);
+    REQUIRE(a.is_ok());
+    REQUIRE(b.is_ok());
+    CHECK(std::memcmp(a.value().data(), b.value().data(), 32) != 0);
+    CHECK(t.status().credited_bits_total >= 2 * TrueRandom::BLOCK_CREDIT_BITS);
+
+    auto strict = TrueRandom::with_source(std::make_unique<ModestSource>(),
+                                          TrueRandomPolicy::standard());
+    REQUIRE(strict.is_err());
+    CHECK(mentions(strict.error().message, "where 3.00 are required"));
+    CHECK_OK(TrueRandom::with_source(std::make_unique<ModestSource>(), TrueRandomPolicy::patient()));
 }
 
 TEST("true_random/a-lower-credit-makes-chunks-longer") {
@@ -464,6 +496,7 @@ void run_tests_entropy_true() {
     RUN("true_random/a-source-that-dies-fails-closed");
     RUN("true_random/a-short-source-is-lengthened");
     RUN("true_random/a-source-that-fades-is-lengthened-again");
+    RUN("true_random/a-machine-with-little-noise-gets-the-patient-policy");
     RUN("true_random/a-lower-credit-makes-chunks-longer");
     RUN("true_random/a-replayed-tape-is-refused");
     RUN("lag_prediction/sees-a-period-the-other-estimates-miss");

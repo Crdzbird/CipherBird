@@ -21,7 +21,10 @@ ck('SHA-256("abc") KAT',
    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
 ck('true random reports whether it is available', typeof c.trueRandomAvailable() === 'boolean');
-if (c.trueRandomAvailable()) {
+let quiet = null;
+if (c.trueRandomAvailable()) { try { c.trueRandomBytes(32); } catch (e) { quiet = e; } }
+if (quiet) ck('a machine with too little noise is refused and told why', /is not usable/.test(quiet.message));
+if (c.trueRandomAvailable() && !quiet) {
   const a = c.trueRandomBytes(32), b = c.rng.trueBytes(48);
   ck('true random returns the length asked for', a.length === 32 && b.length === 48);
   ck('two true random draws differ', !a.equals(b.subarray(0, 32)));
