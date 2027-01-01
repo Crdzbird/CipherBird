@@ -35,6 +35,7 @@ void run_tests_entropy_drbg();
 void run_tests_entropy_health();
 void run_tests_entropy_live();
 void run_tests_entropy_fortuna();
+void run_tests_entropy_true();
 void run_tests_stego_encrypted();
 void run_tests_physical_seal();
 void run_tests_oprf_image_seal();
@@ -159,6 +160,7 @@ int main(int argc, char** argv) {
 #endif
 #ifdef CIPHERBIRD_HAS_SODIUM_CRYPTO
     run_suite("entropy_fortuna", run_tests_entropy_fortuna);
+    run_suite("entropy_true",   run_tests_entropy_true);
 #endif
 #ifdef CIPHERBIRD_HAS_STEGO
     run_suite("stego_image",    run_tests_stego_image);

@@ -148,6 +148,7 @@
 #include "entropy_drbg.hpp"       // → HMAC-DRBG (opt-in beacon)
 #include "entropy_fortuna.hpp"    // → Fortuna pool (opt-in)
 #include "entropy_live.hpp"       // → continuous source for a live stream
+#include "entropy_true.hpp"
 
 #ifdef CIPHERBIRD_HAS_MEDIA_ENTROPY
 #include "media_entropy.hpp"      // → steganography.hpp (idempotent via #pragma once)
