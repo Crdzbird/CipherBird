@@ -88,6 +88,8 @@ _abi_version = _bind("cipherbird_abi_version",   c_uint32, [])
 _last_error  = _bind("cipherbird_last_error",    c_char_p, [])
 _status_name = _bind("cipherbird_status_name",   c_char_p, [_ST])
 _random      = _bind("cipherbird_random_bytes",  _ST, [c_size_t, _BUF])
+_true_random = _bind("cipherbird_true_random_bytes", _ST, [c_size_t, _BUF])
+_true_random_available = _bind("cipherbird_true_random_available", c_int32, [])
 _sha256      = _bind("cipherbird_sha256",        _ST, [_U8, c_size_t, _BUF])
 _hyKg        = _bind("cipherbird_hybrid_kem_keygen",       _ST, [_KP])
 _hyEn        = _bind("cipherbird_hybrid_kem_encapsulate",  _ST,
@@ -308,6 +310,22 @@ def random_bytes(n: int) -> bytes:
     return _call_buf(_random, n)
 
 
+def true_random_available() -> bool:
+    """Whether this platform can measure physical noise for `true_random_bytes`."""
+    return _true_random_available() == 1
+
+
+def true_random_bytes(n: int) -> bytes:
+    """`n` bytes (1 to 65536) made from physical noise measured during the call.
+
+    Processor timing, health-tested, extracted and mixed with the system
+    generator, so the result is never weaker than `random_bytes`. It takes
+    about 2 ms plus 1 ms per 32 bytes: use it for keys and seeds. Raises
+    `CipherBirdError` where the platform cannot measure noise or the noise
+    fails its tests."""
+    return _call_buf(_true_random, n)
+
+
 def sha256(message: bytes) -> bytes:
     """SHA-256 digest of `message` (32 bytes)."""
     p, _keep = _u8p(message)
@@ -510,6 +528,7 @@ from ._security import (  # noqa: E402
 
 __all__ = [
     "init", "version", "abi_version", "abi_major", "status_name", "random_bytes", "sha256",
+    "true_random_bytes", "true_random_available",
     "Status", "CipherBirdError",
     "hybrid_kem_keygen", "hybrid_kem_encapsulate", "hybrid_kem_decapsulate",
     # Recipe primitives

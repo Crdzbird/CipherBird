@@ -16,6 +16,15 @@ CipherBird.init
 ck.call('version is MAJOR.MINOR.PATCH', CipherBird.version.match?(/\A\d+\.\d+\.\d+\z/))
 ck.call('ABI major is 4', CipherBird.abi_major == 4)
 
+if CipherBird.true_random_available?
+  t1 = CipherBird.true_random_bytes(32)
+  t2 = CipherBird.true_random_bytes(48)
+  ck.call('true random returns the length asked for', t1.bytesize == 32 && t2.bytesize == 48)
+  ck.call('two true random draws differ', t1 != t2[0, 32])
+end
+e = error_of.call { CipherBird.true_random_bytes(0) }
+ck.call('true random refuses an empty request', !e.nil?)
+
 sha = CipherBird.sha256('abc').unpack1('H*')
 ck.call('SHA-256("abc") KAT',
         sha == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')

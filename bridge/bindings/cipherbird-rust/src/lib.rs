@@ -107,6 +107,8 @@ extern "C" {
     fn cipherbird_last_error() -> *const c_char;
     fn cipherbird_status_name(status: Status) -> *const c_char;
     fn cipherbird_random_bytes(n: usize, out: Buf) -> Status;
+    fn cipherbird_true_random_bytes(n: usize, out: Buf) -> Status;
+    fn cipherbird_true_random_available() -> c_int;
     fn cipherbird_sha256(msg: *const u8, len: usize, out: Buf) -> Status;
 
     fn cipherbird_hybrid_kem_keygen(out: *mut CryptoKeyPair) -> Status;
@@ -238,6 +240,23 @@ pub fn status_name(s: i32) -> String { unsafe { static_str(cipherbird_status_nam
 /// `n` cryptographically secure random bytes.
 pub fn random_bytes(n: usize) -> Result<Vec<u8>, Error> {
     unsafe { call_buf(|o| cipherbird_random_bytes(n, o)) }
+}
+
+/// Whether this platform can measure physical noise for [`true_random_bytes`].
+pub fn true_random_available() -> bool {
+    unsafe { cipherbird_true_random_available() == 1 }
+}
+
+/// `n` bytes (1 to 65536) made from physical noise measured during the call:
+/// processor timing, health-tested, extracted and mixed with the system
+/// generator, so never weaker than [`random_bytes`]. It takes about 2 ms plus
+/// 1 ms per 32 bytes: use it for keys and seeds.
+///
+/// # Errors
+/// Where the platform cannot measure noise, the noise fails its tests, or `n`
+/// is out of range.
+pub fn true_random_bytes(n: usize) -> Result<Vec<u8>, Error> {
+    unsafe { call_buf(|o| cipherbird_true_random_bytes(n, o)) }
 }
 
 /// SHA-256 digest of `msg` (32 bytes).

@@ -71,6 +71,8 @@ module CipherBird
     attach_function :cipherbird_last_error, [], :string
     attach_function :cipherbird_status_name, [:int32], :string
     attach_function :cipherbird_random_bytes, [:size_t, :pointer], :int32
+    attach_function :cipherbird_true_random_bytes, [:size_t, :pointer], :int32
+    attach_function :cipherbird_true_random_available, [], :int32
     attach_function :cipherbird_sha256,  [:pointer, :size_t, :pointer], :int32
     attach_function :cipherbird_hybrid_kem_keygen,      [:pointer], :int32
     attach_function :cipherbird_hybrid_kem_encapsulate, [:pointer, :size_t, :pointer], :int32
@@ -264,6 +266,20 @@ module CipherBird
   # +n+ bytes from the operating system's CSPRNG.
   def self.random_bytes(n)
     _call_buf(:cipherbird_random_bytes, n)
+  end
+
+  # Whether this platform can measure physical noise for true_random_bytes.
+  def self.true_random_available?
+    Native.cipherbird_true_random_available == 1
+  end
+
+  # +n+ bytes (1 to 65536) made from physical noise measured during the call:
+  # processor timing, health-tested, extracted and mixed with the system
+  # generator, so never weaker than random_bytes. About 2 ms plus 1 ms per 32
+  # bytes: use it for keys and seeds. Raises CipherBird::Error where the
+  # platform cannot measure noise or the noise fails its tests.
+  def self.true_random_bytes(n)
+    _call_buf(:cipherbird_true_random_bytes, n)
   end
 
   # SHA-256 digest of +msg+ (32 bytes).

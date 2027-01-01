@@ -38,6 +38,22 @@ class EngineTest {
     }
 
     @Test
+    void trueRandomBytesComeFromMeasuredNoise() {
+        try (CipherBird cb = new CipherBird()) {
+            assertEquals(CipherBirdStatus.ARGUMENT, statusOf(() -> cb.trueRandomBytes(0)));
+            assertEquals(CipherBirdStatus.ARGUMENT, statusOf(() -> cb.trueRandomBytes(65537)));
+            if (!cb.trueRandomAvailable()) {
+                assertEquals(CipherBirdStatus.UNAVAILABLE, statusOf(() -> cb.trueRandomBytes(32)));
+                return;
+            }
+            byte[] a = cb.trueRandomBytes(32);
+            byte[] b = cb.trueRandomBytes(32);
+            assertEquals(32, a.length);
+            assertEquals(false, java.util.Arrays.equals(a, b));
+        }
+    }
+
+    @Test
     void exceptionsCarryStatusNameAndAsciiMessage() {
         try (CipherBird cb = new CipherBird()) {
             CipherBirdException e = assertThrows(CipherBirdException.class,

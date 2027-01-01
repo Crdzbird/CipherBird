@@ -25,6 +25,12 @@ def status_of(fn):
 cipherbird.init()
 ck("version is MAJOR.MINOR.PATCH", re.fullmatch(r"\d+\.\d+\.\d+", cipherbird.version()) is not None)
 ck("ABI major is 4", cipherbird.abi_major() == 4)
+if cipherbird.true_random_available():
+    t1, t2 = cipherbird.true_random_bytes(32), cipherbird.true_random_bytes(48)
+    ck("true random returns the length asked for", len(t1) == 32 and len(t2) == 48)
+    ck("two true random draws differ", t1 != t2[:32])
+e = status_of(lambda: cipherbird.true_random_bytes(0))
+ck("true random refuses an empty request", e is not None and e.status == Status.E_ARGUMENT)
 ck("SHA-256(b'abc') KAT",
    cipherbird.sha256(b"abc").hex() ==
    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

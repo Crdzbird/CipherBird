@@ -15,6 +15,20 @@ public sealed class RandomTests : EngineTest
         => Assert.Throws<ArgumentOutOfRangeException>(() => CipherBird.RandomBytes(-1));
 
     [Fact]
+    public void TrueRandomBytesComeFromMeasuredNoise()
+    {
+        Assert.Throws<CipherBirdException>(() => CipherBird.TrueRandomBytes(0));
+        Assert.Throws<CipherBirdException>(() => CipherBird.TrueRandomBytes(65537));
+        if (!CipherBird.TrueRandomAvailable)
+        {
+            Assert.Throws<CipherBirdException>(() => CipherBird.TrueRandomBytes(32));
+            return;
+        }
+        Assert.Equal(48, CipherBird.TrueRandomBytes(48).Length);
+        Assert.NotEqual(CipherBird.TrueRandomBytes(32), CipherBird.TrueRandomBytes(32));
+    }
+
+    [Fact]
     public void SecureEqualComparesContent()
     {
         var a = CipherBird.RandomBytes(32);

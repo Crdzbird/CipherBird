@@ -237,6 +237,12 @@ final class CipherBirdBridge {
         isLoaded = true
     }
 
+    func trueRandomBytes(_ n: Int) throws -> Data {
+        try buffer { cipherbird_true_random_bytes(n, &$0) }
+    }
+
+    var trueRandomAvailable: Bool { cipherbird_true_random_available() == 1 }
+
     func randomBytes(_ n: Int) throws -> Data {
         try buffer { cipherbird_random_bytes(n, &$0) }
     }

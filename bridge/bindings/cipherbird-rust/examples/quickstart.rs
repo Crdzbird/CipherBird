@@ -6,6 +6,14 @@ fn main() -> Result<(), cipherbird::Error> {
     cipherbird::init();
     println!("engine {}", cipherbird::version());
 
+    if cipherbird::true_random_available() {
+        let seed = cipherbird::true_random_bytes(32)?;
+        assert_eq!(seed.len(), 32);
+        assert_ne!(seed, cipherbird::true_random_bytes(32)?);
+        println!("true random seed: {} bytes", seed.len());
+    }
+    assert!(cipherbird::true_random_bytes(0).is_err());
+
     let key = Secret::new(cipherbird::random_bytes(32)?);
     let sealed = cipherbird::committing_encrypt(b"meet at dawn", &key, b"thread 7")?;
     let opened = cipherbird::committing_decrypt(&sealed, &key, b"thread 7")?;

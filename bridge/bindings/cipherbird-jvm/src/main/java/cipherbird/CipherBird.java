@@ -157,6 +157,34 @@ public final class CipherBird implements AutoCloseable {
     }
 
     /**
+     * Whether this platform can measure physical noise for
+     * {@link #trueRandomBytes(int)}.
+     *
+     * @return true when true random bytes can be generated here
+     */
+    public boolean trueRandomAvailable() {
+        return engine.intValue("cipherbird_true_random_available") == 1;
+    }
+
+    /**
+     * Generates bytes from physical noise measured during the call:
+     * processor timing, health-tested, extracted and mixed with the system
+     * generator, so the result is never weaker than {@link #randomBytes(int)}.
+     * It takes about 2 ms plus 1 ms per 32 bytes and keeps a second core busy
+     * meanwhile: use it for keys and seeds.
+     *
+     * @param n how many bytes, 1 to 65536
+     * @return n bytes
+     * @throws CipherBirdException ARGUMENT for a count out of range,
+     *         UNAVAILABLE where the platform cannot measure noise, FAILED
+     *         when the noise does not pass its tests
+     */
+    public byte[] trueRandomBytes(int n) {
+        if (n < 1) throw new CipherBirdException(CipherBirdStatus.ARGUMENT, "cipherbird: true random length must be at least 1");
+        return engine.bytes("cipherbird_true_random_bytes", (long) n);
+    }
+
+    /**
      * Compares two arrays in constant time.
      *
      * @param a one array

@@ -26,6 +26,8 @@ internal static unsafe class NativeMethods
     [DllImport(Lib)] internal static extern void cipherbird_kem_encaps_free(ref CryptoKemEncapsResult result);
 
     [DllImport(Lib)] internal static extern int cipherbird_random_bytes(nuint n, out CryptoBuffer o);
+    [DllImport(Lib)] internal static extern int cipherbird_true_random_bytes(nuint n, out CryptoBuffer o);
+    [DllImport(Lib)] internal static extern int cipherbird_true_random_available();
     [DllImport(Lib)] internal static extern int cipherbird_secure_equal(byte* a, nuint aLen, byte* b, nuint bLen);
 
     [DllImport(Lib)] internal static extern int cipherbird_sha256(byte* m, nuint mLen, out CryptoBuffer o);
