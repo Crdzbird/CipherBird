@@ -50,7 +50,7 @@ const EXPECTED = {
     'hashToScalar', 'randomScalar'],
   oprf: ['deriveKeyPair', 'blind', 'blindWithScalar', 'blindEvaluate', 'finalize', 'evaluate'],
   opaque: ['registrationRequest', 'registrationResponse', 'finalizeRequest', 'clientInit', 'serverRespond', 'clientFinish', 'serverFinish'],
-  rng: ['bytes', 'drbg', 'fortuna', 'live'],
+  rng: ['bytes', 'trueBytes', 'trueAvailable', 'drbg', 'fortuna', 'live'],
   pq: ['mlKem', 'mlDsa', 'slhDsa', 'hybridKem', 'hybridSig', 'sntrup', 'xwing'],
   channel: ['create'],
   fips: ['available', 'init', 'status', 'digest', 'hmac', 'hmacVerify', 'hkdf', 'pbkdf2', 'random', 'aesGcmEncrypt', 'aesGcmDecrypt',

@@ -25,6 +25,11 @@ final Map<String, Function> _registry01 = {
   'cipherbird_random_bytes': (int n, Pointer<NativeType> out) => WebEngine
       .current
       .callInt('_cbw_cipherbird_random_bytes', [n.toJS, out.address.toJS]),
+  'cipherbird_true_random_available': () =>
+      WebEngine.current.callInt('_cbw_cipherbird_true_random_available', []),
+  'cipherbird_true_random_bytes': (int n, Pointer<NativeType> out) => WebEngine
+      .current
+      .callInt('_cbw_cipherbird_true_random_bytes', [n.toJS, out.address.toJS]),
   'cipherbird_secure_equal':
       (Pointer<NativeType> a, int aLen, Pointer<NativeType> b, int bLen) =>
           WebEngine.current.callInt('_cbw_cipherbird_secure_equal', [
@@ -77,18 +82,4 @@ final Map<String, Function> _registry01 = {
             msgLen.toJS,
             out.address.toJS,
           ]),
-  'cipherbird_hmac_sha512':
-      (
-        Pointer<NativeType> msg,
-        int msgLen,
-        Pointer<NativeType> key,
-        int keyLen,
-        Pointer<NativeType> out,
-      ) => WebEngine.current.callInt('_cbw_cipherbird_hmac_sha512', [
-        msg.address.toJS,
-        msgLen.toJS,
-        key.address.toJS,
-        keyLen.toJS,
-        out.address.toJS,
-      ]),
 };

@@ -1,6 +1,20 @@
 part of '../web_platform.dart';
 
 final Map<String, Function> _registry02 = {
+  'cipherbird_hmac_sha512':
+      (
+        Pointer<NativeType> msg,
+        int msgLen,
+        Pointer<NativeType> key,
+        int keyLen,
+        Pointer<NativeType> out,
+      ) => WebEngine.current.callInt('_cbw_cipherbird_hmac_sha512', [
+        msg.address.toJS,
+        msgLen.toJS,
+        key.address.toJS,
+        keyLen.toJS,
+        out.address.toJS,
+      ]),
   'cipherbird_hmac_sha512_verify':
       (
         Pointer<NativeType> msg,

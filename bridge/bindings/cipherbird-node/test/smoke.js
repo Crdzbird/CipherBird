@@ -20,6 +20,16 @@ ck('SHA-256("abc") KAT',
    c.sha256(Buffer.from('abc')).toString('hex') ===
    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 
+ck('true random reports whether it is available', typeof c.trueRandomAvailable() === 'boolean');
+if (c.trueRandomAvailable()) {
+  const a = c.trueRandomBytes(32), b = c.rng.trueBytes(48);
+  ck('true random returns the length asked for', a.length === 32 && b.length === 48);
+  ck('two true random draws differ', !a.equals(b.subarray(0, 32)));
+  let refused = false;
+  try { c.trueRandomBytes(0); } catch (e) { refused = true; }
+  ck('true random refuses an empty request', refused);
+}
+
 const msg = Buffer.from('secret payload');
 const sk = c.symKeygen();
 ck('XChaCha20 round-trip', c.xchacha20Decrypt(c.xchacha20Encrypt(msg, sk), sk).equals(msg));

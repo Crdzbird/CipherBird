@@ -89,6 +89,8 @@ function ensureLoaded() {
   liveFeedReportFree: f('void cipherbird_live_feed_report_free(CryptoLiveFeedReport*)'),
   liveStatusFree: f('void cipherbird_live_status_free(CryptoLiveStatus*)'),
   random: f('int cipherbird_random_bytes(size_t, _Out_ CryptoBuffer*)'),
+  trueRandom: f('int cipherbird_true_random_bytes(size_t, _Out_ CryptoBuffer*)'),
+  trueRandomAvailable: f('int cipherbird_true_random_available()'),
   sha256: f('int cipherbird_sha256(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   sha512: f('int cipherbird_sha512(uint8_t*, size_t, _Out_ CryptoBuffer*)'),
   blake2b: f('int cipherbird_blake2b(uint8_t*, size_t, uint8_t*, size_t, _Out_ CryptoBuffer*)'),
@@ -1262,6 +1264,10 @@ class Fortuna {
 const Rng = {
   /** Cryptographically-secure bytes straight from the OS CSPRNG: the right default. */
   bytes: (n) => ob(fn.random, n),
+  /** Bytes made from physical noise measured during the call; slow, for keys and seeds. */
+  trueBytes: (n) => ob(fn.trueRandom, n),
+  /** Whether this platform can measure physical noise for trueBytes. */
+  trueAvailable: () => fn.trueRandomAvailable() === 1,
   /** Instantiate an HMAC-DRBG from a caller-supplied seed. */
   drbg(entropy, { nonce = null, personalization = null } = {}) {
     return new Drbg(oh(fn.drbgInstantiate, u8(entropy), u8(entropy).length, optr(nonce), olen(nonce),
@@ -2605,6 +2611,8 @@ module.exports = {
     return Object.keys(EngineFeature).filter((k) => ((bits & EngineFeature[k]) >>> 0) !== 0);
   },
   randomBytes: (n) => ob(fn.random, n),
+  trueRandomBytes: (n) => ob(fn.trueRandom, n),
+  trueRandomAvailable: () => fn.trueRandomAvailable() === 1,
 
   sha256: (m) => ob(fn.sha256, u8(m), u8(m).length),
   sha512: (m) => ob(fn.sha512, u8(m), u8(m).length),

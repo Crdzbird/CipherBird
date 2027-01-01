@@ -8,6 +8,13 @@ extension type RngApi._(CipherBird _l) {
   /// [fortuna] only when you need reproducibility or your own entropy sources.
   Uint8List bytes(int count) => _l.randomBytes(count);
 
+  /// [count] bytes made from physical noise measured during the call; slow,
+  /// for keys and seeds. See [CipherBirdCore.trueRandomBytes].
+  Uint8List trueBytes(int count) => _l.trueRandomBytes(count);
+
+  /// Whether this platform can measure physical noise for [trueBytes].
+  bool get trueAvailable => _l.trueRandomAvailable;
+
   /// Instantiate an HMAC-DRBG from a caller-supplied seed.
   ///
   /// [entropy] should carry at least 32 bytes of real entropy. [nonce] and

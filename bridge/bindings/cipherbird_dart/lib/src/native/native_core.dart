@@ -15,6 +15,13 @@ final class _NativeCore {
       randomBytes = lib.lookupFunction<_RandomBytesC, _RandomBytesDart>(
         'cipherbird_random_bytes',
       ),
+      trueRandomBytes = lib.lookupFunction<_RandomBytesC, _RandomBytesDart>(
+        'cipherbird_true_random_bytes',
+      ),
+      trueRandomAvailable = lib
+          .lookupFunction<_TrueRandomAvailableC, _TrueRandomAvailableDart>(
+            'cipherbird_true_random_available',
+          ),
       secureEqual = lib.lookupFunction<_SecureEqualC, _SecureEqualDart>(
         'cipherbird_secure_equal',
       ),
@@ -27,6 +34,8 @@ final class _NativeCore {
   final _LastErrorDart lastError;
   final _StatusNameDart statusName;
   final _RandomBytesDart randomBytes;
+  final _RandomBytesDart trueRandomBytes;
+  final _TrueRandomAvailableDart trueRandomAvailable;
   final _SecureEqualDart secureEqual;
   final _BufferFreeDart bufferFree;
 }

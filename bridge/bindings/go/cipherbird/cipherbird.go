@@ -133,6 +133,27 @@ func RandomBytes(n int) ([]byte, error) {
 	})
 }
 
+// TrueRandomAvailable reports whether this platform can measure physical
+// noise for TrueRandomBytes.
+func TrueRandomAvailable() bool {
+	return C.cipherbird_true_random_available() == 1
+}
+
+// TrueRandomBytes generates n bytes (1 to 65536) from physical noise measured
+// during the call: processor timing, health-tested, extracted and mixed with
+// the system generator, so the result is never weaker than RandomBytes. It
+// takes about 2 ms plus 1 ms per 32 bytes and keeps a second core busy
+// meanwhile, so use it for keys and seeds. It fails, returning nothing, where
+// the platform cannot measure noise or the noise does not pass its tests.
+func TrueRandomBytes(n int) ([]byte, error) {
+	if n < 1 {
+		return nil, goError(StatusArgument, errors.New("cipherbird: TrueRandomBytes requires n >= 1"))
+	}
+	return callBuf(func(out *C.CryptoBuffer) C.CryptoStatus {
+		return C.cipherbird_true_random_bytes(C.size_t(n), out)
+	})
+}
+
 // SecureEqual performs constant-time comparison of two byte slices.
 func SecureEqual(a, b []byte) bool {
 	var ap, bp *C.uint8_t

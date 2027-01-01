@@ -118,6 +118,16 @@ export const EngineFeature: {
 export function preload(): Promise<boolean>;
 /** n bytes from the operating system CSPRNG. */
 export function randomBytes(n: number): Buffer;
+/**
+ * n bytes (1 to 65536) made from physical noise measured during the call:
+ * processor timing, health-tested, extracted and mixed with the system
+ * generator, so never weaker than randomBytes. About 2 ms plus 1 ms per 32
+ * bytes: use it for keys and seeds. Throws where the platform cannot measure
+ * noise or the noise fails its tests.
+ */
+export function trueRandomBytes(n: number): Buffer;
+/** Whether this platform can measure physical noise for trueRandomBytes. */
+export function trueRandomAvailable(): boolean;
 
 /** SHA-256 digest, 32 bytes. */
 export function sha256(m: Bytes): Buffer;
@@ -602,6 +612,10 @@ export class Fortuna {
 export const Rng: {
   /** n bytes from the operating system CSPRNG: the right default. */
   bytes(n: number): Buffer;
+  /** n bytes made from physical noise measured during the call (trueRandomBytes). */
+  trueBytes(n: number): Buffer;
+  /** Whether this platform can measure physical noise for trueBytes. */
+  trueAvailable(): boolean;
   /**
    * An HMAC-DRBG instantiated from at least 32 bytes of entropy, with an optional nonce and personalization string.
    */

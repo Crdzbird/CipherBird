@@ -30,6 +30,19 @@ extension CipherBirdCore on CipherBird {
   /// Generate n cryptographically secure random bytes.
   Uint8List randomBytes(int n) => _buf((out) => _core.randomBytes(n, out));
 
+  /// Whether this platform can measure physical noise for [trueRandomBytes].
+  /// False on the web, where browsers blur their timers.
+  bool get trueRandomAvailable => _core.trueRandomAvailable() == 1;
+
+  /// Generate n bytes (1 to 65536) from physical noise measured during the
+  /// call: processor timing, health-tested, extracted and mixed with the
+  /// system generator, so never weaker than [randomBytes]. It takes about
+  /// 2 ms plus 1 ms per 32 bytes: use it for keys and seeds. Throws a
+  /// [CipherBirdException] where the platform cannot measure noise or the
+  /// noise fails its tests.
+  Uint8List trueRandomBytes(int n) =>
+      _buf((out) => _core.trueRandomBytes(n, out));
+
   /// Constant-time comparison. Returns true if equal.
   bool secureEqual(Uint8List a, Uint8List b) {
     final pa = _toNative(a);
