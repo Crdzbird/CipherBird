@@ -90,8 +90,7 @@ private:
     }
 
 #if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
-    __attribute__((target("rdseed")))
-    [[nodiscard]] static bool draw(std::uint64_t* word) noexcept {
+    [[nodiscard, gnu::target("rdseed")]] static bool draw(std::uint64_t* word) noexcept {
         unsigned long long v = 0;
         for (int tries = 0; tries < 64; ++tries) {
             if (_rdseed64_step(&v) == 1) {
