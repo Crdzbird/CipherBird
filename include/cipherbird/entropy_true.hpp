@@ -268,11 +268,11 @@ private:
                    ", markov " + two_decimals(h.markov_bits_per_byte) + ", lag prediction " +
                    two_decimals(last_lag_bits_) + ")";
         if (!h.rct_passed)
-            return "the repetition-count test failed, " + std::to_string(h.longest_run) +
+            return "failed the repetition-count test, " + std::to_string(h.longest_run) +
                    " identical samples in a row where the cutoff is " +
                    std::to_string(h.rct_cutoff);
         if (!h.apt_passed)
-            return "the adaptive-proportion test failed, one value filled " +
+            return "failed the adaptive-proportion test, one value filled " +
                    std::to_string(h.max_window_count) + " of " + std::to_string(h.apt_window) +
                    " samples where the cutoff is " + std::to_string(h.apt_cutoff);
         return {};
@@ -325,20 +325,23 @@ private:
 
     /// Measures the source, lengthening it until it clears the floor by
     /// the calibration margin, then seeds the generator. A source that is
-    /// as long as it can be and clears only the patient floor is taken
-    /// under the patient policy where that is allowed. The samples taken
-    /// here are mixed in and credited nothing.
+    /// as long as it can be and still falls short is measured once more
+    /// under the patient policy where that is allowed, so that it is
+    /// judged by that policy's floor and health-test cutoffs. The samples
+    /// taken here are mixed in and credited nothing.
     [[nodiscard]] Result<void> calibrate() {
         crypto_generichash_state hash;
         start_hash(hash, "cipherbird-true-random-calibrate-v2");
         for (;;) {
             if (!harvest(CALIBRATION_SAMPLES, hash)) return cannot_start(hash);
             wipe();
-            if (refusal(target_of(policy_)).empty()) break;
-            if (source_->lengthen()) continue;
-            if (may_be_patient_) become_patient();
             const std::string why = refusal(target_of(policy_));
             if (why.empty()) break;
+            if (source_->lengthen()) continue;
+            if (may_be_patient_) {
+                become_patient();
+                continue;
+            }
             sodium_memzero(&hash, sizeof hash);
             last_reason_ = why;
             return Result<void>::err(std::string("TrueRandom: the noise source \"") +

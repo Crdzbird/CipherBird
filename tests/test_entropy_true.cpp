@@ -124,6 +124,27 @@ public:
     const char* name() const noexcept override { return "modest"; }
 };
 
+/// A fresh lead value opens every window of 512 samples and fills close to
+/// half of it at random places, with random bytes between: plenty of
+/// entropy overall, and more of one value in a window than the standard
+/// policy's adaptive-proportion cutoff allows.
+class LumpySource final : public NoiseSource {
+public:
+    std::uint64_t sample() noexcept override {
+        const bool opens = n_++ % 512 == 0;
+        if (opens) lead_ = static_cast<std::uint8_t>(lead_ + 37);
+        if (opens || randombytes_uniform(100) < 45) return lead_;
+        std::uint8_t v = lead_;
+        while (v == lead_) v = static_cast<std::uint8_t>(randombytes_uniform(256));
+        return v;
+    }
+    const char* name() const noexcept override { return "lumpy"; }
+
+private:
+    std::uint64_t n_ = 0;
+    std::uint8_t  lead_ = 0;
+};
+
 /// A hundred random values played over and over: every value as common as
 /// the next, and nothing new after the first pass.
 class ReplaySource final : public NoiseSource {
@@ -282,6 +303,8 @@ TEST("true_random/a-machine-with-little-noise-gets-the-patient-policy") {
     CHECK_EQ(t.policy().min_bits_per_sample, 1.0);
     CHECK_EQ(t.policy().credited_bits_per_sample, 0.125);
     CHECK_EQ(t.status().chunk_samples, std::size_t{4096});
+    CHECK_EQ(t.status().last_health.apt_cutoff, crypto::entropy::apt_cutoff_for(1.0));
+    CHECK_EQ(t.status().last_health.rct_cutoff, crypto::entropy::rct_cutoff_for(1.0));
     auto a = t.generate(32);
     auto b = t.generate(32);
     REQUIRE(a.is_ok());
@@ -294,6 +317,23 @@ TEST("true_random/a-machine-with-little-noise-gets-the-patient-policy") {
     REQUIRE(strict.is_err());
     CHECK(mentions(strict.error().message, "where 3.00 are required"));
     CHECK_OK(TrueRandom::with_source(std::make_unique<ModestSource>(), TrueRandomPolicy::patient()));
+}
+
+TEST("true_random/the-patient-policy-is-judged-by-its-own-cutoffs") {
+    auto strict = TrueRandom::with_source(std::make_unique<LumpySource>(),
+                                          TrueRandomPolicy::standard());
+    REQUIRE(strict.is_err());
+    CHECK(mentions(strict.error().message, "\"lumpy\" is not usable, it "));
+
+    auto made = TrueRandom::with_source(std::make_unique<LumpySource>());
+    if (made.is_err()) std::printf("     %s\n", made.error().message.c_str());
+    REQUIRE(made.is_ok());
+    auto& t = made.value();
+    CHECK_EQ(t.policy().min_bits_per_sample, 1.0);
+    const auto health = t.status().last_health;
+    CHECK(health.max_window_count >= crypto::entropy::apt_cutoff_for(2.0));
+    CHECK(health.max_window_count < crypto::entropy::apt_cutoff_for(1.0));
+    CHECK_OK(t.generate(32));
 }
 
 TEST("true_random/a-lower-credit-makes-chunks-longer") {
@@ -497,6 +537,7 @@ void run_tests_entropy_true() {
     RUN("true_random/a-short-source-is-lengthened");
     RUN("true_random/a-source-that-fades-is-lengthened-again");
     RUN("true_random/a-machine-with-little-noise-gets-the-patient-policy");
+    RUN("true_random/the-patient-policy-is-judged-by-its-own-cutoffs");
     RUN("true_random/a-lower-credit-makes-chunks-longer");
     RUN("true_random/a-replayed-tape-is-refused");
     RUN("lag_prediction/sees-a-period-the-other-estimates-miss");

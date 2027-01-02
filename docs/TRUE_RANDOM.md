@@ -123,8 +123,9 @@ depend on the chunk being extracted, the XOR cannot cancel anything.
 
 When the generator is created it measures the source first and makes each
 sample longer until the source clears the floor with half to spare. A source
-that cannot is tried against the patient policy described under Platforms,
-and refused with the measurement in the error if it fails that too. If a chunk later
+that cannot is measured once more under the patient policy described under
+Platforms, so that it is judged by that policy's floor and health-test
+cutoffs, and refused with the reason in the error if it fails that too. If a chunk later
 measures under the floor, it is dropped and samples are made longer again.
 
 ## Evidence
@@ -232,8 +233,9 @@ A machine like that now gets the patient policy: a floor of 1 bit per sample
 instead of 2, a credit of an eighth of a bit instead of a quarter, and a chunk
 of 4096 samples instead of 2048. The credit is still an eighth of the floor
 and a block still carries 512 credited bits, so the margin is the same and
-the price is time. A machine whose noise stays under 1.5 bits at start-up is
-refused, and `create` says what it measured.
+the price is time. A machine whose noise stays under 1.5 bits at start-up,
+or fails a health test there, is refused, and `create` says what it measured.
+A machine near the limit can pass one call and be refused by the next.
 
 ## Policy
 
