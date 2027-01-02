@@ -141,9 +141,11 @@ jobs:
       - name: Compare with js-sha3
         run: PKG_CONFIG_PATH="$PWD/third_party/linux/x86_64/lib/pkgconfig" bash scripts/ci/keccak_xcheck.sh
 
-  # TrueRandom on real Linux machines, which the macOS jobs do not reach:
-  # the processor's noise and the extractor on both, and the RDSEED hardware
-  # generator on x86-64, where it must be found.
+  # TrueRandom on real Linux machines, which the macOS jobs do not reach.
+  # On x86-64 the processor's noise must pass and the RDSEED hardware
+  # generator must answer. The arm64 runners are quiet virtual machines that
+  # measured 2.77, 1.90 and 0.96 bits per sample in three runs, so there the
+  # generator may refuse, and the job checks that it does so cleanly.
   noise_probe:
     strategy:
       fail-fast: false
@@ -151,8 +153,10 @@ jobs:
         include:
           - os: ubuntu-24.04
             cpu_rng: "1"
+            noise: "1"
           - os: ubuntu-24.04-arm
             cpu_rng: "0"
+            noise: "0"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -161,6 +165,7 @@ jobs:
       - name: Build and run the probe
         env:
           CIPHERBIRD_EXPECT_CPU_RNG: ${{ matrix.cpu_rng }}
+          CIPHERBIRD_EXPECT_NOISE: ${{ matrix.noise }}
         run: |
           export PKG_CONFIG_PATH="$PWD/third_party/linux/$(uname -m)/lib/pkgconfig"
           g++ -std=c++20 -O2 -Wall -Wextra -pthread -Iinclude tests/noise_probe.cpp \

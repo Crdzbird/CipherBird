@@ -217,13 +217,16 @@ on every call instead of assumed:
 |---|---|---|---|
 | Apple M3 Max, macOS | 256 | 2.79 bits over 32768 chunks | 0 |
 | GitHub runner, Linux x86-64 (RDSEED answered) | 256 | 5.97 bits, last chunk | 0 of 66 |
-| GitHub runner, Linux arm64 | 2048 | 2.77 bits, last chunk | 15 of 81 |
+| GitHub runner, Linux arm64, first run | 2048 | 2.77 bits, last chunk | 15 of 81 |
+| GitHub runner, Linux arm64, second run | 16384 | 1.90 bits at start-up | refused by the standard policy |
+| GitHub runner, Linux arm64, third run | 16384 | 0.96 bits at start-up | refused by both policies |
 
-The arm64 runner is a virtual machine with little timing noise. The generator
-made its samples eight times longer there and still dropped one chunk in five,
-which is what the checks are for. In a later run the same kind of machine
-measured 1.90 bits with its samples as long as they go, under the standard
-floor, and the generator refused it.
+The arm64 runners are virtual machines on quiet, dedicated cores, and how
+much timing noise they have changes from one machine to the next. On such a
+machine TrueRandom may refuse to start. That is the intended outcome: the
+noise is not there, and no amount of processing would put it there. Callers
+on cloud servers should be ready for the refusal and fall back to the system
+generator, which is what they were using before.
 
 A machine like that now gets the patient policy: a floor of 1 bit per sample
 instead of 2, a credit of an eighth of a bit instead of a quarter, and a chunk

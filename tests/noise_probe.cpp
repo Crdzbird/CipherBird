@@ -5,9 +5,11 @@
  *   c++ -std=c++20 -O2 -pthread -Iinclude tests/noise_probe.cpp \
  *       $(pkg-config --cflags --libs libsodium) -o noise_probe
  *
- * Exit status 0 means the processor's noise passed, the extractor matched its
- * reference vector and, with CIPHERBIRD_EXPECT_CPU_RNG=1 in the environment,
- * the processor's hardware generator was found and answered.
+ * Exit status 0 means the extractor matched its reference vector and the
+ * generator either produced bytes or refused the machine for having too
+ * little timing noise, saying what it measured. With CIPHERBIRD_EXPECT_NOISE=1
+ * in the environment a refusal fails; with CIPHERBIRD_EXPECT_CPU_RNG=1 the
+ * processor's hardware generator must be found and answer.
  */
 #include <cipherbird/entropy_true.hpp>
 
@@ -28,9 +30,13 @@ void expect(bool ok, const char* what) {
     if (!ok) ++failures;
 }
 
+bool expected(const char* variable) {
+    const char* wanted = std::getenv(variable);
+    return wanted != nullptr && std::strcmp(wanted, "1") == 0;
+}
+
 void probe_cpu_rng() {
-    const char* wanted = std::getenv("CIPHERBIRD_EXPECT_CPU_RNG");
-    const bool expected = wanted != nullptr && std::strcmp(wanted, "1") == 0;
+    const bool expected = ::expected("CIPHERBIRD_EXPECT_CPU_RNG");
     std::printf("cpu rng: %s\n", CpuRng::available() ? CpuRng::name() : "none");
     if (expected) expect(CpuRng::available(), "the processor reports a hardware generator");
     if (!CpuRng::available()) return;
@@ -51,11 +57,15 @@ void probe_extractor() {
 
 void probe_generator() {
     auto made = TrueRandom::create();
-    expect(made.is_ok(), "the processor's noise passes the startup assessment");
     if (made.is_err()) {
-        std::printf("     %s\n", made.error().message.c_str());
+        const std::string why = made.error().message;
+        std::printf("     %s\n", why.c_str());
+        const bool too_quiet = why.find("is not usable, it measured") != std::string::npos;
+        expect(too_quiet && !expected("CIPHERBIRD_EXPECT_NOISE"),
+               "a machine with too little noise is refused and told what it measured");
         return;
     }
+    expect(true, "the processor's noise passes the startup assessment");
     auto& t = made.value();
     auto a = t.generate(32);
     auto b = t.generate(32);
@@ -64,8 +74,10 @@ void probe_generator() {
     if (a.is_err() || b.is_err() || many.is_err()) return;
     expect(std::memcmp(a.value().data(), b.value().data(), 32) != 0, "two blocks differ");
     const auto s = t.status();
-    std::printf("     source %s, %zu accesses per sample, %llu chunks accepted, %llu rejected\n",
-                s.source.c_str(), s.work, static_cast<unsigned long long>(s.chunks_accepted),
+    std::printf("     source %s, %zu accesses per sample, floor %.0f bit, %llu chunks accepted, "
+                "%llu rejected\n",
+                s.source.c_str(), s.work, t.policy().min_bits_per_sample,
+                static_cast<unsigned long long>(s.chunks_accepted),
                 static_cast<unsigned long long>(s.chunks_rejected));
     std::printf("     last chunk: most-common-value %.2f, markov %.2f, lag prediction %.2f bits "
                 "per sample\n",
