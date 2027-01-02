@@ -12,7 +12,7 @@ let engine: Target = Context.environment["CIPHERBIRD_XCFRAMEWORK"].map {
 } ?? .binaryTarget(
             name: "CipherBird",
             url: "https://github.com/Crdzbird/CipherBird/releases/download/v\(version)/CipherBird.xcframework.zip",
-            checksum: "afd153cc40cb230a1232bfb8f39eb3fc5e4e4ffe7de12357c3538e89657a73b1"
+            checksum: "b6372ce0c682e60f002f372a41f85cd1f84ab097b463f22c300f17b6b366bb42"
         )
 
 let package = Package(
