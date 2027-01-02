@@ -25,12 +25,17 @@ def status_of(fn):
 cipherbird.init()
 ck("version is MAJOR.MINOR.PATCH", re.fullmatch(r"\d+\.\d+\.\d+", cipherbird.version()) is not None)
 ck("ABI major is 4", cipherbird.abi_major() == 4)
-quiet = status_of(lambda: cipherbird.true_random_bytes(32)) if cipherbird.true_random_available() else None
+draws = []
+quiet = None
+if cipherbird.true_random_available():
+    quiet = status_of(lambda: draws.extend(
+        [cipherbird.true_random_bytes(32), cipherbird.true_random_bytes(48)]))
 if quiet is not None:
     ck("a machine with too little noise is refused and told why",
-       quiet.status == Status.E_FAILED and "is not usable" in str(quiet))
-if cipherbird.true_random_available() and quiet is None:
-    t1, t2 = cipherbird.true_random_bytes(32), cipherbird.true_random_bytes(48)
+       quiet.status == Status.E_FAILED
+       and re.search("is not usable|failed its health tests", str(quiet)) is not None)
+if len(draws) == 2:
+    t1, t2 = draws
     ck("true random returns the length asked for", len(t1) == 32 and len(t2) == 48)
     ck("two true random draws differ", t1 != t2[:32])
 e = status_of(lambda: cipherbird.true_random_bytes(0))

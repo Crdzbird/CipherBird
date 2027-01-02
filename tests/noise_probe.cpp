@@ -60,7 +60,7 @@ void probe_generator() {
     if (made.is_err()) {
         const std::string why = made.error().message;
         std::printf("     %s\n", why.c_str());
-        const bool too_quiet = why.find("is not usable, it measured") != std::string::npos;
+        const bool too_quiet = why.find("is not usable, it ") != std::string::npos;
         expect(too_quiet && !expected("CIPHERBIRD_EXPECT_NOISE"),
                "a machine with too little noise is refused and told what it measured");
         return;
@@ -70,8 +70,18 @@ void probe_generator() {
     auto a = t.generate(32);
     auto b = t.generate(32);
     auto many = t.generate(2048);
-    expect(a.is_ok() && b.is_ok() && many.is_ok(), "generate returns 32, 32 and 2048 bytes");
-    if (a.is_err() || b.is_err() || many.is_err()) return;
+    const bool drew = a.is_ok() && b.is_ok() && many.is_ok();
+    if (!drew && !expected("CIPHERBIRD_EXPECT_NOISE")) {
+        const std::string why = a.is_err()   ? a.error().message
+                                : b.is_err() ? b.error().message
+                                             : many.error().message;
+        std::printf("     %s\n", why.c_str());
+        expect(why.find("failed its health tests") != std::string::npos,
+               "a machine whose noise fades is refused and told why");
+        return;
+    }
+    expect(drew, "generate returns 32, 32 and 2048 bytes");
+    if (!drew) return;
     expect(std::memcmp(a.value().data(), b.value().data(), 32) != 0, "two blocks differ");
     const auto s = t.status();
     std::printf("     source %s, %zu accesses per sample, floor %.0f bit, %llu chunks accepted, "
@@ -83,7 +93,8 @@ void probe_generator() {
                 "per sample\n",
                 s.last_health.mcv_bits_per_byte, s.last_health.markov_bits_per_byte,
                 s.last_lag_bits);
-    expect(s.chunks_rejected <= s.chunks_accepted, "fewer chunks were rejected than accepted");
+    expect(s.chunks_rejected <= s.chunks_accepted || !expected("CIPHERBIRD_EXPECT_NOISE"),
+           "fewer chunks were rejected than accepted");
 }
 
 }

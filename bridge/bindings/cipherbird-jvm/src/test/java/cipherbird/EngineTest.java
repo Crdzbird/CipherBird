@@ -47,13 +47,14 @@ class EngineTest {
                 return;
             }
             byte[] a;
+            byte[] b;
             try {
                 a = cb.trueRandomBytes(32);
+                b = cb.trueRandomBytes(32);
             } catch (CipherBirdException quiet) {
                 assertEquals(CipherBirdStatus.FAILED, quiet.status());
                 return;
             }
-            byte[] b = cb.trueRandomBytes(32);
             assertEquals(32, a.length);
             assertEquals(false, java.util.Arrays.equals(a, b));
         }

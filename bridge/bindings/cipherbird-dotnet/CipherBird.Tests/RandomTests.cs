@@ -27,13 +27,12 @@ public sealed class RandomTests : EngineTest
         try
         {
             Assert.Equal(48, CipherBird.TrueRandomBytes(48).Length);
+            Assert.NotEqual(CipherBird.TrueRandomBytes(32), CipherBird.TrueRandomBytes(32));
         }
         catch (CipherBirdException quiet) when (quiet.Status == CipherBirdStatus.Failed)
         {
-            Assert.Contains("is not usable", quiet.Message);
-            return;
+            Assert.Matches("is not usable|failed its health tests", quiet.Message);
         }
-        Assert.NotEqual(CipherBird.TrueRandomBytes(32), CipherBird.TrueRandomBytes(32));
     }
 
     [Fact]

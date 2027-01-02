@@ -17,14 +17,18 @@ Future<void> main() async {
     }
     expect(lib.rng.trueAvailable, isTrue);
     final Uint8List a;
+    final Uint8List b;
     try {
       a = lib.trueRandomBytes(32);
+      b = lib.rng.trueBytes(48);
     } on CipherBirdException catch (e) {
       expect(e.statusName, 'CIPHERBIRD_E_FAILED');
-      expect(e.message, contains('is not usable'));
+      expect(
+        e.message,
+        anyOf(contains('is not usable'), contains('failed its health tests')),
+      );
       return;
     }
-    final b = lib.rng.trueBytes(48);
     expect(a, hasLength(32));
     expect(b, hasLength(48));
     expect(a, isNot(b.sublist(0, 32)));

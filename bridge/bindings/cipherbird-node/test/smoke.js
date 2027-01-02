@@ -22,12 +22,15 @@ ck('SHA-256("abc") KAT',
 
 ck('true random reports whether it is available', typeof c.trueRandomAvailable() === 'boolean');
 let quiet = null;
-if (c.trueRandomAvailable()) { try { c.trueRandomBytes(32); } catch (e) { quiet = e; } }
-if (quiet) ck('a machine with too little noise is refused and told why', /is not usable/.test(quiet.message));
-if (c.trueRandomAvailable() && !quiet) {
-  const a = c.trueRandomBytes(32), b = c.rng.trueBytes(48);
+let draws = null;
+if (c.trueRandomAvailable()) { try { draws = [c.trueRandomBytes(32), c.rng.trueBytes(48)]; } catch (e) { quiet = e; } }
+if (quiet) ck('a machine with too little noise is refused and told why', /is not usable|failed its health tests/.test(quiet.message));
+if (draws) {
+  const [a, b] = draws;
   ck('true random returns the length asked for', a.length === 32 && b.length === 48);
   ck('two true random draws differ', !a.equals(b.subarray(0, 32)));
+}
+if (c.trueRandomAvailable()) {
   let refused = false;
   try { c.trueRandomBytes(0); } catch (e) { refused = true; }
   ck('true random refuses an empty request', refused);
