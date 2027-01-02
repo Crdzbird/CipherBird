@@ -186,6 +186,21 @@ CRYPTO_API CryptoStatus cipherbird_init(void);
 /** Generate n cryptographically secure random bytes. */
 CRYPTO_API CryptoStatus cipherbird_random_bytes(size_t n, CryptoBuffer* out);
 
+/** 1 when this build and platform can measure physical noise for
+ *  cipherbird_true_random_bytes, 0 when they cannot (the web, and the fips
+ *  profile). */
+CRYPTO_API int cipherbird_true_random_available(void);
+
+/** Generate n bytes (1 to 65536) from physical noise measured during the
+ *  call: processor timing, assessed with SP 800-90B health tests, extracted
+ *  with a Toeplitz matrix and mixed with the system generator, so the
+ *  result is never weaker than cipherbird_random_bytes (docs/TRUE_RANDOM.md).
+ *  It takes about 2 ms plus 1 ms per 32 bytes and keeps a second core busy
+ *  meanwhile: use it for keys and seeds. CIPHERBIRD_E_UNAVAILABLE where the
+ *  platform has no usable counter; CIPHERBIRD_E_FAILED, with nothing
+ *  returned, when the noise does not pass its tests. */
+CRYPTO_API CryptoStatus cipherbird_true_random_bytes(size_t n, CryptoBuffer* out);
+
 /** Constant-time comparison: CIPHERBIRD_OK if equal, CIPHERBIRD_E_VERIFY if not. */
 CRYPTO_API CryptoStatus cipherbird_secure_equal(const uint8_t* a, size_t a_len,
                                        const uint8_t* b, size_t b_len);
@@ -2916,7 +2931,7 @@ CRYPTO_API CryptoStatus cipherbird_fips_hpke_p256_open(
  *  version may change or remove them. CMake and the build scripts read these
  *  three numbers, so this is the one place the version is set. */
 #define CIPHERBIRD_VERSION_MAJOR 4
-#define CIPHERBIRD_VERSION_MINOR 0
+#define CIPHERBIRD_VERSION_MINOR 1
 #define CIPHERBIRD_VERSION_PATCH 0
 #define CIPHERBIRD_STRINGIFY_(x) #x
 #define CIPHERBIRD_STRINGIFY(x) CIPHERBIRD_STRINGIFY_(x)
